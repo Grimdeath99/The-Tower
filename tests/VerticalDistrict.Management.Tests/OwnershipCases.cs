@@ -14,6 +14,7 @@ internal static class OwnershipCases
             Build(game, "lobby", 0, 0); Build(game, "service-room", 8, 0);
             var room = Build(game, "condo", 0, floor);
             Must(game.Transport.InstallBank(new BankDefinition(1, 27, 0, floor, [0, floor], 12), rules.ElevatorCostMinor));
+            Must(game.Transport.InstallBank(new BankDefinition(2, 28, 0, floor, [0, floor], ServiceOnly: true), rules.ElevatorCostMinor));
             return (game, room);
         }
         GameSession Restore(GameSession game) => GameSession.Deserialize(catalog, rules, locations, game.Serialize());

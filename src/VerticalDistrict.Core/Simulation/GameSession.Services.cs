@@ -14,7 +14,7 @@ public sealed partial class GameSession
         {
             var op = _operations[room.Id];
             var workers = _people.Values.Where(person => person.Role == "Staff" && person.RoomId == room.Id).ToArray();
-            var accessible = IsAccessible(room.Id, true);
+            var accessible = IsAccessible(room.Id, TransportActivity.StaffCommute);
             return new ServiceStaffSummary(room.Id, op.Staff,
                 op.Open && accessible ? Math.Max(0, op.Staff - workers.Length) : 0, workers.Length,
                 workers.Count(person => person.Activity == PersonActivity.Arriving),
@@ -39,6 +39,10 @@ public sealed partial class GameSession
     private ServiceTaskKind NeededServiceKind(RoomOperation operation)
         => NeedsCleaning(operation) ? NeedsMaintenance(operation) ? ServiceTaskKind.CleaningAndMaintenance : ServiceTaskKind.Cleaning
             : ServiceTaskKind.Maintenance;
+
+    // Maintenance is an explicit project extension using the housekeeping permission profile.
+    internal static TransportActivity ServiceActivity(ServiceTaskKind kind) => kind == ServiceTaskKind.Maintenance
+        ? TransportActivity.MaintenanceDuty : TransportActivity.HousekeepingDuty;
 
     /// <summary>Discovery/dispatch cadence is logical time. A failed route leaves a visible unclaimed job.</summary>
     private void AssignServiceWork(long? requestedRoom = null)
@@ -70,16 +74,20 @@ public sealed partial class GameSession
             { BlockUnclaimedTask(task, "Waiting for the hotel guest to check out."); continue; }
 
             var depots = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Service"
-                && _operations.TryGetValue(room.Id, out var op) && op.Open && op.Staff > 0 && IsAccessible(room.Id, true))
+                && _operations.TryGetValue(room.Id, out var op) && op.Open && op.Staff > 0 && IsAccessible(room.Id, TransportActivity.StaffCommute))
                 .OrderBy(room => room.Id).ToArray();
             var available = depots.Where(depot => _people.Values.Count(person => person.Role == "Staff" && person.RoomId == depot.Id)
                 < _operations[depot.Id].Staff).ToArray();
-            var depot = available.FirstOrDefault(depot => Transport.CanReach(depot.Floor, depot.X, target.Floor, target.X, true));
+            var kind = NeededServiceKind(operation);
+            var activity = ServiceActivity(kind);
+            var depot = available.FirstOrDefault(depot => Transport.CanReach(depot.Floor, depot.X, target.Floor, target.X, activity));
             if (depot == null)
             {
+                var diagnostic = DiagnoseServiceAccess(target.Id, activity);
                 BlockUnclaimedTask(task, depots.Length == 0 ? "No open, staffed and accessible service depot."
                     : available.Length == 0 ? "All service workers are busy or returning."
-                    : "Maintenance cannot reach this room through a service route.");
+                    : diagnostic.Status == RouteStatus.Reachable ? "Workers with a permitted duty route are busy or returning."
+                    : diagnostic.Reason);
                 continue;
             }
             if (_nextPersonId == long.MaxValue)
@@ -88,7 +96,7 @@ public sealed partial class GameSession
                 continue;
             }
             var workerId = _nextPersonId;
-            var route = Transport.RequestJourney(workerId, depot.Floor, depot.X, target.Floor, target.X, true, 1200);
+            var route = Transport.RequestJourney(workerId, depot.Floor, depot.X, target.Floor, target.X, activity, 1200);
             if (!route.Success)
             {
                 Transport.CancelJourney(workerId); Transport.ForgetJourney(workerId);
@@ -96,7 +104,7 @@ public sealed partial class GameSession
             }
             _nextPersonId = checked(workerId + 1);
             _people.Add(workerId, new PersonState(workerId, depot.Id, "Staff", PersonActivity.Arriving, 0, Tick, 100, target.Id));
-            _serviceTasks[task.Id] = task with { Kind = NeededServiceKind(operation), Status = ServiceTaskStatus.Assigned,
+            _serviceTasks[task.Id] = task with { Kind = kind, Status = ServiceTaskStatus.Assigned,
                 WorkerPersonId = workerId, DepotRoomId = depot.Id, UpdatedTick = Tick, WorkDueTick = null,
                 Reason = "Assigned; worker is departing the service depot." };
         }
@@ -208,7 +216,8 @@ public sealed partial class GameSession
     {
         var journey = Transport.JourneyFor(worker.Id); var depot = Room(worker.RoomId);
         if (worker.Activity == PersonActivity.Returning && journey is { State: not (JourneyState.Abandoned or JourneyState.Unreachable or JourneyState.Arrived) }) return;
-        if (journey?.State == JourneyState.Riding)
+        if (journey?.State == JourneyState.Riding || journey is { State: JourneyState.Walking }
+            && journey.RemainingRoute?.FirstOrDefault()?.Kind == RouteKind.Stair)
         {
             // Cancellation waits for a safe landing. The car retains ownership of its rider.
             _people[worker.Id] = worker with { Activity = PersonActivity.Stranded, ServiceTargetId = null,
@@ -217,14 +226,15 @@ public sealed partial class GameSession
         }
         var floor = journey?.Floor ?? Room(worker.ServiceTargetId ?? worker.RoomId)?.Floor ?? 0;
         var x = (int)(journey?.X ?? Room(worker.ServiceTargetId ?? worker.RoomId)?.X ?? 0);
-        if (depot == null || !Transport.CanReach(floor, x, depot.Floor, depot.X, true)
+        var activity = journey?.Activity ?? TransportActivity.MaintenanceDuty;
+        if (depot == null || !Transport.CanReach(floor, x, depot.Floor, depot.X, activity)
             || !Transport.CancelJourney(worker.Id).Success)
         {
             _people[worker.Id] = worker with { Activity = PersonActivity.Stranded, ServiceTargetId = null,
                 ActionAt = Tick + Rules.Management.ServiceRetrySeconds };
             return;
         }
-        var result = Transport.RequestJourney(worker.Id, floor, x, depot.Floor, depot.X, true, 1200);
+        var result = Transport.RequestJourney(worker.Id, floor, x, depot.Floor, depot.X, activity, 1200);
         _people[worker.Id] = worker with { Activity = result.Success ? PersonActivity.Returning : PersonActivity.Stranded,
             ServiceTargetId = null, ActionAt = Tick + Rules.Management.ServiceRetrySeconds };
     }

@@ -22,6 +22,7 @@ internal static class Program
         ("Multi-floor rooms reserve every footprint cell", MultiFloorCollisions),
         ("Rooms can occupy valid basement and top floors", RoomVerticalBoundaries),
         ("Validation never changes authoritative state", ValidationIsReadOnly),
+        ("Operating transaction previews match commit validation without ledger mutation", OperatingPreflight),
         ("Failed commands preserve state and do not consume entity IDs", FailedCommandsAreAtomic),
         ("Floor and room purchases enforce exact affordability", Affordability),
         ("Construction and demolition reconcile every ledger balance", ExactLedger),
@@ -243,6 +244,28 @@ internal static class Program
         Succeeds(world.ValidateDemolishRoom(room.EntityId!.Value));
         Succeeds(world.ValidateDemolishFloor(1));
         Equal(built, Snapshot(world), "Successful demolition previews preserve state");
+    }
+
+    private static void OperatingPreflight()
+    {
+        var world = World(); world.SetSimulationClock(12);
+        var before = Snapshot(world);
+        Succeeds(world.ValidateOperatingTransaction(-137, 12, "Transport.Construction", null, "Placement preview."));
+        Equal(before, Snapshot(world), "Successful preflight is pure");
+        foreach (var invalid in new[] {
+            (Amount: long.MaxValue, Tick: 12L, Category: "Transport.Construction", Description: "Overflow"),
+            (Amount: -137L, Tick: 11L, Category: "Transport.Construction", Description: "Wrong clock"),
+            (Amount: -137L, Tick: 12L, Category: "Construction.Room", Description: "Reserved category"),
+            (Amount: -137L, Tick: 12L, Category: "Transport.Construction", Description: "") })
+        {
+            Fails(world.ValidateOperatingTransaction(invalid.Amount, invalid.Tick, invalid.Category, null, invalid.Description));
+            Fails(world.ApplyOperatingTransaction(invalid.Amount, invalid.Tick, invalid.Category, null, invalid.Description));
+            Equal(before, Snapshot(world), "Rejected preview and commit are equally atomic");
+        }
+        var cash = world.CashMinor; var topology = world.TopologyVersion;
+        Succeeds(world.ApplyOperatingTransaction(-137, 12, "Transport.Construction", null, "Placed unit."));
+        Equal(cash - 137, world.CashMinor, "Validated commit charges exactly once");
+        Equal(topology, world.TopologyVersion, "Operating preflight does not create world structure");
     }
 
     private static void FailedCommandsAreAtomic()

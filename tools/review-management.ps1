@@ -41,11 +41,18 @@ foreach ($name in @('offering', 'purchases', 'cafe', 'cutaway')) {
     }
     Write-Host "Rendered: $capture"
 }
-foreach ($name in @('bank', 'transfer', 'route', 'service')) {
+foreach ($name in @('bank', 'transfer', 'route', 'service', 'access-blocked', 'access-service')) {
     $capture = Join-Path $toolchain.RepositoryRoot "artifacts/transport-$name.png"
     if (!(Test-Path -LiteralPath $capture) -or (Get-Item -LiteralPath $capture).LastWriteTimeUtc -lt $started) {
         throw "Missing fresh transport capture: $capture"
     }
     Write-Host "Rendered: $capture"
 }
-Write-Host 'Graphical management and advanced transport acceptance passed; inspect the sixteen fresh captures for layout quality.'
+foreach ($name in @('stairs-preview', 'stairs-built', 'stacked', 'escalators', 'rejected', 'elevator-preview', 'elevators-built', 'extension-preview', 'extension-built', 'disconnected', 'clearance', 'unaffordable')) {
+    $capture = Join-Path $toolchain.RepositoryRoot "artifacts/placement-$name.png"
+    if (!(Test-Path -LiteralPath $capture) -or (Get-Item -LiteralPath $capture).LastWriteTimeUtc -lt $started) {
+        throw "Missing fresh placement capture: $capture"
+    }
+    Write-Host "Rendered: $capture"
+}
+Write-Host 'Graphical management and transport construction acceptance passed; inspect the thirty fresh captures for layout quality.'

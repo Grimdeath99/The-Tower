@@ -39,11 +39,13 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         {
             Check(bank["additionalCars"] is not JsonArray additional || additional.Count == 0, "Cannot project a genuine multi-car bank into old state.");
             bank.Remove("additionalCars"); bank["definition"]!.AsObject().Remove("additionalShafts");
+            bank["definition"]!.AsObject().Remove("landings"); bank["definition"]!.AsObject().Remove("typeId");
             bank["car"]!.AsObject().Remove("carId"); bank["car"]!.AsObject().Remove("isOutOfService");
         }
         foreach (var journey in result["journeys"]!.AsArray().OfType<JsonObject>())
         {
             journey.Remove("assignedCarId"); journey.Remove("completedRides");
+            journey.Remove("activity"); journey.Remove("legacyTraversalAdmission");
             foreach (var leg in journey["route"]!.AsArray().OfType<JsonObject>()) leg.Remove("carId");
         }
         return result;
@@ -55,8 +57,8 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
     {
         var old = Node(Fixture(filename)); Equal(6, old["schemaVersion"]!.GetValue<int>());
         var game = Read(old.ToJsonString()); var current = Node(game.Serialize());
-        Equal(7, game.CaptureSnapshot().SchemaVersion); Equal(2, game.Transport.CaptureSnapshot().SchemaVersion);
-        foreach (var key in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId", "rulesFingerprint" })
+        Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
+        foreach (var key in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(old[key], current[key]), "Migration changed existing session field " + key);
         Check(JsonNode.DeepEquals(old["transport"], LegacyTransportProjection(current["transport"]!)), "Migration changed a historical physical transport field.");
         var state = game.Transport.CaptureSnapshot();
@@ -131,7 +133,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         {
             r => Banks(r)[0]!["additionalCars"]![0]!["carId"] = 1,
             r => Banks(r)[0]!["additionalCars"] = new JsonArray(),
-            r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["x"] = 24,
+            r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["x"] = 32,
             r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["id"] = 9,
             r => Banks(r)[0]!["additionalCars"]![0]!["timer"] = -1,
             r => Journeys(r).OfType<JsonObject>().First(j => j["state"]!.GetValue<string>() == "Riding")["assignedCarId"] = 99,
@@ -148,7 +150,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         {
             r => r["schemaVersion"] = 6,
             r => Transport(r)["schemaVersion"] = 1,
-            r => Transport(r)["schemaVersion"] = 3,
+            r => Transport(r)["schemaVersion"] = 5,
             r => Banks(r)[0]!.AsObject().Remove("additionalCars"),
             r => Banks(r)[0]!["car"]!.AsObject().Remove("carId"),
             r => Banks(r)[0]!["car"]!.AsObject().Remove("isOutOfService"),

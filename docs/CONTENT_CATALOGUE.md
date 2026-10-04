@@ -1,5 +1,7 @@
 # Content catalogue and operating coverage
 
+This catalogue snapshot retains the 2026-10-02 evidence below. The later [transport-access correction](TRANSPORT_ACCESS.md) changes duty permissions and selects a provisional English Windows [reference](TRANSPORT_REFERENCE_RULES.md); it adds no facility IDs and supersedes this document's former next-work priority.
+
 Updated 2026-10-02. The workspace still contains **17 facility definitions**, plus four original provisional food/shop offerings. The latest request adds coordinated bank/transfer infrastructure through the existing journey system without new facility IDs. Current **260-case, Godot, targeted graphical and standalone export checks passed**; scale results and limits are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md). The prior retail slice's 236-case acceptance remains historical. The approved complete facility catalogue remains unavailable.
 
 ## Sources and classification

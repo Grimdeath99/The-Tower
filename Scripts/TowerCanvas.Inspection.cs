@@ -23,6 +23,16 @@ public partial class TowerCanvas
         {
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
             var position = new Vector2((float)((journey.X + .5) * Bay), (float)(-journey.DrawFloor * Story - 7));
+            if (journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { Kind: RouteKind.Stair } leg)
+            {
+                var lower = Math.Min(leg.FromFloor, leg.ToFloor);
+                var connection = OwnerGame.Session.Transport.Stairs.FirstOrDefault(stair => stair.LowerFloor == lower && stair.X == leg.FromX);
+                if (connection != null)
+                {
+                    var width = OwnerGame.PlacementWidth(connection.Direction == 0 ? "stair" : "escalator-up");
+                    position.X = (float)((connection.X + width * (.15 + .7 * (journey.DrawFloor - lower))) * Bay);
+                }
+            }
             if (person.Activity == PersonActivity.Visiting)
             {
                 var room = OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == person.RoomId);
@@ -43,7 +53,16 @@ public partial class TowerCanvas
     {
         var car = OwnerGame.Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == carId);
         var bank = OwnerGame.Session.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id);
-        return car == null || bank == null ? null : Origin + new Vector2((car.X + .5f) * Bay, (float)(-(car.DrawFloor + .5) * Story)) * Zoom;
+        return car == null || bank == null ? null : Origin + CarDrawingRect(car).GetCenter() * Zoom;
+    }
+
+    private Rect2 CarDrawingRect(CarView car)
+    {
+        var bank = OwnerGame.Session.Transport.Banks.Single(b => b.Definition.Id == car.BankId).Definition;
+        var peers = OwnerGame.Session.Transport.Cars.Where(c => c.BankId == car.BankId && c.X == car.X).OrderBy(c => c.CarId).ToArray();
+        var index = Array.FindIndex(peers, c => c.CarId == car.CarId);
+        var width = OwnerGame.PlacementWidth(bank.ServiceOnly ? "elevator-service" : "elevator") * Bay / (float)peers.Length;
+        return new Rect2(car.X * Bay + index * width + width * .12f, (float)(-(car.DrawFloor + 1) * Story + 16), width * .76f, 42);
     }
 
     public void FocusPerson(long id)
@@ -66,10 +85,12 @@ public partial class TowerCanvas
         foreach (var car in OwnerGame.Session.Transport.Cars)
         {
             if (BankScreenPosition(car.BankId, car.CarId) is not { } position) continue;
-            if (new Rect2(position - new Vector2(12, 26) * Zoom, new Vector2(24, 52) * Zoom).HasPoint(point))
+            if (new Rect2(Origin + CarDrawingRect(car).Position * Zoom, CarDrawingRect(car).Size * Zoom).HasPoint(point))
             { OwnerGame.SelectBank(car.BankId, car.CarId); return true; }
         }
         var cell = Cell(point);
+        if (OwnerGame.ConnectionAt(cell.X, cell.Floor) != null)
+            return OwnerGame.InspectTransportAt(cell.X, cell.Floor);
         foreach (var bank in OwnerGame.Session.Transport.Banks)
         {
             var shaft = OwnerGame.Session.Transport.Cars.FirstOrDefault(c => c.BankId == bank.Definition.Id && c.X == cell.X);

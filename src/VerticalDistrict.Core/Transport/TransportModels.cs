@@ -4,12 +4,14 @@ public enum CarState { Idle, Traveling, Opening, Unloading, Boarding, Closing, O
 public enum JourneyState { Walking, Waiting, Riding, Arrived, Unreachable, Abandoned }
 public enum RouteKind { Walk, Stair, Elevator }
 
-/// <summary>One car per reserved shaft. Shaft/car IDs are stable within their bank.</summary>
+/// <summary>A stable independent car lane. Equal X values share an installation footprint.</summary>
 public sealed record ShaftDefinition(int Id, int X);
 /// <summary>The primary shaft/car is ID 1 at X. All coordinated cars share stops and operating policy.</summary>
 public sealed record BankDefinition(int Id, int X, int MinFloor, int MaxFloor, int[] Stops,
-    int Capacity = 8, int TravelTicksPerFloor = 2, int DoorTicks = 2, bool ServiceOnly = false,
-    ShaftDefinition[]? AdditionalShafts = null);
+    int Capacity = TransportRuleset.PrototypeElevatorCapacity,
+    int TravelTicksPerFloor = TransportRuleset.PrototypeTravelTicksPerFloor,
+    int DoorTicks = TransportRuleset.PrototypeDoorTicks, bool ServiceOnly = false,
+    ShaftDefinition[]? AdditionalShafts = null, int[]? Landings = null, string TypeId = "local");
 /// <summary>Direction 0 is bidirectional stairs; +1/-1 is an upward/downward escalator.</summary>
 public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0);
 public sealed record RouteLeg(RouteKind Kind, int FromFloor, int FromX, int ToFloor, int ToX, int BankId = 0, int CarId = 0);
@@ -26,7 +28,8 @@ public sealed record CarView(int BankId, CarState State, int Floor, double DrawF
 public sealed record JourneyView(long PersonId, JourneyState State, int Floor, double DrawFloor, double X,
     int DestinationFloor, int DestinationX, int? BankId, long WaitSinceTick, int TotalWaitTicks, bool Service,
     int? NextStopFloor = null, int PatienceTicks = 0, int? CarId = null, int TransferCount = 0,
-    IReadOnlyList<RouteLeg>? RemainingRoute = null);
+    IReadOnlyList<RouteLeg>? RemainingRoute = null, TransportActivity Activity = TransportActivity.Public,
+    bool LegacyTraversalAdmission = false);
 public enum RouteStatus { Reachable, TemporarilyUnavailable, AccessDenied, Disconnected }
 public sealed record RouteDiagnostic(RouteStatus Status, string Reason, IReadOnlyList<RouteLeg> Route);
 public sealed record TransportMetrics(double AverageWaitTicks, int P95WaitTicks, int WaitSampleCount,
@@ -39,7 +42,8 @@ public sealed record BankSnapshot(BankDefinition Definition, bool IsOutOfService
 public sealed record JourneySnapshot(long PersonId, JourneyState State, int Floor, int X,
     int DestinationFloor, int DestinationX, bool Service, int PatienceTicks, RouteLeg[] Route,
     int LegIndex, int RemainingTicks, int LegDuration, long WaitSinceTick, int TotalWaitTicks, int RouteVersion,
-    int? AssignedCarId = null, int CompletedRides = 0);
+    int? AssignedCarId = null, int CompletedRides = 0, TransportActivity Activity = TransportActivity.Public,
+    bool LegacyTraversalAdmission = false);
 public sealed record TransportSnapshot(int SchemaVersion, long CurrentTick, int TopologyVersion,
     int ObservedWorldTopologyVersion, BankSnapshot[] Banks, StairDefinition[] Stairs,
     JourneySnapshot[] Journeys, int[] WaitSamples, long AbandonedTrips, long OccupiedCarTicks,

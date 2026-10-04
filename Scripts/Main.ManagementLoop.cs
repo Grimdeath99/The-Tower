@@ -1,5 +1,6 @@
 using Godot;
 using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Game;
 
@@ -63,7 +64,7 @@ public partial class Main
             }
             lines.Add("SERVICE STAFF\nHire at a depot. Dispatched workers must return before dismissal. Wages are billed daily, including while closed.");
             foreach (var depot in Session.StaffSummaries)
-                lines.Add($"{FinanceRoomName(depot.DepotRoomId)}\nHired {depot.Hired} · available {depot.Available} · traveling {depot.Traveling} · working {depot.Working} · returning/blocked {depot.ReturningOrBlocked}\nDaily wages {FinanceMoney(depot.DailyWagesMinor)} · {(depot.Open ? "open" : "closed")} · {(depot.Accessible ? "service access available" : "no service route")}");
+                lines.Add($"{FinanceRoomName(depot.DepotRoomId)}\nHired {depot.Hired} · available {depot.Available} · traveling {depot.Traveling} · working {depot.Working} · returning/blocked {depot.ReturningOrBlocked}\nDaily wages {FinanceMoney(depot.DailyWagesMinor)} · {(depot.Open ? "open" : "closed")} · {(depot.Accessible ? "staff commute connected" : "no staff commute route")}");
             if (depotIds.Length == 0) lines.Add("No service depot. Build and connect a service room to hire housekeeping and maintenance staff.");
             var active = Session.ServiceTasks.Where(t => t.Status is not (ServiceTaskStatus.Completed or ServiceTaskStatus.Cancelled)).ToArray();
             lines.Add($"TASK QUEUE · {active.Length} unresolved");
@@ -126,14 +127,15 @@ public partial class Main
         _facilityOpen?.SetPressedNoSignal(op.Open);
         var room = World.Rooms.Single(r => r.Id == id); var rule = _rules.For(room.DefinitionId)!;
         var assessment = Session.DemandFor(id);
+        var dutyAccess = Session.DiagnoseServiceAccess(id);
         var assignment = rule.Model == "Condo" ? $"assigned residents {Session.CondoResidentCapacity(id)} · "
             : rule.Model is "Office" or "Home" ? $"contracted members {Session.ContractedOccupancy(id)} · " : "";
         var lines = new List<string> { Session.OperatingWarning(id),
             $"Capacity {rule.Capacity} · {assignment}physically in room {Session.Occupancy(id)} · in room or arriving {Session.ReservedCapacity(id)}",
             $"Cleanliness {op.Cleanliness}% · condition {op.Condition}% · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%",
-            $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · service access: {(Session.IsAccessible(id, true) ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
+            $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
-        if (!Session.IsAccessible(id, true)) lines.Add("Service route: " + Session.DiagnoseRoomAccess(id, true).Reason);
+        if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
         if (Session.TenantFor(id) is { } tenant)
             lines.Add($"Tenant #{tenant.Id} · {tenant.Status} · {tenant.MemberIds.Length} members\nAgreed daily rent {FinanceMoney(tenant.AgreedRentMinor)} · renewal Day {tenant.RenewalDay}\nLast physical occupancy Day {tenant.LastOccupiedDay} · last paid Day {tenant.LastPaidDay}" + (tenant.DepartureReason.Length > 0 ? "\n" + tenant.DepartureReason : ""));
         if (rule.Model == "Condo") AppendOwnershipInspection(id, lines);

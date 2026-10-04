@@ -61,6 +61,7 @@ public static partial class Program
         var game = NewGame(); Succeed(game.World.BuildFloor(1)); Build(game, "lobby", 0, 0);
         Build(game, "service-room", 8, 0); var room = Build(game, kind, 0, 1);
         Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], 12), Rules.ElevatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
         return (game, room);
     }
     private static void OfficeTenancy()

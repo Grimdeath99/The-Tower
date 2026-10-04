@@ -172,6 +172,18 @@ public sealed partial class ConstructionWorld
     public CommandResult ApplyOperatingTransaction(long amountMinor, long timestampTicks, string category,
         long? entityId, string description)
     {
+        var valid = ValidateOperatingTransaction(amountMinor, timestampTicks, category, entityId, description);
+        if (!valid.Success) return valid;
+        var transaction = new LedgerEntry(checked(_commandSequence + 1), timestampTicks, category, entityId,
+            null, amountMinor, checked(CashMinor + amountMinor), description);
+        Commit(transaction, structuralChange: false);
+        return new CommandResult(true, description, EntityId: entityId);
+    }
+
+    /// <summary>Pure preflight shared by command previews and their atomic ledger commit.</summary>
+    public CommandResult ValidateOperatingTransaction(long amountMinor, long timestampTicks, string category,
+        long? entityId, string description)
+    {
         if (timestampTicks < 0) return Fail("Transaction time cannot be negative.");
         if (_clock is not null && timestampTicks != _clock.CurrentTick)
             return Fail("Transaction time must match the adopted simulation clock.");
@@ -180,17 +192,15 @@ public sealed partial class ConstructionWorld
             return Fail("Operating transactions require a non-construction category.");
         if (entityId is <= 0) return Fail("Entity references must be positive IDs.");
         if (string.IsNullOrWhiteSpace(description)) return Fail("Transaction description is required.");
-        LedgerEntry transaction;
         try
         {
-            transaction = new LedgerEntry(checked(_commandSequence + 1), timestampTicks, category, entityId,
-                null, amountMinor, checked(CashMinor + amountMinor), description);
+            _ = checked(_commandSequence + 1);
+            _ = checked(CashMinor + amountMinor);
         }
         catch (OverflowException)
         {
             return Fail("This transaction would exceed the supported accounting range.");
         }
-        Commit(transaction, structuralChange: false);
         return new CommandResult(true, description, EntityId: entityId);
     }
 

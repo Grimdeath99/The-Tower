@@ -12,7 +12,7 @@ public partial class Main
     {
         body.AddChild(new HSeparator());
         body.AddChild(Text("TWO-BANK TRANSFER SCENARIO", 16, Accent));
-        body.AddChild(Wrap("24 workers commute to floor 19 through a lower bank with two cars in separate shafts, a walk across floor 9, and an upper bank. Ground service staff use the same permitted transfer route. Normal budget and real construction costs; no stairs bypass the transfer.", 14, Muted));
+        body.AddChild(Wrap("24 workers commute to floor 19 through two public banks, with a walk across floor 9. Duty work needs service elevators or stairs; these public cars do not admit housekeeping or maintenance. Normal budget and real construction costs; no stairs bypass the transfer.", 14, Muted));
         body.AddChild(Button("Start transfer scenario", () =>
         {
             var location = _locations.Locations[_citySelect.Selected];
@@ -38,7 +38,7 @@ public partial class Main
             throw new Exception("Transfer scenario did not use both coordinated cars for real workers.");
         var before = Session.Serialize();
         SelectBank(1, 2); Canvas.FocusBank(1, 2); OpenSelectedFacility();
-        if (!BlocksWorldInput || !_inspector.Text.Contains("CAR 2") || !_inspector.Text.Contains("Shaft 2"))
+        if (!BlocksWorldInput || !_inspector.Text.Contains("CAR 2") || !_inspector.Text.Contains("Lane 2"))
             throw new Exception("Additional-car inspection did not identify its physical shaft.");
         await CaptureManagementView("transport-bank");
         if (Session.Serialize() != before) throw new Exception("Bank inspection changed paused authoritative state.");
@@ -69,7 +69,8 @@ public partial class Main
         Session = GameSession.Deserialize(Catalog, _rules, _locations, System.Text.Json.JsonSerializer.Serialize(worn, SimulationRules.JsonOptions));
         var upper = Session.Transport.Banks.Single(b => b.Definition.Id == 2).Definition;
         var restriction = Session.Transport.ConfigureBank(upper with { ServiceOnly = true });
-        if (!restriction.Success || Session.IsAccessible(room.Id) || !Session.IsAccessible(room.Id, true))
+        var lowerRestriction = Session.Transport.ConfigureBank(Session.Transport.Banks.Single(b => b.Definition.Id == 1).Definition with { ServiceOnly = true });
+        if (!restriction.Success || !lowerRestriction.Success || Session.IsAccessible(room.Id) || !Session.IsAccessible(room.Id, true))
             throw new Exception("Transfer service policy did not distinguish public and staff access.");
         var repair = Session.RepairRoom(room.Id);
         if (!repair.Success) throw new Exception("Transfer service task could not be dispatched: " + repair.Message);

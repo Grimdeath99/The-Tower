@@ -1,0 +1,240 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using VerticalDistrict.Core;
+using VerticalDistrict.Core.Geography;
+using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
+
+internal static class TransportPlacementCases
+{
+    public static void Register(List<(string, Action)> cases, ContentCatalog catalog)
+    {
+        cases.Add(("Placement: complete stairs preserve rooms in both construction orders and independent demolition", RoomCoexistence));
+        cases.Add(("Placement: per-family room exclusions remain symmetric and configurable", RoomExclusions));
+        cases.Add(("Placement: stacked stairs and escalators share landings while duplicate and active removals reject", StackedConnections));
+        cases.Add(("Placement: configured width and landing clearance drive the complete validated footprint", WidthAndClearance));
+        cases.Add(("Placement: pure previews and commits agree on geometry money and exhausted topology", AtomicPreview));
+        cases.Add(("Placement: basement upper-floor and cap elevator extents use existing support only", ExtentBoundaries));
+        cases.Add(("Placement: live elevator extension preserves car state stops assignments and exact continuation", LiveExtension));
+        cases.Add(("Placement: shortening preserves installation identity and rejects unsafe or enabled-stop removal", SafeShortening));
+        cases.Add(("Placement: compact car lanes coordinate without reserving additional visible bays", CompactLanes));
+        cases.Add(("Placement: landing opportunities remain distinct from enabled stops and input arrays", LandingDefinitions));
+
+        ConstructionWorld World(int top = 6, int bottom = 0)
+        {
+            var world = new ConstructionWorld(catalog, 2_000_000_000, 7);
+            for (var floor = 1; floor <= top; floor++) Good(world.BuildFloor(floor));
+            for (var floor = -1; floor >= bottom; floor--) Good(world.BuildFloor(floor));
+            return world;
+        }
+        GameSession Session(TransportRuleset? profile = null)
+        {
+            var rulesNode = JsonNode.Parse(File.ReadAllText("Data/simulation.rules.json"))!;
+            if (profile != null) rulesNode["transport"] = JsonSerializer.SerializeToNode(profile, SimulationRules.JsonOptions);
+            var rules = SimulationRules.Load(rulesNode.ToJsonString(), catalog);
+            var locations = LocationCatalog.Load(File.ReadAllText("Data/locations.json"));
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
+            Good(game.World.BuildFloor(1)); Good(game.World.BuildFloor(2));
+            return game;
+        }
+        void RoomCoexistence()
+        {
+            foreach (var transportFirst in new[] { false, true })
+            {
+                var game = Session(); var startCash = game.World.CashMinor;
+                if (transportFirst) Good(game.Transport.BuildStair(0, 1, 175));
+                var room = game.BuildRoom("lobby", 0, 0); Good(room);
+                var roomBefore = Json(game.World.Rooms);
+                if (!transportFirst) Good(game.Transport.BuildStair(0, 1, 175));
+                Check(Json(game.World.Rooms) == roomBefore, "Transport changed a tenant footprint or identity.");
+                Check(game.World.CashMinor == startCash - catalog.Get("lobby").CostMinor - 175, "Commands did not charge exact costs.");
+                Good(game.Transport.ValidateRemoveStair(0, 1)); Good(game.Transport.RemoveStair(0, 1));
+                Check(Json(game.World.Rooms) == roomBefore, "Transport demolition removed the colocated room.");
+                Good(game.Transport.BuildStair(0, 1)); Good(game.DemolishRoom(room.EntityId!.Value));
+                Check(game.Transport.Stairs.Count == 1 && game.World.Rooms.Count == 0, "Room demolition removed transport.");
+            }
+        }
+        void RoomExclusions()
+        {
+            foreach (var family in Enum.GetValues<TransportFamily>())
+            {
+                var profile = new TransportRuleset();
+                profile = profile with { Placement = profile.Placement.Select(rule => rule.Family == family ? rule with { AllowsRooms = false } : rule).ToArray() };
+                foreach (var transportFirst in new[] { false, true })
+                {
+                    var game = Session(profile);
+                    CommandResult Place() => family switch {
+                        TransportFamily.Stair => game.Transport.BuildStair(0, 1, 100),
+                        TransportFamily.Escalator => game.Transport.BuildEscalator(0, 1, 1, 100),
+                        _ => game.Transport.InstallBank(new(1, 1, 0, 2, [0, 2], ServiceOnly: family == TransportFamily.ServiceElevator), 100) };
+                    if (transportFirst) Good(Place()); else Good(game.BuildRoom("lobby", 0, 0));
+                    var before = game.Serialize();
+                    var result = transportFirst ? game.BuildRoom("lobby", 0, 0) : Place();
+                    Check(!result.Success && before == game.Serialize(), "A family-specific exclusion was asymmetric or changed state on failure.");
+                }
+            }
+        }
+        void StackedConnections()
+        {
+            foreach (var escalator in new[] { false, true })
+            {
+                var world = World(3); var system = new TransportSystem(world);
+                for (var floor = 0; floor < 3; floor++)
+                {
+                    Good(world.BuildRoom("office", 0, floor));
+                    var preview = escalator ? system.ValidateEscalator(floor, 1, 1, 31) : system.ValidateStair(floor, 1, 31);
+                    Good(preview); Check(preview.CostMinor == 31, "Preview lost complete-unit price.");
+                    Good(escalator ? system.BuildEscalator(floor, 1, 1, 31) : system.BuildStair(floor, 1, 31));
+                }
+                var before = Json(system.CaptureSnapshot()); var cash = world.CashMinor;
+                Check(!(escalator ? system.BuildEscalator(1, 1, -1, 31) : system.BuildStair(1, 1, 31)).Success, "Duplicate unit accepted.");
+                Check(before == Json(system.CaptureSnapshot()) && world.CashMinor == cash, "Rejected duplicate changed state.");
+                Check(system.CanReach(0, 1, 3, 1), "Stacked units do not form a route.");
+                Check(system.CanReach(3, 1, 0, 1) == !escalator, "Connection direction changed.");
+                Good(system.RequestJourney(1, 0, 1, 3, 1)); system.Step(1);
+                Check(!system.ValidateRemoveStair(0, 1).Success && !system.RemoveStair(0, 1).Success, "Active unit was removed.");
+                Advance(system, 40); Check(system.JourneyFor(1)!.State == JourneyState.Arrived, "Complete units did not traverse physically.");
+                Good(system.RemoveStair(1, 1)); Check(!system.CanReach(0, 1, 3, 1), "Removed unit remains traversable.");
+                Check(world.Rooms.Count == 3, "Connection deletion damaged rooms.");
+            }
+        }
+        void WidthAndClearance()
+        {
+            var profile = new TransportRuleset();
+            profile = profile with { Placement = profile.Placement.Select(rule => rule with { WidthBays = 2, HorizontalClearanceBays = 1 }).ToArray() };
+            var world = World(3); var system = new TransportSystem(world, profile);
+            Check(!system.ValidateStair(0, 0).Success && !system.ValidateStair(0, 30).Success, "Boundary ignored landing clearance.");
+            Good(system.BuildStair(0, 1)); Good(system.BuildStair(1, 1));
+            Check(system.Occupies(2, 1) && !system.Occupies(3, 1), "Installation width and clearance were conflated.");
+            Check(system.FootprintsFor(system.Stairs[0]).Single(part => part.Channel == PlacementChannel.Landing).Width == 4, "Landing channel missing clearance.");
+            Check(!system.ValidateEscalator(0, 4, 1).Success, "Neighboring landing envelopes overlap.");
+            Good(system.BuildEscalator(0, 5, 1));
+            Check(!system.ValidateInstallBank(new(1, 8, 0, 3, [0, 3])).Success, "Elevator ignored connection landing clearance.");
+            Good(system.InstallBank(new(1, 9, 0, 3, [0, 3])));
+            Check(system.Occupies(10, 3), "Elevator configured width missing.");
+            Check(!system.AddCar(1, 2, 10).Success, "Distinct shaft columns partially overlapped.");
+            Good(system.AddCar(1, 2, costMinor: 0));
+            var detached = profile.Placement; detached[0] = detached[0] with { WidthBays = 8 };
+            Check(system.Ruleset.PlacementFor(TransportFamily.Stair).WidthBays == 2, "Inspection mutated owned geometry.");
+            var serviceProfile = profile with { Placement = profile.Placement.Select(rule => rule.Family == TransportFamily.ServiceElevator
+                ? rule with { WidthBays = 3 } : rule).ToArray() };
+            var service = new TransportSystem(World(5), serviceProfile);
+            Good(service.InstallBank(new(1, 2, 0, 2, [0, 2], ServiceOnly: true, AdditionalShafts: [new(2, 10)])));
+            var serviceBefore = Json(service.CaptureSnapshot());
+            var resized = service.GetResizeDefinition(1, 0, 5)!;
+            Check(resized.TypeId == "service" && resized.Landings!.SequenceEqual(Enumerable.Range(0, 6)), "Resize draft lost its type or new landing opportunities.");
+            var projected = service.FootprintsFor(resized);
+            Check(projected.Count(part => part.Channel == PlacementChannel.TransportInstallation && part.Width == 3 && part.Height == 6) == 2
+                && projected.Count(part => part.Channel == PlacementChannel.Landing && part.Width == 5) == 12,
+                "Resize preview omitted a service shaft or its configured landing clearance.");
+            resized.Landings![0] = 5; resized.AdditionalShafts![0] = new(2, 20);
+            Check(service.GetResizeDefinition(1, int.MinValue, int.MaxValue) == null && service.GetResizeDefinition(999, 0, 5) == null,
+                "Invalid resize draft bounds or identity were accepted.");
+            Check(serviceBefore == Json(service.CaptureSnapshot()), "Resize definition inspection changed installation state.");
+        }
+        void AtomicPreview()
+        {
+            var world = World(2); var system = new TransportSystem(world);
+            var before = Json(system.CaptureSnapshot()); var ledger = Json(world.CaptureSnapshot());
+            for (var repeat = 0; repeat < 5; repeat++)
+            {
+                Good(system.ValidateStair(0, 3, 10));
+                Check(!system.ValidateStair(2, 3, 10).Success && !system.BuildStair(2, 3, 10).Success, "Missing upper slab accepted.");
+                Check(!system.ValidateEscalator(0, 3, 0, 10).Success, "Invalid direction accepted.");
+                Check(!system.ValidateStair(0, 3, -1).Success && !system.BuildStair(0, 3, -1).Success, "Negative price accepted.");
+                Check(!system.ValidateStair(0, 3, long.MaxValue).Success && !system.BuildStair(0, 3, long.MaxValue).Success, "Unaffordable unit accepted.");
+            }
+            Check(before == Json(system.CaptureSnapshot()) && ledger == Json(world.CaptureSnapshot()), "Preview or failed command changed authoritative state.");
+            var exhausted = TransportSystem.RestoreSnapshot(world, system.CaptureSnapshot() with { TopologyVersion = int.MaxValue });
+            Check(!exhausted.ValidateStair(0, 3, 10).Success && !exhausted.BuildStair(0, 3, 10).Success, "Exhausted topology accepted money before failing.");
+            Check(ledger == Json(world.CaptureSnapshot()), "Topology failure charged money.");
+        }
+        void ExtentBoundaries()
+        {
+            var world = World(249, -10); var system = new TransportSystem(world);
+            Good(system.InstallBank(new(1, 1, -10, -1, [-10, -1])));
+            Good(system.InstallBank(new(2, 2, 245, 249, [245, 249])));
+            Good(system.InstallBank(new(3, 3, 9, 19, [9, 19], TypeId: "express")));
+            Check(!system.CanReach(0, 3, 19, 3), "An isolated upper-floor installation invented a ground connection.");
+            Check(!system.ValidateInstallBank(new(4, 4, 248, 250, [248, 250])).Success, "Physical cap exceeded.");
+            Check(!system.ValidateInstallBank(new(4, 4, -11, -1, [-11, -1])).Success, "Basement cap exceeded.");
+            Check(!system.ValidateInstallBank(new(4, 4, 5, 5, [5, 5])).Success, "One-floor elevator accepted.");
+        }
+        void LiveExtension()
+        {
+            var world = World(6, -2); var system = new TransportSystem(world);
+            Good(system.InstallBank(new(1, 2, 0, 3, [0, 3], Capacity: 1)));
+            Good(system.AddCar(1, 2, costMinor: 10)); Good(system.AddCar(1, 3, 8, 10));
+            for (var id = 1; id <= 18; id++) Good(system.RequestJourney(id, 0, 2, 3, 2, patienceTicks: 2000));
+            Until(system, () => system.Cars.Any(car => car.State == CarState.Traveling) && system.Metrics.Waiting > 0);
+            var cars = Json(system.CaptureSnapshot().Banks[0]);
+            var actualCars = Json(system.Cars); var journeys = Json(system.Journeys); var cash = world.CashMinor;
+            var preview = system.ValidateResizeBank(1, -2, 6, 137); Good(preview);
+            Check(preview.CostMinor == 137 * 5 * 2, "Compact lanes multiplied physical extension price.");
+            Check(cars == Json(system.CaptureSnapshot().Banks[0]) && cash == world.CashMinor, "Resize preview changed state.");
+            Good(system.ResizeBank(1, -2, 6, 137));
+            Check(actualCars == Json(system.Cars) && journeys == Json(system.Journeys), "Live extension changed a car, passenger, queue age, or assignment.");
+            Check(world.CashMinor == cash - preview.CostMinor, "Extension charged the wrong incremental amount.");
+            Check(system.Banks[0].Definition.Stops.SequenceEqual([0, 3]) && system.Banks[0].Definition.Landings!.SequenceEqual(Enumerable.Range(-2, 9)), "Landing opportunities overwrote enabled stops.");
+            Check(!system.CanReach(0, 2, 6, 2), "Disabled new landing became a served stop.");
+            var restored = TransportSystem.RestoreSnapshot(world, system.CaptureSnapshot());
+            for (var i = 0; i < 400; i++) { Advance(system, 1); Advance(restored, 1); Check(Json(system.CaptureSnapshot()) == Json(restored.CaptureSnapshot()), "Extended live state diverged after save/load."); }
+            Check(system.Journeys.All(person => person.State == JourneyState.Arrived), "Extension stranded existing passengers.");
+            Good(system.ConfigureBank(system.Banks[0].Definition with { Stops = [-2, 0, 3, 6] }));
+            Check(system.CanReach(-2, 2, 6, 2), "New landing could not be enabled after extension.");
+        }
+        void SafeShortening()
+        {
+            var world = World(); var system = new TransportSystem(world);
+            Good(system.InstallBank(new(1, 1, 0, 6, [1, 3])));
+            var cash = world.CashMinor; Good(system.ResizeBank(1, 1, 4, 100));
+            Check(system.Banks[0].Definition.Id == 1 && world.CashMinor == cash, "Safe shortening changed identity or invented a refund.");
+            var before = Json(system.CaptureSnapshot());
+            Check(!system.ResizeBank(1, 2, 4, 100).Success, "Enabled stop removed by shortening.");
+            Check(before == Json(system.CaptureSnapshot()), "Rejected shortening changed state.");
+            Good(system.RequestJourney(1, 1, 1, 3, 1));
+            Check(!system.ValidateResizeBank(1, 1, 3, 100).Success, "Waiting passenger ignored by shortening guard.");
+            Until(system, () => system.Cars[0].State == CarState.Traveling);
+            Check(!system.ValidateRemoveBank(1).Success && !system.RemoveBank(1).Success, "Moving elevator was removed.");
+            Check(!system.ResizeBank(1, 1, 3, 100).Success, "Moving elevator was shortened.");
+            Check(!system.ValidateResizeBank(1, -10, 6, long.MaxValue).Success, "Invalid unsupported extension preview succeeded.");
+        }
+        void CompactLanes()
+        {
+            var world = World(3); var system = new TransportSystem(world);
+            Good(system.InstallBank(new(1, 2, 0, 3, [0, 3], Capacity: 2)));
+            Good(system.AddCar(1, 2, costMinor: 100));
+            Check(system.Cars.Count == 2 && system.Cars.All(car => car.X == 2) && !system.Occupies(3, 1), "Compact fleet reserved another bay.");
+            Good(system.BuildStair(0, 3));
+            var used = new HashSet<int>();
+            for (var id = 1; id <= 16; id++) Good(system.RequestJourney(id, 0, 2, 3, 2, patienceTicks: 1000));
+            for (var step = 0; step < 300 && system.Journeys.Any(person => person.State != JourneyState.Arrived); step++)
+            {
+                Advance(system, 1);
+                foreach (var car in system.Cars.Where(car => car.PassengerCount > 0)) used.Add(car.CarId);
+                Check(system.Cars.SelectMany(car => car.PassengerIds).Distinct().Count() == system.Cars.Sum(car => car.PassengerCount), "Compact lane passengers duplicated.");
+            }
+            Check(used.SetEquals([1, 2]) && system.Journeys.All(person => person.State == JourneyState.Arrived), "Compact cars did not independently serve real demand.");
+            Good(system.RemoveCar(1, 2)); Check(system.Occupies(2, 1), "Removing a compact lane removed shared geometry.");
+        }
+        void LandingDefinitions()
+        {
+            var world = World(); var system = new TransportSystem(world);
+            var stops = new[] { 0, 3 }; var landings = new[] { 0, 2, 3, 6 };
+            Good(system.InstallBank(new(1, 2, 0, 6, stops, Landings: landings, TypeId: "express")));
+            stops[1] = 6; landings[0] = 1; system.Banks[0].Definition.Landings![0] = 5;
+            Check(system.Banks[0].Definition.Stops.SequenceEqual([0, 3]) && system.Banks[0].Definition.Landings!.SequenceEqual([0, 2, 3, 6]), "Landing or stop arrays are not detached.");
+            Check(!system.ConfigureBank(system.Banks[0].Definition with { Stops = [0, 4] }).Success, "Stop without landing accepted.");
+            Check(!system.ConfigureBank(system.Banks[0].Definition with { Landings = [0, 3, 3] }).Success, "Duplicate landing accepted.");
+            Good(system.InstallBank(new(2, 4, 0, 6, [0, 6], ServiceOnly: true)));
+            Check(system.Banks[1].Definition.TypeId == "service", "Legacy service constructor did not normalize type.");
+            Check(!system.ValidateBank(new(3, 6, 0, 6, [0, 6], TypeId: "service")).Success, "Type/access mismatch accepted.");
+        }
+    }
+    private static string Json<T>(T value) => JsonSerializer.Serialize(value);
+    private static void Good(CommandResult result) => Check(result.Success, result.Message);
+    private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
+    private static void Advance(TransportSystem system, int ticks) { for (var i = 0; i < ticks; i++) system.Step(system.CurrentTick + 1); }
+    private static void Until(TransportSystem system, Func<bool> condition)
+    { for (var tick = 0; tick < 1000 && !condition(); tick++) Advance(system, 1); Check(condition(), "Transport condition timed out."); }
+}

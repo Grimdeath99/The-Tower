@@ -9,9 +9,8 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
-        for (var f = floor; f < floor + d.Height; f++)
-            for (var bay = x; bay < x + d.Width; bay++)
-                if (Transport.Occupies(bay, f)) return new(false, "This footprint intersects a shaft or staircase.");
+        var placement = Transport.ValidateRoomFootprint(x, floor, d.Width, d.Height);
+        if (!placement.Success) return placement;
         if (id == "subway")
         {
             if (floor >= 0) return new(false, "Subway concourses must be underground.");

@@ -9,11 +9,12 @@ namespace VerticalDistrict.Core.Transport;
 public sealed partial class TransportSystem
 {
     private readonly ConstructionWorld _world;
+    private readonly TransportRuleset _ruleset;
     private readonly SortedDictionary<int, Bank> _banks = [];
     private readonly List<StairDefinition> _stairs = [];
     private readonly SortedDictionary<long, Journey> _journeys = [];
     private readonly Queue<int> _waitSamples = [];
-    private readonly Dictionary<(int, int, int, int, bool, bool, bool), RouteLeg[]?> _routes = [];
+    private readonly Dictionary<(int, int, int, int, TransportActivity, bool, bool), RouteLeg[]?> _routes = [];
     private int _topologyVersion;
     private int _observedWorldVersion;
     private int _routeWorldVersion;
@@ -22,6 +23,7 @@ public sealed partial class TransportSystem
     private long _availableSeatTicks;
     public long CurrentTick { get; private set; }
     public int TopologyVersion => _topologyVersion;
+    public TransportRuleset Ruleset => _ruleset.DetachedCopy();
     public IReadOnlyList<BankView> Banks => _banks.Values.Select(b => new BankView(Clone(b.Definition), b.OutOfService,
         Waiting(b.Definition.Id).Count(), b.Cars.Count, b.Cars.Values.Count(car => !IsUnavailable(b, car)))).ToArray();
     public IReadOnlyList<StairDefinition> Stairs => _stairs.ToArray();
@@ -47,9 +49,10 @@ public sealed partial class TransportSystem
         }
     }
 
-    public TransportSystem(ConstructionWorld world)
+    public TransportSystem(ConstructionWorld world, TransportRuleset? ruleset = null)
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
+        _ruleset = (ruleset ?? new TransportRuleset()).DetachedCopy();
         _observedWorldVersion = world.TopologyVersion;
         _routeWorldVersion = world.TopologyVersion;
     }
@@ -65,28 +68,38 @@ public sealed partial class TransportSystem
         if (definition.Stops is not { Length: >= 2 } || definition.Stops.Distinct().Count() != definition.Stops.Length
             || definition.Stops.Any(s => s < definition.MinFloor || s > definition.MaxFloor))
             return Fail("Select at least two unique stops within the shaft.");
+        if (definition.TypeId is not ("local" or "express" or "service")
+            || definition.TypeId == "service" && !definition.ServiceOnly || definition.TypeId == "express" && definition.ServiceOnly)
+            return Fail("Elevator type must be local, express, or service with a matching access policy.");
+        var landings = LandingsFor(definition);
+        if (landings.Length < 2 || landings.Distinct().Count() != landings.Length
+            || landings.Any(floor => floor < definition.MinFloor || floor > definition.MaxFloor)
+            || definition.Stops.Any(stop => !landings.Contains(stop)))
+            return Fail("Enabled stops must be existing landing opportunities within the physical extent.");
         if (_banks.ContainsKey(definition.Id) && replacingId != definition.Id) return Fail("Bank ID already exists.");
         var shafts = ShaftDefinitions(definition);
         if (shafts.Length > ConstructionWorld.Width || shafts.Any(s => s == null || s.Id <= 0 || s.X is < 0 or >= ConstructionWorld.Width)
-            || shafts.Select(s => s.Id).Distinct().Count() != shafts.Length || shafts.Select(s => s.X).Distinct().Count() != shafts.Length)
-            return Fail("Each coordinated car requires a unique positive shaft/car ID and its own building bay; ID 1 is the primary shaft.");
-        foreach (var shaft in shafts)
+            || shafts.Select(s => s.Id).Distinct().Count() != shafts.Length)
+            return Fail("Each coordinated car needs a unique positive lane ID; ID 1 is the primary car. Cars may share one installation bay.");
+        var physicalXs = shafts.Select(lane => lane.X).Distinct().Order().ToArray();
+        var width = _ruleset.PlacementFor(Family(definition)).WidthBays;
+        if (physicalXs.Zip(physicalXs.Skip(1)).Any(pair => pair.Second - pair.First < width))
+            return Fail("Distinct physical shaft footprints may not partially overlap; use the same X for compact car lanes.");
+        var footprint = FootprintsFor(definition);
+        var support = ValidateSupport(footprint, _ruleset.PlacementFor(Family(definition)).AllowsRooms);
+        if (!support.Success) return support;
+        foreach (var other in _banks.Values.Where(bank => bank.Definition.Id != replacingId))
         {
-            for (var floor = definition.MinFloor; floor <= definition.MaxFloor; floor++)
-                if (!_world.Floors.Contains(floor) || HasRoom(shaft.X, floor))
-                    return Fail($"Shaft {shaft.Id} requires an empty supported bay on floor {floor}.");
-            if (_banks.Values.Any(b => b.Definition.Id != replacingId && ShaftDefinitions(b.Definition).Any(s => s.X == shaft.X)
-                && b.Definition.MinFloor <= definition.MaxFloor && b.Definition.MaxFloor >= definition.MinFloor))
-                return Fail("Shafts may not overlap.");
-            if (_stairs.Any(s => s.X == shaft.X && s.LowerFloor <= definition.MaxFloor && s.LowerFloor + 1 >= definition.MinFloor))
-                return Fail("Shaft overlaps a staircase or escalator.");
+            if (Conflict(footprint, FootprintsFor(other.Definition))) return Fail("Separate elevator installations and their landing clearance may not overlap.");
         }
+        if (_stairs.Any(stair => Conflict(footprint, FootprintsFor(stair))))
+            return Fail("Elevator installation or landing clearance overlaps a staircase or escalator.");
         return Ok("Elevator bank is valid.");
     }
 
     public CommandResult InstallBank(BankDefinition definition, long costMinor = 0)
     {
-        var valid = ValidateBank(definition);
+        var valid = ValidateInstallBank(definition, costMinor);
         if (!valid.Success) return valid;
         var payment = Charge(costMinor, "Installed elevator bank.");
         if (!payment.Success) return payment;
@@ -98,6 +111,7 @@ public sealed partial class TransportSystem
 
     public CommandResult ConfigureBank(BankDefinition definition)
     {
+        if (definition is null) return Fail("An elevator definition is required.");
         if (!_banks.TryGetValue(definition.Id, out var bank)) return Fail("Bank does not exist.");
         var valid = ValidateBank(definition, definition.Id);
         if (!valid.Success) return valid;
@@ -106,6 +120,7 @@ public sealed partial class TransportSystem
         if (definition.X != bank.Definition.X || definition.MinFloor != bank.Definition.MinFloor
             || definition.MaxFloor != bank.Definition.MaxFloor || !ShaftDefinitions(definition).OrderBy(s => s.Id).SequenceEqual(ShaftDefinitions(bank.Definition).OrderBy(s => s.Id)))
             return Fail("Use the car controls to add or remove a shaft; rebuild the bank to change its primary geometry.");
+        var topology = ValidateTopologyChange("Elevator configuration is valid."); if (!topology.Success) return topology;
         bank.Definition = Clone(definition);
         Changed();
         return Ok("Elevator stops and service policy updated.");
@@ -113,10 +128,8 @@ public sealed partial class TransportSystem
 
     public CommandResult RemoveBank(int bankId, bool recover = false)
     {
-        if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
-        if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)) return Fail("Wait for every car to reach a floor before removing the bank.");
-        if (!recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
-            return Fail("Bank has passengers; recover them explicitly before removing it.");
+        var valid = ValidateRemoveBank(bankId, recover); if (!valid.Success) return valid;
+        var bank = _banks[bankId];
         foreach (var car in bank.Cars.Values) Evacuate(bank, car);
         _banks.Remove(bankId);
         Changed();
@@ -132,13 +145,8 @@ public sealed partial class TransportSystem
 
     private CommandResult BuildVerticalConnection(int lowerFloor, int x, int direction, long costMinor)
     {
-        if (x is < 0 or >= ConstructionWorld.Width || lowerFloor < ConstructionWorld.MinFloor
-            || lowerFloor >= ConstructionWorld.MaxFloor || !_world.Floors.Contains(lowerFloor)
-            || !_world.Floors.Contains(lowerFloor + 1)) return Fail("Stairs and escalators need two adjacent floor slabs.");
-        if (HasRoom(x, lowerFloor) || HasRoom(x, lowerFloor + 1)
-            || _banks.Values.Any(b => ShaftDefinitions(b.Definition).Any(s => s.X == x) && b.Definition.MinFloor <= lowerFloor + 1 && b.Definition.MaxFloor >= lowerFloor)
-            || _stairs.Any(s => s.X == x && s.LowerFloor == lowerFloor))
-            return Fail("Stair and escalator bays must be free of rooms and transport structures.");
+        var valid = ValidateVerticalConnection(new(lowerFloor, x, direction), costMinor);
+        if (!valid.Success) return valid;
         var description = direction == 0 ? "Built staircase." : direction == 1 ? "Built upward escalator." : "Built downward escalator.";
         var payment = Charge(costMinor, description);
         if (!payment.Success) return payment;
@@ -149,45 +157,56 @@ public sealed partial class TransportSystem
 
     public CommandResult RemoveStair(int lowerFloor, int x)
     {
-        var stair = _stairs.Find(s => s.LowerFloor == lowerFloor && s.X == x);
-        if (stair is null) return Fail("No stairs or escalator exist at this bay and lower floor.");
-        if (_journeys.Values.Any(j => j.State == JourneyState.Walking && j.CurrentLeg is { Kind: RouteKind.Stair } leg
-            && Math.Min(leg.FromFloor, leg.ToFloor) == lowerFloor && leg.FromX == x))
-            return Fail("Wait for people on this connection to reach the next floor.");
+        var valid = ValidateRemoveStair(lowerFloor, x); if (!valid.Success) return valid;
+        var stair = _stairs.Single(s => s.LowerFloor == lowerFloor && s.X == x);
         _stairs.Remove(stair);
         Changed();
         return Ok(stair.Direction == 0 ? "Staircase removed." : "Escalator removed.");
     }
 
-    public bool Occupies(int x, int floor) => _banks.Values.Any(b => ShaftDefinitions(b.Definition).Any(s => s.X == x)
-        && floor >= b.Definition.MinFloor && floor <= b.Definition.MaxFloor)
-        || _stairs.Any(s => s.X == x && (s.LowerFloor == floor || s.LowerFloor + 1 == floor));
+    public bool Occupies(int x, int floor) => _banks.Values.Any(b => floor >= b.Definition.MinFloor && floor <= b.Definition.MaxFloor
+            && b.Cars.Values.Any(car => x >= car.X && x < car.X + _ruleset.PlacementFor(Family(b.Definition)).WidthBays))
+        || _stairs.Any(s => (floor == s.LowerFloor || floor == s.LowerFloor + 1)
+            && x >= s.X && x < s.X + _ruleset.PlacementFor(Family(s)).WidthBays);
 
     public bool CanReach(int fromFloor, int fromX, int toFloor, int toX, bool service = false)
+        => CanReach(fromFloor, fromX, toFloor, toX, service ? TransportActivity.MaintenanceDuty : TransportActivity.Public);
+
+    public bool CanReach(int fromFloor, int fromX, int toFloor, int toX, TransportActivity activity)
     {
-        return EndpointsValid(fromFloor, fromX, toFloor, toX) && FindRoute(fromFloor, fromX, toFloor, toX, service) is not null;
+        return Enum.IsDefined(activity) && EndpointsValid(fromFloor, fromX, toFloor, toX)
+            && FindRoute(fromFloor, fromX, toFloor, toX, activity) is not null;
     }
 
     public RouteDiagnostic DiagnoseRoute(int fromFloor, int fromX, int toFloor, int toX, bool service = false)
+        => DiagnoseRoute(fromFloor, fromX, toFloor, toX, service ? TransportActivity.MaintenanceDuty : TransportActivity.Public);
+
+    public RouteDiagnostic DiagnoseRoute(int fromFloor, int fromX, int toFloor, int toX, TransportActivity activity)
     {
-        if (FindRoute(fromFloor, fromX, toFloor, toX, service) is { } route)
+        if (!Enum.IsDefined(activity)) return new(RouteStatus.AccessDenied, "The journey activity is unknown.", []);
+        if (FindRoute(fromFloor, fromX, toFloor, toX, activity) is { } route)
             return new(RouteStatus.Reachable, "A permitted operational route is connected; actual queues and capacity still apply.", route.ToArray());
-        if (FindRoute(fromFloor, fromX, toFloor, toX, service, ignoreAvailability: true) != null)
+        if (FindRoute(fromFloor, fromX, toFloor, toX, activity, ignoreAvailability: true) != null)
             return new(RouteStatus.TemporarilyUnavailable, "The permitted route requires a bank whose cars are currently unavailable.", []);
-        if (FindRoute(fromFloor, fromX, toFloor, toX, service, ignoreAvailability: true, ignorePermissions: true) != null)
-            return new(RouteStatus.AccessDenied, "A connected route exists only through service-restricted elevators.", []);
+        if (FindRoute(fromFloor, fromX, toFloor, toX, activity, ignoreAvailability: true, ignorePermissions: true) != null)
+            return new(RouteStatus.AccessDenied, "A physical route exists, but its transport does not permit this journey activity.", []);
         return new(RouteStatus.Disconnected, "No connected route joins these endpoints through the configured stops and supported corridors.", []);
     }
 
     public CommandResult RequestJourney(long personId, int fromFloor, int fromX, int toFloor, int toX,
         bool service = false, int patienceTicks = 300)
+        => RequestJourney(personId, fromFloor, fromX, toFloor, toX,
+            service ? TransportActivity.MaintenanceDuty : TransportActivity.Public, patienceTicks);
+
+    public CommandResult RequestJourney(long personId, int fromFloor, int fromX, int toFloor, int toX,
+        TransportActivity activity, int patienceTicks = 300)
     {
-        if (personId <= 0 || patienceTicks is < 1 or > 86400) return Fail("Invalid person ID or patience.");
+        if (personId <= 0 || patienceTicks is < 1 or > 86400 || !Enum.IsDefined(activity)) return Fail("Invalid person ID, activity, or patience.");
         if (!EndpointsValid(fromFloor, fromX, toFloor, toX)) return Fail("Journey endpoints need existing floors and valid bays.");
         if (_journeys.TryGetValue(personId, out var previous) && previous.State is not (JourneyState.Arrived or JourneyState.Abandoned or JourneyState.Unreachable))
             return Fail("This person already owns an active journey.");
         ObserveWorld();
-        var journey = new Journey(personId, fromFloor, fromX, toFloor, toX, service, patienceTicks);
+        var journey = new Journey(personId, fromFloor, fromX, toFloor, toX, activity, patienceTicks);
         _journeys[personId] = journey;
         Replan(journey);
         return new CommandResult(true, journey.State == JourneyState.Unreachable ? "Destination is unreachable." : "Journey requested.", EntityId: personId);
@@ -202,7 +221,8 @@ public sealed partial class TransportSystem
         if (journey.State == JourneyState.Walking && journey.CurrentLeg is { Kind: RouteKind.Stair })
             return Fail("A person on stairs or an escalator may cancel after reaching the next floor.");
         if (journey.State == JourneyState.Walking && journey.CurrentLeg is { } walk)
-            journey.X = walk.FromX + Math.Sign(walk.ToX - walk.FromX) * (journey.LegDuration - journey.RemainingTicks);
+            journey.X = walk.FromX + Math.Sign(walk.ToX - walk.FromX)
+                * (Math.Abs(walk.ToX - walk.FromX) * (journey.LegDuration - journey.RemainingTicks) / journey.LegDuration);
         journey.State = JourneyState.Abandoned;
         journey.AssignedCarId = null;
         _abandoned++;
@@ -255,6 +275,7 @@ public sealed partial class TransportSystem
                 journey.Floor = leg.ToFloor;
                 journey.X = leg.ToX;
                 journey.LegIndex++;
+                if (leg.Kind == RouteKind.Stair) journey.LegacyTraversalAdmission = false;
                 if (journey.RouteVersion != _topologyVersion)
                 {
                     // At the reached shaft, retain the committed hall request and its age
@@ -302,13 +323,15 @@ public sealed partial class TransportSystem
                     journey.X = car.X;
                     journey.LegIndex++;
                     journey.AssignedCarId = null;
+                    journey.LegacyTraversalAdmission = false;
                     journey.CompletedRides = checked(journey.CompletedRides + 1);
                     if (journey.RouteVersion != _topologyVersion) Replan(journey); else BeginLeg(journey);
                 }
                 Phase(car, CarState.Boarding, 1);
                 break;
             case CarState.Boarding:
-                var queue = Waiting(bank.Definition.Id, car.Id).Where(j => j.Floor == car.Floor && j.X == car.X)
+                var queue = Waiting(bank.Definition.Id, car.Id).Where(j => j.Floor == car.Floor && j.X == car.X
+                    && CanEnterElevator(j, j.CurrentLeg!, bank))
                     .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray();
                 // Recheck oldest-call ownership after alighting. A continuous stream at terminal
                 // floors must not refill an empty car forever while an older intermediate call waits.
@@ -380,6 +403,7 @@ public sealed partial class TransportSystem
             journey.X = car.X;
             journey.State = JourneyState.Unreachable;
             journey.AssignedCarId = null;
+            journey.LegacyTraversalAdmission = false;
             journey.RouteVersion = -1;
         }
         car.Passengers.Clear();
@@ -395,9 +419,9 @@ public sealed partial class TransportSystem
         if (previousLeg is { Kind: RouteKind.Elevator } queuedLeg
             && _banks.TryGetValue(queuedLeg.BankId, out var queuedBank)
             && queuedBank.Definition.Stops.Contains(queuedLeg.FromFloor) && queuedBank.Definition.Stops.Contains(queuedLeg.ToFloor)
-            && (journey.Service || !queuedBank.Definition.ServiceOnly)
+            && Allows(journey.Activity, queuedBank)
             && queuedBank.Cars.Values.Any(car => !IsUnavailable(queuedBank, car))
-            && FindRoute(queuedLeg.ToFloor, queuedLeg.ToX, journey.DestinationFloor, journey.DestinationX, journey.Service) is { } onward)
+            && FindRoute(queuedLeg.ToFloor, queuedLeg.ToX, journey.DestinationFloor, journey.DestinationX, journey.Activity) is { } onward)
         {
             if (journey.AssignedCarId is { } assigned && (!queuedBank.Cars.TryGetValue(assigned, out var queuedCar)
                 || IsUnavailable(queuedBank, queuedCar) || queuedCar.X != queuedLeg.FromX))
@@ -406,7 +430,7 @@ public sealed partial class TransportSystem
             return;
         }
         journey.AssignedCarId = null;
-        var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Service);
+        var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Activity);
         journey.Route = route ?? [];
         journey.LegIndex = 0;
         journey.RouteVersion = _topologyVersion;
@@ -430,6 +454,12 @@ public sealed partial class TransportSystem
     {
         if (journey.LegIndex >= journey.Route.Length) { journey.State = JourneyState.Arrived; journey.AssignedCarId = null; return; }
         var leg = journey.CurrentLeg!;
+        if (leg.Kind == RouteKind.Elevator && (!_banks.TryGetValue(leg.BankId, out var bank) || !CanEnterElevator(journey, leg, bank))
+            || leg.Kind == RouteKind.Stair && (ConnectionFor(leg) is not { } connection || !Allows(journey.Activity, connection)))
+        {
+            Replan(journey);
+            return;
+        }
         if (leg.Kind == RouteKind.Elevator)
         {
             journey.State = JourneyState.Waiting;
@@ -439,12 +469,13 @@ public sealed partial class TransportSystem
         else
         {
             journey.State = JourneyState.Walking;
-            journey.RemainingTicks = leg.Kind == RouteKind.Stair ? 8 : Math.Max(1, Math.Abs(leg.ToX - leg.FromX));
+            journey.RemainingTicks = leg.Kind == RouteKind.Stair ? ConnectionTravelTicks(ConnectionFor(leg)!)
+                : Math.Max(1, Math.Abs(leg.ToX - leg.FromX) * _ruleset.WalkTicksPerBay);
             journey.LegDuration = journey.RemainingTicks;
         }
     }
 
-    private RouteLeg[]? FindRoute(int fromFloor, int fromX, int toFloor, int toX, bool service,
+    private RouteLeg[]? FindRoute(int fromFloor, int fromX, int toFloor, int toX, TransportActivity activity,
         bool ignoreAvailability = false, bool ignorePermissions = false)
     {
         // Inspection uses current construction without advancing the serialized simulation
@@ -454,16 +485,17 @@ public sealed partial class TransportSystem
             _routeWorldVersion = _world.TopologyVersion;
             _routes.Clear();
         }
-        var key = (fromFloor, fromX, toFloor, toX, service, ignoreAvailability, ignorePermissions);
+        var key = (fromFloor, fromX, toFloor, toX, activity, ignoreAvailability, ignorePermissions);
         if (_routes.TryGetValue(key, out var cached)) return cached;
         if (!EndpointsValid(fromFloor, fromX, toFloor, toX)) return null;
         var start = (Floor: fromFloor, X: fromX);
         var goal = (Floor: toFloor, X: toX);
         var points = new HashSet<(int Floor, int X)> { start, goal };
         var usable = _banks.Values.Where(b => (ignoreAvailability || b.Cars.Values.Any(car => !IsUnavailable(b, car)))
-            && (ignorePermissions || service || !b.Definition.ServiceOnly)).ToArray();
+            && (ignorePermissions || Allows(activity, b))).ToArray();
+        var connections = _stairs.Where(s => ignorePermissions || Allows(activity, s)).ToArray();
         foreach (var bank in usable) foreach (var floor in bank.Definition.Stops) points.Add((floor, bank.Definition.X));
-        foreach (var stair in _stairs) { points.Add((stair.LowerFloor, stair.X)); points.Add((stair.LowerFloor + 1, stair.X)); }
+        foreach (var stair in connections) { points.Add((stair.LowerFloor, stair.X)); points.Add((stair.LowerFloor + 1, stair.X)); }
         var byFloor = points.GroupBy(p => p.Floor).ToDictionary(g => g.Key, g => g.OrderBy(p => p.X).ToArray());
         var distance = new Dictionary<(int Floor, int X), int> { [start] = 0 };
         var previous = new Dictionary<(int Floor, int X), RouteLeg>();
@@ -474,15 +506,15 @@ public sealed partial class TransportSystem
             if (priority.Cost != distance[here]) continue;
             if (here == goal) break;
             foreach (var point in byFloor[here.Floor])
-                if (point != here) Relax(new RouteLeg(RouteKind.Walk, here.Floor, here.X, point.Floor, point.X), Math.Abs(point.X - here.X));
-            foreach (var stair in _stairs.Where(s => s.X == here.X && (s.LowerFloor == here.Floor || s.LowerFloor + 1 == here.Floor)
+                if (point != here) Relax(new RouteLeg(RouteKind.Walk, here.Floor, here.X, point.Floor, point.X), Math.Abs(point.X - here.X) * _ruleset.WalkTicksPerBay);
+            foreach (var stair in connections.Where(s => s.X == here.X && (s.LowerFloor == here.Floor || s.LowerFloor + 1 == here.Floor)
                 && (s.Direction == 0 || s.Direction == (here.Floor == s.LowerFloor ? 1 : -1))))
                 Relax(new RouteLeg(RouteKind.Stair, here.Floor, here.X,
-                    here.Floor == stair.LowerFloor ? here.Floor + 1 : here.Floor - 1, here.X), 8);
+                    here.Floor == stair.LowerFloor ? here.Floor + 1 : here.Floor - 1, here.X), ConnectionTravelTicks(stair));
             foreach (var bank in usable.Where(b => b.Definition.X == here.X && b.Definition.Stops.Contains(here.Floor)))
                 foreach (var floor in bank.Definition.Stops.Order())
                     if (floor != here.Floor) Relax(new RouteLeg(RouteKind.Elevator, here.Floor, here.X, floor, here.X, bank.Definition.Id),
-                        Math.Abs(floor - here.Floor) * bank.Definition.TravelTicksPerFloor + bank.Definition.DoorTicks * 2 + 10);
+                        Math.Abs(floor - here.Floor) * bank.Definition.TravelTicksPerFloor + bank.Definition.DoorTicks * 2 + _ruleset.ExpectedElevatorWaitTicks);
 
             void Relax(RouteLeg leg, int cost)
             {
@@ -528,7 +560,7 @@ public sealed partial class TransportSystem
             journey.DestinationFloor, journey.DestinationX, bankId,
             journey.State == JourneyState.Waiting ? journey.WaitSinceTick : 0, journey.TotalWaitTicks, journey.Service,
             queuedOrRiding ? journey.CurrentLeg?.ToFloor : null, journey.PatienceTicks, journey.AssignedCarId,
-            Math.Max(0, journey.CompletedRides - 1), journey.Route.Skip(journey.LegIndex).ToArray());
+            Math.Max(0, journey.CompletedRides - 1), journey.Route.Skip(journey.LegIndex).ToArray(), journey.Activity, journey.LegacyTraversalAdmission);
     }
 
     private IEnumerable<Journey> Waiting(int bankId, int? carId = null) => _journeys.Values.Where(j => j.State == JourneyState.Waiting
@@ -550,7 +582,8 @@ public sealed partial class TransportSystem
     private static double DrawFloor(Car car) => car.State == CarState.Traveling
         ? car.TravelStartFloor + (car.TargetFloor - car.TravelStartFloor) * (1d - (double)car.Timer / car.Duration) : car.Floor;
     private static BankDefinition Clone(BankDefinition bank) => bank with { Stops = bank.Stops.Order().ToArray(),
-        AdditionalShafts = (bank.AdditionalShafts ?? []).OrderBy(s => s.Id).ToArray() };
+        AdditionalShafts = (bank.AdditionalShafts ?? []).OrderBy(s => s.Id).ToArray(), Landings = LandingsFor(bank).Order().ToArray(),
+        TypeId = bank.ServiceOnly && bank.TypeId == "local" ? "service" : bank.TypeId };
     private static CommandResult Ok(string message) => new(true, message);
     private static CommandResult Fail(string message) => new(false, message);
 
@@ -569,11 +602,13 @@ public sealed partial class TransportSystem
         public int Floor = floor, TargetFloor = floor, TravelStartFloor = floor, Direction, Timer, Duration;
         public readonly List<long> Passengers = [];
     }
-    private sealed class Journey(long personId, int floor, int x, int destinationFloor, int destinationX, bool service, int patienceTicks)
+    private sealed class Journey(long personId, int floor, int x, int destinationFloor, int destinationX, TransportActivity activity, int patienceTicks)
     {
         public readonly long PersonId = personId;
         public readonly int DestinationFloor = destinationFloor, DestinationX = destinationX, PatienceTicks = patienceTicks;
-        public readonly bool Service = service;
+        public readonly TransportActivity Activity = activity;
+        public bool Service => TransportRuleset.IsDuty(Activity);
+        public bool LegacyTraversalAdmission;
         public JourneyState State;
         public int Floor = floor, X = x, LegIndex, RemainingTicks, LegDuration, TotalWaitTicks, RouteVersion;
         public long WaitSinceTick;

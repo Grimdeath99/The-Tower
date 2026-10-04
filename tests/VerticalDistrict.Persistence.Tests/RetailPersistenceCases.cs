@@ -33,7 +33,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     {
         var original = Fixture("schema5-mixed-retail.json"); var old = Node(original);
         Equal(5, old["schemaVersion"]!.GetValue<int>());
-        var game = Read(original); Equal(7, game.CaptureSnapshot().SchemaVersion);
+        var game = Read(original); Equal(9, game.CaptureSnapshot().SchemaVersion);
         Equal(old["tick"]!.GetValue<long>(), game.Tick); Equal(old["nextPersonId"]!.GetValue<long>(), game.CaptureSnapshot().NextPersonId);
         Equal(old["randomState"]!.GetValue<uint>(), game.CaptureSnapshot().RandomState);
         Check(JsonNode.DeepEquals(old["world"], Node(game.Serialize())["world"]), "Retail migration changed historical money or construction.");
@@ -81,7 +81,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     private void FingerprintBoundary()
     {
         var legacy = Fixture("schema5-mixed-retail.json"); var old = Node(legacy);
-        var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject(); projected.Remove("products");
+        var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject(); projected.Remove("products"); projected.Remove("transport");
         var oldRules = Node(Fixture("schema5-simulation.rules.json"));
         Check(JsonNode.DeepEquals(oldRules, projected), "Non-product rule data drifted from the genuine schema-five baseline.");
         Equal(old["rulesFingerprint"]!.GetValue<string>(), Hash(projected));

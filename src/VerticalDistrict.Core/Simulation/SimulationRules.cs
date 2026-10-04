@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Core.Simulation;
 
@@ -29,6 +30,7 @@ public sealed class SimulationRules
     public required BusinessRule[] Businesses { get; init; }
     public required PromotionRule[] Promotions { get; init; }
     public ManagementRules Management { get; init; } = new();
+    [JsonRequired] public TransportRuleset Transport { get; init; } = new();
     [JsonRequired] public ProductRule[] Products { get; init; } = ProductRule.OriginalDefaults();
     public static SimulationRules Load(string json, ContentCatalog catalog)
     {
@@ -85,6 +87,8 @@ public sealed class SimulationRules
         }
         if (rules.Management == null) throw new ContentValidationException("Missing management rules.");
         rules.Management.Validate();
+        if (rules.Transport == null) throw new ContentValidationException("Missing transport profile.");
+        rules.Transport.Validate();
         rules.ValidateProducts();
         return rules;
     }

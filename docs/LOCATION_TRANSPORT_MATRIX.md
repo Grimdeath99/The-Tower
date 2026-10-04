@@ -1,5 +1,7 @@
 # Location and transport matrix
 
+This is the 2026-10-02 geography audit. The later [transport-access correction](TRANSPORT_ACCESS.md) preserves these data/gates and explicitly excludes station/dock expansion from its scope; its [reference rules](TRANSPORT_REFERENCE_RULES.md) govern the current elevator/stair/escalator priority.
+
 Audit checked **2026-10-02** for the advanced-transport request. The playable release remains pinned to **2026-09-30** in [locations.json](../Data/locations.json); this documentation audit does not change the data, its fingerprint, or existing saves. The game makes no network requests to decide eligibility. [LOCATION_SOURCES.md](LOCATION_SOURCES.md) retains the earlier snapshot record.
 
 Ten profiles have corroborated qualifying subway infrastructure, two retain the documented exclusions below, and Abu Dhabi remains **Unknown**. This is not a claim that all thirteen locations or their terminal systems are complete. All parcels are fictional: an operating city network does not establish a connection to a particular building.

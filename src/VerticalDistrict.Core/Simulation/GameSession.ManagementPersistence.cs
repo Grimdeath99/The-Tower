@@ -18,6 +18,7 @@ public sealed partial class GameSession
     private static string LegacyRulesFingerprint(SimulationRules rules, bool removeManagement)
     {
         var legacy = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        legacy.Remove("transport");
         legacy.Remove("products");
         if (removeManagement) legacy.Remove("management");
         return Fingerprint(legacy);
@@ -93,7 +94,7 @@ public sealed partial class GameSession
                         && Rules.For(depot.DefinitionId)?.Model == "Service", "A claimed task has no live service depot.");
                     var journey = Transport.JourneyFor(worker.Id);
                     var target = Room(task.RoomId)!;
-                    Require(journey != null && journey.Service && journey.DestinationFloor == target.Floor
+                    Require(journey != null && journey.Activity == ServiceActivity(task.Kind) && journey.DestinationFloor == target.Floor
                         && journey.DestinationX == target.X, "A service worker's journey does not lead to the assigned room.");
                     Require(task.Status == ServiceTaskStatus.InProgress
                             ? worker.Activity == PersonActivity.Working && task.WorkDueTick == worker.ActionAt
@@ -385,7 +386,8 @@ public sealed partial class GameSession
         foreach (var person in _people.Values)
         {
             var journey = Transport.JourneyFor(person.Id)!;
-            Require(journey.Service == (person.Role == "Staff"), "A person's transport access policy disagrees with their role.");
+            Require(person.Role == "Staff" ? TransportRuleset.IsDuty(journey.Activity) : journey.Activity == TransportActivity.Public,
+                "A person's journey activity disagrees with its current simulation purpose.");
             if (person.Role is "Worker" or "Resident" && person.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded))
                 Require(_tenantMembers.TryGetValue(person.Id, out var tenantId) && _tenants[tenantId].Status != TenancyStatus.Ended,
                     "An active resident or office worker has no tenant contract.");

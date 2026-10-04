@@ -62,6 +62,8 @@ public partial class TowerCanvas : Control
             case MouseButton.WheelDown: ChangeZoom(1 / 1.1f); break;
             case MouseButton.Right: OwnerGame.SetTool("select"); break;
             case MouseButton.Left:
+                if (Main.IsElevatorBuildTool(OwnerGame.ActiveTool) || OwnerGame.ActiveTool == "extend-elevator")
+                { BeginTransportDraft(button.Position); break; }
                 if (OwnerGame.ActiveTool == "select" && TryInspectAt(button.Position)) break;
                 var cell = Cell(button.Position);
                 OwnerGame.ClickAt(cell.X, cell.Floor);
@@ -72,7 +74,8 @@ public partial class TowerCanvas : Control
     }
     public override void _Process(double delta)
     {
-        if (GetViewport().GuiGetFocusOwner() is LineEdit || OwnerGame.BlocksWorldInput) return;
+        if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); return; }
+        if (GetViewport().GuiGetFocusOwner() is LineEdit) return;
         var direction = new Vector2((Input.IsPhysicalKeyPressed(Key.Left) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.Right) ? 1 : 0),
             (Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0));
         if (direction != Vector2.Zero) Pan(direction * (float)delta * 460);
@@ -143,6 +146,7 @@ public partial class TowerCanvas : Control
         Caption(new Vector2(22, 48), "32 BAYS  /  " + Mathf.RoundToInt(Zoom * 100) + "%", 11, C("648998"));
         if (_hovering && OwnerGame.ActiveTool != "select")
         {
+            if (DrawTransportFeedback()) return;
             var cell = Cell(_hover);
             var result = OwnerGame.PreviewAt(cell.X, cell.Floor);
             var message = (result.Success ? "VALID" : "BLOCKED") + "  ·  " + result.Message;
@@ -272,6 +276,7 @@ public partial class TowerCanvas : Control
     private void DrawPreview()
     {
         if (!_hovering || OwnerGame.ActiveTool == "select") return;
+        if (DrawTransportDraft()) return;
         var cell = Cell(_hover);
         var validation = OwnerGame.PreviewAt(cell.X, cell.Floor);
         var x = cell.X * Bay;
@@ -316,35 +321,39 @@ public partial class TowerCanvas : Control
     private void DrawTransport()
     {
         foreach (var bank in OwnerGame.Session.Transport.Banks)
-        foreach (var shaft in OwnerGame.Session.Transport.Cars.Where(car => car.BankId == bank.Definition.Id))
+        foreach (var shaft in OwnerGame.Session.Transport.Cars.Where(car => car.BankId == bank.Definition.Id).DistinctBy(car => car.X))
         {
             var d = bank.Definition; var x = shaft.X * Bay;
+            var width = OwnerGame.PlacementWidth(d.ServiceOnly ? "elevator-service" : "elevator") * Bay;
             for (var floor = d.MinFloor; floor <= d.MaxFloor; floor++)
             {
                 var y = -(floor + 1) * Story;
                 if (y * Zoom + Origin.Y > Size.Y || (y + Story) * Zoom + Origin.Y < 0) continue;
-                Rect(x, y + 2, Bay, Story - 3, "10252f"); Rect(x + 3, y, 2, Story, "536f77"); Rect(x + Bay - 5, y, 2, Story, "536f77");
-                Rect(x + 11, y, 1, Story, "799395");
-                if (d.Stops.Contains(floor)) { Rect(x + 6, y + 17, Bay - 12, 39, "46636b"); Rect(x + 12, y + 17, 1, 39, "243c47"); Rect(x + 7, y + 10, 9, 3, bank.IsOutOfService || shaft.IsOutOfService ? "e19479" : "91d8b8"); }
+                DrawRect(new Rect2(x, y + 2, width, Story - 3), new Color(C("10252f"), .88f));
+                Rect(x + 2, y, 2, Story, "536f77"); Rect(x + width - 4, y, 2, Story, "536f77");
+                Rect(x + width / 2f, y, 1, Story, "799395");
+                if (d.Stops.Contains(floor)) { Rect(x + 5, y + 17, width - 10, 39, "46636b"); Rect(x + width / 2f, y + 17, 1, 39, "243c47"); Rect(x + 6, y + 10, width - 12, 3, bank.IsOutOfService ? "e19479" : "91d8b8"); }
+                else if (d.Landings?.Contains(floor) == true) DrawLine(new Vector2(x + 5, y + Story - 8), new Vector2(x + width - 5, y + Story - 8), C("87999b"), 2);
             }
         }
         foreach (var car in OwnerGame.Session.Transport.Cars)
         {
-            var y = (float)(-(car.DrawFloor + 1) * Story + 16); var x = car.X * Bay + 4;
+            var area = CarDrawingRect(car); var y = area.Position.Y; var x = area.Position.X; var width = area.Size.X;
             if (y * Zoom + Origin.Y > Size.Y || (y + 44) * Zoom + Origin.Y < 0) continue;
-            Rect(x, y, Bay - 8, 42, car.State == CarState.OutOfService ? "9f6e68" : "a7bfae");
-            Rect(x + 2, y + 3, Bay - 12, 34, "486978");
-            if (car.State is CarState.Opening or CarState.Unloading or CarState.Boarding) Rect(x + 5, y + 3, Bay - 18, 34, "d2ceaa");
-            Caption(new Vector2(x + 3, y + 28), car.PassengerCount.ToString(), 10, C("fff1cd"));
+            Rect(x, y, width, 42, car.State == CarState.OutOfService ? "9f6e68" : "a7bfae");
+            Rect(x + width * .12f, y + 3, width * .76f, 34, "486978");
+            if (car.State is CarState.Opening or CarState.Unloading or CarState.Boarding) Rect(x + width * .3f, y + 3, width * .4f, 34, "d2ceaa");
+            if (width >= 8) Caption(new Vector2(x + 1, y + 28), car.PassengerCount.ToString(), 10, C("fff1cd"), width);
             if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
-                DrawRect(new Rect2(x - 3, y - 3, Bay - 2, 48), C("b1f0cc"), false, 2);
+                DrawRect(new Rect2(x - 1, y - 3, width + 2, 48), C("b1f0cc"), false, 2);
         }
         foreach (var stair in OwnerGame.Session.Transport.Stairs)
         {
-            var x = stair.X * Bay; var bottom = -stair.LowerFloor * Story - 5;
             var color = stair.Direction == 0 ? C("b8b09b") : C("e0b174");
-            for (var i = 0; i < 8; i++) DrawLine(new Vector2(x + i * 3, bottom - i * 8), new Vector2(x + i * 3 + 3, bottom - i * 8), color, 2);
-            if (stair.Direction != 0) Caption(new Vector2(x + 4, bottom - 35), stair.Direction > 0 ? "↑" : "↓", 16, color);
+            var width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up") * Bay;
+            DrawConnectionPath(stair.X, stair.LowerFloor, width, stair.Direction, color);
+            if (OwnerGame.SelectedConnection == (stair.LowerFloor, stair.X))
+                DrawRect(new Rect2(stair.X * Bay, -(stair.LowerFloor + 2) * Story, width, Story * 2), C("b1f0cc"), false, 2);
         }
     }
     private void DrawPeople()

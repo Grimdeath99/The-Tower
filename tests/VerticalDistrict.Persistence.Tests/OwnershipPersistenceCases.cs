@@ -40,7 +40,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         var old = JsonNode.Parse(original)!;
         Equal(4, old["schemaVersion"]!.GetValue<int>());
         var game = Read(original); var agreement = game.Ownerships.Single();
-        Equal(7, game.CaptureSnapshot().SchemaVersion);
+        Equal(9, game.CaptureSnapshot().SchemaVersion);
         Equal(CondoOwnershipStatus.Owned, agreement.Status);
         Equal(2_200_000L, agreement.AgreedPriceMinor);
         Equal(old["tick"]!.GetValue<long>(), game.Tick);

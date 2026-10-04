@@ -46,6 +46,7 @@ internal static class TransferCases
             var game = TransferScenario.Create(catalog, rules, locations);
             var upper = game.Transport.Banks.Single(b => b.Definition.Id == 2).Definition;
             Must(game.Transport.ConfigureBank(upper with { ServiceOnly = true }));
+            Must(game.Transport.ConfigureBank(game.Transport.Banks.Single(b => b.Definition.Id == 1).Definition with { ServiceOnly = true }));
             var room = game.World.Rooms.First(r => r.DefinitionId == "office");
             Check(!game.IsAccessible(room.Id) && game.IsAccessible(room.Id, true), "A public route bypassed service-only transfer policy.");
             var beforeInspection = game.Serialize();

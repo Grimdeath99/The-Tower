@@ -24,7 +24,11 @@ internal static class RetailCases
             for (var f = 1; f <= floor; f++) Must(game.World.BuildFloor(f));
             Build(game, "lobby", 0, 0); Build(game, "service-room", 16, 0);
             var room = Build(game, kind, floor == 0 ? 6 : 0, floor);
-            if (floor > 0) Must(game.Transport.InstallBank(new BankDefinition(1, 27, 0, floor, [0, floor], 12, 8, 2), rules.ElevatorCostMinor));
+            if (floor > 0)
+            {
+                Must(game.Transport.InstallBank(new BankDefinition(1, 27, 0, floor, [0, floor], 12, 8, 2), rules.ElevatorCostMinor));
+                Must(game.Transport.InstallBank(new BankDefinition(2, 28, 0, floor, [0, floor], ServiceOnly: true), rules.ElevatorCostMinor));
+            }
             return (game, room);
         }
         FoodOrder StartService(GameSession game, long room)

@@ -51,7 +51,7 @@ GameSession NewGame() => new(catalog, rules, locations);
 string LegacyRulesHash()
 {
     var legacyRules = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
-    legacyRules.Remove("products"); legacyRules.Remove("management");
+    legacyRules.Remove("products"); legacyRules.Remove("management"); legacyRules.Remove("transport");
     return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(legacyRules.ToJsonString(SimulationRules.JsonOptions))));
 }
 void LegacyTransportHeader(JsonObject save)
@@ -60,11 +60,13 @@ void LegacyTransportHeader(JsonObject save)
     foreach (var bank in transport["banks"]!.AsArray())
     {
         bank!.AsObject().Remove("additionalCars"); bank["definition"]!.AsObject().Remove("additionalShafts");
+        bank["definition"]!.AsObject().Remove("landings"); bank["definition"]!.AsObject().Remove("typeId");
         bank["car"]!.AsObject().Remove("carId"); bank["car"]!.AsObject().Remove("isOutOfService");
     }
     foreach (var journey in transport["journeys"]!.AsArray())
     {
         journey!.AsObject().Remove("assignedCarId"); journey.AsObject().Remove("completedRides");
+        journey.AsObject().Remove("activity"); journey.AsObject().Remove("legacyTraversalAdmission");
         foreach (var leg in journey["route"]!.AsArray()) leg!.AsObject().Remove("carId");
     }
 }

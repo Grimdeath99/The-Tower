@@ -168,6 +168,7 @@ public partial class Main : Control
         library.AddChild(Text("BUILD YOUR DISTRICT", 16));
         library.AddChild(Text("01   STRUCTURE", 11, Muted));
         AddTool(library, "floor", "F   Floor slab  ·  " + Money(World.FloorCostMinor), "Add a full-width slab adjacent to an existing floor.");
+        BuildTransportToolPalette(library);
         library.AddChild(Text("02   FACILITIES", 11, Muted));
         _search = new LineEdit { PlaceholderText = "Search rooms…", ClearButtonEnabled = true };
         _search.TextChanged += _ => RefreshRoomList();
@@ -216,7 +217,7 @@ public partial class Main : Control
         details.AddChild(_locateSelection);
         details.AddChild(new HSeparator());
         details.AddChild(Text("YOUR FIRST FLOORS", 12, Accent));
-        details.AddChild(Wrap("1. Extend floors and reserve clear shaft bays.\n\n2. Use Transport to connect them to a ground lobby.\n\n3. Staff a service depot. Monitor queues, cleanliness and operating profit.", 14, Muted));
+        details.AddChild(Wrap("1. Build a ground lobby and extend the floor slabs.\n\n2. Choose a transport construction tool to connect floors. Preview landings before building.\n\n3. Staff a service depot. Monitor queues, cleanliness and operating profit.", 14, Muted));
         details.AddChild(new HSeparator());
         details.AddChild(Text("RECENT TRANSACTIONS", 12, Accent));
         _ledger = Wrap("", 13, Muted);
@@ -264,13 +265,24 @@ public partial class Main : Control
     public void SetTool(string tool, string? definition = null)
     {
         _search.ReleaseFocus();
+        Canvas.CancelTransportDraft();
         ActiveTool = tool;
         if (definition != null) ActiveDefinition = definition;
         foreach (var entry in _toolButtons) entry.Value.SetPressedNoSignal(entry.Key == tool);
         foreach (var child in _roomList.GetChildren()) if (child is Button b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition);
-        _toolLabel.Text = tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant() : tool.ToUpperInvariant();
+        var transportChoice = Array.FindIndex(ConstructionTools, choice => choice.Tool == tool);
+        if (transportChoice >= 0) _transportToolChoice.Select(transportChoice);
+        _toolLabel.Text = tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant()
+            : transportChoice >= 0 ? ConstructionTools[transportChoice].Label.ToUpperInvariant() : tool.ToUpperInvariant();
         SetStatus(tool switch { "floor" => "Choose a floor adjacent to the tower. Cost: " + Money(World.FloorCostMinor),
             "room" => "Move over a floor to preview placement. Left click to build; right click to cancel.",
+            "stair" => "Click the lower landing to build a complete stair connection. Both floor slabs must exist. Escape cancels.",
+            "escalator-up" or "escalator-down" => "Click the lower floor to place a complete directed escalator unit. Both landings are previewed. Escape cancels.",
+            "elevator" or "elevator-express" or "elevator-service" => "Press on a starting floor, drag up or down, release to build one elevator. Its bay stays locked; no floors are added automatically.",
+            "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
+            "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
+            "inspect-room" => "Click a room to inspect it, including beneath stairs, escalators or an elevator.",
+            "remove-transport" => "Click transport to remove only that installation. Rooms are preserved; occupied connections cannot be removed.",
             "demolish" => "Click a room to salvage it, or an empty outermost floor to remove its slab.",
             _ => "Select a room, person or elevator to inspect it. People lists riders and off-screen workers. Space pauses time." });
         Canvas.QueueRedraw();
@@ -288,6 +300,7 @@ public partial class Main : Control
     public CommandResult PreviewAt(int x, int floor)
     {
         if (x < 0 || x >= ConstructionWorld.Width) return new CommandResult(false, "Outside the 32-bay building boundary.");
+        if (IsTransportTool(ActiveTool)) return PreviewTransportDraft(Canvas.TransportDraftAt(x, floor));
         return ActiveTool switch
         {
             "floor" => World.ValidateFloor(floor),
@@ -299,7 +312,8 @@ public partial class Main : Control
     public void ClickAt(int x, int floor)
     {
         _search.ReleaseFocus();
-        if (ActiveTool == "select")
+        if (IsTransportTool(ActiveTool)) { CommitTransportDraft(Canvas.TransportDraftAt(x, floor)); return; }
+        if (ActiveTool is "select" or "inspect-room")
         {
             ClearEntitySelection();
             SelectedId = RoomAt(x, floor)?.Id;
@@ -323,6 +337,12 @@ public partial class Main : Control
     }
     private void DemolishSelection()
     {
+        if (SelectedConnection is { } connection)
+        {
+            var removal = Session.Transport.RemoveStair(connection.Floor, connection.X);
+            if (removal.Success) SelectedConnection = null;
+            Refresh(); SetStatus(removal.Message); return;
+        }
         if (SelectedId is not { } id) return;
         var result = Session.DemolishRoom(id);
         if (result.Success) SelectedId = null;
@@ -342,6 +362,7 @@ public partial class Main : Control
             $"{tenants.Count(t => t.Kind == "Office")} OFFICE LEASES · {assignedResidents} RESIDENTS · {Session.HotelBookings.Count(b => b.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn)} BOOKINGS · {Session.ActiveComplaints.Count} WARNINGS";
         RefreshOperationsHud();
         var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
+        _demolishSelection.Text = "Salvage selected room";
         _demolishSelection.Disabled = room == null;
         _manageSelection.Disabled = room == null;
         _manageSelection.Text = "Manage selected facility";
@@ -390,6 +411,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--placement-smoke"))
+            {
+                await VerifyTransportPlacement();
+                GetTree().Quit(); return;
+            }
             StartSite(false);
             var initial = World.CashMinor;
             SetTool("floor");
@@ -436,6 +462,8 @@ public partial class Main : Control
             await VerifyOwnershipInspection();
             await VerifyRetailInspection();
             await VerifyTransferInspection();
+            await VerifyTransportAccessInspection();
+            await VerifyTransportPlacement();
             GD.Print("CONSTRUCTION_SMOKE_PASS: scene, catalogue, viewport input, atomic construction, selection, salvage, UI isolation, camera, office journeys, save/load, transport controls, reports, text scaling, commute scenario, person/car selection, rider inspection, paused inspection invariance, finance overview, transactions, scheduled bills, midnight save continuity, twenty-floor management, service tasks, demand, satisfaction, progression, live contracts, ownership transactions and repurchase controls, catalogue categories and site filters.");
             GetTree().Quit();
         }

@@ -82,6 +82,7 @@ public partial class Main
         CreateAudio();
         _transportPanel = new TransportPanel(); AddChild(_transportPanel); _managementWindows.Add(_transportPanel);
         _transportPanel.Changed += message => { SetStatus(message); Refresh(); };
+        _transportPanel.ConstructionRequested += tool => { SetTool(tool); if (SelectedBankId is { } bank) Canvas.FocusBank(bank); };
         BuildPeopleBrowser();
         BuildFinancesDialog();
         BuildManagementLoopDialog();

@@ -47,7 +47,7 @@ public sealed partial class GameSession
         Rules = rules; Locations = locations; LocationId = locationId; SiteId = siteId; Sandbox = sandbox;
         World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : 250_000_000, sandbox ? 7 : 1);
         World.SetSimulationClock(Tick);
-        Transport = new TransportSystem(World);
+        Transport = new TransportSystem(World, rules.Transport);
         Notice("Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.", "Tutorial");
     }
     public RoomOperation? OperationFor(long id) => _operations.GetValueOrDefault(id);
@@ -56,9 +56,11 @@ public sealed partial class GameSession
     private RoomInstance? Room(long id) => World.Rooms.FirstOrDefault(r => r.Id == id);
     private RoomInstance? Entrance => World.Rooms.FirstOrDefault(r => r.DefinitionId == "lobby" && r.Floor == 0 && _operations.GetValueOrDefault(r.Id)?.Open == true);
     public bool IsAccessible(long roomId, bool service = false)
+        => IsAccessible(roomId, service ? TransportActivity.MaintenanceDuty : TransportActivity.Public);
+    public bool IsAccessible(long roomId, TransportActivity activity)
     {
         var room = Room(roomId); var entrance = Entrance;
-        return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, service);
+        return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity);
     }
     public bool HasUtilities(long roomId)
     {

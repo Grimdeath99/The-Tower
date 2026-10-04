@@ -17,7 +17,7 @@ public static partial class Program
         game.Advance(16 * 3600);
         var depot = Build(game, "service-room", 8, 0);
         Succeed(game.SetStaff(depot, 1));
-        if (elevator) Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
+        if (elevator) Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
         return (game, office, depot);
     }
 
@@ -49,7 +49,7 @@ public static partial class Program
             game.Advance(180);
             Check(game.ServiceTaskForRoom(office)!.Id == blocked.Id && game.OperationFor(office)!.Condition == condition, "Blocked task was duplicated or serviced remotely.");
             Check(game.People.All(person => person.ServiceTargetId != office), "Worker reached a disconnected room.");
-            Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
+            Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
             Until(game, () => game.ServiceTaskForRoom(office)?.Status == ServiceTaskStatus.InProgress, 3600, "Restored route never delivered a worker");
             var working = game.ServiceTaskForRoom(office)!;
             Check(working.Id == blocked.Id && working.WorkDueTick > game.Tick, "Task identity or work duration was lost.");
@@ -199,6 +199,7 @@ public static partial class Program
             Build(game, "lobby", 0, 0);
             var hotel = Build(game, "hotel-room", 0, 1);
             Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], TravelTicksPerFloor: 60), tuning.ElevatorCostMinor));
+            Succeed(game.Transport.InstallBank(new BankDefinition(2, 26, 0, 1, [0, 1], ServiceOnly: true), tuning.ElevatorCostMinor));
             Until(game, () => game.HotelBookingFor(hotel)?.Status == HotelBookingStatus.Reserved, 12 * 3600, "Hotel demand did not create a reservation");
             var depot = Build(game, "service-room", 8, 0);
             Succeed(game.SetStaff(depot, 1));

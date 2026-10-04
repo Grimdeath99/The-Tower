@@ -26,7 +26,7 @@ public sealed partial class GameSession
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };
     }
     private static string Fingerprint<T>(T value) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, SimulationRules.JsonOptions)));
-    public SessionSnapshot CaptureSnapshot() => new(7, Fingerprint(Rules), Fingerprint(Locations.Locations),
+    public SessionSnapshot CaptureSnapshot() => new(9, Fingerprint(Rules), Fingerprint(Locations.Locations),
         World.CaptureSnapshot(), Transport.CaptureSnapshot(), LocationId, SiteId, Sandbox,
         Tick, _nextPersonId, _randomState, Reputation, CompletedTrips, PeakPopulation,
         _todayRevenue, _todayExpenses, _todayArrivals, _todayDepartures, _todayAbandoned,
@@ -47,7 +47,7 @@ public sealed partial class GameSession
                 var migrated = new GameSession(catalog, rules, locations) { World = legacyWorld };
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
-                migrated.Transport = new TransportSystem(legacyWorld);
+                migrated.Transport = new TransportSystem(legacyWorld, rules.Transport);
                 migrated.SynchronizeConstruction();
                 migrated.Notice("Imported construction save. Historical construction times remain command ordinals; simulation starts at Day 1, 07:55.", "Migration");
                 return migrated;
@@ -58,6 +58,8 @@ public sealed partial class GameSession
             var legacyOwnership = false;
             var legacyRetail = false;
             var legacyTransport = false;
+            var legacyAccess = false;
+            var legacyPlacement = false;
             if (JsonNode.Parse(json) is JsonObject root && root["world"] is JsonObject worldJson)
             {
                 legacyClock = ConstructionSaveCodec.UpgradeLegacySnapshot(worldJson);
@@ -111,14 +113,27 @@ public sealed partial class GameSession
                     legacyTransport = true;
                     root["schemaVersion"] = 7;
                 }
-                if (legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport) json = root.ToJsonString();
+                if (root["schemaVersion"]?.GetValue<int>() == 7)
+                {
+                    UpgradeLegacyActivityJson(root, rules.Transport, legacyManagement);
+                    legacyAccess = true;
+                    root["schemaVersion"] = 8;
+                }
+                if (root["schemaVersion"]?.GetValue<int>() == 8)
+                {
+                    UpgradeLegacyPlacementJson(root);
+                    legacyPlacement = true;
+                    root["schemaVersion"] = 9;
+                }
+                if (legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
             }
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
-            Require(save.SchemaVersion == 7, "Unsupported session save version.");
+            Require(save.SchemaVersion == 9, "Unsupported session save version.");
             Require((legacyRetail
                     ? save.RulesFingerprint == LegacyRulesFingerprint(rules, false)
                         || legacyManagement && save.RulesFingerprint == LegacyRulesFingerprint(rules, true)
-                    : save.RulesFingerprint == Fingerprint(rules))
+                    : save.RulesFingerprint == (legacyAccess ? LegacyTransportRulesFingerprint(rules)
+                        : legacyPlacement ? LegacyPlacementRulesFingerprint(rules) : Fingerprint(rules)))
                 && save.GeographyFingerprint == Fingerprint(locations.Locations), "This save uses different balance or geography definitions.");
             Require(save.World != null && save.Transport != null && save.Operations != null && save.People != null && save.Reports != null && save.Notices != null, "Missing session state.");
             Require(save.Tick is >= 0 and <= 315360000 && save.NextPersonId > 0 && save.RandomState != 0, "Invalid clock, ID, or random state.");
@@ -127,9 +142,9 @@ public sealed partial class GameSession
             var world = ConstructionWorld.FromSnapshot(catalog, save.World!);
             Require(legacyClock || world.SimulationClockTicks == save.Tick, "Construction and session clocks disagree.");
             if (legacyClock) world.SetSimulationClock(save.Tick);
-            Require(save.Transport!.SchemaVersion == 2, "Current sessions require the current transport schema.");
+            Require(save.Transport!.SchemaVersion == 4, "Current sessions require the current transport schema.");
             TransportSystem transport;
-            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport); }
+            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport); }
             catch (ArgumentException ex) { throw new SaveValidationException(ex.Message); }
             Require(save.Transport!.CurrentTick == save.Tick, "Transport and world clocks disagree.");
             var session = new GameSession(catalog, rules, locations, save.LocationId, save.SiteId, save.Sandbox)
@@ -168,8 +183,9 @@ public sealed partial class GameSession
                 Require(op.ReservationPersonId == null || session._people.TryGetValue(op.ReservationPersonId.Value, out var guest) && guest.RoomId == room.Id && guest.Role == "Guest", "Invalid hotel reservation.");
                 if (room.DefinitionId == "dock") Require(locations.ValidateDock(save.LocationId, save.SiteId, world.Rank).Success && room.Floor == 0, "Invalid dock geography.");
                 if (room.DefinitionId == "subway") Require(locations.ValidateSubway(save.LocationId, save.SiteId, world.Rank).Success && room.Floor < 0, "Invalid subway geography.");
-                for (var f = room.Floor; f < room.Floor + catalog.Get(room.DefinitionId).Height; f++)
-                    for (var x = room.X; x < room.X + catalog.Get(room.DefinitionId).Width; x++) Require(!transport.Occupies(x, f), "A room overlaps transport geometry.");
+                var definition = catalog.Get(room.DefinitionId);
+                var placement = transport.ValidateRoomFootprint(room.X, room.Floor, definition.Width, definition.Height);
+                Require(placement.Success, placement.Message);
             }
             Require(save.Reports!.Length <= 90 && save.Notices!.Length <= 60, "Report history exceeds limits.");
             foreach (var report in save.Reports!)

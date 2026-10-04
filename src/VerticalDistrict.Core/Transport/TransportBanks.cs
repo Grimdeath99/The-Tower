@@ -6,31 +6,37 @@ public sealed partial class TransportSystem
         => [new(1, definition.X), .. definition.AdditionalShafts ?? []];
     private static bool IsUnavailable(Bank bank, Car car) => bank.OutOfService || car.OutOfService;
 
+    /// <summary>Adds an independent logical lane inside the existing visible installation.</summary>
+    public CommandResult AddCar(int bankId, int carId, long costMinor = 0)
+        => _banks.TryGetValue(bankId, out var bank) ? AddCar(bankId, carId, bank.Definition.X, costMinor) : Fail("Bank does not exist.");
+
     public CommandResult AddCar(int bankId, int carId, int x, long costMinor = 0)
     {
         if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
-        if (carId <= 1 || bank.Cars.ContainsKey(carId)) return Fail("Choose an unused car/shaft ID greater than 1; ID 1 is the primary shaft.");
+        if (carId <= 1 || bank.Cars.ContainsKey(carId)) return Fail("Choose an unused car lane ID greater than 1; ID 1 is the primary car.");
         var definition = bank.Definition with { AdditionalShafts = [.. bank.Definition.AdditionalShafts ?? [], new(carId, x)] };
         var valid = ValidateBank(definition, bankId); if (!valid.Success) return valid;
-        var payment = Charge(costMinor, $"Installed car {carId} and its separate shaft in bank {bankId}.");
+        valid = ValidateConstructionCharge(costMinor, "Additional car lane is valid."); if (!valid.Success) return valid;
+        var payment = Charge(costMinor, $"Installed car lane {carId} in elevator installation {bankId}.");
         if (!payment.Success) return payment;
         bank.Definition = Clone(definition);
         var car = new Car(carId, x, definition.Stops.Min()); bank.Cars.Add(carId, car);
         ApplyCarAvailability(bank, car);
         if (!IsUnavailable(bank, car)) ReleaseWaitingAssignments(bank);
         Changed();
-        return new(true, "Coordinated car installed in its own shaft.", costMinor, carId);
+        return new(true, x == definition.X ? "Coordinated car installed in a compact logical lane." : "Coordinated car installed in a separate legacy shaft bay.", costMinor, carId);
     }
 
     public CommandResult RemoveCar(int bankId, int carId)
     {
         if (!_banks.TryGetValue(bankId, out var bank) || !bank.Cars.TryGetValue(carId, out var car)) return Fail("Car does not exist.");
-        if (carId == 1) return Fail("The primary shaft defines this bank. Remove the entire bank to remove its primary car.");
+        if (carId == 1) return Fail("The primary car defines this bank. Remove the entire installation to remove it.");
         if (car.State == CarState.Traveling || car.Passengers.Count != 0 || AssignedOrWaiting(bankId).Any(j => j.AssignedCarId == carId))
             return Fail("Stop and unload this car, and resolve its assigned waiting or approaching passengers before removing its shaft.");
+        var topology = ValidateTopologyChange("Car lane can be removed."); if (!topology.Success) return topology;
         bank.Cars.Remove(carId);
         bank.Definition = bank.Definition with { AdditionalShafts = (bank.Definition.AdditionalShafts ?? []).Where(s => s.Id != carId).ToArray() };
-        Changed(); return Ok("Car and its separate shaft removed.");
+        Changed(); return Ok("Car lane removed; any shared installation footprint remains.");
     }
 
     public CommandResult SetCarOutOfService(int bankId, int carId, bool outOfService)
@@ -81,7 +87,7 @@ public sealed partial class TransportSystem
     {
         var available = bank.Cars.Values.Where(car => !IsUnavailable(bank, car)).ToArray();
         if (available.Length == 0) return;
-        foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId == null)
+        foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId == null && CanEnterElevator(j, j.CurrentLeg!, bank))
             .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray())
         {
             // Commit once. Current queues never reshuffle merely because a nearer car appears.

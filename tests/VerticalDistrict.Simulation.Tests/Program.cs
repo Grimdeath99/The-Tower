@@ -132,6 +132,7 @@ cases.Add(("Hotel checkout remains dirty until staffed cleaning physically compl
     game.Advance(3600);
     Check(Op(game, hotel).Dirty && game.ReservedCapacity(hotel) == 0, "Dirty unserviced room was reassigned.");
     var depot = Build(game, "service-room", 6, 0);
+    Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
     Succeed(game.SetStaff(depot, 0)); game.Advance(600);
     Check(Op(game, hotel).Dirty, "An unstaffed depot cleaned a room.");
     Succeed(game.SetStaff(depot, rules.For("service-room")!.Staff));
@@ -169,6 +170,7 @@ cases.Add(("Maintenance cannot repair across a disconnected service route", () =
     Check(game.People.All(p => p.ServiceTargetId != office), "Staff dispatched through a nonexistent service route.");
     Check(!game.RepairRoom(office).Success, "Maintenance request claimed success without an available route.");
     Succeed(game.Transport.SetBankOutOfService(1, false));
+    Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
     Succeed(game.RepairRoom(office));
     Check(game.People.Any(p => p.ServiceTargetId == office), "Maintenance command did not immediately dispatch a physical worker.");
     var assignedCount = game.People.Count(p => p.ServiceTargetId == office);
@@ -205,13 +207,56 @@ cases.Add(("Occupied rooms and active shafts cannot be demolished", () =>
     Until(game, () => game.People.All(p => p.RoomId != office), 3600, "Office failed to empty");
     Succeed(game.DemolishRoom(office)); ValidateLedger(game);
 }));
-cases.Add(("Room placement respects reserved transport geometry", () =>
+cases.Add(("Room and transport placement preserve separate occupancy channels and symmetric family exclusions", () =>
 {
-    var game = Tower();
-    Check(!game.BuildRoom("hotel-room", 27, 1).Success, "Room intersects an elevator shaft.");
-    Succeed(game.Transport.BuildStair(1, 25));
-    Check(!game.BuildRoom("studio", 22, 1).Success, "Room intersects a staircase.");
-    Check(!game.BuildRoom("parking", 0, 1).Success, "Basement parking built above ground.");
+    foreach (var transportFirst in new[] { false, true })
+    {
+        var game = Tower(bank: false);
+        void PlaceTransport()
+        {
+            Succeed(game.Transport.InstallBank(new(1, 29, 0, 3, [0, 1, 2, 3]), rules.ElevatorCostMinor));
+            Succeed(game.Transport.BuildStair(1, 25, rules.StairCostMinor));
+        }
+        if (transportFirst) PlaceTransport();
+        var hotel = Build(game, "hotel-room", 27, 1);
+        var home = Build(game, "studio", 22, 1);
+        var rooms = JsonSerializer.Serialize(game.World.Rooms);
+        var operations = JsonSerializer.Serialize(game.Operations);
+        var hotelCapacity = game.Rules.For("hotel-room")!.Capacity;
+        var homeCapacity = game.Rules.For("studio")!.Capacity;
+        if (!transportFirst) PlaceTransport();
+        Check(rooms == JsonSerializer.Serialize(game.World.Rooms) && operations == JsonSerializer.Serialize(game.Operations),
+            "Compatible transport changed room IDs, footprints, or operating state.");
+        Check(game.OperationFor(hotel) != null && game.OperationFor(home) != null
+            && game.Rules.For("hotel-room")!.Capacity == hotelCapacity && game.Rules.For("studio")!.Capacity == homeCapacity,
+            "Transport placement replaced a room or reduced tenant capacity.");
+        Check(game.Transport.Occupies(29, 1) && game.Transport.Occupies(25, 1), "Colocated transport lost its own footprint.");
+        Succeed(game.Transport.RemoveStair(1, 25)); Succeed(game.Transport.RemoveBank(1));
+        Check(rooms == JsonSerializer.Serialize(game.World.Rooms) && operations == JsonSerializer.Serialize(game.Operations),
+            "Removing transport damaged its colocated rooms.");
+        Check(!game.BuildRoom("parking", 0, 1).Success, "Room compatibility bypassed the basement-only parking rule.");
+        ValidateLedger(game);
+    }
+
+    // A deliberately restrictive per-family profile still rejects the same pair in
+    // either construction order, through the authoritative session command boundary.
+    var restricted = rules.Transport with { Placement = rules.Transport.Placement.Select(rule =>
+        rule.Family is TransportFamily.Stair or TransportFamily.PublicElevator ? rule with { AllowsRooms = false } : rule).ToArray() };
+    var rulesNode = JsonNode.Parse(rulesJson)!;
+    rulesNode["transport"] = JsonSerializer.SerializeToNode(restricted, SimulationRules.JsonOptions);
+    var restrictedRules = SimulationRules.Load(rulesNode.ToJsonString(), catalog);
+    foreach (var elevator in new[] { false, true })
+    foreach (var transportFirst in new[] { false, true })
+    {
+        var game = Tower(bank: false, tuning: restrictedRules);
+        CommandResult Place() => elevator
+            ? game.Transport.InstallBank(new(1, 29, 0, 3, [0, 1, 2, 3]), rules.ElevatorCostMinor)
+            : game.Transport.BuildStair(1, 29, rules.StairCostMinor);
+        if (transportFirst) Succeed(Place()); else Build(game, "hotel-room", 27, 1);
+        var before = game.Serialize();
+        var rejected = transportFirst ? game.BuildRoom("hotel-room", 27, 1) : Place();
+        Check(!rejected.Success && before == game.Serialize(), "Family-specific room exclusion was asymmetric or changed state on failure.");
+    }
 }));
 cases.Add(("Utility capacity and staffed plants affect which rooms operate", () =>
 {
@@ -514,6 +559,8 @@ cases.Add(("Office commute late-arrival fixture departs physically after the shi
 }));
 
 TransferCases.Register(cases, catalog, rules, locations);
+TransportActivityCases.Register(cases, catalog, rules, locations);
+SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);
 var failures = 0;
 var selected = cases.Where(c => args.Length == 0 || c.Name.Contains(args[0], StringComparison.OrdinalIgnoreCase)).ToArray();
 foreach (var (name, test) in selected)

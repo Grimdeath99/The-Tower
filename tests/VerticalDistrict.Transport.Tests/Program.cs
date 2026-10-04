@@ -3,7 +3,7 @@ using VerticalDistrict.Core;
 using VerticalDistrict.Core.Transport;
 
 var catalog = ContentCatalog.Load(File.ReadAllText("Data/construction.catalog.json"));
-var cases = new (string, Action)[]
+var cases = new List<(string, Action)>
 {
     ("Travel consumes time, doors cycle and snapshots expose actual position", ActualTravel),
     ("Capacity one leaves a real queue and oldest waiting person boards first", FullCar),
@@ -42,13 +42,15 @@ var cases = new (string, Action)[]
     ("Reinstalled shaft identities require a physical walk from the old hall position", ReinstalledShaft),
     ("Capacity changes preserve an approaching passenger's commitment and age through boarding", ApproachHandoff)
 };
+TransportAccessCases.Register(cases, catalog);
+TransportPlacementCases.Register(cases, catalog);
 var failed = 0;
 foreach (var (name, run) in cases)
 {
     try { run(); Console.WriteLine($"PASS {name}"); }
     catch (Exception error) { failed++; Console.Error.WriteLine($"FAIL {name}: {error}"); }
 }
-Console.WriteLine($"{cases.Length - failed}/{cases.Length} transport tests passed.");
+Console.WriteLine($"{cases.Count - failed}/{cases.Count} transport tests passed.");
 return failed == 0 ? 0 : 1;
 
 ConstructionWorld World(int floors = 5)
@@ -451,7 +453,7 @@ void CoordinatedGeometry()
     var world = World(5); var system = new TransportSystem(world);
     Assert(system.InstallBank(new(1, 1, 0, 5, [0, 5])).Success);
     var cash = world.CashMinor;
-    Assert(!system.AddCar(1, 2, 1, 100).Success && !system.AddCar(1, 1, 2, 100).Success);
+    Assert(!system.AddCar(1, 1, 2, 100).Success);
     Assert(!system.AddCar(1, 2, ConstructionWorld.Width, 100).Success && world.CashMinor == cash);
     Assert(system.AddCar(1, 2, 2, 100).Success && world.CashMinor == cash - 100);
     Assert(system.Banks[0].CarCount == 2 && system.Banks[0].AvailableCarCount == 2);

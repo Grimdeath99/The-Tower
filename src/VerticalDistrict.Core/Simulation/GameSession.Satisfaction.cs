@@ -53,7 +53,9 @@ public sealed partial class GameSession
         if (!HasUtilities(roomId)) reasons.Add("Utility capacity exceeded.");
         if (op.Dirty || op.Cleanliness < 70) reasons.Add("Room is awaiting cleaning.");
         if (op.Condition < 70) reasons.Add("Room condition needs maintenance.");
-        if ((op.Dirty || op.Cleanliness < 70 || op.Condition < 70) && !IsAccessible(roomId, true)) reasons.Add("Maintenance cannot reach this floor.");
+        if ((op.Dirty || op.Cleanliness < 70 || op.Condition < 70)
+            && DiagnoseServiceAccess(roomId, ServiceActivity(NeededServiceKind(op))).Status != RouteStatus.Reachable)
+            reasons.Add("Maintenance cannot reach this floor.");
         if (value < 75) reasons.Add("Price is high relative to current demand.");
         if (travel < 80) reasons.Add("Long journeys or elevator waits.");
         if (experience.CompletionScore < 75) reasons.Add("Recent activities could not be completed.");

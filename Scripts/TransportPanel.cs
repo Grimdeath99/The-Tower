@@ -10,15 +10,15 @@ namespace VerticalDistrict.Game;
 public partial class TransportPanel : AcceptDialog
 {
     public event Action<string>? Changed;
+    public event Action<string>? ConstructionRequested;
     private GameSession? _session;
     private OptionButton _bank = null!, _connectorType = null!, _car = null!;
-    private SpinBox _newCarX = null!;
     private Button _addCar = null!, _removeCar = null!, _pauseCar = null!, _resumeCar = null!;
     private SpinBox _x = null!, _min = null!, _max = null!, _capacity = null!, _travel = null!, _doors = null!;
     private SpinBox _stairFloor = null!, _stairX = null!;
     private LineEdit _stops = null!;
     private CheckBox _service = null!;
-    private Label _status = null!, _metrics = null!, _carDetails = null!, _stairDetails = null!, _costs = null!;
+    private Label _status = null!, _metrics = null!, _carDetails = null!, _stairDetails = null!, _costs = null!, _accessInfo = null!;
     private Button _install = null!, _update = null!, _remove = null!, _disable = null!, _restore = null!;
     private double _refreshElapsed;
     private bool _built;
@@ -37,13 +37,13 @@ public partial class TransportPanel : AcceptDialog
     {
         _session = session;
         if (!_built) return;
-        _status.Text = "Select an existing bank to inspect it, or New bank to reserve an empty shaft.";
+        _status.Text = "Select an installation to inspect it, or New bank to preview a complete elevator in the cutaway.";
         _status.AddThemeColorOverride("font_color", new Color("8dabb7"));
         RefreshBanks(selectedBankId);
         SelectCar(selectedCarId);
-        _costs.Text = $"Each shaft + car: {Main.Money(session.Rules.ElevatorCostMinor)}   |   Stairs: {Main.Money(session.Rules.StairCostMinor)}   |   Escalator: {Main.Money(session.Rules.EscalatorCostMinor)}";
+        _costs.Text = $"Installation / added car: {Main.Money(session.Rules.ElevatorCostMinor)} · Extension per shaft-floor: {Main.Money(session.World.FloorCostMinor)}\nStairs: {Main.Money(session.Rules.StairCostMinor)} · Escalator: {Main.Money(session.Rules.EscalatorCostMinor)}";
         _stairFloor.Value = Math.Max(0, session.World.Floors.Min());
-        _stairX.Value = FindEmptyBay();
+        _stairX.Value = FindEmptyBay() + 1;
         RefreshMetrics();
         PopupCentered(Size);
     }
@@ -69,7 +69,11 @@ public partial class TransportPanel : AcceptDialog
         content.AddThemeConstantOverride("separation", 12);
         scroll.AddChild(content);
         content.AddChild(Label("ELEVATOR BANKS", 18, "8ed9bd"));
-        content.AddChild(Wrap("A bank coordinates cars in separate shafts. Local service stops at each selected floor; express service passes other floors. Transfers require alighting and walking through the supported floor corridor to another bank."));
+        content.AddChild(Wrap("An installation coordinates independently moving cars. Add a car within its existing footprint. Landing opportunities and enabled stops are separate; passing a floor does not allow boarding there."));
+        var placement = new HBoxContainer();
+        placement.AddChild(ActionButton("Build in cutaway", () => { Hide(); ConstructionRequested?.Invoke(_service.ButtonPressed ? "elevator-service" : "elevator"); }));
+        placement.AddChild(ActionButton("Edit shaft extent", () => { Hide(); ConstructionRequested?.Invoke("extend-elevator"); }));
+        content.AddChild(placement);
         var selector = new HBoxContainer();
         selector.AddChild(Label("Selected bank", 14));
         _bank = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 36) };
@@ -81,16 +85,15 @@ public partial class TransportPanel : AcceptDialog
         _car.ItemSelected += _ => RefreshMetrics(); cars.AddChild(_car);
         _pauseCar = ActionButton("Pause car", () => MutateCar(true)); cars.AddChild(_pauseCar);
         _resumeCar = ActionButton("Restore car", () => MutateCar(false)); cars.AddChild(_resumeCar);
-        _removeCar = ActionButton("Remove empty car + shaft", RemoveSelectedCar); cars.AddChild(_removeCar);
+        _removeCar = ActionButton("Remove empty car", RemoveSelectedCar); cars.AddChild(_removeCar);
         content.AddChild(cars);
         var addCar = new HBoxContainer();
-        addCar.AddChild(Label("Additional shaft bay", 14)); _newCarX = Number(0, ConstructionWorld.Width - 1, 28); addCar.AddChild(_newCarX);
-        _addCar = ActionButton("Build coordinated car + shaft", AddCar); addCar.AddChild(_addCar); content.AddChild(addCar);
+        _addCar = ActionButton("Add car in this installation", AddCar); addCar.AddChild(_addCar); content.AddChild(addCar);
 
         var grid = new GridContainer { Columns = 6 };
         grid.AddThemeConstantOverride("h_separation", 12);
         grid.AddThemeConstantOverride("v_separation", 10);
-        _x = Number(0, ConstructionWorld.Width - 1, 0);
+        _x = Number(1, ConstructionWorld.Width, 1);
         _min = Number(ConstructionWorld.MinFloor, ConstructionWorld.MaxFloor - 1, 0);
         _max = Number(ConstructionWorld.MinFloor + 1, ConstructionWorld.MaxFloor, 1);
         _capacity = Number(1, 256, 8);
@@ -112,8 +115,10 @@ public partial class TransportPanel : AcceptDialog
             _stops.Text = string.Join(", ", Enumerable.Range(low, high - low + 1));
         }));
         content.AddChild(stopRow);
-        _service = new CheckBox { Text = "Service staff only", TooltipText = "Guests, residents, customers and office workers cannot use this bank." };
+        _service = new CheckBox { Text = "Service duties only", TooltipText = "Select the duty elevator profile. Staff commuting and security use public access." };
+        _service.Toggled += _ => RefreshAccess();
         content.AddChild(_service);
+        _accessInfo = Wrap(""); content.AddChild(_accessInfo);
         _costs = Label("", 13, "8dabb7");
         content.AddChild(_costs);
         var actions = new HBoxContainer();
@@ -135,7 +140,7 @@ public partial class TransportPanel : AcceptDialog
         _connectorType.AddItem("Escalator down", 2);
         stairRow.AddChild(_connectorType);
         _stairFloor = Number(ConstructionWorld.MinFloor, ConstructionWorld.MaxFloor - 1, 0);
-        _stairX = Number(0, ConstructionWorld.Width - 1, 0);
+        _stairX = Number(1, ConstructionWorld.Width, 1);
         stairRow.AddChild(Label("Lower floor", 14)); stairRow.AddChild(_stairFloor);
         stairRow.AddChild(Label("Bay", 14)); stairRow.AddChild(_stairX);
         stairRow.AddChild(ActionButton("Build", () =>
@@ -144,12 +149,12 @@ public partial class TransportPanel : AcceptDialog
             var selection = _connectorType.GetItemId(_connectorType.Selected);
             var direction = selection == 2 ? -1 : selection;
             Report(direction == 0
-                ? _session.Transport.BuildStair((int)_stairFloor.Value, (int)_stairX.Value, _session.Rules.StairCostMinor)
-                : _session.Transport.BuildEscalator((int)_stairFloor.Value, (int)_stairX.Value, direction, _session.Rules.EscalatorCostMinor));
+                ? _session.Transport.BuildStair((int)_stairFloor.Value, (int)_stairX.Value - 1, _session.Rules.StairCostMinor)
+                : _session.Transport.BuildEscalator((int)_stairFloor.Value, (int)_stairX.Value - 1, direction, _session.Rules.EscalatorCostMinor));
         }));
         stairRow.AddChild(ActionButton("Remove", () =>
         {
-            if (_session != null) Report(_session.Transport.RemoveStair((int)_stairFloor.Value, (int)_stairX.Value));
+            if (_session != null) Report(_session.Transport.RemoveStair((int)_stairFloor.Value, (int)_stairX.Value - 1));
         }));
         content.AddChild(stairRow);
         _stairDetails = Wrap(""); content.AddChild(_stairDetails);
@@ -172,7 +177,7 @@ public partial class TransportPanel : AcceptDialog
         {
             index++;
             var d = bank.Definition;
-            _bank.AddItem($"Bank {d.Id}  |  {bank.CarCount} cars  |  floors {d.MinFloor} to {d.MaxFloor}" + (d.ServiceOnly ? "  |  staff" : ""), d.Id);
+            _bank.AddItem($"Bank {d.Id}  |  {bank.CarCount} cars  |  floors {d.MinFloor} to {d.MaxFloor}" + (d.ServiceOnly ? "  |  duties" : ""), d.Id);
             if (d.Id == selectedId) selected = index;
         }
         _bank.Select(selected);
@@ -187,18 +192,20 @@ public partial class TransportPanel : AcceptDialog
         var lower = _session.World.Floors.Min();
         var upper = Math.Max(lower + 1, _session.World.Floors.Max());
         var definition = bank?.Definition ?? new BankDefinition(NextBankId(), FindEmptyBay(), lower, upper,
-            Enumerable.Range(lower, upper - lower + 1).ToArray());
-        _x.Value = definition.X; _min.Value = definition.MinFloor; _max.Value = definition.MaxFloor;
+            Enumerable.Range(lower, upper - lower + 1).ToArray(), _session.Rules.Transport.DefaultElevatorCapacity,
+            _session.Rules.Transport.DefaultTravelTicksPerFloor, _session.Rules.Transport.DefaultDoorTicks);
+        _x.Value = definition.X + 1; _min.Value = definition.MinFloor; _max.Value = definition.MaxFloor;
         _capacity.Value = definition.Capacity; _travel.Value = definition.TravelTicksPerFloor; _doors.Value = definition.DoorTicks;
         _stops.Text = string.Join(", ", definition.Stops);
         _service.ButtonPressed = definition.ServiceOnly;
+        RefreshAccess();
         _x.Editable = isNew; _min.Editable = isNew; _max.Editable = isNew;
         _install.Disabled = !isNew;
         _update.Disabled = isNew; _remove.Disabled = isNew; _disable.Disabled = isNew; _restore.Disabled = isNew;
         _car.Clear();
         foreach (var car in _session.Transport.Cars.Where(c => c.BankId == SelectedBankId))
-            _car.AddItem($"Car {car.CarId} · shaft {car.ShaftId} · bay {car.X}", car.CarId);
-        _addCar.Disabled = isNew; _newCarX.Value = FindEmptyBay();
+            _car.AddItem($"Car {car.CarId} · lane {car.ShaftId} · bay {car.X + 1}", car.CarId);
+        _addCar.Disabled = isNew;
         RefreshMetrics();
     }
 
@@ -233,9 +240,11 @@ public partial class TransportPanel : AcceptDialog
         }
         if (floors.Count < 2 || floors.Distinct().Count() != floors.Count)
         { Report(new CommandResult(false, "Select at least two different floors; remove duplicate numbers.")); return false; }
-        definition = new BankDefinition(id, (int)_x.Value, (int)_min.Value, (int)_max.Value, floors.ToArray(),
+        definition = new BankDefinition(id, (int)_x.Value - 1, (int)_min.Value, (int)_max.Value, floors.ToArray(),
             (int)_capacity.Value, (int)_travel.Value, (int)_doors.Value, _service.ButtonPressed,
-            _session?.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id)?.Definition.AdditionalShafts);
+            _session?.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id)?.Definition.AdditionalShafts,
+            _session?.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id)?.Definition.Landings,
+            _service.ButtonPressed ? "service" : _session?.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id)?.Definition.TypeId == "express" ? "express" : "local");
         return true;
     }
 
@@ -279,7 +288,7 @@ public partial class TransportPanel : AcceptDialog
         if (_session == null || SelectedBankId == 0) return;
         var ids = _session.Transport.Cars.Where(c => c.BankId == SelectedBankId).Select(c => c.CarId).ToHashSet();
         var next = 2; while (ids.Contains(next)) next++;
-        var result = _session.Transport.AddCar(SelectedBankId, next, (int)_newCarX.Value, _session.Rules.ElevatorCostMinor);
+        var result = _session.Transport.AddCar(SelectedBankId, next, _session.Rules.ElevatorCostMinor);
         if (result.Success) { RefreshBanks(SelectedBankId); SelectCar(next); }
         Report(result);
     }
@@ -308,6 +317,29 @@ public partial class TransportPanel : AcceptDialog
             throw new InvalidOperationException("Restore car did not issue its validated command.");
     }
 
+    internal void VerifyAccessControl(int bankId, bool dutyOnly)
+    {
+        if (_session == null) throw new InvalidOperationException("No transport session.");
+        RefreshBanks(bankId);
+        _service.ButtonPressed = dutyOnly;
+        _update.EmitSignal(BaseButton.SignalName.Pressed);
+        if (_session.Transport.Banks.Single(b => b.Definition.Id == bankId).Definition.ServiceOnly != dutyOnly
+            || !_accessInfo.Text.Contains(dutyOnly ? "Housekeeping duty" : "Staff commute"))
+            throw new InvalidOperationException("Access control did not apply its activity profile through the validated command.");
+    }
+
+    internal void VerifyCompactCarControl(int bankId)
+    {
+        if (_session == null) throw new InvalidOperationException("No transport session.");
+        RefreshBanks(bankId);
+        var count = _session.Transport.Cars.Count(car => car.BankId == bankId);
+        var columns = _session.Transport.Cars.Where(car => car.BankId == bankId).Select(car => car.X).Distinct().ToArray();
+        _addCar.EmitSignal(BaseButton.SignalName.Pressed);
+        if (_session.Transport.Cars.Count(car => car.BankId == bankId) != count + 1
+            || !_session.Transport.Cars.Where(car => car.BankId == bankId).Select(car => car.X).Distinct().SequenceEqual(columns))
+            throw new InvalidOperationException("Adding a car required an extra physical shaft.");
+    }
+
     private void Report(CommandResult result)
     {
         _status.Text = result.Message;
@@ -321,16 +353,16 @@ public partial class TransportPanel : AcceptDialog
         if (_session == null) return;
         var m = _session.Transport.Metrics;
         var overloaded = m.OverloadedFloors.Count == 0 ? "none" : string.Join(", ", m.OverloadedFloors);
-        _metrics.Text = $"Waiting {m.Waiting}   |   Riding {m.Riding}   |   Seat utilization {m.Utilization:P0}\n"
+        _metrics.Text = $"Waiting {m.Waiting}   |   Riding {m.Riding}   |   Completed journeys {_session.CompletedTrips} (lifetime)\nSeat utilization {m.Utilization:P0}\n"
             + $"Completed boarding waits (last {m.WaitSampleCount}, max 2048): average {m.AverageWaitTicks:F1}s · p95 {m.P95WaitTicks}s\n"
             + $"Oldest current wait {_session.Transport.Journeys.Where(j => j.State == JourneyState.Waiting).Select(j => _session.Tick - j.WaitSinceTick).DefaultIfEmpty().Max()}s · abandoned journeys {m.AbandonedTrips} (lifetime)\n"
             + $"Queue exceeds available bank seats on floors: {overloaded} (current pressure)";
         var banks = _session.Transport.Banks.ToDictionary(b => b.Definition.Id);
         _carDetails.Text = _session.Transport.Cars.Count == 0 ? "No elevator banks installed." : string.Join("\n", _session.Transport.Cars.Select(car =>
-            $"Bank {car.BankId} / car {car.CarId} / bay {car.X}: {car.State}   |   floor {car.DrawFloor:F1} → {car.TargetFloor}   |   {car.PassengerCount}/{car.Capacity} onboard   |   {banks[car.BankId].WaitingCount} bank queue"));
+            $"Bank {car.BankId} / car {car.CarId} / bay {car.X + 1}: {car.State}   |   floor {car.DrawFloor:F1} → {car.TargetFloor}   |   {car.PassengerCount}/{car.Capacity} onboard   |   {banks[car.BankId].WaitingCount} bank queue"));
         _stairDetails.Text = _session.Transport.Stairs.Count == 0 ? "No stairs or escalators installed. Escalators carry people only in their configured direction; each connection joins two adjacent floors." :
             string.Join("   •   ", _session.Transport.Stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).Select(s =>
-                $"{(s.Direction == 0 ? "Stairs" : "Escalator")} {s.LowerFloor} {(s.Direction == 0 ? "↔" : s.Direction > 0 ? "→" : "←")} {s.LowerFloor + 1}, bay {s.X}"));
+                $"{(s.Direction == 0 ? "Stairs" : "Escalator")} {s.LowerFloor} {(s.Direction == 0 ? "↔" : s.Direction > 0 ? "→" : "←")} {s.LowerFloor + 1}, bay {s.X + 1}"));
         var selected = banks.GetValueOrDefault(SelectedBankId);
         _disable.Disabled = selected == null || selected.IsOutOfService;
         _restore.Disabled = selected == null || !selected.IsOutOfService;
@@ -344,6 +376,17 @@ public partial class TransportPanel : AcceptDialog
         _resumeCar.Disabled = chosen == null || !chosen.IsOutOfService || selected?.IsOutOfService == true;
         _removeCar.Disabled = chosen == null || chosen.CarId == 1 || chosen.PassengerCount > 0
             || chosen.State == CarState.Traveling || hallAssignments.Any(j => j.CarId == chosen.CarId);
+    }
+
+    private void RefreshAccess()
+    {
+        if (_session == null || _accessInfo == null) return;
+        var profile = _session.Transport.Ruleset;
+        var family = _service.ButtonPressed ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
+        string Allowed(TransportFamily mode) => string.Join(", ", Enum.GetValues<TransportActivity>()
+            .Where(activity => profile.Allows(activity, mode)).Select(TransportRuleset.ActivityName));
+        _accessInfo.Text = "Elevator access: " + Allowed(family) + ".\nStairs: " + Allowed(TransportFamily.Stair)
+            + ".\nEscalators: " + Allowed(TransportFamily.Escalator) + ". Changing this setting affects actual routes and boarding.";
     }
 
     private static Label Label(string text, int size = 14, string? color = null)

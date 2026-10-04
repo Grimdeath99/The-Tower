@@ -7,6 +7,32 @@
   "escalatorCostMinor": 700000,
   "eventPreparationCostMinor": 50000,
   "repairCostMinor": 25000,
+  "transport": {
+    "id": "yoot-windows-activity-v1",
+    "targetEdition": "Yoot Tower, English Windows (provisional reference)",
+    "provenance": "User-specified activity matrix, 2026-10-03. Existing Vertical District timings are provisional, not verified original values. Maintenance uses the housekeeping duty policy; staff commuting uses public access.",
+    "access": [
+      { "family": "Stair", "activities": ["Public", "StaffCommute", "SecurityDuty", "HousekeepingDuty", "WasteDuty", "MaintenanceDuty"] },
+      { "family": "Escalator", "activities": ["Public", "StaffCommute", "SecurityDuty"] },
+      { "family": "PublicElevator", "activities": ["Public", "StaffCommute", "SecurityDuty"] },
+      { "family": "ServiceElevator", "activities": ["HousekeepingDuty", "WasteDuty", "MaintenanceDuty"] }
+    ],
+    "stairTravelTicks": 8,
+    "escalatorTravelTicks": 8,
+    "walkTicksPerBay": 1,
+    "expectedElevatorWaitTicks": 10,
+    "defaultElevatorCapacity": 8,
+    "defaultTravelTicksPerFloor": 2,
+    "defaultDoorTicks": 2,
+    "placement": [
+      { "family": "Stair", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0 },
+      { "family": "Escalator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0 },
+      { "family": "PublicElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0 },
+      { "family": "ServiceElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0 }
+    ],
+    "localStopsAtEveryFloor": true,
+    "expressStopsAtEveryFloor": false
+  },
   "management": {
     "leaseDays": 7,
     "tenantGraceDays": 2,

@@ -53,18 +53,20 @@ public partial class Main
 
     public void SelectPerson(long id)
     {
+        SelectedConnection = null;
         SelectedId = null; SelectedBankId = null; SelectedCarId = null; SelectedPersonId = id;
         SetTool("select"); Refresh();
     }
 
     public void SelectBank(int id, int carId = 1)
     {
+        SelectedConnection = null;
         SelectedId = null; SelectedPersonId = null; SelectedBankId = id; SelectedCarId = carId;
         SetTool("select"); Refresh();
     }
 
     private void ClearEntitySelection()
-    { SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; }
+    { SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; SelectedConnection = null; }
 
     private void LocateSelectedPerson()
     {
@@ -93,6 +95,7 @@ public partial class Main
         var lines = new List<string>
         {
             $"{p.Role} #{id} · {phase}", $"Activity: {p.Activity}",
+            "Journey purpose: " + TransportRuleset.ActivityName(journey.Activity),
             "Location: " + view.LocationLabel, "Destination: " + view.DestinationLabel,
             $"Entered: {ClockAt(p.CreatedAt)}", $"Satisfaction: {p.Satisfaction}%"
         };
@@ -110,12 +113,13 @@ public partial class Main
         if (view.NextActionTick.HasValue) lines.Add("Next scheduled action: " + ClockAt(view.NextActionTick.Value));
         if (journey.State is JourneyState.Unreachable or JourneyState.Abandoned || p.Activity == PersonActivity.Stranded)
             lines.Add(Session.Transport.DiagnoseRoute(journey.Floor, (int)journey.X, journey.DestinationFloor,
-                journey.DestinationX, journey.Service).Reason + " This person retries from their last safe location.");
+                journey.DestinationX, journey.Activity).Reason + " This person retries from their last safe location.");
         return string.Join("\n", lines);
     }
 
     private bool RefreshEntityInspector()
     {
+        if (RefreshConnectionInspector()) return true;
         _locateSelection.Visible = SelectedPersonId.HasValue || SelectedBankId.HasValue;
         _locateSelection.Disabled = true;
         if (SelectedPersonId is { } personId)
@@ -133,11 +137,12 @@ public partial class Main
         var stops = string.Join(", ", definition.Stops.Select(FloorName));
         var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : string.Join("\n", view.HallCalls.Select(q =>
             $"{FloorName(q.Floor)} {(q.Direction > 0 ? "↑" : "↓")}: {q.WaitingCount} waiting · oldest {q.OldestWaitTicks}s"));
-        _inspector.Text = $"BANK {bankId} · CAR {car.CarId}\nShaft {car.ShaftId} · bay {car.X}\n{car.State}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
-            $"Passengers {car.PassengerCount}/{car.Capacity}\nServed: {stops}\n" +
+        _inspector.Text = $"BANK {bankId} · CAR {car.CarId}\nLane {car.ShaftId} · bay {car.X + 1}\n{car.State}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
+            $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", (definition.Landings ?? []).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +
-            (definition.ServiceOnly ? "Service staff only" : "Public and service access") +
+            "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => Session.Transport.Ruleset.Allows(activity,
+                definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator)).Select(TransportRuleset.ActivityName)) +
             "\n\n" + hallCalls + "\n\nOnboard IDs: " + (car.PassengerIds.Count == 0 ? "none" : string.Join(", ", car.PassengerIds.Select(id => "#" + id))) +
             "\nBank requested stops: " + (view.PassengerStops.Count == 0 ? "none" : string.Join(", ", view.PassengerStops.Select(FloorName)));
         return true;

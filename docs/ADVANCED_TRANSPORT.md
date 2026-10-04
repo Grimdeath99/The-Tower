@@ -1,5 +1,7 @@
 # Coordinated elevator banks and physical transfers
 
+Historical handoff for the 2026-10-02 bank/transfer slice. The 2026-10-03 [activity-access correction](TRANSPORT_ACCESS.md) and [reference rules](TRANSPORT_REFERENCE_RULES.md) supersede its public/service permissions and next-work priority; the measurements and results below retain their original source version.
+
 This is the first integrated slice of the 2026-10-02 advanced transport request. It extends the existing C# journey system, Godot scene, construction ledger and save format. It does not complete parking, subway/boat schedules, approved wings or bridges. The earlier cinema/events/advertising work remains unfinished; the latest request explicitly moves transport ahead of it.
 
 ## Play and acceptance
@@ -42,7 +44,7 @@ The [final graphical run](../artifacts/advanced-transport-graphical-review.log) 
 
 Final audit also reproduced an assigned-approach bug: a capacity change during the walk could discard its commitment/queue age at the shaft. The [new regression failed before the fix](../artifacts/advanced-transport-approach-before-fix.log), then passed for both added and restored cars through actual boarding and exact saved continuation. The final 260-case wrapper, scale run, graphical smoke and export were repeated after correcting that handoff.
 
-The [Windows export workflow](../artifacts/advanced-transport-export-workflow.log) passed on its first attempt. The fresh schema-7 package contains **189 files / 189,940,242 bytes**; keep the full `artifacts/windows` folder together. ExportRelease built with zero warnings/errors and the executable reported all three smoke markers outside the editor. Normal dependency restore passed afterward. See [EXPORT.md](EXPORT.md) and the [standalone log](../artifacts/export-smoke-process.log).
+The [Windows export workflow](../artifacts/advanced-transport-export-workflow.log) passed on its first attempt. That schema-7 package contained **189 files / 189,940,242 bytes**. ExportRelease built with zero warnings/errors and the executable reported all three smoke markers outside the editor. Normal dependency restore passed afterward. Retained evidence: [export build](../artifacts/advanced-transport-export-build.log), [export workflow output](../artifacts/advanced-transport-export-windows.log) and [standalone log](../artifacts/advanced-transport-export-smoke-process.log). The generic `artifacts/windows` package and [EXPORT.md](EXPORT.md) may describe a newer slice.
 
 From the repository root, using the pinned Godot 4.7.2 .NET engine and SDK 10.0.301:
 

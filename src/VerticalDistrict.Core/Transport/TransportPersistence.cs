@@ -2,38 +2,43 @@ namespace VerticalDistrict.Core.Transport;
 
 public sealed partial class TransportSystem
 {
-    public TransportSnapshot CaptureSnapshot() => new(2, CurrentTick, _topologyVersion, _observedWorldVersion,
+    public TransportSnapshot CaptureSnapshot() => new(4, CurrentTick, _topologyVersion, _observedWorldVersion,
         _banks.Values.Select(b => new BankSnapshot(Clone(b.Definition), b.OutOfService,
             CaptureCar(b, b.Car), b.Cars.Values.Where(c => c.Id != 1).Select(c => CaptureCar(b, c)).ToArray())).ToArray(),
         _stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).ToArray(),
         _journeys.Values.Select(j => new JourneySnapshot(j.PersonId, j.State, j.Floor, j.X,
             j.DestinationFloor, j.DestinationX, j.Service, j.PatienceTicks, j.Route.ToArray(), j.LegIndex,
             j.RemainingTicks, j.LegDuration, j.WaitSinceTick, j.TotalWaitTicks, j.RouteVersion,
-            j.AssignedCarId, j.CompletedRides)).ToArray(),
+            j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission)).ToArray(),
         _waitSamples.ToArray(), _abandoned, _occupiedCarTicks, _availableSeatTicks);
 
     private static CarSnapshot CaptureCar(Bank bank, Car car) => new(bank.Definition.Id, car.State, car.Floor,
         car.TargetFloor, car.TravelStartFloor, car.Direction, car.Timer, car.Duration, car.Passengers.ToArray(), car.Id, car.OutOfService);
 
     /// <summary>Builds a new system, so rejected snapshots cannot partially mutate the live game.</summary>
-    public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot)
+    public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot, TransportRuleset? ruleset = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(snapshot);
+        var profile = (ruleset ?? new TransportRuleset()).DetachedCopy();
         if (snapshot.SchemaVersion == 1) snapshot = UpgradeLegacySnapshot(snapshot);
-        Require(snapshot.SchemaVersion == 2, "Unsupported transport schema.");
+        if (snapshot.SchemaVersion == 2) snapshot = UpgradeLegacyActivities(snapshot, profile);
+        if (snapshot.SchemaVersion == 3) snapshot = UpgradeLegacyPlacement(snapshot);
+        Require(snapshot.SchemaVersion == 4, "Unsupported transport schema.");
         Require(snapshot.CurrentTick >= 0 && snapshot.TopologyVersion >= 0 && snapshot.ObservedWorldTopologyVersion >= 0
             && snapshot.ObservedWorldTopologyVersion <= world.TopologyVersion, "Invalid transport clock or topology.");
         Require(snapshot.Banks is { Length: <= 8320 } && snapshot.Stairs is { Length: <= 8320 }
             && snapshot.Journeys is { Length: <= 100000 } && snapshot.WaitSamples is { Length: <= 2048 }, "Invalid transport collections.");
         Require(snapshot.AbandonedTrips >= 0 && snapshot.OccupiedCarTicks >= 0 && snapshot.AvailableSeatTicks >= snapshot.OccupiedCarTicks,
             "Invalid transport counters.");
-        var result = new TransportSystem(world);
+        var result = new TransportSystem(world, profile);
         foreach (var state in snapshot.Banks!)
         {
             Require(state is not null && state.Definition is not null && state.Car is not null && state.AdditionalCars is not null,
                 "Missing bank data.");
             var definition = state!.Definition!;
+            Require(definition.Landings != null && definition.TypeId is "local" or "express" or "service"
+                && definition.ServiceOnly == (definition.TypeId == "service"), "Missing or inconsistent installation type and landings.");
             var valid = result.ValidateBank(definition);
             Require(valid.Success, valid.Message);
             var copied = Clone(definition);
@@ -50,13 +55,9 @@ public sealed partial class TransportSystem
         }
         foreach (var stair in snapshot.Stairs!)
         {
-            Require(stair is not null && stair.X is >= 0 and < ConstructionWorld.Width && stair.Direction is >= -1 and <= 1
-                && stair.LowerFloor >= ConstructionWorld.MinFloor && stair.LowerFloor < ConstructionWorld.MaxFloor
-                && world.Floors.Contains(stair.LowerFloor) && world.Floors.Contains(stair.LowerFloor + 1), "Invalid staircase geometry.");
-            Require(!result._stairs.Any(s => s.LowerFloor == stair!.LowerFloor && s.X == stair.X) && !result.HasRoom(stair!.X, stair.LowerFloor)
-                && !result.HasRoom(stair.X, stair.LowerFloor + 1)
-                && !result._banks.Values.Any(b => ShaftDefinitions(b.Definition).Any(s => s.X == stair.X) && b.Definition.MinFloor <= stair.LowerFloor + 1
-                    && b.Definition.MaxFloor >= stair.LowerFloor), "Staircase overlaps another structure.");
+            Require(stair is not null, "Missing vertical connection.");
+            var valid = result.ValidateVerticalConnection(stair!);
+            Require(valid.Success, valid.Message);
             result._stairs.Add(stair!);
         }
         foreach (var state in snapshot.Journeys!)
@@ -66,11 +67,13 @@ public sealed partial class TransportSystem
             Require(CoordinatesValid(state!.Floor, state.X) && CoordinatesValid(state.DestinationFloor, state.DestinationX), "Journey endpoint is invalid.");
             Require(state.PatienceTicks is >= 1 and <= 86400 && state.Route is { Length: <= 10000 }
                 && state.LegIndex >= 0 && state.LegIndex <= state.Route.Length && state.RemainingTicks >= 0
-                && state.LegDuration >= state.RemainingTicks && state.LegDuration <= 32
+                && state.LegDuration >= state.RemainingTicks && state.LegDuration <= 3600
                 && state.WaitSinceTick >= 0 && state.WaitSinceTick <= snapshot.CurrentTick && state.TotalWaitTicks >= 0
                 && state.RouteVersion >= -1 && state.RouteVersion <= snapshot.TopologyVersion
                 && state.AssignedCarId is null or > 0 && state.CompletedRides >= 0 && state.CompletedRides <= snapshot.CurrentTick,
                 "Invalid journey timer, car assignment, or route.");
+            Require(Enum.IsDefined(state.Activity) && state.Service == TransportRuleset.IsDuty(state.Activity),
+                "Journey activity and compatibility access flag disagree.");
             for (var index = 0; index < state.Route!.Length; index++)
             {
                 var leg = state.Route[index];
@@ -81,6 +84,12 @@ public sealed partial class TransportSystem
                 if (leg!.Kind == RouteKind.Walk) Require(leg.FromFloor == leg.ToFloor && leg.FromX != leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid horizontal route.");
                 if (leg.Kind == RouteKind.Stair) Require(Math.Abs(leg.FromFloor - leg.ToFloor) == 1 && leg.FromX == leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid stair route.");
                 if (leg.Kind == RouteKind.Elevator) Require(leg.FromFloor != leg.ToFloor && leg.FromX == leg.ToX && leg.BankId > 0 && leg.CarId >= 0, "Invalid elevator route.");
+                if (index >= state.LegIndex && leg.Kind == RouteKind.Stair
+                    && state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding
+                    && state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
+                    Require(result.ConnectionFor(leg) is { } routeConnection && result.Allows(state.Activity, routeConnection)
+                        && (routeConnection.Direction == 0 || routeConnection.Direction == Math.Sign(leg.ToFloor - leg.FromFloor)),
+                        "Current route references an unavailable or denied floor connection.");
                 if (index >= state.LegIndex && leg.Kind == RouteKind.Elevator && state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
                 {
                     var assignedIndex = state.State == JourneyState.Walking ? state.LegIndex + 1 : state.LegIndex;
@@ -89,7 +98,7 @@ public sealed partial class TransportSystem
                     if (state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
                         Require(result._banks.TryGetValue(leg.BankId, out var routeBank)
                             && routeBank.Definition.Stops.Contains(leg.FromFloor) && routeBank.Definition.Stops.Contains(leg.ToFloor)
-                            && (state.Service || !routeBank.Definition.ServiceOnly)
+                            && result.Allows(state.Activity, routeBank)
                             && (leg.CarId == 0 ? routeBank.Cars.Values.Any(c => c.X == leg.FromX)
                                 : routeBank.Cars.TryGetValue(leg.CarId, out var routeCar) && routeCar.X == leg.FromX),
                             "Current route references an unknown stop, shaft, or denied service segment.");
@@ -100,12 +109,13 @@ public sealed partial class TransportSystem
             if (state.Route.Length > 0)
                 Require(state.Route[^1].ToFloor == state.DestinationFloor && state.Route[^1].ToX == state.DestinationX, "Route does not reach its destination.");
             var journey = new Journey(state.PersonId, state.Floor, state.X, state.DestinationFloor,
-                state.DestinationX, state.Service, state.PatienceTicks)
+                state.DestinationX, state.Activity, state.PatienceTicks)
             {
                 State = state.State, Route = state.Route.ToArray(), LegIndex = state.LegIndex,
                 RemainingTicks = state.RemainingTicks, LegDuration = state.LegDuration,
                 WaitSinceTick = state.WaitSinceTick, TotalWaitTicks = state.TotalWaitTicks, RouteVersion = state.RouteVersion,
-                AssignedCarId = state.AssignedCarId, CompletedRides = state.CompletedRides
+                AssignedCarId = state.AssignedCarId, CompletedRides = state.CompletedRides,
+                LegacyTraversalAdmission = state.LegacyTraversalAdmission
             };
             if (state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
             {
@@ -118,7 +128,7 @@ public sealed partial class TransportSystem
                 if (state.State == JourneyState.Riding)
                     Require(result._banks.TryGetValue(leg.BankId, out var bank) && bank.Cars.TryGetValue(leg.CarId, out var car)
                         && car.Passengers.Contains(state.PersonId) && car.X == leg.FromX && bank.Definition.Stops.Contains(leg.ToFloor)
-                        && (state.Service || !bank.Definition.ServiceOnly), "Riding person is missing their car or access rights.");
+                        && (result.Allows(state.Activity, bank) || state.LegacyTraversalAdmission), "Riding person is missing their car or access rights.");
                 if (state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
                 {
                     if (state.State == JourneyState.Waiting)
@@ -126,16 +136,31 @@ public sealed partial class TransportSystem
                             && (leg.CarId == 0 ? !bank.OutOfService && bank.Cars.Values.Any(c => !c.OutOfService) && bank.Cars.Values.Any(c => c.X == leg.FromX)
                                 : bank.Cars.TryGetValue(leg.CarId, out var car) && !IsUnavailable(bank, car) && car.X == leg.FromX)
                             && bank.Definition.Stops.Contains(leg.FromFloor)
-                            && bank.Definition.Stops.Contains(leg.ToFloor) && (state.Service || !bank.Definition.ServiceOnly),
+                            && bank.Definition.Stops.Contains(leg.ToFloor) && result.Allows(state.Activity, bank),
                             "Waiting person references an unavailable bank.");
                     if (state.State == JourneyState.Walking && leg.Kind == RouteKind.Stair)
                         Require(result._stairs.Any(s => s.X == leg.FromX && s.LowerFloor == Math.Min(leg.FromFloor, leg.ToFloor)
-                                && (s.Direction == 0 || s.Direction == Math.Sign(leg.ToFloor - leg.FromFloor))),
+                                && (s.Direction == 0 || s.Direction == Math.Sign(leg.ToFloor - leg.FromFloor))
+                                && result.Allows(state.Activity, s)),
                             "Walking person references an unavailable staircase.");
                 }
             }
             if (state.State == JourneyState.Arrived)
                 Require(state.Floor == state.DestinationFloor && state.X == state.DestinationX && state.LegIndex == state.Route.Length, "Arrival position is inconsistent.");
+            if (state.State == JourneyState.Walking && journey.CurrentLeg is { Kind: RouteKind.Stair } traversed)
+                Require(result.ConnectionFor(traversed) is { } connection
+                    && (result.Allows(state.Activity, connection) || state.LegacyTraversalAdmission),
+                    "An occupied floor connection lacks activity permission or a valid legacy traversal.");
+            if (state.LegacyTraversalAdmission)
+            {
+                var leg = journey.CurrentLeg;
+                Require(TransportRuleset.IsDuty(state.Activity) && state.RouteVersion < snapshot.TopologyVersion && leg != null
+                    && (state.State == JourneyState.Riding && leg.Kind == RouteKind.Elevator
+                        && result._banks.TryGetValue(leg.BankId, out var oldBank) && !result.Allows(state.Activity, oldBank)
+                        || state.State == JourneyState.Walking && leg.Kind == RouteKind.Stair
+                        && result.ConnectionFor(leg) is { } oldConnection && !result.Allows(state.Activity, oldConnection)),
+                    "Legacy admission must belong only to a currently occupied, newly forbidden transport leg.");
+            }
             if (state.State == JourneyState.Riding)
                 Require(state.AssignedCarId.HasValue && journey.CurrentLeg!.CarId == state.AssignedCarId.Value,
                     "A riding passenger must belong to exactly one assigned car.");
@@ -229,6 +254,57 @@ public sealed partial class TransportSystem
             };
         }).ToArray();
         return snapshot with { SchemaVersion = 2, Banks = banks, Journeys = journeys };
+    }
+
+    private static TransportSnapshot UpgradeLegacyActivities(TransportSnapshot snapshot, TransportRuleset profile)
+    {
+        Require(snapshot.Journeys != null && snapshot.Banks != null && snapshot.Stairs != null, "Missing legacy activity state.");
+        var journeys = snapshot.Journeys.Select(journey =>
+        {
+            Require(journey != null && journey.Activity == TransportActivity.Public && !journey.LegacyTraversalAdmission
+                && journey.Route != null && journey.LegIndex >= 0 && journey.LegIndex <= journey.Route.Length,
+                "Legacy transport contains newer activity state or an invalid route.");
+            var activity = journey.Service ? TransportActivity.MaintenanceDuty : TransportActivity.Public;
+            var admission = false;
+            var leg = journey.LegIndex < journey.Route.Length ? journey.Route[journey.LegIndex] : null;
+            if (journey.Service && journey.State == JourneyState.Riding && leg?.Kind == RouteKind.Elevator)
+            {
+                var bank = snapshot.Banks.FirstOrDefault(b => b?.Definition?.Id == leg.BankId);
+                Require(bank != null, "Legacy rider has no bank.");
+                admission = !profile.Allows(activity, bank.Definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator);
+            }
+            if (journey.Service && journey.State == JourneyState.Walking && leg?.Kind == RouteKind.Stair)
+            {
+                var connection = snapshot.Stairs.FirstOrDefault(s => s != null && s.X == leg.FromX
+                    && s.LowerFloor == Math.Min(leg.FromFloor, leg.ToFloor));
+                Require(connection != null, "Legacy traversal has no physical connection.");
+                admission = !profile.Allows(activity, connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator);
+            }
+            return journey with { Activity = activity, LegacyTraversalAdmission = admission,
+                RouteVersion = journey.Service && journey.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding or JourneyState.Unreachable
+                    ? -1 : journey.RouteVersion };
+        }).ToArray();
+        return snapshot with { SchemaVersion = 3, Journeys = journeys };
+    }
+
+    private static TransportSnapshot UpgradeLegacyPlacement(TransportSnapshot snapshot)
+    {
+        Require(snapshot.Banks != null, "Missing legacy banks.");
+        var banks = snapshot.Banks.Select(bank =>
+        {
+            Require(bank?.Definition != null, "Missing legacy bank definition.");
+            var definition = bank.Definition;
+            Require(definition.Landings == null && definition.TypeId == "local",
+                "Legacy bank contains newer placement metadata.");
+            Require(definition.MinFloor >= ConstructionWorld.MinFloor && definition.MaxFloor <= ConstructionWorld.MaxFloor
+                && definition.MinFloor < definition.MaxFloor, "Invalid legacy bank extent.");
+            return bank with { Definition = definition with
+            {
+                Landings = Enumerable.Range(definition.MinFloor, definition.MaxFloor - definition.MinFloor + 1).ToArray(),
+                TypeId = definition.ServiceOnly ? "service" : "local"
+            } };
+        }).ToArray();
+        return snapshot with { SchemaVersion = 4, Banks = banks };
     }
 
     private static void Require([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition, string message)

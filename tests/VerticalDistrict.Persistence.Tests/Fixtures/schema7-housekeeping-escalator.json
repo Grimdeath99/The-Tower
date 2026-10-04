@@ -1,0 +1,1017 @@
+{
+  "schemaVersion": 7,
+  "rulesFingerprint": "8CB433856C213272414E0A4AE9EF568A44E4E06F9B5C045415224601C62966C9",
+  "geographyFingerprint": "9C50B6B3D6AE9986ECD5440F714D7E7D12FE2044B47E23A5B9DA093D00AE600C",
+  "world": {
+    "schemaVersion": 2,
+    "contentFingerprint": "332B6128C7B0A4F1A5E76604AA9A15E02226D825AB3E5F628C7B6401A8CA4AAF",
+    "startingCashMinor": 2500000000,
+    "cashMinor": 2491885000,
+    "rank": 7,
+    "nextRoomId": 4,
+    "commandSequence": 10,
+    "topologyVersion": 5,
+    "floors": [
+      0,
+      1,
+      2
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "definitionId": "lobby",
+        "x": 0,
+        "floor": 0
+      },
+      {
+        "id": 2,
+        "definitionId": "office",
+        "x": 0,
+        "floor": 2
+      },
+      {
+        "id": 3,
+        "definitionId": "service-room",
+        "x": 8,
+        "floor": 0
+      }
+    ],
+    "ledger": [
+      {
+        "sequence": 1,
+        "timestampTicks": 0,
+        "category": "Construction.Floor",
+        "entityId": null,
+        "floor": 1,
+        "amountMinor": -500000,
+        "balanceAfterMinor": 2499500000,
+        "description": "Built floor 1."
+      },
+      {
+        "sequence": 2,
+        "timestampTicks": 0,
+        "category": "Construction.Floor",
+        "entityId": null,
+        "floor": 2,
+        "amountMinor": -500000,
+        "balanceAfterMinor": 2499000000,
+        "description": "Built floor 2."
+      },
+      {
+        "sequence": 3,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 1,
+        "floor": 0,
+        "amountMinor": -1200000,
+        "balanceAfterMinor": 2497800000,
+        "description": "Built Entrance Lobby #1."
+      },
+      {
+        "sequence": 4,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 2,
+        "floor": 2,
+        "amountMinor": -2200000,
+        "balanceAfterMinor": 2495600000,
+        "description": "Built Office #2."
+      },
+      {
+        "sequence": 5,
+        "timestampTicks": 0,
+        "category": "Transport.Construction",
+        "entityId": null,
+        "floor": null,
+        "amountMinor": -700000,
+        "balanceAfterMinor": 2494900000,
+        "description": "Built upward escalator."
+      },
+      {
+        "sequence": 6,
+        "timestampTicks": 0,
+        "category": "Transport.Construction",
+        "entityId": null,
+        "floor": null,
+        "amountMinor": -700000,
+        "balanceAfterMinor": 2494200000,
+        "description": "Built downward escalator."
+      },
+      {
+        "sequence": 7,
+        "timestampTicks": 0,
+        "category": "Transport.Construction",
+        "entityId": null,
+        "floor": null,
+        "amountMinor": -700000,
+        "balanceAfterMinor": 2493500000,
+        "description": "Built upward escalator."
+      },
+      {
+        "sequence": 8,
+        "timestampTicks": 0,
+        "category": "Transport.Construction",
+        "entityId": null,
+        "floor": null,
+        "amountMinor": -700000,
+        "balanceAfterMinor": 2492800000,
+        "description": "Built downward escalator."
+      },
+      {
+        "sequence": 9,
+        "timestampTicks": 3900,
+        "category": "Lease.Office",
+        "entityId": 2,
+        "floor": null,
+        "amountMinor": 85000,
+        "balanceAfterMinor": 2492885000,
+        "description": "Day 1: tenant #1 office lease, agreed daily rent."
+      },
+      {
+        "sequence": 10,
+        "timestampTicks": 32400,
+        "category": "Construction.Room",
+        "entityId": 3,
+        "floor": 0,
+        "amountMinor": -1000000,
+        "balanceAfterMinor": 2491885000,
+        "description": "Built Service Room #3."
+      }
+    ],
+    "clock": {
+      "currentTick": 32421,
+      "firstSimulationSequence": 1
+    }
+  },
+  "transport": {
+    "schemaVersion": 2,
+    "currentTick": 32421,
+    "topologyVersion": 6,
+    "observedWorldTopologyVersion": 5,
+    "banks": [],
+    "stairs": [
+      {
+        "lowerFloor": 0,
+        "x": 28,
+        "direction": 1
+      },
+      {
+        "lowerFloor": 0,
+        "x": 29,
+        "direction": -1
+      },
+      {
+        "lowerFloor": 1,
+        "x": 28,
+        "direction": 1
+      },
+      {
+        "lowerFloor": 1,
+        "x": 29,
+        "direction": -1
+      }
+    ],
+    "journeys": [
+      {
+        "personId": 1,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 2,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 3,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 4,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 5,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 6,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 7,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 8,
+        "state": "Arrived",
+        "floor": 2,
+        "x": 0,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 4,
+        "remainingTicks": 0,
+        "legDuration": 28,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 5,
+        "assignedCarId": null,
+        "completedRides": 0
+      },
+      {
+        "personId": 9,
+        "state": "Walking",
+        "floor": 0,
+        "x": 28,
+        "destinationFloor": 2,
+        "destinationX": 0,
+        "service": true,
+        "patienceTicks": 1200,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 8,
+            "toFloor": 0,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 0,
+            "fromX": 28,
+            "toFloor": 1,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Stair",
+            "fromFloor": 1,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 28,
+            "bankId": 0,
+            "carId": 0
+          },
+          {
+            "kind": "Walk",
+            "fromFloor": 2,
+            "fromX": 28,
+            "toFloor": 2,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 1,
+        "remainingTicks": 7,
+        "legDuration": 8,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 6,
+        "assignedCarId": null,
+        "completedRides": 0
+      }
+    ],
+    "waitSamples": [],
+    "abandonedTrips": 0,
+    "occupiedCarTicks": 0,
+    "availableSeatTicks": 0
+  },
+  "locationId": "tokyo",
+  "siteId": "central",
+  "sandbox": true,
+  "tick": 32421,
+  "nextPersonId": 10,
+  "randomState": 20260930,
+  "reputation": 95,
+  "completedTrips": 8,
+  "peakPopulation": 8,
+  "todayRevenue": 85000,
+  "todayExpenses": 0,
+  "todayArrivals": 8,
+  "todayDepartures": 0,
+  "todayAbandoned": 0,
+  "operations": [
+    {
+      "roomId": 1,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 91,
+      "condition": 91,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 2,
+      "priceMinor": 85000,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 75,
+      "condition": 91,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": true,
+      "lastRentDay": 1,
+      "lastArrivalTick": 300,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 85000,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 3,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    }
+  ],
+  "people": [
+    {
+      "id": 1,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 2,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 3,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 4,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 5,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 6,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 7,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 8,
+      "roomId": 2,
+      "role": "Worker",
+      "activity": "Visiting",
+      "actionAt": 36300,
+      "createdAt": 300,
+      "satisfaction": 80,
+      "serviceTargetId": null
+    },
+    {
+      "id": 9,
+      "roomId": 3,
+      "role": "Staff",
+      "activity": "Arriving",
+      "actionAt": 0,
+      "createdAt": 32400,
+      "satisfaction": 100,
+      "serviceTargetId": 2
+    }
+  ],
+  "reports": [],
+  "notices": [
+    {
+      "tick": 0,
+      "text": "Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.",
+      "kind": "Tutorial"
+    },
+    {
+      "tick": 32400,
+      "text": "A maintenance worker has been dispatched to room 2.",
+      "kind": "Info"
+    }
+  ],
+  "finance": {
+    "billing": {
+      "lastSettledDay": 0,
+      "lastSettledTick": 0,
+      "nextDueTick": 57900
+    },
+    "currentPeriodFirstSequence": 1,
+    "periods": [],
+    "legacyThroughSequence": 0,
+    "pendingBatches": []
+  },
+  "management": {
+    "businesses": {
+      "nextTenantId": 2,
+      "nextFoodOrderId": 1,
+      "nextBookingId": 1,
+      "tenants": [
+        {
+          "id": 1,
+          "roomId": 2,
+          "kind": "Office",
+          "startDay": 1,
+          "renewalDay": 8,
+          "agreedRentMinor": 85000,
+          "memberIds": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "lastArrivalDay": 1,
+          "lastPaidDay": 1,
+          "lastOccupiedDay": 1,
+          "lastReviewDay": 1,
+          "badDays": 0,
+          "status": "Active",
+          "departureReason": "",
+          "endedAtTick": 0
+        }
+      ],
+      "foodOrders": [],
+      "hotelBookings": []
+    },
+    "services": {
+      "nextTaskId": 2,
+      "tasks": [
+        {
+          "id": 1,
+          "roomId": 2,
+          "kind": "Cleaning",
+          "status": "Traveling",
+          "workerPersonId": 9,
+          "depotRoomId": 3,
+          "createdTick": 14760,
+          "updatedTick": 32401,
+          "workDueTick": null,
+          "finishedTick": null,
+          "reason": "Worker is traveling by the service transport network."
+        }
+      ]
+    },
+    "satisfaction": {
+      "nextComplaintId": 1,
+      "experiences": [
+        {
+          "roomId": 1,
+          "satisfaction": 97,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 2,
+          "satisfaction": 94,
+          "lastTravelSeconds": 72,
+          "completionScore": 100
+        },
+        {
+          "roomId": 3,
+          "satisfaction": 95,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        }
+      ],
+      "complaints": [],
+      "history": [
+        {
+          "tick": 300,
+          "score": 80
+        },
+        {
+          "tick": 3900,
+          "score": 85
+        },
+        {
+          "tick": 7500,
+          "score": 90
+        },
+        {
+          "tick": 11100,
+          "score": 95
+        },
+        {
+          "tick": 14700,
+          "score": 97
+        },
+        {
+          "tick": 18300,
+          "score": 96
+        },
+        {
+          "tick": 21900,
+          "score": 96
+        },
+        {
+          "tick": 25500,
+          "score": 95
+        },
+        {
+          "tick": 29100,
+          "score": 95
+        }
+      ]
+    },
+    "ownership": {
+      "nextOwnershipId": 1,
+      "legacyThroughOwnershipId": 0,
+      "contracts": []
+    },
+    "retail": {
+      "selections": [],
+      "demand": [
+        {
+          "model": "Food",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        },
+        {
+          "model": "Shop",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        }
+      ],
+      "legacyThroughOrderId": 0
+    }
+  }
+}

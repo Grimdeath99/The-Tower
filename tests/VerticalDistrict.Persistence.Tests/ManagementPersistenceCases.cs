@@ -30,7 +30,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
         var old = JsonNode.Parse(json)!.AsObject();
         Equal(3, old["schemaVersion"]!.GetValue<int>());
         var migrated = Read(json);
-        Equal(7, migrated.CaptureSnapshot().SchemaVersion);
+        Equal(9, migrated.CaptureSnapshot().SchemaVersion);
         Equal(old["tick"]!.GetValue<long>(), migrated.Tick);
         Equal(old["randomState"]!.GetValue<uint>(), migrated.CaptureSnapshot().RandomState);
         Equal(old["world"]!["cashMinor"]!.GetValue<long>(), migrated.World.CashMinor);
@@ -239,7 +239,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
     private string LegacyRulesHash()
     {
         var oldRules = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
-        oldRules.Remove("products"); oldRules.Remove("management");
+        oldRules.Remove("products"); oldRules.Remove("management"); oldRules.Remove("transport");
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(oldRules, SimulationRules.JsonOptions)));
     }
     private static void Succeed(CommandResult result) => Require(result.Success, result.Message);

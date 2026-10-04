@@ -56,7 +56,9 @@ internal static class Program
             .. new ManagementPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new OwnershipPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new RetailPersistenceCases(_catalog, _rules, _locations).Cases(),
-            .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases()
+            .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new ActivityPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new PlacementPersistenceCases(_catalog, _rules, _locations).Cases()
         ];
         var failures = 0;
         foreach (var (name, test) in cases)
@@ -646,6 +648,7 @@ internal static class Program
     private static void InspectServicePerson()
     {
         var (game, office) = InspectionTower(2);
+        Success(game.Transport.InstallBank(new BankDefinition(2, 30, 0, 2, [0, 2], ServiceOnly: true)));
         game.Advance(18 * 3600);
         var depot = game.BuildRoom("service-room", 6, 0);
         Success(depot);
