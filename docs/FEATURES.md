@@ -1,0 +1,162 @@
+# Playing Vertical District 0.4.0
+
+You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
+
+## Start playing
+
+Extract the Windows ZIP containing this guide and launch `VerticalDistrict.exe` from that folder. From a source checkout, open `project.godot` in Godot 4.7.2 .NET and press **F5**. Choose **New Game → Empty foundation → Start Game** to [build an entrance](#build-the-entrance-first). Choose **Tokyo Central · Morning rush** to inspect a working tower with 12 above-ground levels including G and three basements.
+
+The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to move, **Enter** to choose, **← / →** on sliders and **Escape** to go back. In Credits, use the arrows, **Page Up / Page Down** or the mouse wheel to scroll.
+
+![Fresh launch with New Game selected and a three-floor entrance at street level.](title-screen.png)
+
+- **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. Choose **Start Game** to enter construction or **Back** to cancel.
+- **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → New district** reopens the same choices during play.
+- **Manage → Return to title** asks whether to save. **Save and return** writes the committed tower. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
+- **Continue** opens the last slot you successfully saved or loaded. The menu shows its tower name when available, location and local save time. If that slot is unavailable, the menu warns you and offers the newest usable save. **Load Game** lets you choose a manual save, rotating autosave or backup. Selecting a backup redirects later manual saves to `recovered.json`. Both loading paths pause the clock.
+- **[Settings](SETTINGS.md)** lets you preview audio, text size and title motion. **Apply** saves every category and keeps the screen open. **Cancel** discards edits since the last Apply. **Reset Category** changes only the draft. **Quit** exits the game. Escape at the title stays on the menu.
+
+Tokyo’s skyline and furnished interiors use original pixel artwork. Illustrated patrons appear in the room artwork. The moving passenger sprites have individual simulated journeys. Click a moving passenger to inspect them, or select a traveler in **Manage → People** to find them inside a room or car. Regional sites use their own skyline and terrain presets. Daylight, dusk and lit windows follow the simulation clock.
+
+![Tokyo Central with construction categories to the left of the cutaway and the selected property on the right.](district-overview.png)
+
+## Read the tower
+
+The top strip shows the game date and clock, available cash, today’s operating result, people inside and district capacity. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active complaints and opens **Demand and satisfaction** so you can identify the affected rooms. Permit progress appears under **Manage → District management → Progression**.
+
+Click a room to open its inspector. The **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
+
+| Inspector tab | What to look for |
+|---|---|
+| Tenants / People | Offices and rental homes show the lease, renewal day and assigned members, including those outside the building. Other facilities list the people assigned to them. |
+| Finances | Review the room’s receipts, payments, daily upkeep and wages. **View transactions** opens its ledger. |
+| Details | Check the room’s floor and bay, staffing, cleanliness, construction cost and salvage value. |
+
+The left sidebar has two tabs. **Build** opens seven construction categories. Select a category to see its tools, then choose **All building tools** to return. **Manage** opens operations, finances, daily reports and saved districts. The clock keeps running while you browse the sidebar. Press **Space** to plan while paused.
+
+Use **Search rooms, tenants…** in the bottom toolbar to find an existing room by facility name, tenant or floor label. Click a result or press **Enter** to select the first match. The camera centers on that room and opens its inspector. Press **Escape** to dismiss the finder. The search inside **Build → Rooms** finds facilities available for construction.
+
+The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** and daily reports. **View** switches the cutaway between **All**, **Transport**, **Tenants**, **Utilities**, **Satisfaction** and **Traffic**. Choose **All** to return to the architectural view.
+
+## Your first two mornings
+
+1. **Start Civic Center while paused.** You have $250,000 at 06:00. The objective card selects the tool you need. Drag a one-floor lobby on G, drag across bays 1–26 on floor 01 and drag a local elevator from G to a covered bay on 01.
+2. **Give the tower a working population.** Four offices fit on one floor. Put the utility plant and service room where staff can reach them. Place the café and a public restroom on the same floor. Leave no more than six intervening bays between their frontages.
+3. **Watch the rush.** Run the clock through 08:00. Use **People** or **Transport** to inspect a worker or a waiting queue. After the first arrivals, connect the two floors with stairs near the busy approach. Stairs also give maintenance workers a route upstairs.
+4. **Read the accounts.** Office rent and completed café orders appear separately in **Manage → Finances**. Wages and upkeep settle at midnight. **Manage → District management** lists the conditions for the next permit.
+5. **Compare the second commute.** The guide shows actual worker counts and mean entrance-to-desk times for the first and latest mornings. Your layout determines the result. After the objectives and first promotion, you can continue expanding the same tower.
+
+One tested layout puts the lobby at bay 1, the elevator at bay 26 and four offices starting at bays 1, 6, 11 and 16 on floor 01. Adding stairs at bay 3 after the first rush reduced the average commute for 32 workers from 1.29 to 0.28 game minutes. That tower earned a $1,954 operating surplus on day one.
+
+## Build the entrance first
+
+On **New Game → Empty foundation**, the grey row marked **G** is the permanent foundation. You need a lobby there before you can add or extend any floor, including a basement. An upper transfer room cannot unlock construction. A closed ground lobby still provides structure, but people need an open entrance to arrive.
+
+1. Press **L** or choose **Build → Rooms → Lobby**. Click **1 Floor**, **2 Floors** or **3 Floors**. Keys **1**, **2** and **3** work while the tool is active.
+2. Hold the left mouse button on **G**, drag sideways and release. A click builds a single bay. You can reverse direction or move the pointer vertically. The selected height and base stay fixed.
+3. Press **F** and draw the first regular floor above the ceiling. Connect the new floor to G with transport. An elevator can cross the open hall, with doors only where there are real landings.
+4. To widen the lobby, press **L**, select the same height and drag across an edge. A blue **=** marks existing bays. A green **+** marks new bays. A blocked drag adds nothing. Escape, a height change or release over a panel cancels the gesture.
+
+| Height | Entrance hall | Cost per new bay | Ten bays | First regular floor above |
+|---|---|---:|---:|---|
+| 1 Floor | [Street Lobby](lobby-1.png) | $2,000 | $20,000 | 01 |
+| 2 Floors | [Gallery Lobby](lobby-2.png) | $3,250 | $32,500 | 02 |
+| 3 Floors | [Grand Lobby](lobby-3.png) | $4,750 | $47,500 | 03 |
+
+![Extending a Grand Lobby across six existing bays and three new bays. The redrawn ceiling supports level 03.](lobby-extension.png)
+
+For example, build a **3 Floors** lobby across bays 8–17, then drag from bay 15 to 20. The second release adds just three bays for **$14,250**. People walk through G. The space above them on 01 and 02 stays open. Choose a new empty site to try another height. Changing the selector never resizes an existing hall.
+
+Keep the lobby in one continuous run. Include any gap in the drag if you want to close it. Floor sections outside the lobby footprint can still branch into separate wings. In **Blueprint**, stage the lobby first and then add floors. [More examples and test evidence](LOBBY_CONSTRUCTION.md)
+
+## Drag a floor or extend a wing
+
+1. On the Tokyo Central morning scenario, press **Space** to pause and **−** twice to show the space above the roof. Choose **Build → Rooms → Floor** or press **F**.
+2. Hold the left mouse button on level **12**, immediately above 11. Drag from bay **2** to **4**. Both endpoints count. The yellow outline marks your starting bay. You can reverse direction or move vertically without leaving level 12.
+3. Check the level, width and quote, then release to build three bays for **$468.75**. A click builds a single bay. The tool stays selected.
+4. Drag from **2** to **6**. The three blue **=** bays already exist. Only the two green **+** bays cost money, for a total of **$312.50**. Dragging over them again costs $0 and adds no ledger entry.
+5. Build a separate section farther along 12. The gap stays open until you explicitly include it in a drag. People need a continuous corridor or a route through other floors to reach the next section.
+
+![Extending a populated floor. The preview distinguishes existing and new bays.](floor-extend.png)
+
+**Blocked** means the entire release will be rejected. An **X** marks a conflict. Each upper bay needs support directly below. Excavation needs coverage directly above, toward G. A lobby ceiling supports the first normal floor above it. A sealed shaft can cross the open space. Stairs and landings require real floors. The game adds no implicit slabs. An access warning still allows unfinished construction. Connect the new space to an open lobby when you are ready.
+
+**Escape** or right click cancels a held drag. Switching tools, losing focus or releasing over the menus also cancels it. Saving during a gesture records only completed purchases. The **Blueprint** tool supports the same gestures and prices, with undo before payment.
+
+## Build, inspect and revise
+
+| Action | How it works |
+|---|---|
+| Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
+| Build a shop | Choose **Build → Shops → Corner Shop**. The store opens at rank 1 and costs $17,000 for four bays on one level. Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
+| Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
+| Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
+| Find an unlock or cost | Open **Manage → Facility guide**, or expand **Catalogue filters** inside a build category. The guide shows dimensions, staff, price, upkeep, opening hours and site requirements. |
+| Inspect overlapping objects | Use **Inspect room** or **Inspect transport** in the transport tool list. Rooms, shafts and stair landings retain separate selections. |
+| [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
+| Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
+
+Search and filters inside **Shops** stay within the retail catalogue. The card reports your budget separately from the conditions at the cursor. An available shop still needs a clear, supported footprint and customers need a route from the lobby. **Rooms** lists the same shop in the full catalogue. Cafés remain under **Leisure**.
+
+Room salvage returns 50% of actual construction spending, rounded down to the cent. If a red cross appears, read the reason before trying again. A sold condo needs a buyback at the recorded purchase price and time for the owners to leave. An unpaid invoice or missing exit also blocks removal.
+
+Blueprints cover floor slabs and facilities. Build transport through its dedicated tools. Saving during planning saves your committed tower. The draft stays in the current play session until you commit, discard, load or start another district.
+
+## Keep people moving
+
+Open **Build → Transport**. Click the lower landing for stairs or a directed escalator. The tool stays active for the next pair of floors. Drag up or down for a local, express or service elevator. Build floor slabs first. The shaded bays show spacing between installations. A yellow access warning lets you build now and connect to the lobby later.
+
+Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens car management. **Remove transport** leaves the room intact.
+
+The **Traffic** overlay shows traffic in the cutaway. The bank inspector shows calls, people aboard, destinations and waits. **People** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
+
+Travel wears elevator equipment. The bank panel shows condition, remaining work and whether a crew can reach the shaft base. **Order preventive service** lets you act early. A preventive work order opens at 40% condition. If equipment reaches zero after the warning period, the bank goes out of service and discharges its riders safely. Provide a free depot worker, a maintenance route to the lowest landing and money for parts. Preventive work takes 10 worker-minutes and a fault repair takes 30. A repaired bank resumes service.
+
+## Operate a mixed-use district
+
+| Facility or system | Decisions you can make |
+|---|---|
+| Offices and apartments | Set asking rent, inspect an agreed lease and follow persistent workers or residents. Changing the asking price affects new terms. Existing agreements keep their rent. |
+| Condominiums | Sell to a household, track ownership and buy back the recorded purchase before redevelopment. Sale proceeds and rental income use different contracts. |
+| Cafés and shops | Pick an offering, set price and staffing, and observe arrivals, queues and completed sales. Customers keep their accepted price and service time. A working nearby restroom raises café demand by up to 12 points. |
+| Hotel rooms | Inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
+| Service, utility and security rooms | Add service capacity, dispatch cleaning and repairs, supply utilities and provide security coverage as the population grows. Inspect the reason when a room cannot operate. |
+| Cinema, event hall and billboard | Select a film, prepare an event or earn exposure income. These are early operating models. The full design specifies additional ticket, campaign and venue contracts. |
+| Parking, subway and dock | Parking serves routed drivers in a basement. Terminals bring visitor groups into the building. A new subway needs a qualifying city, connected underground site and Rank 4. The dock requires Rank 4 and a Hawaii waterfront. |
+
+### Neighborhood effects
+
+Offices benefit from an operating café or atrium nearby. Shops, cafés and atria improve convenience for homes and hotels. A busy screening or event, kitchens, utilities, parking and terminals can disturb rooms where people sleep. The inspector identifies the source, so you can move a future placement, close a noisy venue or insulate the affected room.
+
+Effects reach across up to five intervening bays and one adjacent floor. Influence weakens with distance. The strongest amenity and strongest disturbance count. Fit **acoustic insulation** through facility controls for $3,000 to halve received noise in one apartment, condo or hotel room. Its cost appears in the facility ledger.
+
+### Finances and permits
+
+Under **Manage**, **Finances** separates recurring operations, capital expenditure and cash flow. Filter the ledger by billing day or facility to find the source of a change. **Daily reports** shows closed-day results and traffic. **District management** shows complaints, crews, demand and the next promotion requirements. The seven standard ranks allow up to 250 above-ground levels, including G. A sandbox site starts at Rank 7 with $25 million. Geographic construction requirements still apply.
+
+## Controls and saves
+
+| Control | Action |
+|---|---|
+| Space, or the footer speed controls | Pause or resume. **Normal**, **Fast** and **Fastest** run at 1×, 2× and 4×. One real second advances one game minute at 1×. You can inspect and build while paused. |
+| Arrow keys, WASD or middle drag | Pan the cutaway. Enable edge scrolling in Controls & Camera. |
+| Mouse wheel, + or − | Zoom the cutaway. |
+| Home | Return the camera to its street view. |
+| F11 or the fullscreen button | Preview a display change in a standalone game. Choose Keep within 15 seconds or the window returns to its previous state. |
+| F, V, X | Select Floor, inspect or demolish a single room. Escape or right click cancels the active tool. |
+| F6, F9 | Save the district or open the load menu. |
+| P → Settings, the gear or Manage → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Cancel returns to the pause menu at your chosen speed. |
+
+These are default keys. [Settings and keyboard reference](SETTINGS.md) lists all 30 rebindable actions, their defaults and the controls that stay fixed.
+
+The load menu displays the save folder. Manual saves retain a previous version. Autosave defaults to three slots every three in-game hours. You can disable it, set a 1–12 game-hour interval or rotate through 1–3 slots. Loading restores the tower, people, active journeys, contracts and financial state, then pauses the clock.
+
+## Art and type credits
+
+Vertical District’s architectural cutaway, skyline, room illustrations, passenger graphics and interface artwork were created for this game. The title theme “After Five” is an original 16-bar loop with piano, strings and bass.
+
+**Jersey 10** is by the Soft Type Project Authors. **Pixelify Sans** is by the Pixelify Sans Project Authors. Both are distributed under the SIL Open Font License, Version 1.1. The Windows package includes the license texts as `Guide/Jersey10-OFL.txt` and `Guide/PixelifySans-OFL.txt`. The source checkout contains the fonts and licenses in `Assets/Type`.
+
+## Design coverage
+
+This version uses a 32-bay plot with independently buildable sections and provisional prices and permit thresholds. The design describes a 64-cell Civic Center prototype and an eventual catalogue of 87 facilities, upgrades and building elements. The accompanying crosswalk identifies the playable counterparts, partial implementations and remaining production work. [Design coverage](GDD_COVERAGE.md) · [Original design document](Vertical_District_GDD_v0.8.md)

@@ -9,7 +9,12 @@ public sealed record TransportDraft(string Tool, int X, int MinFloor, int MaxFlo
 public partial class Main
 {
     public (int Floor, int X)? SelectedConnection { get; private set; }
-    private OptionButton _transportToolChoice = null!;
+    internal bool PairedEscalators => Session.Rules.Transport.EscalatorIncludesReturnLane;
+    private void RefreshEscalatorTools()
+    {
+        _toolButtons["escalator-up"].Text = PairedEscalators ? "Escalator · pair" : "Escalator · up";
+        _toolButtons["escalator-down"].Visible = !PairedEscalators;
+    }
     private static readonly (string Tool, string Label)[] ConstructionTools = [
         ("stair", "Stairs"), ("escalator-up", "Escalator · up"), ("escalator-down", "Escalator · down"),
         ("elevator", "Local elevator"), ("elevator-express", "Express elevator"), ("elevator-service", "Service elevator"),
@@ -18,12 +23,26 @@ public partial class Main
 
     private void BuildTransportToolPalette(VBoxContainer library)
     {
-        library.AddChild(Text("TRANSPORT CONSTRUCTION", 11, Muted));
-        _transportToolChoice = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var choice in ConstructionTools) _transportToolChoice.AddItem(choice.Label);
-        library.AddChild(_transportToolChoice);
-        library.AddChild(Button("Use transport tool", () => SetTool(ConstructionTools[_transportToolChoice.Selected].Tool),
-            "Choose a complete connection or drag an elevator in the cutaway. Transport tools select transport over rooms."));
+        foreach (var (tool, label) in ConstructionTools)
+        {
+            if (tool is "stair" or "elevator" or "extend-elevator")
+                library.AddChild(Text(tool switch { "stair" => "CLICK LOWER LANDING", "elevator" => "DRAG VERTICALLY",
+                    _ => "EDIT & INSPECT" }, 12, Muted));
+            var hint = IsConnectionTool(tool) ? "Click the lower landing. " +
+                Money(tool == "stair" ? _rules.StairCostMinor : _rules.EscalatorCostMinor) + " per connection."
+                : IsElevatorBuildTool(tool) ? "Drag up or down. " + Money(_rules.ElevatorCostMinor) + " per installation."
+                : tool == "extend-elevator" ? "Drag the top or bottom of a shaft to change its extent."
+                : tool == "inspect-room" ? "Select the room behind transport." : "Target transport only. Rooms are preserved.";
+            AddTool(library, tool, label, hint);
+            var button = _toolButtons[tool];
+            button.Name = tool;
+            button.AddThemeFontSizeOverride("font_size", 14);
+            button.CustomMinimumSize = new Vector2(0, 34);
+            var symbol = tool switch { "stair" => "stairs", "escalator-up" or "escalator-down" => tool,
+                "extend-elevator" => "edit", "inspect-transport" => "search", "inspect-room" => "office",
+                "remove-transport" => "trash", _ => "lift" };
+            button.Icon = HudIcon(symbol, 20, tool == "remove-transport" ? "ffae97" : IsConnectionTool(tool) ? "7ee1cb" : "83ccff");
+        }
     }
 
     public static bool IsTransportTool(string tool) => ConstructionTools.Any(choice => choice.Tool == tool) && tool != "inspect-room";
@@ -32,7 +51,7 @@ public partial class Main
     public static TransportFamily DraftFamily(string tool) => tool == "stair" ? TransportFamily.Stair
         : tool.StartsWith("escalator", StringComparison.Ordinal) ? TransportFamily.Escalator
         : tool == "elevator-service" ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
-    public int PlacementWidth(string tool) => Session.Transport.Ruleset.PlacementFor(DraftFamily(tool)).WidthBays;
+    public int PlacementWidth(string tool) => Session.Rules.Transport.PlacementFor(DraftFamily(tool)).WidthBays;
 
     public StairDefinition? ConnectionAt(int x, int floor) => Session.Transport.Stairs
         .Where(connection => x >= connection.X && x < connection.X + PlacementWidth(connection.Direction == 0 ? "stair" : "escalator-up")
@@ -44,12 +63,13 @@ public partial class Main
         && Session.Transport.Cars.Any(car => car.BankId == bank.Definition.Id && x >= car.X
             && x < car.X + PlacementWidth(bank.Definition.ServiceOnly ? "elevator-service" : "elevator")));
 
-    private BankDefinition DraftBank(TransportDraft draft)
+    internal BankDefinition DraftBank(TransportDraft draft)
     {
-        var profile = Session.Transport.Ruleset;
+        var profile = Session.Rules.Transport;
         var ids = Session.Transport.Banks.Select(bank => bank.Definition.Id).ToHashSet();
         var id = 1; while (ids.Contains(id)) id++;
-        var all = Enumerable.Range(draft.MinFloor, Math.Max(1, draft.MaxFloor - draft.MinFloor + 1)).ToArray();
+        var all = Enumerable.Range(draft.MinFloor, Math.Max(1, draft.MaxFloor - draft.MinFloor + 1))
+            .Where(floor => !Session.Transport.CrossesLobbyVoid(draft.X, floor, DraftFamily(draft.Tool))).ToArray();
         var everyFloor = draft.Tool == "elevator-express" ? profile.ExpressStopsAtEveryFloor : profile.LocalStopsAtEveryFloor;
         return new(id, draft.X, draft.MinFloor, draft.MaxFloor, everyFloor ? all : [draft.MinFloor, draft.MaxFloor],
             profile.DefaultElevatorCapacity, profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
@@ -59,23 +79,42 @@ public partial class Main
 
     public CommandResult PreviewTransportDraft(TransportDraft draft)
     {
+        if (!IsTransportTool(draft.Tool)) return new(false, "Select a transport tool first.");
         if (draft.X is < 0 or >= ConstructionWorld.Width) return new(false, "Outside the building's horizontal boundary.");
-        if (draft.MinFloor < ConstructionWorld.MinFloor || draft.MaxFloor > ConstructionWorld.MaxFloor)
-            return new(false, "A landing is outside the building's floor limits.");
+        if (draft.MinFloor < ConstructionWorld.MinFloor) return new(false, "Lower landing is outside the building.");
+        if (draft.MaxFloor > ConstructionWorld.MaxFloor) return new(false, "Upper landing is outside the building.");
+        if (IsConnectionTool(draft.Tool) && draft.MaxFloor != draft.MinFloor + 1)
+            return new(false, "Choose two adjacent floors for one connection.");
         if (draft.Tool == "stair") return Session.Transport.ValidateStair(draft.MinFloor, draft.X, _rules.StairCostMinor);
         if (draft.Tool is "escalator-up" or "escalator-down")
             return Session.Transport.ValidateEscalator(draft.MinFloor, draft.X, draft.Tool == "escalator-up" ? 1 : -1, _rules.EscalatorCostMinor);
-        if (IsElevatorBuildTool(draft.Tool)) return Session.Transport.ValidateInstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
+        if (IsElevatorBuildTool(draft.Tool)) return draft.MinFloor >= draft.MaxFloor
+            ? new(false, "Drag up or down to another floor.", _rules.ElevatorCostMinor)
+            : Session.Transport.ValidateInstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
         if (draft.Tool == "extend-elevator") return draft.BankId == 0 ? new(false, "Press an existing elevator's top or bottom handle.")
             : Session.Transport.ValidateResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.FloorCostMinor);
-        if (draft.Tool == "remove-transport")
+        if (draft.Tool is "remove-transport" or "inspect-transport")
         {
             if (ConnectionAt(draft.X, draft.MinFloor) is { } connection)
-                return Session.Transport.ValidateRemoveStair(connection.LowerFloor, connection.X);
-            if (ElevatorAt(draft.X, draft.MinFloor) is { } bank) return Session.Transport.ValidateRemoveBank(bank.Definition.Id);
+            {
+                var name = connection.Direction == 0 ? "Stairs" : PairedEscalators ? "Two-way escalator"
+                    : connection.Direction > 0 ? "Up escalator" : "Down escalator";
+                var target = $"{name} · {FloorName(connection.LowerFloor)} to {FloorName(connection.LowerFloor + 1)}";
+                if (draft.Tool == "inspect-transport") return new(true, target);
+                var check = Session.Transport.ValidateRemoveStair(connection.LowerFloor, connection.X);
+                return check.Success ? new(true, "Remove " + target) : check;
+            }
+            if (ElevatorAt(draft.X, draft.MinFloor) is { } bank)
+            {
+                var d = bank.Definition;
+                var target = $"Elevator #{d.Id} · {FloorName(d.MinFloor)} to {FloorName(d.MaxFloor)}";
+                if (draft.Tool == "inspect-transport") return new(true, target);
+                var check = Session.Transport.ValidateRemoveBank(d.Id);
+                return check.Success ? new(true, "Remove " + target) : check;
+            }
             return new(false, "No transport here. Rooms are not affected by this tool.");
         }
-        return new(true, "Click transport to inspect it; select Inspect room for the room beneath it.");
+        return new(false, "Unknown transport action.");
     }
 
     public IReadOnlyList<PlacementFootprint> TransportDraftFootprints(TransportDraft draft)
@@ -93,17 +132,22 @@ public partial class Main
     public string TransportPlacementWarning(TransportDraft draft)
     {
         if (!IsConnectionTool(draft.Tool) && !IsElevatorBuildTool(draft.Tool)) return "";
-        var entrance = World.Rooms.FirstOrDefault(room => room.DefinitionId == "lobby" && room.Floor == 0 && Session.OperationFor(room.Id)?.Open == true);
+        var entrance = FloorEntrance(Session);
         if (entrance == null) return "Access warning: no open ground lobby. Construction is allowed.";
         var activity = draft.Tool == "elevator-service" ? TransportActivity.MaintenanceDuty : TransportActivity.Public;
-        if (!Session.Transport.CanReach(entrance.Floor, entrance.X, draft.MinFloor, draft.X, activity)
-            && !Session.Transport.CanReach(entrance.Floor, entrance.X, draft.MaxFloor, draft.X, activity))
-            return "Access warning: neither landing currently connects to the entrance for this activity. Construction is allowed.";
+        int[] boarding = draft.Tool switch {
+            "escalator-up" or "escalator-down" when PairedEscalators => [draft.MinFloor, draft.MaxFloor],
+            "escalator-up" => [draft.MinFloor], "escalator-down" => [draft.MaxFloor],
+            "stair" => [draft.MinFloor, draft.MaxFloor], _ => DraftBank(draft).Stops };
+        if (!Session.Rules.Transport.Allows(activity, DraftFamily(draft.Tool)) ||
+            !Session.Transport.CanAccessAny(entrance.Floor, entrance.X, draft.X, boarding, activity))
+            return "Access warning: no boarding point is reachable from the lobby yet. You can still build.";
         return "";
     }
 
     public void CommitTransportDraft(TransportDraft draft)
     {
+        if (draft.Tool != ActiveTool || BlocksWorldInput || IsPlanning) return;
         if (draft.Tool == "inspect-transport") { InspectTransportAt(draft.X, draft.MinFloor); return; }
         var valid = PreviewTransportDraft(draft);
         if (!valid.Success) { SetStatus("NOT CHANGED: " + valid.Message); return; }
@@ -114,10 +158,10 @@ public partial class Main
             draft.Tool == "escalator-up" ? 1 : -1, _rules.EscalatorCostMinor);
         else if (IsElevatorBuildTool(draft.Tool)) result = Session.Transport.InstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
         else if (draft.Tool == "extend-elevator") result = Session.Transport.ResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.FloorCostMinor);
-        else if (ConnectionAt(draft.X, draft.MinFloor) is { } connection) result = Session.Transport.RemoveStair(connection.LowerFloor, connection.X);
-        else if (ElevatorAt(draft.X, draft.MinFloor) is { } bank) result = Session.Transport.RemoveBank(bank.Definition.Id);
+        else if (draft.Tool == "remove-transport" && ConnectionAt(draft.X, draft.MinFloor) is { } connection) result = Session.Transport.RemoveStair(connection.LowerFloor, connection.X);
+        else if (draft.Tool == "remove-transport" && ElevatorAt(draft.X, draft.MinFloor) is { } bank) result = Session.Transport.RemoveBank(bank.Definition.Id);
         else result = new(false, "The selected transport was removed before this action.");
-        if (result.Success) PlayCue(660);
+        if (result.Success) { Canvas.FinishTransportPlacement(); PlayCue(660); }
         Refresh(); SetStatus((result.Success ? "DONE: " : "NOT CHANGED: ") + result.Message + (warning.Length == 0 ? "" : " " + warning));
     }
 
@@ -138,11 +182,13 @@ public partial class Main
         var connection = Session.Transport.Stairs.FirstOrDefault(stair => stair.LowerFloor == selected.Floor && stair.X == selected.X);
         if (connection == null) { SelectedConnection = null; return false; }
         var name = connection.Direction == 0 ? "STAIRS" : "ESCALATOR";
-        _demolishSelection.Disabled = !Session.Transport.ValidateRemoveStair(connection.LowerFloor, connection.X).Success;
+        var removal = Session.Transport.ValidateRemoveStair(connection.LowerFloor, connection.X);
+        _demolishSelection.Disabled = !removal.Success;
         _demolishSelection.Text = "Remove selected connection"; _manageSelection.Disabled = true; _locateSelection.Disabled = true;
         _inspector.Text = $"{name}\nLower landing {FloorName(connection.LowerFloor)} · bay {connection.X + 1}\nUpper landing {FloorName(connection.LowerFloor + 1)}\n"
-            + (connection.Direction == 0 ? "Travel: both directions" : connection.Direction > 0 ? "Travel: up" : "Travel: down")
-            + "\n\nOne complete floor-to-floor unit. Room ownership and capacity are separate. Use Inspect room to select the room beneath it.";
+            + (connection.Direction == 0 || PairedEscalators ? "Travel: both directions" : connection.Direction > 0 ? "Travel: up" : "Travel: down")
+            + "\n\nOne complete floor-to-floor unit. Room ownership and capacity are separate. Use Inspect room to select the room beneath it."
+            + (removal.Success ? "" : "\n\n" + removal.Message);
         return true;
     }
 }

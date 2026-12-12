@@ -30,9 +30,7 @@ All parcels are invented scenarios; no real address, permission, property, water
 
 The menu label Hawaii is retained from the requested location list, but its sites explicitly refer to Honolulu on Oahu. The rail conclusion applies to that urban area and Skyline, not every place in the state. HART's overview describes the final project as well as its design; its construction page separately distinguishes operating segments from future work. Neither projected extensions nor final-project length were used as proof of operation.
 
-`SubwayNetwork` and site `SubwayConnection` are separate facts. Unknown network status rejects a subway with an explanatory message, even if a future scenario sets a site's hypothetical connection to true. `ValidateDock` always requires the stable `hawaii` location ID and a waterfront site. Normal dock rank is 4, explicitly a draft gate from the master prompt. It is optional and is not a universal progression objective.
-
-No subway rank was specified in the available prompt, so the geography layer uses a provisional minimum of 1; facility definitions may require a higher rank. `relaxRankGate: true` is an explicit sandbox option that changes only these rank checks. It never changes network, location or site restrictions, and invalid ranks outside 1-7 remain invalid.
+The game stores network eligibility separately from a parcel’s connection. New subway construction requires rank 4, an eligible network, a connected fictional site and a basement. A station purchased under the earlier rank-one rule retains its original parcel on load. Dock construction requires rank 4, Hawaii and a compatible waterfront site. Both are optional progression choices. [Design catalogue coverage](GDD_COVERAGE.md)
 
 All demand modifiers are neutral 1.0 with `ProvisionalNeutral` status. They describe no real economic differences and currently produce no simulated demand. Non-neutral values are rejected until a genuine operating demand model is integrated and approved.
 

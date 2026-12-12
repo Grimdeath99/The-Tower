@@ -80,15 +80,16 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 17 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 18 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 17, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 18, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
                 var game = new GameSession(Catalog, Rules, Locations,
                     facility.Id == "dock" ? "hawaii" : "tokyo", facility.Id == "dock" ? "waterfront" : "transit");
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
+                if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
                 var floor = facility.Id is "subway" or "parking" ? -1 : 0;
                 if (floor < 0)
                 {

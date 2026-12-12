@@ -44,6 +44,9 @@ var cases = new List<(string, Action)>
 };
 TransportAccessCases.Register(cases, catalog);
 TransportPlacementCases.Register(cases, catalog);
+TransportFloorSpanCases.Register(cases, catalog);
+TransportLobbyCases.Register(cases, catalog);
+TransportRemovalCases.Register(cases, catalog);
 var failed = 0;
 foreach (var (name, run) in cases)
 {
@@ -380,15 +383,15 @@ void EscalatorTransferSave()
     var world = World(3);
     var system = new TransportSystem(world);
     Assert(system.BuildEscalator(0, 2, 1).Success);
-    Assert(system.BuildEscalator(0, 3, -1).Success);
-    Assert(system.InstallBank(new BankDefinition(1, 4, 1, 3, [1, 3])).Success);
+    Assert(system.BuildEscalator(0, 4, -1).Success);
+    Assert(system.InstallBank(new BankDefinition(1, 6, 1, 3, [1, 3])).Success);
     Assert(system.RequestJourney(1, 0, 2, 3, 5).Success);
     Advance(system, 4);
     Assert(system.Journeys[0].DrawFloor == .5);
     var json = JsonSerializer.Serialize(system.CaptureSnapshot());
     var restored = TransportSystem.RestoreSnapshot(world, JsonSerializer.Deserialize<TransportSnapshot>(json)!);
     Assert(restored.Stairs.Single(s => s.X == 2).Direction == 1);
-    Assert(restored.Stairs.Single(s => s.X == 3).Direction == -1);
+    Assert(restored.Stairs.Single(s => s.X == 4).Direction == -1);
     for (var i = 0; i < 50; i++)
     {
         Advance(system, 1); Advance(restored, 1);

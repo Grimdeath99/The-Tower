@@ -1,4 +1,7 @@
-# Next steps
+# Earlier engineering backlog
+
+For the current playable features and the supplied design catalogue, see the [player guide](FEATURES.md) and [GDD coverage](GDD_COVERAGE.md).
+
 
 The **transport placement, construction and editing milestone is complete under its disclosed provisional rules**. Complete units, symmetric room coexistence, compact cars and live elevator extension passed 301/301 cases, a clean build, seven Godot markers, review of all 30 final captures and fresh schema-9/transport-4 standalone acceptance. Previous activity evidence is historical. [TRANSPORT_PLACEMENT_REFERENCE.md](TRANSPORT_PLACEMENT_REFERENCE.md) separates primary evidence from selected provisional geometry.
 

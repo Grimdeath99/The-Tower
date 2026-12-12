@@ -33,7 +33,7 @@ public partial class Main
             throw new Exception("Facility inspection concealed the activity-specific access failure.");
         await CaptureManagementView("transport-access-blocked"); _facility.Hide();
         if (Session.Serialize() != before) throw new Exception("Blocked-duty inspection changed paused state.");
-        Must(Session.Transport.InstallBank(new(2, 26, 0, 1, [0, 1]), _rules.ElevatorCostMinor));
+        Must(Session.Transport.InstallBank(new(2, 25, 0, 1, [0, 1]), _rules.ElevatorCostMinor));
         _transportPanel.OpenFor(Session, 2);
         _transportPanel.VerifyAccessControl(2, true);
         if (!BlocksWorldInput || Session.DiagnoseServiceAccess(roomId).Status != RouteStatus.Reachable || !Session.IsAccessible(roomId))

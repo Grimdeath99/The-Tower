@@ -9,32 +9,109 @@ public partial class Main
     private AcceptDialog _catalogueDialog = null!;
     private RichTextLabel _catalogueText = null!;
     private string _catalogueContext = "";
+    private readonly List<(FacilityDefinition Definition, Label State)> _shopStates = [];
 
     private void RefreshCatalogueUnlocks()
     {
         var context = $"{World.Rank}:{Session.LocationId}:{Session.SiteId}";
-        if (context == _catalogueContext) return;
+        if (context == _catalogueContext)
+        {
+            RefreshShopBudget();
+            return;
+        }
         _catalogueContext = context; RefreshRoomList();
         if (_catalogueDialog?.Visible == true) RefreshCatalogueEntry();
     }
 
     private void BuildCatalogueFilters(VBoxContainer body)
     {
-        _catalogueCategory = new OptionButton();
+        _catalogueCategory = new OptionButton { FitToLongestItem = false, ClipText = true };
         _catalogueCategory.AddItem("All categories");
         foreach (var category in Catalog.Definitions.Select(d => d.Category).Distinct().Order()) _catalogueCategory.AddItem(category);
         _catalogueCategory.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueCategory);
-        _catalogueFilter = new OptionButton();
+        _catalogueFilter = new OptionButton { FitToLongestItem = false, ClipText = true };
         foreach (var filter in new[] { "All facilities", "Unlocked here", "Management models" }) _catalogueFilter.AddItem(filter);
         _catalogueFilter.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueFilter);
-        body.AddChild(Button("Facility guide", () => OpenCatalogueEntry(ActiveDefinition), "Costs, capacity, access, unlocks and current operating coverage."));
+        body.AddChild(Button("Facility guide", () =>
+        {
+            var id = ShopsOpen && !InSidebarCategory(Catalog.Get(ActiveDefinition))
+                ? (FilteredCatalogue().FirstOrDefault() ?? Catalog.Definitions.FirstOrDefault(InSidebarCategory))?.Id
+                : ActiveDefinition;
+            if (id != null) OpenCatalogueEntry(id);
+        }, "Costs, capacity, access, unlocks and current operating coverage."));
     }
 
-    private IEnumerable<FacilityDefinition> FilteredCatalogue() => Catalog.Definitions.Where(d =>
+    private IEnumerable<FacilityDefinition> FilteredCatalogue() => Catalog.Definitions.Where(d => InSidebarCategory(d) &&
         (string.IsNullOrWhiteSpace(_search.Text) || (d.Id + " " + d.Name + " " + d.Category + " " + d.Operations.Model).Contains(_search.Text, StringComparison.OrdinalIgnoreCase))
         && (_catalogueCategory.Selected <= 0 || d.Category == _catalogueCategory.GetItemText(_catalogueCategory.Selected))
         && (_catalogueFilter.Selected != 1 || CatalogueGate(d).Length == 0)
         && (_catalogueFilter.Selected != 2 || HasManagementLifecycle(d)));
+
+    // Retail cards are ordinary room buttons. Their name is still the catalogue ID
+    // used by SetTool, the blueprint planner, inspection and the construction ledger.
+    private Button ShopCard(FacilityDefinition d, string gate)
+    {
+        var card = Button("", () =>
+        {
+            if (!ShopsOpen) return;
+            if (CatalogueGate(d).Length != 0) { OpenCatalogueEntry(d.Id); return; }
+            SetTool("room", d.Id);
+        }, CatalogueDescription(d));
+        card.Name = d.Id;
+        card.AccessibilityName = d.Name;
+        card.Pressed += card.ReleaseFocus;
+        card.FocusMode = FocusModeEnum.All;
+        card.ToggleMode = gate.Length == 0;
+        if (card.ToggleMode) card.SetPressedNoSignal(ActiveTool == "room" && ActiveDefinition == d.Id);
+        var selected = Box("173e57", "66d9ff");
+        selected.BorderWidthLeft = 4;
+        card.AddThemeStyleboxOverride("pressed", selected);
+        card.AddThemeStyleboxOverride("hover_pressed", selected);
+        var focus = Box("14263c", "9bdcff");
+        focus.DrawCenter = false;
+        card.AddThemeStyleboxOverride("focus", focus);
+
+        var body = Column(6);
+        body.MouseFilter = MouseFilterEnum.Ignore;
+        card.AddChild(body);
+        body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        body.OffsetLeft = 10;
+        body.OffsetRight = -10;
+        body.OffsetTop = 10;
+        // The text wraps at the current rail width. Reflow on scrollbar or UI scale changes.
+        body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
+        body.AddChild(new TextureRect { Name = "Interior", Texture = PropertyPhoto(d.Id),
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 68),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered });
+        var name = Heading(d.Name, 23);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(name);
+        body.AddChild(Wrap($"{ExactMoney(d.CostMinor)}   ·   {d.Width} × {d.Height}", 15, new Color("a5eac5")));
+        var rule = _rules.For(d.Id)!;
+        body.AddChild(Wrap($"Serves up to {rule.Capacity} shoppers.", 14, Muted));
+        var state = Wrap("", 14);
+        state.Name = "Availability";
+        body.AddChild(state);
+        _shopStates.Add((d, state));
+        UpdateShopState(state, d, gate);
+        return card;
+    }
+
+    private void UpdateShopState(Label state, FacilityDefinition d, string gate)
+    {
+        bool affordable = BuildingSession.World.CashMinor >= d.CostMinor;
+        var text = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}  ·  " + (affordable ? "Available" : "Insufficient funds");
+        if (state.Text == text) return;
+        state.Text = text;
+        state.AddThemeColorOverride("font_color", gate.Length == 0 && affordable ? Accent : new Color("ffcb83"));
+    }
+
+    private void RefreshShopBudget()
+    {
+        if (!ShopsOpen) return;
+        foreach (var (definition, state) in _shopStates)
+            UpdateShopState(state, definition, CatalogueGate(definition));
+    }
 
     private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service";
 
@@ -50,9 +127,9 @@ public partial class Main
     }
 
     private static string ModelCoverage(string model) => model switch {
-        "Office" or "Home" => "Durable leases, agreed rent and returning members. Approved variants are not supplied.",
+        "Office" or "Home" => "Inspect agreed rent, lease renewals, returning members and neighborhood demand.",
         "Condo" => "Persistent ownership, physical purchase and returning residents. Reacquisition refunds the recorded purchase price.",
-        "Food" => "Selectable original café offerings, frozen quotes, physical queues, timed service and payment on completion. Lunch demand changes from 11:00 to 14:00; approved facility variants are not supplied.",
+        "Food" => "Selectable original café offerings, frozen quotes, physical queues, timed service and payment on completion. Lunch demand rises from 11:00 to 14:00. An open public restroom within six bays on this floor supports café demand.",
         "Hotel" => "Exclusive booking, actual check-in, quoted payment, checkout and routed cleaning. Suites and luxury services remain pending.",
         "Service" => "Workers physically travel from this depot to clean and repair rooms, then return. Staffing bounds concurrent jobs.",
         "Utility" => "Abstract municipal capacity for 16 rooms; each open, staffed and accessible plant adds capacity. No pipe or cable simulation.",
@@ -71,18 +148,39 @@ public partial class Main
     {
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
+        var coverage = d.Id == "public-restroom" ? "Supports cafés within six bays on the same floor while clean, open and accessible. The service raises demand by up to 12 points." : ModelCoverage(rule.Model);
         var placement = d.Id switch {
-            "subway" => "Basements only. Eligible subway network AND a connected fictional site; location rank requirement also applies.",
+            "subway" => $"Rank {_locations.SubwayMinimumRank}. Build on a basement floor of a connected parcel in an eligible city.",
             "dock" => "Ground waterfront in Hawaii only; a waterfront site and location rank requirement apply.",
             "parking" => "Basements only.",
+            "lobby" => "Drag on G. Extend an adjoining lobby of the same height. Upper rows stay open. Lay the first slab above the ceiling.",
             _ => "Supported, clear floor footprint with a route from a ground lobby. Entrance is the leftmost bay on the room's bottom floor."
         };
-        return $"{d.Name} · {d.Id}\n{d.Category} · {rule.Model}\n\n{ModelCoverage(rule.Model)}\n\n"
-            + $"BUILD\n{d.Width} × {d.Height} bays/floors · {FinanceMoney(d.CostMinor)}\nRank {d.MinimumRank} or later. {(gate.Length == 0 ? "Unlocked at this site; footprint and funds are checked when placing." : gate)}\n{placement}\n\n"
+        var requiredRank = d.Id switch { "subway" => Math.Max(d.MinimumRank, _locations.SubwayMinimumRank),
+            "dock" => Math.Max(d.MinimumRank, _locations.DockMinimumRank), _ => d.MinimumRank };
+        var price = d.Id == "lobby" ? string.Join("\n", Enumerable.Range(1, 3).Select(h =>
+            $"{h}-floor lobby · {ExactMoney(Catalog.GetLobby(h).CostPerBayMinor)} per bay"))
+            : $"{d.Width} × {d.Height} bays/floors · {FinanceMoney(d.CostMinor)}";
+        return $"{d.Name} · {d.Id}\n{d.Category} · {rule.Model}\n\n{coverage}\n\n"
+            + $"BUILD\n{price}\nRank {requiredRank} or later. {(gate.Length == 0 ? "Unlocked at this site; footprint and funds are checked when placing." : gate)}\n{placement}\n\n"
             + $"OPERATE\nCapacity {rule.Capacity} · minimum staff {rule.Staff}\nDaily upkeep {FinanceMoney(rule.UpkeepMinor)} + {FinanceMoney(rule.StaffSalaryMinor)} per hired staff\nDefault asking price {FinanceMoney(rule.PriceMinor)} · hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00\n"
             + $"Requires public access, utility capacity and maintained condition/cleanliness. Service workers also need a physical route.\n{d.Operations.AccessRule}\n\n"
-            + $"COVERAGE\nOriginal provisional content. Noise {d.Operations.Noise} is metadata only; neighbor effects are not implemented.\n{d.Provenance.VisualStatus}\nShared original interface sounds only; facility audio pending.";
+            + $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
     }
+
+    private static string NeighborhoodGuidance(string id, string model) => model switch
+    {
+        "Food" => "A nearby café makes a convenient lunch stop for offices. Homes and hotel rooms benefit from its service and hear some kitchen noise.",
+        "Shop" => "Nearby homes and hotel rooms gain convenience while the shop can serve them.",
+        "Public" when id == "public-restroom" => "Place on the café floor with at most six bays between the two frontages.",
+        "Public" when id == "atrium" => "An accessible atrium improves convenience for nearby offices, homes and hotel rooms on both storeys.",
+        "Cinema" or "Event" => "Audience noise reaches nearby homes and hotel rooms while patrons occupy the venue. Leave space between entertainment and sleeping areas.",
+        "Utility" or "Parking" or "Terminal" => "This facility creates noise while operating. A buffer of six empty bays or two floors clears the effect on nearby homes and hotel rooms.",
+        "Home" or "Hotel" or "Condo" => "Place near shops, cafés or an atrium and allow space from noisy facilities. Facility controls show each source and offer acoustic insulation to halve incoming noise.",
+        "Public" when id == "public-restroom" => "Provides restroom service to nearby cafés.",
+        "Office" => "An accessible café or atrium nearby raises office demand and its hourly satisfaction target.",
+        _ => "This facility has no direct neighborhood effect."
+    };
 
     private void BuildCatalogueDialog()
     {

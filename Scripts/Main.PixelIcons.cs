@@ -1,0 +1,174 @@
+using Godot;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private static readonly Dictionary<(string, int, string), Texture2D> HudTextures = new();
+
+    // Work on a small integer grid. Icons stay crisp on the inspector and at double size on the build rail.
+    private static Texture2D HudIcon(string name, int size, string color = "e1ebff")
+    {
+        var key = (name, size, color);
+        if (HudTextures.TryGetValue(key, out var cached)) return cached;
+        using var pixels = Image.CreateEmpty(20, 20, false, Image.Format.Rgba8);
+        pixels.Fill(Colors.Transparent);
+        Color ink = new(color), shade = ink.Darkened(.32f), bright = ink.Lightened(.32f);
+        void Fill(int x, int y, int w, int h, Color? tone = null)
+            => pixels.FillRect(new Rect2I(x, y, w, h), tone ?? ink);
+        void Stroke(int x, int y, int x2, int y2, Color? tone = null)
+        {
+            int steps = Math.Max(Math.Abs(y2 - y), Math.Abs(x2 - x));
+            for (int i = 0; i <= steps; i++)
+                Fill(x + (x2-x) * i / steps, y + (y2-y) * i / steps, 1, 1, tone);
+        }
+        void Outline(int x, int y, int w, int h)
+        {
+            Fill(x,y,w,1,bright); Fill(x,y+h-1,w,1);
+            Fill(x,y,1,h); Fill(x+w-1,y,1,h);
+        }
+        void Disc(int x, int y, int r, Color? tone = null)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                var half = (int)Math.Sqrt(r*r + r/2 - dy*dy);
+                Fill(x-half, y+dy, 2*half+1, 1, tone);
+            }
+        }
+        void Roof(int top, Color tone)
+        {
+            Stroke(2,top+4,10,top,tone); Stroke(10,top,18,top+4,tone);
+            Stroke(2,top+4,10,top+8,tone); Stroke(10,top+8,18,top+4,tone);
+        }
+        void Triangle(int x, int y, int height)
+        {
+            for (int dx=0; dx<height; dx++) Fill(x+dx, y+dx, 1, 2*(height-dx)-1);
+        }
+        switch (name)
+        {
+            case "district":
+                Fill(1,18,18,1); Fill(3,10,3,8,shade); Fill(4,9,2,9);
+                Fill(7,5,6,13,shade); Fill(7,5,3,13,bright); Fill(9,3,2,2);
+                Fill(10,0,1,4,bright); Fill(14,11,3,7,shade); Fill(14,10,1,8);
+                break;
+            case "cube":
+                Roof(2,ink); Roof(3,bright);
+                foreach (int x in new[] {2,10,18}) Fill(x,x == 10 ? 10 : 6,1,9);
+                Stroke(2,14,10,18); Stroke(10,18,18,14); Stroke(3,13,9,16,shade); break;
+            case "storefront":
+                // Striped awning, display window and recessed door on the same grid as the build rail.
+                Outline(3, 7, 14, 11);
+                Fill(5, 10, 5, 4, shade); Stroke(5, 12, 7, 10, bright);
+                Fill(5, 14, 5, 1); Outline(11, 10, 4, 8); Fill(12, 14, 1, 1, bright);
+                Fill(3, 2, 14, 1, bright);
+                for (int i = 0; i < 6; i++)
+                {
+                    var stripe = i % 2 == 0 ? ink : shade;
+                    Fill(1 + i * 3, 5, 3, 3, stripe);
+                    Fill(2 + i * 3, 8, 1, 1, stripe);
+                    Fill(2 + i * 3, 3, 2, 2, stripe);
+                }
+                Fill(2, 18, 16, 1, shade);
+                break;
+            case "stairs":
+                for (int i = 0; i < 4; i++)
+                {
+                    Fill(2 + 4*i, 15 - 4*i, 4, 2, bright);
+                    if (i < 3) Fill(5 + 4*i, 12 - 4*i, 1, 4);
+                }
+                Stroke(2, 10, 10, 2, shade); break;
+            case "escalator-up": case "escalator-down":
+                for (int i = 0; i < 3; i++) Stroke(5, 14+i, 15, 4+i, i == 0 ? bright : ink);
+                Fill(1,14,5,3); Fill(14,4,5,3);
+                if (name == "escalator-up") { Stroke(2,8,8,2); Fill(4,2,5,1); Fill(8,2,1,5); }
+                else { Stroke(11,17,17,11); Fill(11,17,5,1); Fill(11,13,1,5); }
+                break;
+            case "lift":
+                Outline(3,4,14,14); Fill(6,1,3,2); Fill(11,1,3,2); Fill(10,5,1,12,shade);
+                Fill(7,8,1,6); Fill(6,9,3,1); Fill(5,10,5,1);
+                Fill(13,8,1,6); Fill(12,13,3,1); Fill(11,12,5,1); break;
+            case "bolt":
+                for (int i=0;i<10;i++) Fill(10-i/2,1+i,5,1);
+                Fill(5,9,11,2); for (int i=0;i<8;i++) Fill(10-i/3,11+i,Math.Max(1,5-i/2),1); break;
+            case "cup":
+                Outline(2,7,13,7); Outline(15,8,3,4); Fill(4,14,9,1);
+                Fill(2,16,14,1); Fill(6,3,1,3); Fill(10,2,1,3); break;
+            case "service":
+                Fill(2,15,16,2); Fill(4,13,12,1); Fill(4,9,1,5); Fill(15,9,1,5);
+                Stroke(4,9,7,6); Stroke(12,6,15,9); Fill(7,6,6,1); Fill(9,3,2,3);
+                Fill(7,8,1,3,bright); break;
+            case "plant":
+                Fill(9,6,2,8); Fill(3,2,5,2); Fill(4,4,6,3); Fill(6,7,4,1);
+                Fill(13,4,5,3); Fill(11,6,6,3); Fill(11,9,4,1); Fill(5,12,10,2,bright);
+                Fill(6,14,8,4); Fill(7,18,6,1,shade); break;
+            case "people":
+                foreach (int x in new[] {4,15}) { Disc(x,7,2,shade); Fill(x-3,11,7,5,shade); }
+                Disc(10,6,3,bright); Fill(6,11,9,6); Fill(5,13,11,4); Fill(8,10,5,1); break;
+            case "dollar": case "cash":
+                if (name == "cash") { Outline(1,3,18,14); Fill(15,12,4,5,shade); }
+                Fill(9,3,2,14); Fill(7,5,7,2); Fill(6,6,2,4); Fill(7,9,6,2);
+                Fill(12,10,2,4); Fill(6,13,7,2); break;
+            case "smile":
+                Disc(10,10,8);
+                Fill(6,7,2,2,Colors.Transparent); Fill(12,7,2,2,Colors.Transparent);
+                Fill(5,11,10,2,Colors.Transparent); Fill(7,13,6,1,Colors.Transparent); break;
+            case "status": Disc(10,10,6); Disc(9,8,2,bright); break;
+            case "star":
+                for (var y=1; y<8; y++) Fill(10-y/2,y,1+2*(y/2),1);
+                for (var y=0;y<6;y++) Fill(1+y,7+y,19-2*y,1);
+                for (var y=0;y<6;y++) { Fill(6-y/2,12+y,6-y,1); Fill(9+y,12+y,6-y/2,1); }
+                break;
+            case "sun": case "settings":
+                Disc(10,10,name == "sun" ? 5 : 7);
+                foreach (var (dx,dy) in new[] {(-1,0),(1,0),(0,1),(0,-1),(-1,-1),(1,-1),(1,1),(-1,1)})
+                {
+                    int k=dx*dy==0 ? 8 : 6;
+                    Fill(9+k*dx,9+k*dy,2,2);
+                }
+                if (name=="settings") Disc(10,10,3,Colors.Transparent);
+                break;
+            case "moon":
+                Disc(10,10,8); Disc(13,7,6,Colors.Transparent); break;
+            case "bell":
+                Disc(10,8,5); Fill(5,8,11,6); Fill(3,13,15,2); Fill(9,16,3,2); Fill(9,1,3,2);
+                Disc(15,5,3,new Color("ed524c")); break;
+            case "chart":
+                Fill(3,13,3,5); Fill(8,10,3,8); Fill(13,7,3,11);
+                Stroke(2,10,7,5); Stroke(7,5,10,7); Stroke(10,7,16,1); Fill(13,1,4,1); Fill(16,1,1,4); break;
+            case "layers":
+                Roof(2,bright);
+                foreach (int y in new[] {10,14}) { Stroke(2,y,10,y+4); Stroke(10,y+4,18,y); } break;
+            case "expand":
+                foreach(int i in new[] {2,13}) foreach(int j in new[] {2,13})
+                { Fill(i,j==2 ? 2 : 16,5,2); Fill(i==2 ? 2 : 16,j,2,5); }
+                break;
+            case "pause": Fill(4,3,4,14); Fill(12,3,4,14); break;
+            case "play": Triangle(6,3,7); break;
+            case "fast": Triangle(3,4,6); Triangle(10,4,6); break;
+            case "fastest": Triangle(1,5,5); Triangle(7,5,5); Triangle(13,5,5); break;
+            case "home":
+                Stroke(2,10,10,2); Stroke(10,2,18,10); Fill(5,9,11,9); Fill(9,12,3,6,Colors.Transparent); break;
+            case "office":
+                Fill(3,2,14,16); Fill(8,14,4,4,Colors.Transparent);
+                foreach(int x in new[] {5,9,13}) foreach(int y in new[] {4,7,10}) Fill(x,y,2,2,Colors.Transparent); break;
+            case "bus":
+                Fill(4,3,12,13); Fill(5,2,10,1); Fill(6,5,8,6,Colors.Transparent);
+                foreach(int x in new[]{6,12}) { Fill(x,13,2,2,Colors.Transparent); Fill(x,16,2,2); } break;
+            case "wrench": case "edit":
+                Disc(13,6,4); Fill(14,2,4,4,Colors.Transparent);
+                for(int i=0;i<11;i++) Fill(2+i,15-i,3,3); break;
+            case "upgrade":
+                for(int i=0;i<7;i++) Fill(10-i,2+i,1+2*i,1);
+                Fill(7,9,7,8); break;
+            case "trash":
+                Fill(3,5,14,2); Fill(7,2,6,2); Fill(5,8,10,10);
+                Fill(7,9,2,7,Colors.Transparent); Fill(11,9,2,7,Colors.Transparent); break;
+            case "search":
+                Disc(8,8,6); Disc(8,8,4,Colors.Transparent);
+                for(int i=0;i<6;i++) Fill(12+i,12+i,2,2); break;
+            default: Outline(3,3,14,14); break;
+        }
+        pixels.Resize(size, size, Image.Interpolation.Nearest);
+        return HudTextures[key] = ImageTexture.CreateFromImage(pixels);
+    }
+}

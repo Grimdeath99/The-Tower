@@ -1,0 +1,379 @@
+using Godot;
+using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
+using System.Globalization;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private Button _tutorialEntry = null!, _alerts = null!;
+    private Label _populationValue = null!, _satisfactionValue = null!, _operatingValue = null!, _calendar = null!;
+    private TextureRect _weather = null!;
+    private readonly TextureRect[] _stars = new TextureRect[5];
+    private readonly Dictionary<int, Button> _speedControls = new();
+    private readonly Dictionary<string, Button> _views = new();
+    private OptionButton _speedPicker = null!;
+    private LineEdit _roomFinder = null!;
+    private VBoxContainer _matches = null!;
+    private Control _finderPanel = null!, _statusPanel = null!, _toolPanel = null!;
+    private double _statusSeconds;
+    private static Font? _headingFont;
+    internal static Font PixelHeading => _headingFont ??= GD.Load<Font>("res://Assets/Type/Jersey10-Regular.ttf");
+    private readonly Dictionary<string, Texture2D> _propertyPhotos = new();
+
+    private Texture2D PropertyPhoto(string id)
+    {
+        if (id == "office" && TenantDisplayName(SelectedId ?? -1) == "Nexus Tech")
+            return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
+        if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
+        var atlas = GD.Load<Texture2D>("res://Assets/Cutaway/interiors.png");
+        int tile = TowerCanvas.InteriorCell(id);
+        if (tile < 0) return _propertyPhotos[id] = Canvas.HandDrawnRoom(Catalog.Get(id));
+        var size = atlas.GetSize() / 4;
+        var region = new Rect2(new Vector2(tile%4, tile/4) * size, size).Grow(-4);
+        return _propertyPhotos[id] = new AtlasTexture { Atlas = atlas, Region = region, FilterClip = true };
+    }
+
+    private static VBoxContainer Column(int gap = 6)
+    {
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", gap);
+        return box;
+    }
+
+    private static Label Heading(string caption, int size)
+    {
+        var label = Text(caption, size, Ink);
+        label.AddThemeFontOverride("font", PixelHeading);
+        return label;
+    }
+
+    private static Control Space() => new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+
+    private static PanelContainer Surface(Control child, string color, float sides, float vertical)
+    {
+        var panel = new PanelContainer();
+        var box = Box(color, "35516f", 1);
+        box.ContentMarginLeft = box.ContentMarginRight = sides;
+        box.ContentMarginTop = box.ContentMarginBottom = vertical;
+        panel.AddThemeStyleboxOverride("panel", box);
+        panel.AddChild(child);
+        return panel;
+    }
+
+    private static TextureRect Glyph(string name, int size, string color) => new()
+    {
+        Texture = HudIcon(name, size, color), CustomMinimumSize = new Vector2(size, size),
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+        SizeFlagsVertical = SizeFlags.ShrinkCenter
+    };
+
+    private static HBoxContainer Row(int gap = 6)
+    {
+        var box = new HBoxContainer();
+        box.AddThemeConstantOverride("separation", gap);
+        return box;
+    }
+
+    private static void Separator(HBoxContainer row, int height = 32)
+    {
+        row.AddChild(new ColorRect { CustomMinimumSize = new Vector2(1,height),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, Color = new("3b5875") });
+    }
+
+    private Button IconAction(string icon, Action action, string hint, int size = 25, string color = "d4e5ff")
+    {
+        var b = Button("", action, hint);
+        b.Icon = HudIcon(icon, size, color);
+        b.IconAlignment = HorizontalAlignment.Center;
+        b.CustomMinimumSize = new Vector2(46,45);
+        b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        return b;
+    }
+
+    private Control BuildMasthead()
+    {
+        var row = Row(14);
+        row.AddChild(Glyph("district", 48, "86c6ff"));
+        var brand = Column(0);
+        brand.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        brand.AddChild(Heading("V E R T I C A L   D I S T R I C T", 25));
+        _summary = Text("P E O P L E   B U I L D   H I G H E R",12,new Color("87abcd"));
+        brand.AddChild(_summary);
+        row.AddChild(brand);
+        void Divide() { row.AddChild(Space()); Separator(row); row.AddChild(Space()); }
+        Divide();
+        _weather = Glyph("sun", 34, "ffc45e");
+        row.AddChild(_weather);
+        VBoxContainer Numbers()
+        {
+            var numbers = Column(0);
+            numbers.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(numbers);
+            return numbers;
+        }
+        var time = Numbers();
+        _calendar = Text("",15);
+        _clockLabel = Text("",16);
+        time.AddChild(_calendar);
+        time.AddChild(_clockLabel);
+        Divide();
+        row.AddChild(Glyph("cash",34,"7cefa7"));
+        var finance = Numbers();
+        _funds = Heading("",25);
+        _operatingValue = Text("",15,new Color("78e6a3"));
+        finance.AddChild(_funds);
+        finance.AddChild(_operatingValue);
+        Divide();
+        row.AddChild(Glyph("people",36,"93c4ff"));
+        var people = Numbers();
+        people.AddChild(Text("POPULATION",14));
+        _populationValue = Heading("",25);
+        people.AddChild(_populationValue);
+        Divide();
+        row.AddChild(Glyph("smile",36,"72d9ed"));
+        var rating = Numbers();
+        rating.AddChild(Text("TOWER RATING",14));
+        var stars = Row(3);
+        _satisfactionValue = Heading("",25);
+        _satisfactionValue.CustomMinimumSize = new(45,0);
+        stars.AddChild(_satisfactionValue);
+        for (int i=0; i<_stars.Length; i++)
+        {
+            _stars[i] = Glyph("star",20,"ffbe5e");
+            stars.AddChild(_stars[i]);
+        }
+        rating.AddChild(stars);
+        Divide();
+        _alerts = Button("ALERTS", OpenAlerts);
+        _alerts.Icon = HudIcon("bell",24,"ffa293");
+        _alerts.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _alerts.CustomMinimumSize = new Vector2(158,39);
+        _alerts.AddThemeStyleboxOverride("normal", Box("2a2029","834849",2));
+        _alerts.AddThemeColorOverride("font_color",new Color("ffac98"));
+        _alerts.AddThemeConstantOverride("h_separation",12);
+        row.AddChild(_alerts);
+        Separator(row);
+        var settings = IconAction("settings", () => OpenSettings(SettingsOrigin.Pause), "Settings", 29,"9aafc9");
+        settings.Flat = true;
+        row.AddChild(settings);
+        var shell = Surface(row,"0c192b",15,6);
+        shell.CustomMinimumSize = new Vector2(0,66);
+        return shell;
+    }
+
+    private void OpenAlerts()
+    {
+        _managementView.Select(1);
+        OpenManagementLoop();
+    }
+
+    private Control BuildOperationsBar(VBoxContainer floating)
+    {
+        var bar = Row(13);
+        var speeds = Row(2);
+        foreach (var (speed, icon) in new[] { (0,"pause"), (1,"play"), (2,"fast"), (4,"fastest") })
+        {
+            var b = IconAction(icon, () => SwitchSpeed(speed), speed == 0 ? "Pause" : speed + "× speed", 23);
+            b.ToggleMode = true;
+            b.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            b.CustomMinimumSize = new Vector2(48,46);
+            speeds.AddChild(b);
+            _speedControls.Add(speed,b);
+        }
+        Separator(speeds,36);
+        var picker = Column(0);
+        picker.CustomMinimumSize = new(124,0);
+        picker.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        picker.AddChild(Text(" Game Speed",13,Muted));
+        _speedPicker = new OptionButton { Flat = true, FocusMode = FocusModeEnum.None };
+        foreach (var name in new[] {"Paused","Normal","Fast","Fastest"}) _speedPicker.AddItem(name);
+        _speedPicker.AddThemeStyleboxOverride("normal",new StyleBoxEmpty());
+        _speedPicker.ItemSelected += index => SwitchSpeed(index == 3 ? 4 : (int)index);
+        picker.AddChild(_speedPicker);
+        speeds.AddChild(picker);
+        bar.AddChild(Surface(speeds,"0e1e30",3,2));
+        bar.AddChild(Space());
+        var modes = Row(2);
+        modes.AddChild(Text(" View ",15));
+        foreach (var (label, mode, icon) in new[] {
+            ("All","None","people"), ("Transport","Access","bus"), ("Tenants","Tenants","people"),
+            ("Utilities","Utilities","bolt"), ("Satisfaction","Satisfaction","smile"), ("Traffic","Traffic","bus") })
+        {
+            var button = Button(label, () => SelectView(mode));
+            button.ToggleMode = true;
+            button.Icon = HudIcon(icon,21);
+            button.AddThemeConstantOverride("h_separation",6);
+            button.AddThemeFontSizeOverride("font_size",14);
+            button.AddThemeStyleboxOverride("normal", Box("0d1b2b","122338",1));
+            _views.Add(mode, button);
+            modes.AddChild(button);
+        }
+        bar.AddChild(Surface(modes,"0d1b2b",5,4));
+        bar.AddChild(Space());
+        if (DistrictDisplay.Available) bar.AddChild(IconAction("expand", ToggleFullscreen, "Preview fullscreen  ·  F11"));
+        BuildBlueprintControls(bar, floating);
+        bar.AddChild(IconAction("chart", OpenReports, "Daily reports and finances",25,"7bc6ff"));
+        _roomFinder = new LineEdit { Name = "FindRoom", PlaceholderText = "Search rooms, tenants…",
+            CustomMinimumSize = new Vector2(242,48), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter, ClearButtonEnabled = true,
+            RightIcon = HudIcon("search",23) };
+        _roomFinder.TextChanged += UpdateSearch;
+        _roomFinder.TextSubmitted += _ => ActivateFirstMatch();
+        _roomFinder.FocusEntered += () => UpdateSearch(_roomFinder.Text);
+        _roomFinder.FocusExited += () => Callable.From(() => { if (!_roomFinder.HasFocus()) _finderPanel.Hide(); }).CallDeferred();
+        bar.AddChild(_roomFinder);
+        _matches = Column(2);
+        _finderPanel = Surface(_matches,"101e32",7,7);
+        _finderPanel.Visible = false;
+        SelectView("None");
+        var shell = Surface(bar,"091625",14,9);
+        shell.CustomMinimumSize = new(0,76);
+        return shell;
+    }
+
+    private void SwitchSpeed(int speed)
+    {
+        if (speed == 0 && _runner.Speed != 0) _resumeSpeed = _runner.Speed;
+        _runner.SetSpeed(speed);
+        RefreshOperationsHud();
+    }
+
+    private void ResetDashboard()
+    {
+        _roomFinder.Clear();
+        _finderPanel.Hide();
+        _sidebarCategory = "Rooms";
+        ShowSidebarHome(false);
+        SelectView("None");
+    }
+
+    private void SelectView(string view)
+    {
+        Overlay = view;
+        foreach (var (mode, b) in _views) b.SetPressedNoSignal(mode == view);
+        Canvas.QueueRedraw();
+    }
+
+    private void ToggleFullscreen()
+    {
+        if (DistrictDisplay.Available) OpenSettings(SettingsOrigin.Pause, true);
+    }
+
+    private void UpdateSearch(string query)
+    {
+        Clear(_matches);
+        query = query.Trim();
+        _finderPanel.Visible = query.Length > 0;
+        if (query.Length == 0) return;
+        foreach (var room in World.Rooms.OrderByDescending(r => r.Floor).ThenBy(r => r.X))
+        {
+            var tenant = TenantDisplayName(room.Id);
+            var name = Catalog.Get(room.DefinitionId).Name;
+            if (!(name + " " + tenant + " " + FloorName(room.Floor)).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            var caption = tenant.Length == 0 ? name : tenant + "  ·  " + name;
+            var match = Button($"{FloorName(room.Floor)}   {caption}", () => LocateRoom(room.Id));
+            match.Alignment = HorizontalAlignment.Left;
+            match.ClipText = true;
+            match.ActionMode = BaseButton.ActionModeEnum.Press;
+            _matches.AddChild(match);
+            if (_matches.GetChildCount() == 8) break;
+        }
+        if (_matches.GetChildCount() == 0) _matches.AddChild(Text("No matching rooms",15,Muted));
+    }
+
+    private void ActivateFirstMatch()
+    {
+        if (_matches.GetChildren().OfType<Button>().FirstOrDefault() is { } first)
+            first.EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    private void LocateRoom(long id)
+    {
+        var room = World.Rooms.FirstOrDefault(r => r.Id == id);
+        if (room == null) return;
+        _roomFinder.Clear();
+        _roomFinder.ReleaseFocus();
+        _finderPanel.Hide();
+        ClearEntitySelection();
+        SelectedId = id;
+        SetTool("select");
+        Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
+        Refresh();
+    }
+
+    private async Task VerifyDashboard()
+    {
+        async Task Layout()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        async Task Click(Control target)
+        {
+            var point = target.GetGlobalRect().GetCenter();
+            foreach (var down in new[] { true, false })
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
+            await Layout();
+        }
+        await Layout();
+        var saved = Session.Serialize();
+        var openingOffice = SelectedId;
+        if (World.Floors.Count != 15 || _propertyTenant.Text != "Nexus Tech" || _propertyPhoto.Texture == null
+            || !ResourceLoader.Exists("res://Assets/Cutaway/skyline.png") || !ResourceLoader.Exists("res://Assets/Cutaway/interiors.png"))
+            throw new InvalidOperationException("The pixel-art Tokyo opening is incomplete.");
+        await Click(_propertyTabs[2]);
+        if (!_propertyLedger.IsVisibleInTree()) throw new InvalidOperationException("Room ledger is inaccessible.");
+        await Click(_sidebarManageTab);
+        if (!_sidebarManage.IsVisibleInTree()) throw new InvalidOperationException("Manage tab failed.");
+        await Click(_sidebarBuildTab);
+        await Click(_sidebarChoices["Leisure"].Row);
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 3) throw new InvalidOperationException("Leisure tools unavailable.");
+        await Click(_views["Satisfaction"]);
+        if (Overlay != "Satisfaction") throw new InvalidOperationException("Satisfaction overlay failed.");
+        await Click(_roomFinder);
+        _roomFinder.Text = "Parking";
+        _roomFinder.EmitSignal(LineEdit.SignalName.TextChanged, _roomFinder.Text);
+        await Layout();
+        if (!_finderPanel.IsVisibleInTree() || _matches.GetChildCount() == 0) throw new InvalidOperationException("Search dropdown unavailable.");
+        await Click(_matches.GetChild<Button>(0));
+        if (_finderPanel.Visible || _roomFinder.HasFocus() || World.Rooms.FirstOrDefault(r => r.Id == SelectedId)?.DefinitionId != "parking")
+            throw new InvalidOperationException("Clicking a search result did not select a garage.");
+        await Click(_roomFinder);
+        _roomFinder.Text = "nexus";
+        _roomFinder.EmitSignal(LineEdit.SignalName.TextChanged, _roomFinder.Text);
+        _roomFinder.EmitSignal(LineEdit.SignalName.TextSubmitted, _roomFinder.Text);
+        await Layout();
+        if (TenantDisplayName(SelectedId ?? -1) != "Nexus Tech" || _propertyTab != 0 || !(_propertyPhoto.Texture is CompressedTexture2D))
+            throw new InvalidOperationException("Searching by tenant did not open the correct office.");
+        if (saved != Session.Serialize()) throw new InvalidOperationException("Inspecting the paused tower changed the simulation.");
+        SelectedId = openingOffice;
+        ResetDashboard();
+        Canvas.ResetView();
+        Refresh();
+        GD.Print("DASHBOARD_PASS: Tokyo art, sidebar, category, inspector tabs, overlay, room click and tenant search with paused-state invariance.");
+    }
+
+    private void RefreshOperationsHud()
+    {
+        var date = new DateTime(2025,4,14).AddDays((Session.Day-1) % 146097);
+        _calendar.Text = $"YEAR {(Session.Day-1)/365+1}   " + date.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
+        _clockLabel.Text = date.AddHours(Session.Hour).AddMinutes(Session.Minute).ToString("ddd hh:mm tt", CultureInfo.InvariantCulture).ToUpperInvariant();
+        _weather.Texture = Session.Hour is >= 6 and < 19 ? HudIcon("sun",34,"ffc45e") : HudIcon("moon",34,"c4ceff");
+        _operatingValue.Text = (Session.TodayProfitMinor >= 0 ? "+" : "") + Money(Session.TodayProfitMinor) + " today";
+        _operatingValue.AddThemeColorOverride("font_color", Session.TodayProfitMinor < 0 ? new Color("ffa289") : new Color("78e6a3"));
+        int capacity = World.Rooms.Sum(r => _rules.For(r.DefinitionId) is { Model: "Home" or "Office" or "Condo" or "Hotel" or "Shop" or "Food" or "Cinema" or "Event" } rule ? rule.Capacity : 0);
+        _populationValue.Text = $"{Session.PhysicalPopulation:N0} / {capacity:N0}";
+        var score = Session.Satisfaction / 20d;
+        _satisfactionValue.Text = score.ToString("0.0", CultureInfo.InvariantCulture);
+        for (int i=0;i<5;i++)
+            _stars[i].Texture = HudIcon("star",20, score >= i+.5 ? "ffc35f" : "48596e");
+        _alerts.Text = Session.ActiveComplaints.Count == 1 ? "1 ALERT" : Session.ActiveComplaints.Count + " ALERTS";
+        var speed = _draftWorld == null ? _runner.Speed : 0;
+        _speedPicker.Select(speed == 4 ? 3 : speed);
+        DistrictHints.Set(_speedPicker, _draftWorld != null ? "Planning holds the clock." :
+            _runner.BacklogSeconds > 60 ? $"{_runner.EffectiveSpeed:0.0}× effective · {_runner.BacklogSeconds:0}s queued" : "Choose game speed");
+        foreach (var (value,b) in _speedControls) b.SetPressedNoSignal(speed == value);
+    }
+}

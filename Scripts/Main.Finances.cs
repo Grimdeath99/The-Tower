@@ -64,7 +64,7 @@ public partial class Main
 
     // Transport IDs and room IDs use different namespaces. A matching bank ID is not a room payment.
     private static bool IsRoomTransaction(LedgerEntry entry)
-        => entry.EntityId.HasValue && (entry.Category is "Construction.Room" or "Demolition.Room"
+        => entry.EntityId.HasValue && (entry.Category is "Construction.Room" or "Construction.Lobby" or "Construction.LobbyExtension" or "Demolition.Room"
             || entry.Category.StartsWith("Lease.", StringComparison.Ordinal)
             || entry.Category.StartsWith("Sales.", StringComparison.Ordinal)
             || entry.Category.StartsWith("Operations.", StringComparison.Ordinal)
@@ -87,6 +87,7 @@ public partial class Main
     private static string FinanceCategoryName(string category) => category switch
     {
         "Construction.Floor" => "Floor construction", "Construction.Room" => "Facility construction",
+        "Construction.Lobby" => "Lobby construction", "Construction.LobbyExtension" => "Lobby extension",
         "Demolition.Room" => "Facility salvage", "Demolition.Floor" => "Floor removal",
         "Transport.Construction" => "Transport construction", "Condo.Buyback" => "Condominium repurchase",
         "Sales.Condo" => "Condominium sale", "Lease.Office" => "Office rent", "Lease.Home" => "Residential rent",
@@ -95,7 +96,7 @@ public partial class Main
         "Advertising.Contract" => "Advertising contracts", "Operations.Upkeep" => "Upkeep and wages (imported)",
         "Operations.FacilityUpkeep" => "Facility upkeep", "Operations.Wages" => "Staff wages",
         "Maintenance.Repair" => "Maintenance repairs", "Maintenance.Cleaning" => "Cleaning supplies", "Event.Preparation" => "Event preparation",
-        "Billing.Settlement" => "Daily settlement", _ => category
+        "Maintenance.Insulation" => "Acoustic insulation", "Billing.Settlement" => "Daily settlement", _ => category
     };
 
     private void RefreshFinances(bool force = false)
@@ -181,7 +182,7 @@ public partial class Main
         if (entries.Length == 0) lines.Add("No transactions match this selection.");
         foreach (var entry in entries.TakeLast(100).Reverse())
         {
-            var time = World.UsesSimulationTimestamp(entry) ? ClockAt(entry.TimestampTicks) + $":{(entry.TimestampTicks + 28500) % 60:00}" : "Imported command #" + entry.TimestampTicks;
+            var time = World.UsesSimulationTimestamp(entry) ? ClockAt(entry.TimestampTicks) + $":{entry.TimestampTicks % 60:00}" : "Imported command #" + entry.TimestampTicks;
             var related = IsRoomTransaction(entry) ? FinanceRoomName(entry.EntityId!.Value) : entry.EntityId.HasValue ? "Related transport/entity #" + entry.EntityId : "District";
             lines.Add($"#{entry.Sequence} · {time}\n{FinanceCategoryName(entry.Category)} · {FlowName(FinanceClassification.Classify(entry.Category, entry.AmountMinor))}\n{FinanceMoney(entry.AmountMinor)} · balance {FinanceMoney(entry.BalanceAfterMinor)}\n{related}\n{entry.Description}\n");
         }

@@ -26,6 +26,7 @@ public sealed record LocationDefinition(string Id, string Name, string Geographi
 /// </summary>
 public sealed class LocationCatalog
 {
+    public const string CivicCenterId = "civic-center";
     private static readonly string[] RequiredIds = ["tokyo", "osaka", "seoul", "dubai", "abu-dhabi",
         "new-york", "shanghai", "hong-kong", "beijing", "las-vegas", "san-francisco", "chicago", "hawaii"];
     private readonly Dictionary<string, LocationDefinition> _byId;
@@ -45,6 +46,10 @@ public sealed class LocationCatalog
         RankGateProvenance = data.RankGateProvenance!;
         Locations = Array.AsReadOnly(locations);
         _byId = locations.ToDictionary(l => l.Id, StringComparer.Ordinal);
+        _byId.Add(CivicCenterId, new LocationDefinition(CivicCenterId, "Civic Center", "Neutral tutorial district",
+            SubwayEligibility.Ineligible, "An inland civic plot with a street entrance.",
+            Array.AsReadOnly(new[] { new SiteProfile("central", "Civic Center", false, false) }),
+            new DemandModifiers(1, 1, 1, 1, "Neutral tutorial"), Array.Empty<NetworkSource>()));
     }
 
     public LocationDefinition Get(string id) => id is not null && _byId.TryGetValue(id, out var location)

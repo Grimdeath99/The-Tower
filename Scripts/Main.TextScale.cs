@@ -33,15 +33,18 @@ public partial class Main
             Theme.SetFontSize(key, "RichTextLabel", _interfaceTextSize);
         Theme.SetFontSize("title_font_size", "Window", _interfaceTextSize);
         ScaleInterfaceBranch(this);
+        _roomFinder.PlaceholderText = _interfaceTextSize > 17 ? "Find a room…" : "Search rooms, tenants…";
+        _propertyPhoto.CustomMinimumSize = new Vector2(0, _interfaceTextSize > 17 ? 118 : 128);
     }
 
     private void ScaleAddedInterfaceNode(Node node)
     {
-        if (IsAncestorOf(node)) ScaleInterfaceBranch(node);
+        if (IsAncestorOf(node) && (node is not SettingsControls) && !(SettingsActive && _settingsScreen!.IsAncestorOf(node))) ScaleInterfaceBranch(node);
     }
 
     private void ScaleInterfaceBranch(Node node)
     {
+        if (node is SettingsControls) return;
         if (node is Control control && control.HasThemeFontSizeOverride("font_size"))
         {
             if (!control.HasMeta(OriginalFontSize))
@@ -101,6 +104,7 @@ public partial class Main
 
     public override void _ExitTree()
     {
+        if (_preferences != null) _preferences.Changed -= PreferencesCommitted;
         if (_textScaleTree != null && GodotObject.IsInstanceValid(_textScaleTree))
             _textScaleTree.NodeAdded -= ScaleAddedInterfaceNode;
     }

@@ -36,8 +36,8 @@ public partial class Main
                 ? "Repurchase ownership · " + FinanceMoney(ownership.AgreedPriceMinor) : "No active ownership to repurchase";
             var unfunded = ownership is { AgreedPriceMinor: > 0 } && World.CashMinor < ownership.AgreedPriceMinor;
             _condoBuyback.Disabled = ownership?.Status != CondoOwnershipStatus.Owned || unfunded;
-            _condoBuyback.TooltipText = ownership?.Status == CondoOwnershipStatus.Owned && unfunded
-                ? "Insufficient cash to refund the recorded purchase price." : "Refund once, close the unit and request physical departure.";
+            DistrictHints.Set(_condoBuyback, ownership?.Status == CondoOwnershipStatus.Owned && unfunded
+                ? "Insufficient cash to refund the recorded purchase price." : "Refund once, close the unit and request physical departure.");
         }
     }
 

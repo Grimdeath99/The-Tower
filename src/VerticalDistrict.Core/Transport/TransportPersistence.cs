@@ -4,7 +4,8 @@ public sealed partial class TransportSystem
 {
     public TransportSnapshot CaptureSnapshot() => new(4, CurrentTick, _topologyVersion, _observedWorldVersion,
         _banks.Values.Select(b => new BankSnapshot(Clone(b.Definition), b.OutOfService,
-            CaptureCar(b, b.Car), b.Cars.Values.Where(c => c.Id != 1).Select(c => CaptureCar(b, c)).ToArray())).ToArray(),
+            CaptureCar(b, b.Car), b.Cars.Values.Where(c => c.Id != 1).Select(c => CaptureCar(b, c)).ToArray())
+            { LiftMaintenance = b.Maintenance == LiftMaintenance.New ? null : b.Maintenance }).ToArray(),
         _stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).ToArray(),
         _journeys.Values.Select(j => new JourneySnapshot(j.PersonId, j.State, j.Floor, j.X,
             j.DestinationFloor, j.DestinationX, j.Service, j.PatienceTicks, j.Route.ToArray(), j.LegIndex,
@@ -41,8 +42,18 @@ public sealed partial class TransportSystem
                 && definition.ServiceOnly == (definition.TypeId == "service"), "Missing or inconsistent installation type and landings.");
             var valid = result.ValidateBank(definition);
             Require(valid.Success, valid.Message);
-            var copied = Clone(definition);
+            var copied = result.Clone(definition);
             var bank = new Bank(copied) { OutOfService = state.IsOutOfService };
+            if (state.LiftMaintenance is { } maintenance)
+            {
+                Require(maintenance.Wear is >= 0 and <= 100 && maintenance.WorkRemaining >= 0
+                    && maintenance.WorkRemaining <= (maintenance.Faulted ? LiftMaintenance.RepairMinutes : LiftMaintenance.ServiceMinutes)
+                    && (maintenance.WorkRemaining == 0 || maintenance.Wear > 0)
+                    && (maintenance.WarnedAt == null || maintenance.Wear >= LiftMaintenance.WarningWear && maintenance.WarnedAt >= 0 && maintenance.WarnedAt <= snapshot.CurrentTick)
+                    && (!maintenance.Faulted || state.IsOutOfService && maintenance.Wear == 100 && maintenance.WarnedAt != null && maintenance.WorkRemaining > 0),
+                    "Invalid lift maintenance condition, warning, or remaining work.");
+                bank.Maintenance = maintenance;
+            }
             Require(state.Car!.CarId == 1 && state.AdditionalCars!.Length == bank.Cars.Count - 1,
                 "The bank must contain exactly one primary car and one car per additional shaft.");
             var restoredCars = new HashSet<int>();
@@ -81,14 +92,21 @@ public sealed partial class TransportSystem
                     && CoordinatesValid(leg.FromFloor, leg.FromX) && CoordinatesValid(leg.ToFloor, leg.ToX), "Invalid route leg.");
                 Require(index == 0 || (state.Route[index - 1].ToFloor == leg!.FromFloor
                     && state.Route[index - 1].ToX == leg.FromX), "Disconnected route legs.");
-                if (leg!.Kind == RouteKind.Walk) Require(leg.FromFloor == leg.ToFloor && leg.FromX != leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid horizontal route.");
+                if (leg!.Kind == RouteKind.Walk)
+                {
+                    Require(leg.FromFloor == leg.ToFloor && leg.FromX != leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid horizontal route.");
+                    bool inProgress = index == state.LegIndex && state.State == JourneyState.Walking;
+                    bool currentPlan = index >= state.LegIndex && state.State is (JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
+                        && state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion;
+                    if (inProgress || currentPlan)
+                        Require(result.HasCorridor(leg.FromFloor, leg.FromX, leg.ToX), "A walking route crosses missing floor coverage.");
+                }
                 if (leg.Kind == RouteKind.Stair) Require(Math.Abs(leg.FromFloor - leg.ToFloor) == 1 && leg.FromX == leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid stair route.");
                 if (leg.Kind == RouteKind.Elevator) Require(leg.FromFloor != leg.ToFloor && leg.FromX == leg.ToX && leg.BankId > 0 && leg.CarId >= 0, "Invalid elevator route.");
                 if (index >= state.LegIndex && leg.Kind == RouteKind.Stair
                     && state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding
                     && state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
-                    Require(result.ConnectionFor(leg) is { } routeConnection && result.Allows(state.Activity, routeConnection)
-                        && (routeConnection.Direction == 0 || routeConnection.Direction == Math.Sign(leg.ToFloor - leg.FromFloor)),
+                    Require(result.ConnectionFor(leg) is { } routeConnection && result.Allows(state.Activity, routeConnection),
                         "Current route references an unavailable or denied floor connection.");
                 if (index >= state.LegIndex && leg.Kind == RouteKind.Elevator && state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
                 {
@@ -100,6 +118,7 @@ public sealed partial class TransportSystem
                             && routeBank.Definition.Stops.Contains(leg.FromFloor) && routeBank.Definition.Stops.Contains(leg.ToFloor)
                             && result.Allows(state.Activity, routeBank)
                             && (leg.CarId == 0 ? routeBank.Cars.Values.Any(c => c.X == leg.FromX)
+                                && result.HasServingCar(routeBank, leg.FromX, leg.FromFloor, leg.ToFloor)
                                 : routeBank.Cars.TryGetValue(leg.CarId, out var routeCar) && routeCar.X == leg.FromX),
                             "Current route references an unknown stop, shaft, or denied service segment.");
                 }
@@ -122,7 +141,7 @@ public sealed partial class TransportSystem
                 Require(journey.CurrentLeg is { } active && active.FromFloor == state.Floor && active.FromX == state.X,
                     "Active journey is not at its current route origin.");
                 var leg = journey.CurrentLeg!;
-                Require(world.Floors.Contains(state.Floor), "Active journey stands on a missing floor.");
+                Require(world.HasFloor(state.Floor, state.X), "Active journey stands on a missing floor bay.");
                 Require(state.State != JourneyState.Walking || (leg.Kind != RouteKind.Elevator && state.RemainingTicks > 0), "Invalid walking phase.");
                 Require(state.State == JourneyState.Walking || leg.Kind == RouteKind.Elevator, "Queue and car ownership require an elevator leg.");
                 if (state.State == JourneyState.Riding)
@@ -133,15 +152,13 @@ public sealed partial class TransportSystem
                 {
                     if (state.State == JourneyState.Waiting)
                         Require(result._banks.TryGetValue(leg.BankId, out var bank)
-                            && (leg.CarId == 0 ? !bank.OutOfService && bank.Cars.Values.Any(c => !c.OutOfService) && bank.Cars.Values.Any(c => c.X == leg.FromX)
+                            && (leg.CarId == 0 ? result.HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor) && bank.Cars.Values.Any(c => c.X == leg.FromX)
                                 : bank.Cars.TryGetValue(leg.CarId, out var car) && !IsUnavailable(bank, car) && car.X == leg.FromX)
                             && bank.Definition.Stops.Contains(leg.FromFloor)
                             && bank.Definition.Stops.Contains(leg.ToFloor) && result.Allows(state.Activity, bank),
                             "Waiting person references an unavailable bank.");
                     if (state.State == JourneyState.Walking && leg.Kind == RouteKind.Stair)
-                        Require(result._stairs.Any(s => s.X == leg.FromX && s.LowerFloor == Math.Min(leg.FromFloor, leg.ToFloor)
-                                && (s.Direction == 0 || s.Direction == Math.Sign(leg.ToFloor - leg.FromFloor))
-                                && result.Allows(state.Activity, s)),
+                        Require(result.ConnectionFor(leg) is { } occupied && result.Allows(state.Activity, occupied),
                             "Walking person references an unavailable staircase.");
                 }
             }

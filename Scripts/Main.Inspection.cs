@@ -17,8 +17,6 @@ public partial class Main
     private Button _locatePerson = null!, _locateSelection = null!;
     private readonly List<long> _listedPeople = new();
     private bool _refreshingPeople;
-    private SpinBox _commuteOffices = null!, _commuteCapacity = null!;
-    private bool _resetCommute;
 
     private void BuildPeopleBrowser()
     {
@@ -80,9 +78,9 @@ public partial class Main
         else if (SelectedBankId is { } bank) Canvas.FocusBank(bank, SelectedCarId ?? 1);
     }
 
-    private static string ClockAt(long tick)
+    private string ClockAt(long tick)
     {
-        var absolute = tick + 28500;
+        var absolute = tick + Session.ClockOriginSeconds;
         return $"Day {absolute / 86400 + 1} {absolute / 3600 % 24:00}:{absolute / 60 % 60:00}";
     }
 
@@ -130,16 +128,17 @@ public partial class Main
         }
         if (SelectedBankId is not { } bankId) return false;
         var view = Session.InspectBank(bankId);
-        if (view == null) { _inspector.Text = $"Elevator bank {bankId}\nThis bank has been removed."; return true; }
+        if (view == null) { ClearEntitySelection(); return false; }
         var car = view.Cars.FirstOrDefault(c => c.CarId == SelectedCarId) ?? view.Car; var definition = view.Bank.Definition;
         _locateSelection.Disabled = false;
-        _manageSelection.Disabled = false; _manageSelection.Text = "Configure selected bank";
+        _manageSelection.Disabled = false; _manageSelection.Text = "Configure bank";
         var stops = string.Join(", ", definition.Stops.Select(FloorName));
         var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : string.Join("\n", view.HallCalls.Select(q =>
             $"{FloorName(q.Floor)} {(q.Direction > 0 ? "↑" : "↓")}: {q.WaitingCount} waiting · oldest {q.OldestWaitTicks}s"));
         _inspector.Text = $"BANK {bankId} · CAR {car.CarId}\nLane {car.ShaftId} · bay {car.X + 1}\n{car.State}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
             $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", (definition.Landings ?? []).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
+            Session.LiftServiceStatus(bankId) + "\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +
             "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => Session.Transport.Ruleset.Allows(activity,
                 definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator)).Select(TransportRuleset.ActivityName)) +
@@ -188,45 +187,23 @@ public partial class Main
         finally { _refreshingPeople = false; }
     }
 
-    private void AddCommuteSetup(VBoxContainer body)
-    {
-        body.AddChild(new HSeparator());
-        body.AddChild(Text("OFFICE COMMUTE SCENARIO", 16, Accent));
-        body.AddChild(Wrap("A normal-budget district with a ground lobby and upper-floor offices. No stairs: everyone must share the elevator. Workers arrive at 08:00 and leave at 18:00. Use People to inspect any worker.", 14, Muted));
-        var row = new HBoxContainer();
-        row.AddChild(Text($"Offices ({_rules.For("office")!.Capacity} workers each)", 14));
-        _commuteOffices = new SpinBox { MinValue = 1, MaxValue = 6, Step = 1, Value = 3 }; row.AddChild(_commuteOffices);
-        row.AddChild(Text("Elevator capacity", 14));
-        _commuteCapacity = new SpinBox { MinValue = 1, MaxValue = 256, Step = 1, Value = 6 }; row.AddChild(_commuteCapacity);
-        body.AddChild(row);
-        body.AddChild(Button("Start office commute", () =>
-        {
-            var location = _locations.Locations[_citySelect.Selected];
-            _newLocationId = location.Id; _newSiteId = location.Sites[_siteSelect.Selected].Id; _newSandbox = false;
-            _resetTransfer = false; _resetCommute = true; _newGame.Hide(); _reset.PopupCentered();
-        }));
-    }
-
-    private void StartOfficeCommute()
-    {
-        Session = OfficeCommuteScenario.Create(Catalog, _rules, _locations, (int)_commuteOffices.Value, (int)_commuteCapacity.Value, _newLocationId, _newSiteId);
-        ResetSessionView();
-        SetStatus($"Office commute ready: {_commuteOffices.Value * _rules.For("office")!.Capacity:0} workers, {_commuteCapacity.Value:0} elevator seats, no stairs. Arrivals at 08:00. Select a person/car or open People.");
-    }
-
     private void ResetSessionView()
     {
+        _hiddenShafts.Clear();
+        _shownBank = null;
+        ClearBlueprint();
         _runner.Reset(); _lastAutosaveBucket = 0; _lastNoticeTick = -1; _manualFileName = "district.json";
         _runner.SetSpeed(OS.GetCmdlineUserArgs().Contains("--construction-smoke") ? 0 : 1);
         ClearEntitySelection();
         foreach (var window in _managementWindows) window.Hide();
+        ResetDashboard();
+        RefreshEscalatorTools();
         Canvas.ResetView(); SetTool("select"); Refresh();
     }
 
     private async Task VerifyOfficeCommuteInspection()
     {
-        _commuteOffices.Value = 3; _commuteCapacity.Value = 6;
-        StartOfficeCommute();
+        StartDistrict(new(DistrictScenario.Commute));
         for (var i = 0; i < 1200 && !Session.Transport.Journeys.Any(j => j.State == JourneyState.Waiting); i++) Session.Step();
         if (Session.People.Count != 24 || Session.Transport.Stairs.Count != 0)
             throw new InvalidOperationException("Office commute scenario is not the intended 24-worker elevator-only tower.");

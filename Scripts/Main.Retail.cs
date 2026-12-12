@@ -54,6 +54,9 @@ public partial class Main
             $"#{order.Id} · customer #{order.PersonId} · {_rules.ProductFor(order.ProductId)?.Name ?? order.ProductId} · {order.Status}\n"
             + $"  Agreed {FinanceMoney(order.AgreedPriceMinor)} · service {order.AgreedServiceSeconds}s"
             + (order.Status == FoodOrderStatus.Serving ? $" · {Math.Max(0, order.CompletesAt - Session.Tick)}s remaining" : "")))));
+        if (product.Model == "Food") lines.Add(Session.HasRestroomService(roomId)
+            ? "PUBLIC RESTROOM\nThis café has local coverage. Customer demand gains up to 12 points."
+            : "PUBLIC RESTROOM\nAn open, clean restroom within six bays on this floor can attract more customers.");
         lines.Add($"CUSTOMER DEMAND\nOffering multiplier now ×{Session.ProductDemandMultiplier(roomId) / 100d:0.##}; asking-price value is measured against {FinanceMoney(Session.ProductSuggestedPrice(roomId))}.\n"
             + $"One base customer attempt per {Session.CustomerArrivalInterval(product.Model)}s is shared by all {product.Model.ToLowerInvariant()} venues, weighted by demand and free capacity. Terminal visitor batches are additional. Each customer has one purchase.\n"
             + "Missing staff, access, utilities or poor condition can prevent service. Closing cancels unpaid purchases; customers return through physical routes. No stock or delivery system.");

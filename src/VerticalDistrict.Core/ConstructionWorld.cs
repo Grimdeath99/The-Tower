@@ -8,7 +8,14 @@ public sealed record RoomInstance(
     [property: JsonRequired] long Id,
     [property: JsonRequired] string DefinitionId,
     [property: JsonRequired] int X,
-    [property: JsonRequired] int Floor);
+    [property: JsonRequired] int Floor)
+{
+    // Fixed catalogue rooms, including original lobby sections and transfer halls, omit both.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LobbyWidth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LobbyHeight { get; init; }
+}
 
 /// <summary>
 /// AmountMinor is a signed cash change. Construction entries use the adopted simulation clock,
@@ -23,7 +30,22 @@ public sealed record LedgerEntry(
     [property: JsonRequired] int? Floor,
     [property: JsonRequired] long AmountMinor,
     [property: JsonRequired] long BalanceAfterMinor,
-    [property: JsonRequired] string Description);
+    [property: JsonRequired] string Description)
+{
+    // Legacy whole-storey commands have no mask. Partial purchases record only the newly paid bays.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? AddedFloorMask { get; init; }
+    // A lobby extension retains the purchased room ID. Keep both masks for strict replay,
+    // including the first time a legacy fixed-width section is widened.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? AddedLobbyMask { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint? PreviousLobbyMask { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? LobbyHeight { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LobbyVariantId { get; init; }
+}
 
 /// <summary>
 /// Authoritative construction and cash ledger. Slabs, room footprints, and a reserved corridor layer
@@ -36,7 +58,7 @@ public sealed partial class ConstructionWorld
     public const int Width = 32;
     public const int MinFloor = -10;
     public const int MaxFloor = 249;
-    private readonly List<int> _floors = [0];
+    private readonly SortedDictionary<int, uint> _floorMasks = new() { [0] = uint.MaxValue };
     private readonly List<RoomInstance> _rooms = [];
     private readonly List<LedgerEntry> _ledger = [];
     private long _nextRoomId = 1;
@@ -50,7 +72,7 @@ public sealed partial class ConstructionWorld
     public int TopologyVersion { get; private set; }
     public long? SimulationClockTicks => _clock?.CurrentTick;
     public long FloorCostMinor => Catalog.FloorConstructionCostMinor;
-    public IReadOnlyCollection<int> Floors { get; }
+    public IReadOnlyCollection<int> Floors => _floorMasks.Keys;
     public IReadOnlyList<RoomInstance> Rooms { get; }
     public IReadOnlyList<LedgerEntry> Ledger { get; }
 
@@ -63,29 +85,8 @@ public sealed partial class ConstructionWorld
         StartingCashMinor = startingCash;
         CashMinor = startingCash;
         Rank = rank;
-        Floors = _floors.AsReadOnly();
         Rooms = _rooms.AsReadOnly();
         Ledger = _ledger.AsReadOnly();
-    }
-
-    public CommandResult ValidateFloor(int floor)
-    {
-        var bounds = ValidateFloorBounds(floor);
-        if (!bounds.Success) return bounds;
-        if (_floors.Contains(floor)) return Fail("A floor slab already exists here.");
-        var supportingFloor = floor > 0 ? floor - 1 : floor + 1;
-        if (!_floors.Contains(supportingFloor)) return Fail($"Build supporting floor {supportingFloor} first.");
-        return ValidateTransaction(FloorCostMinor, "Build floor slab.");
-    }
-
-    public CommandResult BuildFloor(int floor)
-    {
-        var result = ValidateFloor(floor);
-        if (!result.Success) return result;
-        var transaction = PrepareTransaction("Construction.Floor", null, floor, -result.CostMinor, $"Built floor {floor}.");
-        _floors.Insert(~_floors.BinarySearch(floor), floor);
-        Commit(transaction);
-        return result with { Message = $"Built floor {floor}." };
     }
 
     public CommandResult ValidateRoom(string definitionId, int x, int floor)
@@ -93,6 +94,8 @@ public sealed partial class ConstructionWorld
         if (string.IsNullOrWhiteSpace(definitionId) || !Catalog.TryGet(definitionId, out var definition)) return Fail("Unknown facility definition.");
         var room = definition!;
         if (Rank < room.MinimumRank) return Fail($"{room.Name} requires rank {room.MinimumRank}.");
+        if (definitionId == "lobby" && floor == 0 && _rooms.Any(r => r.LobbyHeight.HasValue))
+            return Fail("Use the matching Lobby tool to extend the existing street entrance.");
         // Use long before adding to reject hostile/extreme input without integer wrapping.
         if (x < 0 || (long)x + room.Width > Width) return Fail($"Room must fit within columns 0 to {Width - 1}.");
         var bounds = ValidateFloorBounds(floor);
@@ -100,15 +103,14 @@ public sealed partial class ConstructionWorld
         var topFloor = (long)floor + room.Height - 1;
         if (topFloor > MaxFloor || topFloor >= Catalog.GetRank(Rank).AboveGroundFloorCap)
             return Fail($"The full room footprint exceeds rank {Rank}'s floor limit.");
-        for (var level = floor; level <= topFloor; level++)
-            if (!_floors.Contains(level)) return Fail($"Build floor {level} beneath the full room footprint first.");
         foreach (var placed in _rooms)
         {
-            var existing = Catalog.Get(placed.DefinitionId);
-            if (x < placed.X + existing.Width && x + room.Width > placed.X
-                && floor < placed.Floor + existing.Height && floor + room.Height > placed.Floor)
-                return Fail($"Room footprint overlaps {existing.Name} #{placed.Id}.");
+            if (x < placed.X + RoomWidth(placed) && x + room.Width > placed.X
+                && floor < placed.Floor + RoomHeight(placed) && floor + room.Height > placed.Floor)
+                return Fail($"Room footprint overlaps {Catalog.Get(placed.DefinitionId).Name} #{placed.Id}.");
         }
+        for (var level = floor; level <= topFloor; level++)
+            if (!Covers(level, x, x + room.Width)) return Fail($"Build floor {level} beneath the full room footprint first.");
         if (_nextRoomId == long.MaxValue) return Fail("No additional room IDs are available.");
         return ValidateTransaction(room.CostMinor, $"Build {room.Name} structural shell.");
     }
@@ -130,8 +132,10 @@ public sealed partial class ConstructionWorld
     {
         var room = _rooms.Find(r => r.Id == id);
         if (room is null) return Fail("This room no longer exists.");
+        if (room.LobbyHeight is > 1 && (FloorMask(room.Floor + RoomHeight(room)) & RoomMask(room)) != 0)
+            return Fail("Remove the floor supported by this lobby's ceiling first.");
         // Salvage is rounded down in minor units, once, on removing the actual instance.
-        var refund = Catalog.Get(room.DefinitionId).CostMinor / 2;
+        var refund = RoomConstructionCost(room) / 2;
         return ValidateTransaction(-refund, "Demolish room and recover 50% of construction cost.") with { EntityId = id };
     }
 
@@ -150,10 +154,10 @@ public sealed partial class ConstructionWorld
     public CommandResult ValidateDemolishFloor(int floor)
     {
         if (floor == 0) return Fail("The ground floor is the permanent structural foundation.");
-        if (!_floors.Contains(floor)) return Fail("There is no floor slab here.");
+        if (!_floorMasks.ContainsKey(floor)) return Fail("There is no floor slab here.");
         if (_rooms.Any(room => floor >= room.Floor && floor < room.Floor + Catalog.Get(room.DefinitionId).Height))
             return Fail("Demolish every room touching this floor first.");
-        if (_floors.Any(other => floor > 0 ? other > floor : other < floor))
+        if (Floors.Any(other => floor > 0 ? other > floor : other < floor))
             return Fail("This slab supports floors farther from ground. Remove those floors first.");
         return ValidateTransaction(0, "Demolish slab. Slabs have no salvage refund.");
     }
@@ -163,7 +167,7 @@ public sealed partial class ConstructionWorld
         var result = ValidateDemolishFloor(floor);
         if (!result.Success) return result;
         var transaction = PrepareTransaction("Demolition.Floor", null, floor, 0, $"Demolished floor {floor}.");
-        _floors.Remove(floor);
+        _floorMasks.Remove(floor);
         Commit(transaction);
         return result with { Message = transaction.Description };
     }

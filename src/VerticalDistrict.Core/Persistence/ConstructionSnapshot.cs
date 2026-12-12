@@ -5,7 +5,10 @@ using System.Text.Json.Serialization;
 
 namespace VerticalDistrict.Core.Persistence;
 
-/// <summary>Only authoritative values belong here. Routes and UI state are rebuilt after loading.</summary>
+/// <summary>Floors indexes occupied structural levels. The purchase and demolition ledger replays
+/// their exact coverage. Schema 4 adds lobby volumes and extensions, schema 3 adds partial slabs,
+/// and schema 1 and 2 purchases cover all bays. A lobby void is never a structural level.
+/// Draft gestures, route caches and visual edges are never serialized here.</summary>
 public sealed record ConstructionSnapshot(
     [property: JsonRequired] int SchemaVersion,
     [property: JsonRequired] string ContentFingerprint,
@@ -28,8 +31,8 @@ public sealed class SaveValidationException(string message) : ArgumentException(
 
 public static class ContentFingerprint
 {
-    /// <summary>Includes all immutable catalogue fields, with stable ordering by content ID.</summary>
-    public static string ForCatalog(ContentCatalog catalog)
+    /// <summary>Retain the original facility fingerprint for schemas predating variable lobbies.</summary>
+    public static string ForCatalog(ContentCatalog catalog, bool beforePublicRestroom = false)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
@@ -39,7 +42,18 @@ public static class ContentFingerprint
             catalog.MinorUnitsPerMajor,
             catalog.FloorConstructionCostMinor,
             Ranks = catalog.Ranks.OrderBy(rank => rank.Rank),
-            Facilities = catalog.Definitions.OrderBy(definition => definition.Id, StringComparer.Ordinal)
+            Facilities = catalog.Definitions.Where(d => !beforePublicRestroom || d.Id != "public-restroom")
+                .OrderBy(definition => definition.Id, StringComparer.Ordinal)
+        });
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
+
+    public static string ForLobbyCatalog(ContentCatalog catalog)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            FacilitiesHash = ForCatalog(catalog),
+            Variants = catalog.LobbyVariants.OrderBy(v => v.Id, StringComparer.Ordinal)
         });
         return Convert.ToHexString(SHA256.HashData(bytes));
     }

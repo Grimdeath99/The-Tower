@@ -22,7 +22,8 @@ public static class FinanceClassification
 {
     public static FinancialFlowKind Classify(string category, long amountMinor) => category switch
     {
-        "Construction.Floor" or "Construction.Room" or "Transport.Construction" or "Condo.Buyback"
+        "Construction.Floor" or "Construction.Room" or "Construction.Lobby" or "Construction.LobbyExtension"
+            or "Transport.Construction" or "Condo.Buyback" or "Maintenance.Insulation"
             when amountMinor <= 0 => FinancialFlowKind.CapitalSpending,
         "Demolition.Floor" or "Demolition.Room" or "Sales.Condo"
             when amountMinor >= 0 => FinancialFlowKind.CapitalReceipt,
@@ -37,13 +38,13 @@ public static class FinanceClassification
     internal static bool IsBusinessPosting(string category) => category is "Condo.Buyback" or "Sales.Condo"
         or "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
         or "Sales.Event" or "Parking.Departure" or "Advertising.Contract" or "Operations.Upkeep"
-        or "Operations.FacilityUpkeep" or "Operations.Wages" or "Maintenance.Repair" or "Maintenance.Cleaning" or "Event.Preparation";
+        or "Operations.FacilityUpkeep" or "Operations.Wages" or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
 }
 
 public sealed partial class GameSession
 {
-    private const long FirstBillingTick = 86400 - 28500;
-    private BillingSchedule _billing = new(0, 0, FirstBillingTick);
+    private long FirstBillingTick => 86400 - ClockOriginSeconds;
+    private BillingSchedule _billing;
     private long _currentPeriodFirstSequence = 1;
     private long _legacyFinanceThroughSequence;
     private readonly List<FinancialPeriod> _financialPeriods = new();
@@ -120,11 +121,23 @@ public sealed partial class GameSession
     // Validate the entire batch and every dependent cache before the first ledger mutation.
     private bool PostBatch(IReadOnlyList<FinancialPosting> postings)
     {
+        if (!PrepareBatch(postings, out var post))
+        {
+            Notice("The transaction would exceed the supported financial range; no money or operating totals changed.", "Warning");
+            return false;
+        }
+        post();
+        return true;
+    }
+
+    private bool PrepareBatch(IReadOnlyList<FinancialPosting> postings, out Action post, long? subsequentReceipt = null)
+    {
+        post = () => { };
         var revenue = _todayRevenue; var expenses = _todayExpenses; var cash = World.CashMinor;
         var changed = new Dictionary<long, RoomOperation>();
         try
         {
-            _ = checked(World.Ledger.Count + postings.Count);
+            _ = checked(World.Ledger.Count + postings.Count + (subsequentReceipt.HasValue ? 1 : 0));
             foreach (var posting in postings)
             {
                 cash = checked(cash + posting.Amount);
@@ -138,19 +151,19 @@ public sealed partial class GameSession
                     ? op with { GrossRevenueMinor = checked(op.GrossRevenueMinor + posting.Amount) }
                     : op with { CostsMinor = checked(op.CostsMinor - posting.Amount) };
             }
+            if (subsequentReceipt is { } receipt) _ = checked(cash + receipt);
         }
-        catch (OverflowException)
+        catch (OverflowException) { return false; }
+        post = () =>
         {
-            Notice("The transaction would exceed the supported financial range; no money or operating totals changed.", "Warning");
-            return false;
-        }
-        foreach (var posting in postings)
-        {
-            var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId, posting.Description);
-            if (!result.Success) throw new InvalidOperationException("A prevalidated financial posting failed: " + result.Message);
-        }
-        _todayRevenue = revenue; _todayExpenses = expenses;
-        foreach (var operation in changed.Values) SetOp(operation);
+            foreach (var posting in postings)
+            {
+                var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId, posting.Description);
+                if (!result.Success) throw new InvalidOperationException("A prevalidated financial posting failed: " + result.Message);
+            }
+            _todayRevenue = revenue; _todayExpenses = expenses;
+            foreach (var operation in changed.Values) SetOp(operation);
+        };
         return true;
     }
 

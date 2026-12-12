@@ -27,7 +27,7 @@ internal static class RetailCases
             if (floor > 0)
             {
                 Must(game.Transport.InstallBank(new BankDefinition(1, 27, 0, floor, [0, floor], 12, 8, 2), rules.ElevatorCostMinor));
-                Must(game.Transport.InstallBank(new BankDefinition(2, 28, 0, floor, [0, floor], ServiceOnly: true), rules.ElevatorCostMinor));
+                Must(game.Transport.InstallBank(new BankDefinition(2, 29, 0, floor, [0, floor], ServiceOnly: true), rules.ElevatorCostMinor));
             }
             return (game, room);
         }

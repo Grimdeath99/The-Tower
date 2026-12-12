@@ -61,7 +61,7 @@ public sealed partial class GameSession
         var charge = checked(booking.AgreedNightlyPriceMinor * booking.Nights);
         if (!Post(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival."))
         { CancelBooking(booking, "The check-in charge could not be completed."); return false; }
-        var checkout = checked(((Tick + 28500) / 86400 + booking.Nights) * 86400 + 11 * 3600 - 28500);
+        var checkout = checked(((Tick + ClockOriginSeconds) / 86400 + booking.Nights) * 86400 + 11 * 3600 - ClockOriginSeconds);
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedIn, CheckedInAt = Tick, CheckoutAt = checkout, ChargedMinor = charge };
         _activeHotelBookings.Remove(booking.Id);
         _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = checkout, Satisfaction = DemandFor(person.RoomId).Satisfaction };
@@ -80,9 +80,15 @@ public sealed partial class GameSession
     private void CheckOutHotel(PersonState person)
     {
         if (BookingForPerson(person.Id) is not { Status: HotelBookingStatus.CheckedIn } booking) return;
+        CheckOutHotel(booking);
+    }
+
+    private void CheckOutHotel(HotelBooking booking)
+    {
+        // A demolition can already have redirected the guest. The inventory belongs to the booking.
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedOut, FinishedAt = Tick,
             EndReason = Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };
-        if (_operations.TryGetValue(person.RoomId, out var op))
+        if (_operations.TryGetValue(booking.RoomId, out var op))
             SetOp(op with { Dirty = true, Cleanliness = Math.Min(op.Cleanliness, 20), ReservationPersonId = null });
     }
     private void AbandonFoodOrder(FoodOrder order)
@@ -166,9 +172,50 @@ public sealed partial class GameSession
         foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) AbandonFoodOrder(order);
         if (HotelBookingFor(roomId) is { Status: HotelBookingStatus.Reserved } booking) CancelBooking(booking, "The manager closed the room before check-in. No charge was taken.");
     }
-    private string? BusinessDemolitionBlocker(long roomId)
-        => TenantFor(roomId) != null ? "End the tenancy and wait for its members to leave before demolition."
-        : HotelBookingFor(roomId) != null ? "Wait for the active hotel assignment to end before demolition." : null;
+    private bool HasDemolitionObligations(long roomId)
+        => TenantFor(roomId) != null || HotelBookingFor(roomId) != null
+            || OperationFor(roomId)?.EventPrepared == true
+            || _activeFoodOrders.Any(id => _foodOrders[id].RoomId == roomId)
+            || _serviceTasks.Values.Any(task => ServiceTaskIsClaimed(task)
+                && (task.RoomId == roomId || task.DepotRoomId == roomId));
+
+    private string DescribeDemolitionObligations(long roomId)
+    {
+        var consequences = new List<string>();
+        if (TenantFor(roomId) is { } tenant)
+            consequences.Add($"End lease #{tenant.Id} and release {tenant.MemberIds.Length} assignments.");
+        if (HotelBookingFor(roomId) is { } stay)
+        {
+            if (stay.Status == HotelBookingStatus.Reserved)
+                consequences.Add($"Cancel booking #{stay.Id} at no charge.");
+            else
+                consequences.Add(FormattableString.Invariant($"End stay #{stay.Id}. Keep the prepaid ${stay.ChargedMinor / 100m:N2}."));
+        }
+        int orders = _activeFoodOrders.Count(id => _foodOrders[id].RoomId == roomId);
+        if (orders > 0) consequences.Add(orders == 1 ? "Cancel 1 unpaid order." : $"Cancel {orders} unpaid orders.");
+        if (OperationFor(roomId)?.EventPrepared == true)
+            consequences.Add("Cancel the scheduled event. Preparation costs stay paid.");
+        else if (Room(roomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Cinema" or "Event"
+            && ReservedCapacity(roomId) > 0)
+            consequences.Add("End the show. Keep completed admissions only.");
+        if (ServiceTaskForRoom(roomId) != null) consequences.Add("Cancel service here at no charge.");
+        int jobs = _serviceTasks.Values.Count(task => task.DepotRoomId == roomId
+            && task.RoomId != roomId && ServiceTaskIsClaimed(task));
+        if (jobs > 0) consequences.Add(jobs == 1 ? "Requeue 1 depot job." : $"Requeue {jobs} depot jobs.");
+        return string.Join(" ", consequences);
+    }
+
+    // Called only after displacement is accepted. Finish each agreement under its normal
+    // policy before detaching its live indexes. Ledger receipts and daily reports survive.
+    private void ResolveDemolitionObligations(long roomId)
+    {
+        CloseBusiness(roomId);
+        if (HotelBookingFor(roomId) is { Status: HotelBookingStatus.CheckedIn } stay)
+            CheckOutHotel(stay);
+        CancelRoomServiceTasks(roomId);
+        RemoveBusinessRoom(roomId);
+        RemoveOwnershipRoom(roomId);
+    }
     private void RemoveBusinessRoom(long roomId)
     {
         _selectedProducts.Remove(roomId);

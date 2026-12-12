@@ -19,6 +19,7 @@ public partial class TowerCanvas
             foreach (var j in group.OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
             { queueOffsets[j.PersonId] = new Vector2(-8 * (index % 6 + 1), -5 * (index / 6 % 3)); index++; }
         }
+        var roomSlots = new Dictionary<long, int>();
         foreach (var person in OwnerGame.Session.People)
         {
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
@@ -30,13 +31,22 @@ public partial class TowerCanvas
                 if (connection != null)
                 {
                     var width = OwnerGame.PlacementWidth(connection.Direction == 0 ? "stair" : "escalator-up");
-                    position.X = (float)((connection.X + width * (.15 + .7 * (journey.DrawFloor - lower))) * Bay);
+                    var area = StairOpening(connection.X, lower, width * Bay);
+                    position.X = connection.Direction == 0 ? StairPosition(area, lower, journey.DrawFloor - lower).X
+                        : (float)(area.Position.X + area.Size.X * (.09 + .82 * (journey.DrawFloor - lower)));
                 }
             }
-            if (person.Activity == PersonActivity.Visiting)
+            if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService)
             {
                 var room = OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == person.RoomId);
-                if (room != null) position.X = room.X * Bay + 12 + (person.Id % Math.Max(1, OwnerGame.Catalog.Get(room.DefinitionId).Width - 1)) * Bay;
+                if (room != null)
+                {
+                    int slot = roomSlots.GetValueOrDefault(room.Id);
+                    roomSlots[room.Id] = slot + 1;
+                    int interior = OwnerGame.World.RoomWidth(room) * Bay - 18;
+                    position.X = room.X * Bay + 9 + (slot * 17 + 3) % interior;
+                    position.Y -= slot % 3 == 0 ? 2 : 0;
+                }
             }
             if (queueOffsets.TryGetValue(person.Id, out var offset)) position += offset;
             yield return new PersonVisual(person, journey, position);
@@ -61,8 +71,9 @@ public partial class TowerCanvas
         var bank = OwnerGame.Session.Transport.Banks.Single(b => b.Definition.Id == car.BankId).Definition;
         var peers = OwnerGame.Session.Transport.Cars.Where(c => c.BankId == car.BankId && c.X == car.X).OrderBy(c => c.CarId).ToArray();
         var index = Array.FindIndex(peers, c => c.CarId == car.CarId);
-        var width = OwnerGame.PlacementWidth(bank.ServiceOnly ? "elevator-service" : "elevator") * Bay / (float)peers.Length;
-        return new Rect2(car.X * Bay + index * width + width * .12f, (float)(-(car.DrawFloor + 1) * Story + 16), width * .76f, 42);
+        var opening = CoreOpening(car.X, car.Floor, OwnerGame.PlacementWidth(bank.ServiceOnly ? "elevator-service" : "elevator") * Bay);
+        float width = opening.Size.X / peers.Length;
+        return new Rect2(opening.Position.X + index * width + width * .13f, (float)(-(car.DrawFloor + 1) * Story + 11), width * .74f, 46);
     }
 
     public void FocusPerson(long id)
@@ -78,8 +89,8 @@ public partial class TowerCanvas
     private bool TryInspectAt(Vector2 point)
     {
         var person = PersonVisuals().Where(p => p.Journey.State != JourneyState.Riding)
-            .Select(p => (p.Person.Id, Point: Origin + (p.Position + new Vector2(0, -9)) * Zoom))
-            .Where(p => Math.Abs(p.Point.X - point.X) <= Math.Max(6, 7 * Zoom) && Math.Abs(p.Point.Y - point.Y) <= Math.Max(9, 14 * Zoom))
+            .Select(p => (p.Person.Id, Point: Origin + (p.Position + new Vector2(0, -13)) * Zoom))
+            .Where(p => Math.Abs(p.Point.X - point.X) <= Math.Max(5, 6 * Zoom) && Math.Abs(p.Point.Y - point.Y) <= Math.Max(7, 15 * Zoom))
             .OrderBy(p => p.Point.DistanceSquaredTo(point)).ThenBy(p => p.Id).FirstOrDefault();
         if (person.Id > 0) { OwnerGame.SelectPerson(person.Id); return true; }
         foreach (var car in OwnerGame.Session.Transport.Cars)
@@ -91,11 +102,17 @@ public partial class TowerCanvas
         var cell = Cell(point);
         if (OwnerGame.ConnectionAt(cell.X, cell.Floor) != null)
             return OwnerGame.InspectTransportAt(cell.X, cell.Floor);
-        foreach (var bank in OwnerGame.Session.Transport.Banks)
+        if (OwnerGame.ElevatorAt(cell.X, cell.Floor) is { } bank && OwnerGame.ShowShaft(bank.Definition.Id))
         {
-            var shaft = OwnerGame.Session.Transport.Cars.FirstOrDefault(c => c.BankId == bank.Definition.Id && c.X == cell.X);
-            if (shaft != null && cell.Floor >= bank.Definition.MinFloor && cell.Floor <= bank.Definition.MaxFloor)
-            { OwnerGame.SelectBank(bank.Definition.Id, shaft.CarId); return true; }
+            int width = OwnerGame.PlacementWidth(bank.Definition.ServiceOnly ? "elevator-service" : "elevator");
+            var shaft = OwnerGame.Session.Transport.Cars.First(c => c.BankId == bank.Definition.Id && c.X <= cell.X && cell.X < c.X + width);
+            OwnerGame.SelectBank(bank.Definition.Id, shaft.CarId); return true;
+        }
+        var worldPoint = (point - Origin) / Zoom;
+        foreach (var link in OwnerGame.Session.Transport.Stairs.Where(s => s.LowerFloor == cell.Floor))
+        {
+            int bays = OwnerGame.PlacementWidth(link.Direction == 0 ? "stair" : "escalator-up");
+            if (StairOpening(link.X, cell.Floor, bays * Bay).HasPoint(worldPoint)) return OwnerGame.InspectTransportAt(link.X, cell.Floor);
         }
         return false;
     }

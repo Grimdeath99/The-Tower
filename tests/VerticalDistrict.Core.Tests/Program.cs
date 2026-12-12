@@ -4,7 +4,7 @@ using VerticalDistrict.Core;
 
 namespace VerticalDistrict.Core.Tests;
 
-internal static class Program
+internal static partial class Program
 {
     private const long GenerousCash = 2_000_000_000;
     private static ContentCatalog _catalog = null!;
@@ -16,6 +16,18 @@ internal static class Program
         ("Ground and inclusive -10/249 floor boundaries", FloorBoundaries),
         ("All seven ranks enforce their data-driven floor caps", RankCaps),
         ("Floors require contiguous structural support", StructuralSupport),
+        ("Floor extensions charge new bays once and close only the selected gaps", SpanExtensions),
+        ("A missing support rejects the whole selected surface or basement span", SpanSupport),
+        ("Partial slabs support an atrium only across its full two-story footprint", SpanAtrium),
+        ("Floor commands revalidate affordability and intervening purchases at commit", SpanStaleQuote),
+        ("Span masks and permits enforce inclusive plot and story extremes", SpanBoundaries),
+        ("Prorated floor costs reconcile across separately purchased bays", SpanRounding),
+        ("Variable lobby heights use distinct prices and reserve only the selected volume", LobbyVolumes),
+        ("Lobby extensions retain identity and price the union once", LobbyExtensions),
+        ("Lobby conflicts and stale quotes reject atomically", LobbyRejection),
+        ("Lobby roofs support normal paid floors and protect their dependencies", LobbyRoofs),
+        ("Original transfer and adjoining street sections preserve their separate IDs", LegacyLobbyExtension),
+        ("Lobby variants validate prices, ranks, bounds and content IDs", LobbyContent),
         ("Room footprint requires every occupied slab", RoomNeedsAllFloors),
         ("Room width boundaries and extreme coordinates are safe", RoomWidthBoundaries),
         ("Variable room widths allow adjacency and reject overlap", VariableWidths),
@@ -541,7 +553,8 @@ internal static class Program
         => JsonSerializer.Serialize(new
         {
             world.CashMinor, world.Rank, world.TopologyVersion,
-            Floors = world.Floors.OrderBy(floor => floor), world.Rooms, world.Ledger
+            Floors = world.Floors.OrderBy(floor => floor).Select(floor => new { Floor = floor, Mask = world.FloorMask(floor) }),
+            world.Rooms, world.Ledger
         });
 
     private static void RejectedUnchanged(ConstructionWorld world, Func<CommandResult> command, string context)

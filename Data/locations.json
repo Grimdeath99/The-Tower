@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "snapshotDate": "2026-09-30",
-  "subwayMinimumRank": 1,
+  "subwayMinimumRank": 4,
   "dockMinimumRank": 4,
-  "rankGateProvenance": "Draft gameplay gates: dock rank 4 from the master prompt; subway rank 1 adds no extra geography rank requirement. Facility unlocks may impose a higher rank independently. GDD approval pending.",
+  "rankGateProvenance": "Vertical District GDD v0.8, sections 11 and 18. New subway and Hawaii waterfront terminal construction requires rank 4 and a compatible site.",
   "locations": [
     {
       "id": "tokyo",

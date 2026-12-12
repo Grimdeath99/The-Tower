@@ -1,4 +1,59 @@
-# Project status
+# Vertical District project status
+
+## 2026-12-12 · Shops in the Build menu
+
+**Build → Shops** opens the retail catalogue between Rooms and Transport. It selects facilities whose existing `Operations.Model` is `Shop`. The current catalogue contains one, Corner Shop (`shop`). The card uses the cutaway art, live construction budget and existing rank and site rules. Product offerings stay in the inspector. No catalogue values, simulation rules, serialised IDs or save formats changed.
+
+The solution built with zero warnings and errors. The graphical test passed at 1672 × 940 and 960 × 540, including text size 20. It covered catalogue navigation, filtering, a valid build site behind the card, construction, inspection, a purchase resumed from disk, insufficient funds and removal. The lock explanation used a stricter rank on a detached test record because the only retail definition starts at rank 1. The integrated construction check and all 95 persistence cases passed, including both schema-five retail fixtures. The exported Windows executable passed construction, title and settings checks. Headless runs logged a certificate-store warning that does not affect the offline simulation.
+
+The changes are in `Scripts/Main.BuildSidebar.cs`, `Main.Catalogue.cs`, `Main.PixelIcons.cs`, `Main.Input.cs`, `Main.Blueprints.cs`, `Main.cs`, and the new `Main.ShopTests.cs` with its Godot UID. Player documentation is in `README.md` and `docs/FEATURES.md`.
+
+Run the focused check with Godot 4.7.2 .NET using `--headless --path . -- --construction-smoke --shops-smoke`. The test uses viewport input and a separate save directory. [Player guide](FEATURES.md#build-inspect-and-revise) · [Windows x64 ZIP](../artifacts/VerticalDistrict-Shops-Windows-x64.zip)
+
+## 2026-12-12 · Click to demolish
+
+The hammer at the bottom of the construction sidebar and the default **X** binding select one whole room. Hover shows the room number, full outline, cash change and any blocker. Empty rooms clear immediately. Removing a lease, booking, staffed assignment or occupied room asks for confirmation. The inspector uses the same validated command. Empty clicks and dragging leave neighboring rooms, floor coverage and shared transport intact. **Remove floor** has its own button and validation.
+
+A surviving lobby or depot becomes the new destination for affected people. Walkers, stair users and elevator passengers keep their physical positions and IDs. Saved departures resume on load. The current save reader defaults missing displacement history to normal activity. The existing ledger records one 50% salvage entry and separate parking receipts where applicable. Sold homes require funded repurchase and departure. Outstanding bills, unavailable exits and structural dependencies can still block removal.
+
+The 374 tests across seven suites passed, including 17 new management and movement cases. The focused Godot test exercised the mouse, camera, inspector, maximum text size, confirmation and cancellation, and disk reload. Godot MCP launched the paused mixed-use example in `Scenes/Demolition.tscn`. The A–N evidence comes from automated viewport input and command tests. A desktop rendering pass provided the guide images. Construction, title and settings passed in both the project and the Windows release. The offline test environment logged a Windows certificate-store warning. These checks do not use network certificates.
+
+[Player guide, files and exact test commands](DEMOLITION.md) · [Windows x64 ZIP](../artifacts/VerticalDistrict-Demolition-Windows-x64.zip)
+
+## 2026-12-12 · Shared settings
+
+Open **Settings** from the title or the pause menu. Global preferences cover window mode and size, display and VSync where available, a rendering cap, four audio channels, 30 keyboard actions, camera controls, UI scale, tooltips, motion, contrast and autosave rotation. Apply commits the draft after any required 15-second confirmation. Cancel restores the opening menu and keeps the selected tower speed. Version 2 preferences are separate from tower saves.
+
+The solution built with no warnings. All 357 cases and the construction, title and Settings scenes passed. The exported Windows executable passed all three scene checks. Standalone rendering verified timeout while paused, Keep, Escape, restart, the smallest window at maximum scale and ultrawide bounds. Godot MCP opened the live screen. One physical monitor was available. Listening quality and physical display switching remain unverified.
+
+[Player guide and A–N checklist](SETTINGS.md) · [Changed files, commands and results](SETTINGS_VERIFICATION.md) · [Windows x64 ZIP](../artifacts/VerticalDistrict-Settings-Windows-x64.zip)
+
+## 2026-12-12 · Title screen and session handoff
+
+The normal launch now opens a furnished dusk cutaway with a three-floor entrance. The presentation runs independently of gameplay. New Game shares its regional and scenario controls with Manage. Continue and Load Game use the existing validated session loader. Players can save and return to the title, leave without saving or cancel. Older saves can omit the tower name. A separate marker remembers the last successfully saved or loaded slot.
+
+Headless and rendered Godot viewport tests built a lobby on an empty Tokyo site and saved a named operating tower on a Hawaii waterfront. Both Continue and Load Game restored the Hawaii session byte for byte while paused. The tests also exercised invalid files, repeated entry, motion and volume settings, focus and exit. All 357 tests across seven suites passed. Both scene checks passed in the exported Windows game, and the extracted ZIP passed the rendered title check. [Test details, limitations and commands](TITLE_SCREEN.md) · [Title capture](title-screen.png) · [Player guide](FEATURES.md#start-playing)
+
+## 2026-12-12 · Street entrances and tall lobbies
+
+Player-built floors and basements require a physical lobby on G. Blueprints respect the same order. Open **Build → Rooms → Lobby**, choose 1, 2 or 3 floors and drag the width. Extensions retain the same entrance and its operating state. Their cost covers new bays only. The first regular slab goes on 01, 02 or 03 respectively. A sealed elevator shaft can pass through the upper volume, which supplies neither a corridor nor a landing.
+
+Godot 4.7.2 .NET passed the A–O scene checks with the graphical renderer and headlessly. Godot MCP drove each height through the sidebar in an isolated playtest of the lobby scene. A second MCP run confirmed the entrance prerequisite and the paid floor directly above a Gallery Lobby. Construction schema 4 records variant purchases. Older fixed lobbies, including transfer rooms, retain their historical dimensions.
+
+[Player controls](FEATURES.md#build-the-entrance-first) · [Changed files and verification](LOBBY_CONSTRUCTION.md) · [Triple-height hall](lobby-3.png)
+
+## 2026-12-12 · Floor construction
+
+The Floor tool now builds and extends individual bays in the game and in blueprints. A single drag commits one supported span at the verified release price. It can cross paid bays or close a chosen gap. Other wings, occupants and transport stay intact. The catalogue still prices a full level at $5,000. A new bay currently costs $156.25. Existing full-width saves load unchanged. A partial purchase activates construction schema 3.
+
+**Evidence.** Godot 4.7.2 .NET passed the A–M viewport suite headlessly and with the graphics renderer. In a separate live Godot MCP session, a vertical pointer drift held the preview on level 12. The 10-bay purchase cost $1,562.50. Extending across five existing bays and seven new bays cost $1,093.75. The integrated verifier passed all 334 tests in seven suites and the game scene, including the floor, blueprint and transport checks. The focus-loss case injects Godot’s notification. Physical switching between desktop applications remains unverified.
+
+[Player controls](FEATURES.md#drag-a-floor-or-extend-a-wing) · [Changed files, commands and evidence](FLOOR_CONSTRUCTION.md) · [Extension screenshot](floor-extend.png) · [Rejection screenshot](floor-unsupported.png)
+
+## Earlier engineering evidence before the v0.8 implementation
+
+For the current playable features and the supplied design catalogue, see the [player guide](FEATURES.md) and [GDD coverage](GDD_COVERAGE.md).
+
 
 Updated 2026-10-03. **The current correction implements transport placement, tenant coexistence, compact cars and in-place elevator extent editing.** The full verifier passed **301/301 cases**, a zero-warning/error build and seven Godot smoke markers. All 30 final graphical captures were reviewed. The fresh Windows package passed all seven markers outside the editor on its first attempt. Previous activity-profile evidence remains historical. This completes the scoped placement milestone; original reference unknowns and wider game work remain.
 
@@ -10,7 +65,7 @@ The user's earlier “Phases 9 to 18” refers to sections 9–18 of [the master
 - Dedicated tools place complete stairs/escalators, drag new elevators vertically in either direction and edit existing top/bottom extents. Preview and commit share pure validation and cost checks. Tenant, structural, installation and landing geometry are separate; each family provisionally permits rooms in the same bay, with intact room identity and contracts in either build order. Independent inspection/removal selects the intended object.
 - Placement defaults are one bay wide with zero additional lateral clearance. Same-family/X stairs or escalators may share consecutive landings; other installation/landing conflicts are rejected. These configurable values are not verified reference dimensions: the manual documents lateral separation without establishing its exact grid mapping. Escalators remain complete single up/down units, with original pairing unresolved. Slabs must already exist; no floors are created implicitly.
 - Banks coordinate compact cars sharing a primary bay and retain legacy cars in separate physical shafts. Existing assignments, walking, queues, capacity, safe outages and transfers remain. Extending preserves installation ID, cars, live assignments and old stops; new landing opportunities start disabled. Charges cover only added levels at distinct physical shaft positions using the existing floor-cost amount as provisional transport pricing. Unsafe shortening/removal is rejected.
-- The normal-budget 20-floor fixture retains 24 workers, two six-seat lower-bank cars, a walk across floor 9 and an upper car to floor 19. Horizontal connectivity remains a continuous supported slab; segmented corridors, wings and bridges do not exist. The former policy allowing duty workers on public elevators is superseded: duties require stairs or service elevators throughout the journey.
+- The normal-budget 20-floor fixture retains 24 workers, two six-seat lower-bank cars, a walk across floor 9 and an upper car to floor 19. This historical fixture uses continuous slabs. The new floor tool supports segmented corridors and separate wings. Skybridges remain outside this build. The former policy allowing duty workers on public elevators is superseded: duties require stairs or service elevators throughout the journey.
 - `TransportRuleset` defines six journey activities and four transport families. Public travel, staff commuting and security duty may use stairs, escalators and public normal/express service; housekeeping, waste and general maintenance duty may use stairs/service elevators. Planning, actual entry, transfers and saved journey state use the same permissions. Maintenance is an explicit project extension; a staff occupation alone grants no duty access. Depot eligibility checks staff-commute access separately from task access.
 - Walking, stair/escalator travel, expected route wait, elevator defaults and placement policies are profile-driven provisional values. New local/service elevators enable all landings; new express elevators enable endpoints. Extent, landing opportunities and enabled stops remain distinct. Continuous escalator admission queues, historical journey budgets, operating schedules and original stress formulas remain unfinished.
 - Pure route/room diagnostics distinguish a missing entrance, disconnected geometry/stops, denied service access and temporarily unavailable transport. Person inspection exposes actual remaining legs/transfer progress. Completed wait statistics use the latest 2,048 boarding samples; current oldest queue age is separate. The pressure flag compares a bank/floor queue with that bank's currently available seats; it is not a proven sustained-overload rate.

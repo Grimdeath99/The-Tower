@@ -79,7 +79,7 @@ public sealed partial class GameSession
                     _ => false
                 };
                 Require(valid, "A frozen bill has an invalid category, amount, or facility model.");
-                var construction = World.Ledger.Single(e => e.Category == "Construction.Room" && e.EntityId == room.Id);
+                var construction = World.Ledger.Single(e => e.Category is "Construction.Room" or "Construction.Lobby" && e.EntityId == room.Id);
                 Require(!World.UsesSimulationTimestamp(construction) || construction.TimestampTicks <= batch.DueTick,
                     "A pending bill predates its room.");
             }
@@ -90,9 +90,10 @@ public sealed partial class GameSession
     private void ValidateFinancialEntries()
     {
         var built = new HashSet<long>();
+        var insulated = new HashSet<long>();
         foreach (var entry in World.Ledger)
         {
-            if (entry.Category == "Construction.Room" && entry.EntityId.HasValue) built.Add(entry.EntityId.Value);
+            if (entry.Category is "Construction.Room" or "Construction.Lobby" && entry.EntityId.HasValue) built.Add(entry.EntityId.Value);
             if (FinanceClassification.IsBusinessPosting(entry.Category))
             {
                 Require(entry.EntityId.HasValue && built.Contains(entry.EntityId.Value)
@@ -100,11 +101,17 @@ public sealed partial class GameSession
                     "A business ledger entry has an invalid room or cash direction.");
                 Require(entry.Category != "Operations.Upkeep" || entry.Sequence <= _legacyFinanceThroughSequence,
                     "New bills must identify wages and facility upkeep separately.");
+                if (entry.Category == "Maintenance.Insulation")
+                    Require(entry.AmountMinor == -InsulationCostMinor && insulated.Add(entry.EntityId!.Value),
+                        "A room insulation purchase has the wrong price or appears twice.");
                 Require(entry.Category is not ("Operations.FacilityUpkeep" or "Operations.Wages")
                     || entry.Sequence < _currentPeriodFirstSequence, "A recurring expense has no settled billing period.");
             }
             if (entry.Category == "Demolition.Room" && entry.EntityId.HasValue) built.Remove(entry.EntityId.Value);
         }
+        foreach (var op in _operations.Values)
+            Require(op.Insulated == insulated.Contains(op.RoomId) && (!op.Insulated ||
+                CanInsulateModel(World.Catalog.Get(Room(op.RoomId)!.DefinitionId).Operations.Model)), "Room insulation does not match the purchase history.");
         long previousCloseTick = _financialPeriods.Count == 0 || _financialPeriods[0].Day == 1
             ? 0 : checked(FirstBillingTick + (_financialPeriods[0].Day - 2) * 86400);
         foreach (var period in _financialPeriods)

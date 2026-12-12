@@ -6,6 +6,23 @@ public sealed partial class TransportSystem
         => [new(1, definition.X), .. definition.AdditionalShafts ?? []];
     private static bool IsUnavailable(Bank bank, Car car) => bank.OutOfService || car.OutOfService;
 
+    // Cars that share corridors at every stop use the original common hall. Separate
+    // wings can still reach a coordinated bank through their own physically distinct shaft.
+    private IEnumerable<int> HallBays(Bank bank)
+    {
+        var halls = new List<int>();
+        foreach (var x in bank.Cars.Values.Select(car => car.X).Distinct())
+            if (!halls.Any(hall => bank.Definition.Stops.All(floor => HasCorridor(floor, hall, x))))
+                halls.Add(x);
+        return halls;
+    }
+
+    private bool ServesHall(Car car, int hallX, int fromFloor, int toFloor) =>
+        car.X == hallX || HasCorridor(fromFloor, hallX, car.X) && HasCorridor(toFloor, car.X, hallX);
+
+    private bool HasServingCar(Bank bank, int hallX, int fromFloor, int toFloor, bool ignoreAvailability = false)
+        => bank.Cars.Values.Any(car => (ignoreAvailability || !IsUnavailable(bank, car)) && ServesHall(car, hallX, fromFloor, toFloor));
+
     /// <summary>Adds an independent logical lane inside the existing visible installation.</summary>
     public CommandResult AddCar(int bankId, int carId, long costMinor = 0)
         => _banks.TryGetValue(bankId, out var bank) ? AddCar(bankId, carId, bank.Definition.X, costMinor) : Fail("Bank does not exist.");
@@ -92,8 +109,10 @@ public sealed partial class TransportSystem
         {
             // Commit once. Current queues never reshuffle merely because a nearer car appears.
             // Existing load, capacity and destinations influence the next unassigned call.
-            var car = available.OrderBy(candidate => PickupEstimate(bank, candidate, journey)).ThenBy(candidate => candidate.Id).First();
-            var leg = journey.CurrentLeg!; var route = journey.Route.ToList();
+            var leg = journey.CurrentLeg!;
+            var car = available.Where(candidate => ServesHall(candidate, leg.FromX, leg.FromFloor, leg.ToFloor))
+                .OrderBy(candidate => PickupEstimate(bank, candidate, journey)).ThenBy(candidate => candidate.Id).First();
+            var route = journey.Route.ToList();
             route[journey.LegIndex] = leg with { FromX = car.X, ToX = car.X, CarId = car.Id };
             if (car.X != leg.ToX)
                 route.Insert(journey.LegIndex + 1, new(RouteKind.Walk, leg.ToFloor, car.X, leg.ToFloor, leg.ToX));

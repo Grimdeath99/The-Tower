@@ -29,7 +29,11 @@ public static partial class Program
         Test("Business persistence: active tenant members orders and bookings reject corrupt references", BusinessValidation);
         Test("Progression: the first earned award survives a boundary save and is emitted once", FirstPromotion);
         RegisterServiceCases(cases);
+        RegisterDemolitionBusinessCases(Test);
+        RegisterDemolitionSafetyCases(Test);
         SatisfactionCases.Register(Test, Catalog, Rules, Locations);
+        RegisterNeighborhoodCases(Test);
+        Test("Civic Center endurance: ten financed days preserve passengers and once-only billing across midnight saves", CivicTenDays);
         OwnershipCases.Register(Test, Catalog, Rules, Locations);
         RetailCases.Register(Test, Catalog, Rules, Locations);
         RegisterCatalogueCases(cases);
@@ -61,7 +65,7 @@ public static partial class Program
         var game = NewGame(); Succeed(game.World.BuildFloor(1)); Build(game, "lobby", 0, 0);
         Build(game, "service-room", 8, 0); var room = Build(game, kind, 0, 1);
         Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], 12), Rules.ElevatorCostMinor));
-        Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
         return (game, room);
     }
     private static void OfficeTenancy()

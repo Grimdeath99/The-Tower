@@ -5,7 +5,7 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-/// <summary>Replaceable, original pixel-style presentation; contains no authoritative state.</summary>
+/// <summary>Architectural cutaway and inspection overlays. Simulation state is owned by the session.</summary>
 public partial class TowerCanvas : Control
 {
     public Main OwnerGame { get; set; } = null!;
@@ -14,16 +14,42 @@ public partial class TowerCanvas : Control
     private Vector2 _hover;
     private bool _hovering;
     private bool _viewInitialized;
-    private const int Bay = 24, Story = 64;
-    private Vector2 Origin => new(Mathf.Round((Size.X - ConstructionWorld.Width * Bay * Zoom) / 2 + _pan.X), Mathf.Round(Size.Y * .78f + _pan.Y));
+    private GameSession? _overlaySession;
+    private string _cachedOverlay = "";
+    private ulong _overlayInterval;
+    private int _overlayStructure, _overlayTransport;
+    private readonly Dictionary<long, int> _overlayValues = [];
+    private Control? _buildSidebar, _propertySidebar, _floatingStatus;
+    private const int Bay = 27, Story = 64;
+    private float _streetHeight = .80f;
+    private Vector2 Origin => new(Mathf.Round(Size.X * .492f - ConstructionWorld.Width * Bay * Zoom / 2 + _pan.X),
+        Mathf.Round(Size.Y * _streetHeight + _pan.Y));
     private static Color C(string value) => new(value);
     public override void _Ready()
     {
         MouseExited += () => { _hovering = false; QueueRedraw(); };
         Resized += () => { if (!_viewInitialized && Size.X > 100 && Size.Y > 100) ResetView(); QueueRedraw(); };
         MouseDefaultCursorShape = CursorShape.Cross;
+        LoadCutawayArtwork();
     }
-    public void ResetView() { _viewInitialized = Size.X > 100 && Size.Y > 100; _pan = Vector2.Zero; Zoom = Math.Clamp((Size.X - 105) / (ConstructionWorld.Width * Bay), .45f, 1.1f); QueueRedraw(); }
+    public void ResetView()
+    {
+        _viewInitialized = Size.X > 100 && Size.Y > 100;
+        if (!_viewInitialized || OwnerGame?.Session == null) return;
+        _pan = Vector2.Zero;
+        int above = Math.Clamp(OwnerGame.World.Floors.Max() + 1, 1, 12);
+        int below = Math.Clamp(-OwnerGame.World.Floors.Min(), 0, 3);
+        // The home view frames a street-level section. Taller towers remain navigable by pan and zoom.
+        // Leave the entire frontage inside the unobstructed cutaway, even on an empty site.
+        float center = Size.X * .492f;
+        float right = Size.X + (_propertySidebar?.OffsetLeft ?? -420);
+        float left = _buildSidebar?.OffsetRight ?? 218;
+        float fitWidth = 2 * Math.Min(center - left - 12, right - center - 12) / (ConstructionWorld.Width * Bay);
+        float fitHeight = (Size.Y - 15) / (Story * (above + below) + 34);
+        Zoom = Math.Clamp(Math.Min(fitWidth, fitHeight), .35f, 1.15f);
+        _streetHeight = below == 0 ? .8f : Math.Min(.82f, (Size.Y - 6 - below * Story * Zoom) / Size.Y);
+        QueueRedraw();
+    }
     public void ChangeZoom(float factor)
     {
         Zoom = Mathf.Clamp(Zoom * factor, .35f, 2.4f);
@@ -37,11 +63,20 @@ public partial class TowerCanvas : Control
         QueueRedraw();
     }
     public Vector2 CellCenter(int x, int floor) => Origin + new Vector2((x + .5f) * Bay, -(floor + .5f) * Story) * Zoom;
-    private (int X, int Floor) Cell(Vector2 position)
+    // A grid line belongs to the cell starting there. Compare against the actual forward
+    // transform as well, so floating-point division cannot misassign a snapped boundary.
+    internal (int X, int Floor) Cell(Vector2 position)
     {
-        var world = (position - Origin) / Zoom;
-        return ((int)Math.Floor(world.X / Bay), (int)Math.Floor(-world.Y / Story));
+        int Axis(float point, float origin, int unit)
+        {
+            int i = Mathf.FloorToInt((point - origin) / (unit * Zoom));
+            if (point < origin + i * unit * Zoom) return i - 1;
+            return point >= origin + (i + 1) * unit * Zoom ? i + 1 : i;
+        }
+        var origin = Origin;
+        return (Axis(position.X, origin.X, Bay), Axis(-position.Y, -origin.Y, Story));
     }
+    internal Vector2 GridCorner(int x, int floor) => Origin + new Vector2(x * Bay, -floor * Story) * Zoom;
     public override void _GuiInput(InputEvent @event)
     {
         if (OwnerGame.BlocksWorldInput) return;
@@ -49,7 +84,7 @@ public partial class TowerCanvas : Control
         {
             _hover = motion.Position;
             _hovering = true;
-            if ((motion.ButtonMask & MouseButtonMask.Middle) != 0) Pan(motion.Relative);
+            if ((motion.ButtonMask & MouseButtonMask.Middle) != 0) { CancelFloorDrag(); Pan(motion.Relative * (float)OwnerGame.Preferences.DragSensitivity); }
             QueueRedraw();
         }
         if (@event is not InputEventMouseButton button || !button.Pressed) return;
@@ -58,10 +93,24 @@ public partial class TowerCanvas : Control
         _hovering = true;
         switch (button.ButtonIndex)
         {
-            case MouseButton.WheelUp: ChangeZoom(1.1f); break;
-            case MouseButton.WheelDown: ChangeZoom(1 / 1.1f); break;
+            case MouseButton.WheelUp: ZoomStep(1); break;
+            case MouseButton.WheelDown: ZoomStep(-1); break;
             case MouseButton.Right: OwnerGame.SetTool("select"); break;
             case MouseButton.Left:
+                // Room demolition never enters the inspection, floor or transport handlers.
+                // Capture one ID on press. Drag motion and release only move the highlight.
+                if (OwnerGame.ActiveTool == "demolish")
+                {
+                    if ((button.ButtonMask & MouseButtonMask.Middle) == 0 && DemolitionHoverId is { } id)
+                        OwnerGame.RequestDemolition(id);
+                    break;
+                }
+                if (Main.IsTransportTool(OwnerGame.ActiveTool) && !IsWorldPoint(button.Position)) break;
+                if (OwnerGame.ActiveTool == "floor" || OwnerGame.IsLobbyTool)
+                {
+                    if ((button.ButtonMask & MouseButtonMask.Middle) == 0) BeginFloorDrag(button.Position);
+                    break;
+                }
                 if (Main.IsElevatorBuildTool(OwnerGame.ActiveTool) || OwnerGame.ActiveTool == "extend-elevator")
                 { BeginTransportDraft(button.Position); break; }
                 if (OwnerGame.ActiveTool == "select" && TryInspectAt(button.Position)) break;
@@ -74,14 +123,14 @@ public partial class TowerCanvas : Control
     }
     public override void _Process(double delta)
     {
-        if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); return; }
-        if (GetViewport().GuiGetFocusOwner() is LineEdit) return;
-        var direction = new Vector2((Input.IsPhysicalKeyPressed(Key.Left) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.Right) ? 1 : 0),
-            (Input.IsPhysicalKeyPressed(Key.Up) ? 1 : 0) - (Input.IsPhysicalKeyPressed(Key.Down) ? 1 : 0));
-        if (direction != Vector2.Zero) Pan(direction * (float)delta * 460);
+        if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); CancelFloorDrag(); return; }
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        bool useEdge = OwnerGame.Preferences.EdgeScroll && _hovering && GetWindow().HasFocus()
+            && !Input.IsMouseButtonPressed(MouseButton.Middle);
+        AdvanceCamera(delta, useEdge ? GetLocalMousePosition() : null);
     }
     private void Rect(float x, float y, float w, float h, string color) => DrawRect(new Rect2(x, y, w, h), C(color));
-    private void Caption(Vector2 point, string text, int size, Color color, float width = -1) => DrawString(ThemeDB.FallbackFont, point, text, HorizontalAlignment.Left, width, size, color);
+    private void Caption(Vector2 point, string text, int size, Color color, float width = -1) => DrawString(OwnerGame.Theme.DefaultFont, point, text, HorizontalAlignment.Left, width, size, color);
     public override void _Draw()
     {
         if (OwnerGame?.Session == null) return;
@@ -90,191 +139,95 @@ public partial class TowerCanvas : Control
         var left = -Origin.X / Zoom;
         var right = (Size.X - Origin.X) / Zoom;
         var soilHeight = Math.Max(0, (Size.Y - Origin.Y) / Zoom);
-        if (soilHeight > 0)
-        {
-            Rect(left, 0, right - left, soilHeight, "172d37");
-            for (var yy = 26; yy < soilHeight; yy += 25)
-                for (var xx = (int)left; xx < right; xx += 42)
-                    Rect(xx + (yy % 3) * 7, yy, 7, 2, "203a43");
-            Rect(left, 0, right - left, 5, "738f88");
-            Rect(left, 5, right - left, 8, "3f5756");
-        }
+        if (soilHeight > 0) DrawEarth(left, right, soilHeight);
         var width = ConstructionWorld.Width * Bay;
         for (var f = ConstructionWorld.MinFloor; f <= ConstructionWorld.MaxFloor; f++)
         {
             var y = -(f + 1) * Story;
             if ((y + Story) * Zoom + Origin.Y < 0 || y * Zoom + Origin.Y > Size.Y) continue;
-            var built = OwnerGame.World.Floors.Contains(f);
-            if (built)
-            {
-                Rect(0, y, width, Story, f < 0 ? "2a4249" : "253e49");
-                Rect(0, y + 5, width, 2, "37505a");
-                for (var x = 0; x < width; x += Bay)
-                {
-                    Rect(x, y + 7, 1, Story - 13, "2d4853");
-                    Rect(x + 7, y + 20, 10, 1, "36535d");
-                    Rect(x + 12, y + 15, 1, 11, "36535d");
-                }
-                Rect(0, y + Story - 7, width, 7, "89978c");
-                Rect(0, y + Story - 7, width, 2, "c2c1a6");
-                Rect(-5, y, 5, Story, "6e8a8c");
-                Rect(width, y, 5, Story, "6e8a8c");
-                Rect(-7, y, width + 14, 4, "9baba2");
-            }
-            else
-            {
-                DrawLine(new Vector2(0, y + Story), new Vector2(width, y + Story), C("29434f"), 1);
-                for (var x = 0; x <= width; x += Bay) Rect(x, y + Story - 2, 2, 3, "3a5560");
-            }
-            Caption(new Vector2(-38, y + 35), Main.FloorName(f), 14, C(built ? "c7ded7" : "597783"));
+            uint coverage = OwnerGame.World.FloorMask(f);
+            bool built = coverage != 0;
+            if (coverage != uint.MaxValue && OwnerGame.ActiveTool != "select") DrawPlanningGrid(y, width);
+            if (built) DrawShell(y, width, f);
+            if (built || OwnerGame.ActiveTool != "select") DrawFloorMarker(y, f, built);
         }
         foreach (var room in OwnerGame.World.Rooms)
         {
             var def = OwnerGame.Catalog.Get(room.DefinitionId);
-            var y = -(room.Floor + def.Height) * Story;
-            if ((y + def.Height * Story) * Zoom + Origin.Y < 0 || y * Zoom + Origin.Y > Size.Y) continue;
+            var y = -(room.Floor + OwnerGame.World.RoomHeight(room)) * Story;
+            if (-room.Floor * Story * Zoom + Origin.Y < 0 || (y - 36) * Zoom + Origin.Y > Size.Y) continue;
             DrawRoom(room, def);
             DrawOverlay(room, def);
         }
-        DrawTransport();
+        if (OwnerGame.ActiveTool != "inspect-room") DrawTransport();
         DrawSelectedRoute();
         DrawPeople();
         DrawStreet(width);
-        DrawPreview();
-        DrawSetTransform(Vector2.Zero);
-        Caption(new Vector2(22, 29), "ARCHITECTURAL CUTAWAY", 11, C("97b7c0"));
-        Caption(new Vector2(22, 48), "32 BAYS  /  " + Mathf.RoundToInt(Zoom * 100) + "%", 11, C("648998"));
-        if (_hovering && OwnerGame.ActiveTool != "select")
+        DrawBlueprintFootprints();
+        if (OwnerGame.ActiveTool == "demolish")
         {
+            DrawSetTransform(Vector2.Zero);
+            if (DemolitionTarget() is { } target) DrawDemolition(target);
+            return;
+        }
+        if (OwnerGame.IsLobbyTool) DrawLobbyPreview();
+        else if (OwnerGame.ActiveTool == "floor") DrawFloorPreview();
+        else DrawPreview();
+        DrawSetTransform(Vector2.Zero);
+        if ((_hovering || HasFloorDrag) && OwnerGame.ActiveTool != "select")
+        {
+            if (OwnerGame.IsLobbyTool) { DrawLobbyFeedback(); return; }
+            if (OwnerGame.ActiveTool == "floor") { DrawFloorFeedback(); return; }
             if (DrawTransportFeedback()) return;
             var cell = Cell(_hover);
             var result = OwnerGame.PreviewAt(cell.X, cell.Floor);
             var message = (result.Success ? "VALID" : "BLOCKED") + "  ·  " + result.Message;
-            var panel = new Rect2(16, Size.Y - 70, Math.Max(200, Size.X - 32), 54);
+            var panel = ConstructionHintArea(54);
             DrawRect(panel, C("102631"));
             DrawRect(panel, C(result.Success ? "8ed9bd" : "efa68c"), false, 1);
             Caption(panel.Position + new Vector2(12, 20), message, 12, C(result.Success ? "a5e8cd" : "ffd0bd"), panel.Size.X - 24);
-            var price = OwnerGame.ActiveTool == "room" ? OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition).CostMinor : OwnerGame.ActiveTool == "floor" ? OwnerGame.World.FloorCostMinor : 0;
+            var price = OwnerGame.ActiveTool == "room" ? OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition).CostMinor : 0;
             Caption(panel.Position + new Vector2(12, 40), $"Floor {Main.FloorName(cell.Floor)}  ·  bay {cell.X + 1}" + (price > 0 ? "  ·  " + Main.Money(price) : "  ·  right click to cancel"), 12, C("93b2ba"));
         }
     }
-    private void DrawBackdrop()
+    private Rect2 ConstructionHintArea(float height)
     {
-        for (var y = 0; y < Size.Y; y += 4)
-            DrawRect(new Rect2(0, y, Size.X, 4), C("132a3b").Lerp(C("42616a"), y / Math.Max(1, Size.Y)));
-        // Static decorative cityscape. It is not simulated building or population state.
-        Rect(Size.X - 122, 57, 28, 28, "b3c4b0");
-        Rect(Size.X - 129, 63, 14, 29, "1c3445");
-        var horizon = Size.Y * .78f;
-        for (var i = 0; i < 19; i++)
-        {
-            var x = i * 73 - 19;
-            var h = 80 + (i * 47 % 180);
-            var w = 40 + i * 19 % 45;
-            Rect(x, horizon - h, w, h, i % 2 == 0 ? "29424e" : "2b4853");
-            Rect(x + 8, horizon - h - 6, w - 16, 6, "2b4651");
-            for (var wy = horizon - h + 14; wy < horizon - 12; wy += 16)
-                for (var wx = x + 8; wx < x + w - 7; wx += 12)
-                    Rect(wx, wy, 4, 6, (int)(wx + wy) % 7 < 3 ? "687b76" : "3a5660");
-        }
+        float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X + 12 : 12;
+        float right = _propertySidebar is { Visible: true } ? _propertySidebar.GetRect().Position.X - 12 : Size.X - 12;
+        float bottom = Size.Y - 12;
+        if (_floatingStatus is { Visible: true } && _floatingStatus.GetChildren().OfType<Control>().Any(c => c.Visible))
+            bottom = Math.Min(bottom, _floatingStatus.Position.Y - 8);
+        return new Rect2(left, Math.Max(2, bottom - height), Math.Max(40, right - left), height);
     }
-    private void DrawRoom(RoomInstance room, FacilityDefinition d)
+
+    public void SetHudBounds(Control construction, Control property, Control floating)
+    { _buildSidebar = construction; _propertySidebar = property; _floatingStatus = floating; }
+    private void DrawBlueprintFootprints()
     {
-        var x = room.X * Bay + 2;
-        var y = -(room.Floor + d.Height) * Story + 4;
-        var w = d.Width * Bay - 4;
-        var h = d.Height * Story - 11;
-        var tint = new Color(d.ColorHex);
-        DrawRect(new Rect2(x, y, w, h), tint.Darkened(.50f));
-        DrawRect(new Rect2(x, y, w, 13), tint.Darkened(.16f));
-        Rect(x + 3, y + 14, w - 6, 1, "b3aa89");
-        // Windows and wall panels establish a consistent modular pixel scale.
-        for (var xx = x + 7; xx < x + w - 18; xx += 27)
+        foreach (var stage in OwnerGame.DraftPlacements)
         {
-            Rect(xx, y + 18, 19, 20, "284658");
-            Rect(xx + 2, y + 20, 15, 15, "70999c");
-            Rect(xx + 3, y + 21, 6, 13, "91b7b2");
-            Rect(xx + 9, y + 20, 1, 16, "c0c8ad");
-        }
-        var bottom = y + h;
-        switch (d.Id)
-        {
-            case "office":
-                for (var xx = x + 9; xx < x + w - 22; xx += 29)
+            if (stage.Tool is "floor" or "lobby")
+            {
+                foreach (var (first, end) in ConstructionWorld.Runs(stage.Added))
                 {
-                    Rect(xx, bottom - 16, 24, 4, "b8b29a"); Rect(xx + 2, bottom - 12, 2, 10, "605b56");
-                    Rect(xx + 20, bottom - 12, 2, 10, "605b56"); Rect(xx + 7, bottom - 26, 12, 10, "243e4b");
-                    Rect(xx + 9, bottom - 24, 8, 6, "83bbb3"); Rect(xx + 11, bottom - 9, 9, 7, "456478");
+                    var placed = new Rect2(first * Bay, -(stage.Floor + stage.Height) * Story, (end - first) * Bay, stage.Height * Story);
+                    DrawRect(placed, new Color("467a9580"));
+                    DrawRect(placed.Grow(-1), new Color("b8f3fc"), false, 2);
+                    DrawDashedLine(placed.End - new Vector2(placed.Size.X, 4), placed.End - new Vector2(0, 4), C("b8f3fc"), 2, 8);
                 }
-                break;
-            case "studio": case "hotel-room":
-                Rect(x + 7, bottom - 19, 31, 16, "e4d2aa"); Rect(x + 7, bottom - 19, 9, 9, "ece5cf");
-                Rect(x + 17, bottom - 15, 20, 10, d.Id == "studio" ? "8eae9c" : "a094ad");
-                Rect(x + 5, bottom - 23, 4, 23, "735b50"); Rect(x + w - 23, bottom - 15, 16, 13, "9f8971");
-                Rect(x + w - 19, bottom - 26, 8, 8, "edcf8c"); Rect(x + w - 16, bottom - 18, 2, 4, "b0a18d");
-                break;
-            case "cafe":
-                for (var xx = x + 9; xx < x + w - 22; xx += 30)
-                { Rect(xx, bottom - 16, 19, 4, "c6ad88"); Rect(xx + 8, bottom - 12, 3, 12, "80715d"); Rect(xx - 3, bottom - 9, 5, 8, "b67d69"); Rect(xx + 20, bottom - 9, 5, 8, "b67d69"); }
-                break;
-            case "shop":
-                // Original retail cutaway placeholder: stacked goods and a checkout counter.
-                for (var xx = x + 7; xx < x + w - 43; xx += 26)
-                {
-                    Rect(xx, bottom - 31, 21, 29, "837e70");
-                    foreach (var shelf in new[] { bottom - 25, bottom - 14 })
-                    {
-                        Rect(xx + 1, shelf + 5, 19, 2, "d5c29e");
-                        Rect(xx + 3, shelf - 2, 5, 7, "b88567"); Rect(xx + 11, shelf, 6, 5, "8ab5a5");
-                    }
-                }
-                Rect(x + w - 34, bottom - 19, 27, 17, "b49776"); Rect(x + w - 36, bottom - 21, 31, 3, "dfc6a0");
-                Rect(x + w - 26, bottom - 30, 12, 9, "304e5b"); Rect(x + w - 24, bottom - 28, 8, 4, "8abcb1");
-                break;
-            case "condo":
-                // Original domestic cutaway placeholder: sleeping alcove, sofa and kitchenette.
-                Rect(x + 6, bottom - 23, 3, 22, "775e55"); Rect(x + 9, bottom - 17, 29, 14, "d9c8a7");
-                Rect(x + 10, bottom - 17, 8, 7, "f0e5d1"); Rect(x + 19, bottom - 14, 19, 9, "91b5aa");
-                Rect(x + 42, bottom - 30, 2, 29, "bda98f");
-                Rect(x + 51, bottom - 16, 27, 13, "9c858d"); Rect(x + 49, bottom - 20, 5, 17, "b4a0a4");
-                Rect(x + 54, bottom - 21, 23, 6, "c5b0af"); Rect(x + 79, bottom - 12, 12, 3, "d3b48b");
-                Rect(x + w - 41, bottom - 27, 28, 25, "aa9c83"); Rect(x + w - 43, bottom - 29, 31, 3, "e0ceb0");
-                Rect(x + w - 37, bottom - 27, 11, 2, "47616a"); Rect(x + w - 21, bottom - 24, 1, 17, "766e60");
-                break;
-            case "service-room":
-                for (var xx = x + 8; xx < x + w - 18; xx += 23)
-                { Rect(xx, bottom - 27, 19, 25, "a4b4b0"); Rect(xx + 3, bottom - 22, 13, 4, "36576b"); Rect(xx + 5, bottom - 13, 9, 8, "718c8d"); }
-                break;
-            case "lobby":
-                Rect(x + 13, bottom - 16, w * .45f, 14, "9a7862"); Rect(x + 11, bottom - 19, w * .45f + 4, 4, "e0c99b");
-                Rect(x + 24, bottom - 27, 11, 8, "314d57");
-                Rect(x + w - 42, bottom - 12, 28, 9, "c0aa85"); Rect(x + w - 43, bottom - 18, 29, 7, "76988b");
-                break;
-            default:
-                Rect(x + 15, bottom - 15, w - 30, 10, "849e92");
-                Rect(x + w / 2 - 3, y + 22, 6, h - 42, "6b8a78");
-                Rect(x + w / 2 - 20, y + 30, 40, 28, "799c81");
-                break;
+                continue;
+            }
+            var definition = OwnerGame.Catalog.Get(stage.Definition);
+            var rect = new Rect2(stage.X * Bay, -(stage.Floor + definition.Height) * Story, definition.Width * Bay, definition.Height * Story);
+            DrawRect(rect, new Color("467a9580"));
+            DrawRect(rect.Grow(-1), new Color("b8f3fc"), false, 2);
+            Caption(rect.Position + new Vector2(5, 19), definition!.Name, 11, C("f2ffff"), rect.Size.X - 8);
         }
-        // Small planter, wall trims and floor finish remain replaceable original placeholders.
-        Rect(x + w - 8, bottom - 11, 5, 9, "a78b6c"); Rect(x + w - 10, bottom - 17, 8, 8, "79a788");
-        Rect(x, bottom - 2, w, 2, "b9b49c");
-        Rect(x, y, 2, h, "c0b8a0"); Rect(x + w - 2, y, 2, h, "a6a58e");
-        Caption(new Vector2(x + 5, y + 10), d.Name.ToUpperInvariant(), 9, C("f1ecda"), w - 10);
-        if (OwnerGame.SelectedId == room.Id) DrawRect(new Rect2(x - 1, y - 1, w + 2, h + 2), C("b1f0cc"), false, 2);
     }
-    private void DrawStreet(int width)
-    {
-        foreach (var xx in new[] { -52, width + 38 })
-        {
-            Rect(xx, -32, 4, 31, "7e8c78");
-            Rect(xx - 10, -44, 23, 19, "628879"); Rect(xx - 5, -53, 14, 16, "7b9f85");
-            Rect(xx - 13, -34, 27, 10, "486f66");
-        }
-        Caption(new Vector2(6, 26), "VERTICAL DISTRICT  /  " + OwnerGame.Session.LocationId.ToUpperInvariant(), 10, C("90a9a4"));
-    }
+
     private void DrawPreview()
     {
+        if (OwnerGame.ActiveTool == "extend-elevator") DrawElevatorHandles();
         if (!_hovering || OwnerGame.ActiveTool == "select") return;
         if (DrawTransportDraft()) return;
         var cell = Cell(_hover);
@@ -283,75 +236,101 @@ public partial class TowerCanvas : Control
         var y = -(cell.Floor + 1) * Story;
         var w = Bay;
         var h = Story;
-        if (OwnerGame.ActiveTool == "floor") { x = 0; w = ConstructionWorld.Width * Bay; }
         if (OwnerGame.ActiveTool == "room")
         {
             var d = OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition);
             w = d.Width * Bay; h = d.Height * Story; y = -(cell.Floor + d.Height) * Story;
         }
-        if (OwnerGame.ActiveTool == "demolish" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)
+        if (OwnerGame.ActiveTool == "inspect-room" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)
         {
-            var d = OwnerGame.Catalog.Get(room.DefinitionId);
-            x = room.X * Bay; y = -(room.Floor + d.Height) * Story; w = d.Width * Bay; h = d.Height * Story;
+            x = room.X * Bay; h = OwnerGame.World.RoomHeight(room) * Story;
+            y = -room.Floor * Story - h; w = OwnerGame.World.RoomWidth(room) * Bay;
         }
-        else if (OwnerGame.ActiveTool == "demolish") { x = 0; w = ConstructionWorld.Width * Bay; }
+        else if (OwnerGame.ActiveTool == "remove-floor" && OwnerGame.World.HasFloor(cell.Floor, cell.X))
+        {
+            foreach (var (first, end) in ConstructionWorld.Runs(OwnerGame.World.FloorMask(cell.Floor)))
+                DrawRect(new Rect2(first * Bay, y, (end - first) * Bay, Story), C(validation.Success ? "ffd07d" : "efa68c"), false, 2);
+            return;
+        }
         var color = C(validation.Success ? "a5e8cd" : "efa68c");
         DrawRect(new Rect2(x, y, w, h), new Color(color, .20f));
         DrawRect(new Rect2(x, y, w, h), color, false, 2);
-        Caption(new Vector2(x + 5, y + 25), validation.Success ? "+" : "×", 22, color);
+        if (OwnerGame.ActiveTool != "inspect-room")
+            Caption(new Vector2(x + 5, y + 25), validation.Success ? "+" : "×", 22, color);
     }
 
     private void DrawOverlay(RoomInstance room, FacilityDefinition definition)
     {
-        if (OwnerGame.Overlay == "None" || OwnerGame.Overlay == "Traffic") return;
+        if (OwnerGame.Overlay is "None" or "Traffic") return;
         var session = OwnerGame.Session; var op = session.OperationFor(room.Id);
-        var value = OwnerGame.Overlay switch
+        ulong interval = Time.GetTicksMsec() / 300;
+        if (_overlaySession != session || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
+            || _overlayStructure != session.World.TopologyVersion || _overlayTransport != session.Transport.TopologyVersion)
         {
-            "Access" => session.IsAccessible(room.Id) ? 100 : 0,
-            "Utilities" => session.HasUtilities(room.Id) ? 100 : 0,
-            "Services" => op?.Cleanliness ?? 0,
-            "Condition" => op?.Condition ?? 0,
-            _ => 100
-        };
-        var color = C("db826d").Lerp(C("76d4a9"), value / 100f);
-        var area = new Rect2(room.X * Bay + 2, -(room.Floor + definition.Height) * Story + 4, definition.Width * Bay - 4, definition.Height * Story - 10);
+            _overlaySession = session; _cachedOverlay = OwnerGame.Overlay; _overlayInterval = interval;
+            _overlayStructure = session.World.TopologyVersion;
+            _overlayTransport = session.Transport.TopologyVersion;
+            _overlayValues.Clear();
+        }
+        if (!_overlayValues.TryGetValue(room.Id, out int value))
+        {
+            value = OwnerGame.Overlay switch
+            {
+                "Access" => session.IsAccessible(room.Id) ? 100 : 0,
+                "Utilities" => session.HasUtilities(room.Id) ? 100 : 0,
+                "Services" => op?.Cleanliness ?? 0,
+                "Condition" => op?.Condition ?? 0,
+                "Tenants" => session.Rules.For(definition.Id)?.Capacity is > 0 and var capacity
+                    ? Math.Clamp(session.Occupancy(room.Id) * 100 / capacity, 0, 100) : -1,
+                "Satisfaction" => session.DemandFor(room.Id).Satisfaction,
+                _ => -1
+            };
+            _overlayValues[room.Id] = value;
+        }
+        if (value < 0) return;
+        var color = C("e07d61").Lerp(C("62c69e"), value / 100f);
+        int height = OwnerGame.World.RoomHeight(room) * Story;
+        var area = new Rect2(room.X * Bay + 2, -room.Floor * Story - height + 4, OwnerGame.World.RoomWidth(room) * Bay - 4, height - 10);
         DrawRect(area, new Color(color, .32f));
-        Caption(area.Position + new Vector2(5, 29), value == 0 ? "!" : value.ToString(), 13, Colors.White);
+        DrawRect(new Rect2(area.Position + new Vector2(3, 2), new Vector2(Math.Min(38, area.Size.X - 5), 17)), C("142431"));
+        if (area.Size.X >= 42) Caption(area.Position + new Vector2(6, 15), value + "%", 12, Colors.White);
     }
     private void DrawTransport()
     {
         foreach (var bank in OwnerGame.Session.Transport.Banks)
         foreach (var shaft in OwnerGame.Session.Transport.Cars.Where(car => car.BankId == bank.Definition.Id).DistinctBy(car => car.X))
         {
+            if (!OwnerGame.ShowShaft(bank.Definition.Id)) continue;
             var d = bank.Definition; var x = shaft.X * Bay;
             var width = OwnerGame.PlacementWidth(d.ServiceOnly ? "elevator-service" : "elevator") * Bay;
+            var equipment = OwnerGame.Session.Transport.MaintenanceFor(d.Id);
             for (var floor = d.MinFloor; floor <= d.MaxFloor; floor++)
             {
                 var y = -(floor + 1) * Story;
                 if (y * Zoom + Origin.Y > Size.Y || (y + Story) * Zoom + Origin.Y < 0) continue;
-                DrawRect(new Rect2(x, y + 2, width, Story - 3), new Color(C("10252f"), .88f));
-                Rect(x + 2, y, 2, Story, "536f77"); Rect(x + width - 4, y, 2, Story, "536f77");
-                Rect(x + width / 2f, y, 1, Story, "799395");
-                if (d.Stops.Contains(floor)) { Rect(x + 5, y + 17, width - 10, 39, "46636b"); Rect(x + width / 2f, y + 17, 1, 39, "243c47"); Rect(x + 6, y + 10, width - 12, 3, bank.IsOutOfService ? "e19479" : "91d8b8"); }
-                else if (d.Landings?.Contains(floor) == true) DrawLine(new Vector2(x + 5, y + Story - 8), new Vector2(x + width - 5, y + Story - 8), C("87999b"), 2);
+                DrawLiftShaft(bank, shaft.X, floor, width);
+                if (equipment?.WarnedAt != null && floor == d.MinFloor)
+                {
+                    Rect(x + width - 2, y + 4, 10, 12, equipment.Faulted ? "9c5541" : "96743c");
+                    Caption(new Vector2(x + width, y + 14), "!", 11, C("fff1cb"));
+                }
             }
         }
         foreach (var car in OwnerGame.Session.Transport.Cars)
         {
             var area = CarDrawingRect(car); var y = area.Position.Y; var x = area.Position.X; var width = area.Size.X;
             if (y * Zoom + Origin.Y > Size.Y || (y + 44) * Zoom + Origin.Y < 0) continue;
-            Rect(x, y, width, 42, car.State == CarState.OutOfService ? "9f6e68" : "a7bfae");
-            Rect(x + width * .12f, y + 3, width * .76f, 34, "486978");
-            if (car.State is CarState.Opening or CarState.Unloading or CarState.Boarding) Rect(x + width * .3f, y + 3, width * .4f, 34, "d2ceaa");
-            if (width >= 8) Caption(new Vector2(x + 1, y + 28), car.PassengerCount.ToString(), 10, C("fff1cd"), width);
+            DrawLiftCar(car, area);
             if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
                 DrawRect(new Rect2(x - 1, y - 3, width + 2, 48), C("b1f0cc"), false, 2);
         }
         foreach (var stair in OwnerGame.Session.Transport.Stairs)
         {
-            var color = stair.Direction == 0 ? C("b8b09b") : C("e0b174");
+            var color = stair.Direction == 0 ? C("d7d9d4") : C("ddb976");
             var width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up") * Bay;
-            DrawConnectionPath(stair.X, stair.LowerFloor, width, stair.Direction, color);
+            float y = -(stair.LowerFloor + 1) * Story;
+            if ((y + Story) * Zoom + Origin.Y < 0 || (y - 16) * Zoom + Origin.Y > Size.Y) continue;
+            DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color);
             if (OwnerGame.SelectedConnection == (stair.LowerFloor, stair.X))
                 DrawRect(new Rect2(stair.X * Bay, -(stair.LowerFloor + 2) * Story, width, Story * 2), C("b1f0cc"), false, 2);
         }
@@ -365,17 +344,13 @@ public partial class TowerCanvas : Control
             if (journey.State == JourneyState.Riding) continue;
             var x = visual.Position.X; var y = visual.Position.Y;
             if (y * Zoom + Origin.Y < 0 || y * Zoom + Origin.Y > Size.Y || x * Zoom + Origin.X < 0 || x * Zoom + Origin.X > Size.X) continue;
-            var walking = journey.State == JourneyState.Walking;
-            var stride = walking && OwnerGame.Session.Tick % 2 == 0 ? 2 : 0;
-            Rect(x - 2, y - 16, 4, 4, "ddbd91");
-            Rect(x - 3, y - 12, 6, 7, person.Role == "Staff" ? "e3c271" : person.Role == "Guest" ? "bd9bd3" : "8cd0c2");
-            Rect(x - 3 - stride, y - 5, 2, 5, "203747"); Rect(x + 1 + stride, y - 5, 2, 5, "203747");
+            DrawResident(person, journey, visual.Position);
             if (journey.State is JourneyState.Waiting or JourneyState.Unreachable or JourneyState.Abandoned)
-                Caption(new Vector2(x - 2, y - 21), journey.State == JourneyState.Waiting ? "·" : "!", 11, C("edbe81"));
+                Caption(new Vector2(x - 2, y - 30), journey.State == JourneyState.Waiting ? "·" : "!", 11, C("edbe81"));
             if (OwnerGame.SelectedPersonId == person.Id)
             {
-                DrawRect(new Rect2(x - 6, y - 20, 12, 23), C("b1f0cc"), false, 1.5f);
-                Caption(new Vector2(x - 8, y - 25), "#" + person.Id, 10, C("b1f0cc"));
+                DrawRect(new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
+                Caption(new Vector2(x - 8, y - 34), "#" + person.Id, 10, C("b1f0cc"));
             }
         }
         if (OwnerGame.Overlay == "Traffic")

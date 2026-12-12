@@ -21,7 +21,7 @@ Demand still uses location, asking-price value, satisfaction, condition and clea
 
 Orders follow `Traveling → Queued → Serving → Completed`, with `Abandoned` available before payment. Patience uses the existing 600-second food policy, refreshed on physical arrival. Required staffing enables service; each hired staff member provides one simultaneous slot. Dismissing staff requeues displaced work with the same quote and patience, restarting its service duration when a slot is available. Temporary access/service failure can pause remaining work; unresolved failures or closure abandon it. Closing time cancels unfinished service. A completed purchase posts one `Sales.Food` or `Sales.Shop` row, including an explicit zero-value receipt. An abandoned purchase posts none. Overflow leaves payment pending for retry without duplicating it.
 
-Shop customers return after completion; café customers retain the existing dining visit. Closed venues stop accepting customers and preserve real actors and elevator riders until their physical return can resolve. Active people/capacity and financial obligations continue to block demolition. After safe departure, removal clears the room's offering and bounded purchase history. There is no stock, supply chain, delivery or spoilage simulation.
+Shop customers return after completion; café customers retain the existing dining visit. Closed venues stop accepting customers and preserve real actors and elevator riders until their physical return can resolve. [Confirmed room demolition](DEMOLITION.md) releases capacity and cancels outstanding orders. Customers leave along safe routes. Posted sales remain in the ledger. A missing exit or unpaid invoice blocks removal. There is no stock, supply chain, delivery or spoilage simulation.
 
 ## Interface and persistence
 
@@ -83,7 +83,7 @@ Median mean-step cost increased about 17.9%, with about 1.5% more allocation. Th
 1. Launch `artifacts/windows/VerticalDistrict.exe` with the complete packaged folder, or open `project.godot` in the pinned Godot .NET editor and press F5. Start a sandbox example, build a connected shop, and advance to its 10:00 opening.
 2. Inspect the shop while a customer is being served. Pause; preview Gift assortment and confirm that the active order and cash remain unchanged. Apply the offering and observe the asking price change to $72 while the old customer's quote remains $45 and 120 seconds.
 3. Save during service, load, and resume. Check that one receipt appears only when that customer's accepted service completes. The accepted product ID and price must remain the original ones.
-4. Close a shop during a later unpaid service. Confirm abandonment without a sale, physical departure and occupied demolition rejection until the customer leaves. Reopen and restore staffing to resume future service.
+4. Close a shop during a later unpaid service. Confirm abandonment without a sale and physical departure. Review the removal quote and cancel, then reopen and restore staffing to resume future service.
 5. Apply the Lunch menu to a café. Inspect the $27 suggested price, 270-second service and current demand factor before, during and after 11:00–14:00. Earlier accepted meals retain their terms.
 6. Operate two comparable shops and inspect the shared demand explanation, distributed customers, queue/capacity utilization and actual finances. Try unavailable access and insufficient staffing; demand reasons and unresolved customers must remain explainable. Inspect the new shop shelves and counter in the cutaway.
 

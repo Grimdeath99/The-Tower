@@ -69,14 +69,27 @@ public sealed partial class GameSession
         return new BankInspection(bank, car, Array.AsReadOnly(hallCalls), Array.AsReadOnly(stops), Array.AsReadOnly(cars));
     }
 
+    // A worker or departing visitor can still be heading for the original door when the
+    // lobby expands left. Only a documented former entrance remains a valid destination.
+    private bool IsRoomDoor(RoomInstance room, int x) => room.X == x || room.LobbyWidth.HasValue
+        && x > room.X && x < room.X + World.RoomWidth(room)
+        && World.Ledger.Any(e => e.EntityId == room.Id && e.PreviousLobbyMask is uint prior
+            && System.Numerics.BitOperations.TrailingZeroCount(prior) == x);
+
     private string InspectionDestination(PersonState person, JourneyView journey)
     {
+        if (person.IsDisplaced)
+        {
+            var destination = person.Activity == PersonActivity.Stranded
+                ? "Waiting for a route to the exit" : $"Exit via lobby #{person.RoomId}";
+            return $"{destination} · Room #{person.DisplacedFromRoomId} removed";
+        }
         if (person.Activity == PersonActivity.Stranded) return person.Role == "Staff"
             ? "Return to service depot when a route becomes available" : "Exit when a route becomes available";
         if (person.Activity == PersonActivity.Leaving)
         {
             var actualExit = World.Rooms.FirstOrDefault(room => room.DefinitionId == "lobby"
-                && room.Floor == journey.DestinationFloor && room.X == journey.DestinationX);
+                && room.Floor == journey.DestinationFloor && IsRoomDoor(room, journey.DestinationX));
             return actualExit is not null ? "Exit via " + InspectionRoomLabel(actualExit)
                 : $"Exit at floor {journey.DestinationFloor}, column {journey.DestinationX}";
         }

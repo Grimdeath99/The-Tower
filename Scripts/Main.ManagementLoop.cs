@@ -75,8 +75,8 @@ public partial class Main
         }
         else if (_managementView.Selected == 1)
         {
-            lines.Add($"Satisfaction {Session.Satisfaction}% · changes by at most {_rules.Management.SatisfactionStepPerHour} points per room per game hour.\nDemand uses asking price, location profile, access, staff, condition and room satisfaction. Location modifiers are provisional neutral values.");
-            foreach (var model in new[] { "Office", "Home", "Food", "Shop", "Hotel" })
+            lines.Add($"Satisfaction {Session.Satisfaction}% · changes by at most {_rules.Management.SatisfactionStepPerHour} points per room per game hour.\nDemand reflects price, access, service and nearby facilities. Select a room to inspect each influence.");
+            foreach (var model in new[] { "Office", "Home", "Condo", "Food", "Shop", "Hotel" })
             {
                 var rooms = World.Rooms.Where(r => _rules.For(r.DefinitionId)?.Model == model).ToArray();
                 if (rooms.Length == 0) continue;
@@ -90,6 +90,7 @@ public partial class Main
                     var assessment = Session.DemandFor(room.Id);
                     var best = assessment.Factors.MaxBy(f => f.Score)!; var worst = assessment.Factors.MinBy(f => f.Score)!;
                     lines.Add($"  {FinanceRoomName(room.Id)} · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%\n  Strongest: {best.Name} {best.Score}% · weakest: {worst.Name} {worst.Score}%" +
+                        (assessment.Neighborhood == default ? "" : "\n  " + NeighborhoodDescription(assessment.Neighborhood)) +
                         (assessment.Reasons.Count > 0 ? "\n  " + string.Join(" ", assessment.Reasons) : "\n  No active operating problems."));
                 }
             }
@@ -146,10 +147,21 @@ public partial class Main
                 lines.Add($"Booking #{booking.Id} · {booking.Status} · guest #{booking.PersonId}\n{booking.Nights} nights at {FinanceMoney(booking.AgreedNightlyPriceMinor)} · charged {FinanceMoney(booking.ChargedMinor)}");
         }
         if (rule.Model is "Food" or "Shop") AppendRetailInspection(id, lines);
+        if (rule.Model is "Office" or "Home" or "Condo" or "Hotel")
+            lines.Add("NEIGHBORHOOD\n" + NeighborhoodDescription(assessment.Neighborhood)
+                + (op.Insulated ? "\nAcoustic insulation fitted · incoming noise halved." : ""));
         lines.Add("SATISFACTION FACTORS\n" + string.Join(" · ", assessment.Factors.Select(f => $"{f.Name} {f.Score}%")));
         lines.Add("CURRENT CAUSES\n" + (assessment.Reasons.Count == 0 ? "No operating problems." : string.Join("\n", assessment.Reasons)));
         lines.Add("RECENT ROOM TRANSACTIONS\n" + string.Join("\n", Session.FinanceTransactions().Where(t => IsRoomTransaction(t) && t.EntityId == id).TakeLast(5).Reverse().Select(t => $"#{t.Sequence} · {FinanceMoney(t.AmountMinor)} · {t.Description}")));
         _facilityLiveText.Text = string.Join("\n\n", lines);
+    }
+
+    private string NeighborhoodDescription(NeighborhoodImpact impact)
+    {
+        var effects = new List<string>();
+        if (impact.Amenity.Points > 0) effects.Add($"Convenience +{impact.Amenity.Points} · {FinanceRoomName(impact.Amenity.RoomId)}");
+        if (impact.Noise.Points > 0) effects.Add($"Noise −{impact.Noise.Points} · {FinanceRoomName(impact.Noise.RoomId)}");
+        return effects.Count > 0 ? string.Join("\n", effects) : "No nearby facility is affecting this room.";
     }
 
     private async System.Threading.Tasks.Task VerifyManagementLoopInspection()

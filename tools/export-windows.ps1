@@ -169,6 +169,16 @@ try {
     $assemblies = @(Get-ChildItem -LiteralPath $exportRoot -Filter 'VerticalDistrict.Game.dll' -Recurse -File)
     if ($assemblies.Count -ne 1) { throw 'Export did not produce exactly one game assembly in its runtime directory.' }
 
+    $guideRoot = Join-Path $exportRoot 'Guide'
+    [void] [System.IO.Directory]::CreateDirectory($guideRoot)
+    foreach ($guide in @('FEATURES.md', 'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
+        'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
+        Copy-Item -LiteralPath (Join-Path $repositoryRoot ('docs/' + $guide)) -Destination $guideRoot
+    }
+    foreach ($license in @('PixelifySans-OFL.txt', 'Jersey10-OFL.txt')) {
+        Copy-Item -LiteralPath (Join-Path $repositoryRoot ('Assets/Type/' + $license)) -Destination $guideRoot
+    }
+
     Write-Host 'Running the exported executable outside the editor (60-second limit)...'
     $smokeLog = Join-Path $artifactsRoot 'export-smoke.log'
     [System.IO.File]::WriteAllText($smokeLog, '', $utf8)
@@ -178,6 +188,20 @@ try {
     if ($smoke.ExitCode -ne 0) { throw "Exported smoke exited with code $($smoke.ExitCode). See artifacts/export-smoke-process.log." }
     Assert-NoEngineErrors -Text $smokeOutput -Context 'Exported smoke'
     if ($smokeOutput -notmatch '(?m)^CONSTRUCTION_SMOKE_PASS:') { throw 'Exported executable did not report CONSTRUCTION_SMOKE_PASS.' }
+    Write-Host 'Checking the exported title, credits resources and saved session handoff...'
+    $titleLog = Join-Path $artifactsRoot 'export-title.log'
+    $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $titleOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-title-process.log') -Result $title
+    if ($title.ExitCode -ne 0) { throw "Exported title smoke exited with code $($title.ExitCode). See artifacts/export-title-process.log." }
+    Assert-NoEngineErrors -Text $titleOutput -Context 'Exported title smoke'
+    if ($titleOutput -notmatch '(?m)^TITLE_SMOKE_PASS:') { throw 'Exported executable did not report TITLE_SMOKE_PASS.' }
+    Write-Host 'Checking shared settings in the exported game...'
+    $settingsLog = Join-Path $artifactsRoot 'export-settings.log'
+    $settings = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $settingsLog, '--', '--settings-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $settingsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-settings-process.log') -Result $settings
+    if ($settings.ExitCode -ne 0) { throw "Exported settings smoke exited with code $($settings.ExitCode). See artifacts/export-settings-process.log." }
+    Assert-NoEngineErrors -Text $settingsOutput -Context 'Exported settings smoke'
+    if ($settingsOutput -notmatch '(?m)^SETTINGS_SMOKE_PASS:') { throw 'Exported executable did not report SETTINGS_SMOKE_PASS.' }
     $smokeEvidenceRoot = Join-Path $exportRoot 'artifacts'
     $retainedEvidenceRoot = Join-Path $artifactsRoot ('export-smoke-evidence-' + [Guid]::NewGuid().ToString('N'))
     # Only publish the freshly smoke-tested directory. Preserve any prior export

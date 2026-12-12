@@ -23,6 +23,7 @@ cases.Add(("Thirteen stable IDs, explicit scopes and dated provenance", () =>
         "beijing", "las-vegas", "san-francisco", "chicago", "hawaii" };
     Assert(catalog.Locations.Select(l => l.Id).SequenceEqual(expected), "Required locations changed.");
     Assert(catalog.SnapshotDate == "2026-09-30", "Snapshot must remain explicitly pinned.");
+    Assert(catalog.SubwayMinimumRank == 4 && catalog.DockMinimumRank == 4, "Both external terminals unlock at rank four.");
     foreach (var location in catalog.Locations)
     {
         Assert(ReferenceEquals(location, catalog.Get(location.Id)), "Lookup does not return immutable definition.");

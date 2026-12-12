@@ -1,8 +1,46 @@
-# Vertical District
+# Vertical District 0.4.0
 
-A single-player tower management prototype built in Godot 4 .NET. Construct a side-on district, connect rooms with physical transport, operate businesses, maintain hotel rooms, manage cash, and work toward seven provisional ranks.
+Build and operate a mixed-use tower in this offline, single-player Windows game. Follow a worker from the street to their desk, see what holds up the morning rush, and change the building to shorten the next commute.
 
-The [transport construction correction](docs/TRANSPORT_PLACEMENT.md) adds complete stair/escalator placement, upward/downward elevator drags, in-place extension with riders aboard, compact car addition and independent room/transport selection. Legal overlap preserves rooms and their occupants. The preceding activity rules remain: housekeeping and maintenance need stairs or service elevators; staff commuting uses public access. The [placement reference ledger](docs/TRANSPORT_PLACEMENT_REFERENCE.md) distinguishes the English Windows manual from provisional dimensions, clearance and gestures. Existing management, ownership and retail gameplay is preserved. Later transport behavior and full game completion remain open; [project status](docs/PROJECT_STATUS.md) records the evidence and limits.
+## Play
+
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Title-Windows-x64.zip) · [Player guide](docs/FEATURES.md)
+
+**Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
+
+For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
+
+## At the controls
+
+- **Lobby** comes first. On an empty foundation, press **L**, choose **1 Floor**, **2 Floors** or **3 Floors**, and drag along **G**. Extend using the same height. A lobby unlocks upper floors and basements. [Lobby guide and verification](docs/LOBBY_CONSTRUCTION.md)
+- **Floor** is available under **Build → Rooms** or with **F**. Drag across a supported level in either direction and release to buy just the new bays. A click buys one bay. **Escape** cancels a held drag. [Floor construction and test notes](docs/FLOOR_CONSTRUCTION.md)
+- **Build → Transport** lets you click a lower landing for stairs or an escalator, drag vertically for an elevator and edit a shaft at either end. New extensions start with their additional stops disabled. [Controls and test scene](docs/TRANSPORT_PLACEMENT.md)
+- **Build** groups construction into Rooms, Shops, Transport, Utilities, Leisure, Services and Decor. Select **Shops → Corner Shop** for the retail placement preview. **Blueprint** lets you price a plan and undo placements before buying.
+- **Inspect** an office to see occupancy, agreed rent, tenant satisfaction, maintenance and operating status. Switch tabs for its tenants, transactions and room details. **Alerts** opens the current complaints.
+- **Manage** brings together staffing, demand, finances, permits and saves. Offices and homes have leases, shops and cafés earn sales, and hotels need clean rooms for their next guests.
+- **Find and follow** an existing room or tenant with the footer search. Click a result or press **Enter** for the first match. In the cutaway, click a moving passenger to inspect their journey. Elevator capacity, stops, transfers and repairs affect that journey.
+- **Demolish a room** with the hammer at the bottom of the sidebar or **X**. Hover to check the full outline and cash change. Click once to remove the room and keep its floor. **Escape** exits. [Room removal and special cases](docs/DEMOLITION.md)
+- **Navigate** with the arrow keys or middle drag. Zoom with the wheel or **+ / −**, use **Home** to return to the street, and preview fullscreen with **F11** and choose **Keep**. Pause with **Space** and choose 1×, 2× or 4× in the footer.
+
+The original pixel artwork includes Tokyo’s skyline, furnished cutaways and illustrated patrons. Moving passenger sprites represent the simulated people you can select. The interface uses **Jersey 10** by the Soft Type Project Authors and **Pixelify Sans** by the Pixelify Sans Project Authors. Both fonts use the SIL Open Font License 1.1. The Windows package includes `Jersey10-OFL.txt` and `PixelifySans-OFL.txt` in its `Guide` folder. [Source font files and licenses](Assets/Type)
+
+The original specification describes 87 facilities, upgrades and structural elements. The coverage guide maps those entries to the current game and identifies the remaining systems and assets. [GDD coverage](docs/GDD_COVERAGE.md) · [Original v0.8 design document](docs/Vertical_District_GDD_v0.8.md)
+
+## Build from source
+
+Open `project.godot` with Godot **4.7.2 stable .NET** and .NET SDK **10.0.301** installed. Build the C# project and press **F5**. From the repository root in PowerShell, run the verifier and Windows exporter with the following commands.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.ps1
+```
+
+The export uses matching local Godot .NET templates. [Export instructions](docs/EXPORT.md)
+
+<details>
+<summary>Earlier engineering milestones, benchmarks and acceptance notes</summary>
+
+Evidence and package sizes below describe the earlier transport-placement build. The current player guide and GDD coverage are linked above.
 
 ## Run and verify
 
@@ -65,7 +103,7 @@ Use **People** to filter by ID, role or journey state, select riders or off-scre
 
 Start from the operating example or choose **New district** for a city, fictional site, and normal/sandbox settings. Normal games begin with $2,500,000 at rank 1; sandbox starts at rank 7 with $25,000,000 and retains geographic restrictions.
 
-Build a ground lobby and add supported floor slabs. Choose a tool under **Transport construction**, then **Use transport tool**: click the lower landing for complete stairs/escalators, or press and drag vertically for one elevator. **Edit shaft extent** changes an existing installation through its endpoint handles. New landing opportunities start disabled; existing stops and riders are retained. **Inspect room**, **Inspect transport** and **Remove transport** distinguish legally overlapping objects. See the [construction controls and acceptance](docs/TRANSPORT_PLACEMENT.md) for the provisional geometry and current limits.
+Build a ground lobby and add supported floor slabs. Choose a tool under **Build → Transport**. Click the lower landing for complete stairs/escalators, or press and drag vertically for one elevator. **Edit shaft extent** changes an existing installation through its endpoint handles. New landing opportunities start disabled; existing stops and riders are retained. **Inspect room**, **Inspect transport** and **Remove transport** distinguish legally overlapping objects. See the [construction controls and acceptance](docs/TRANSPORT_PLACEMENT.md) for the provisional geometry and current limits.
 
 An upper-floor office earns rent after workers actually arrive. A staffed cafe serves customers; a hotel reserves guests and cannot reassign dirty rooms until a worker from a service depot reaches and cleans them. Use **Transport** to configure banks, selected stops, service access, capacity and timing, or to pause/restore service. Select a room and open its operating controls to change prices, staffing and opening status. **Reports** shows daily results, traffic metrics, notices and next-rank requirements.
 
@@ -88,13 +126,15 @@ An upper-floor office earns rent after workers actually arrive. A staffed cafe s
 | Inspect people, including riders | People, then select a row or use its filter |
 | Inspect elevator | Click car/shaft, then Configure selected bank |
 
-At 1x, one real second advances one game minute. Overloaded frames retain simulation work and display effective speed/backlog. Room salvage refunds half the construction cost; slabs do not refund money. Occupants and ownership contracts must be resolved before demolition.
+At 1x, one real second advances one game minute. Overloaded frames retain simulation work and display effective speed/backlog. Room salvage returns half of construction spending. Slabs have no salvage. Confirm occupied removals to let people leave safely. Sold homes require repurchase and departure first.
 
 Ground is floor 0. Above-ground floors are 0–249 and basements are -1–-10. Rank 5 unlocks the full above-ground cap. Subway construction requires both verified eligible infrastructure and a connected fictional site. Docks are optional and require a Hawaii waterfront site and normally rank 4. These restrictions remain in sandbox. Source evidence and Abu Dhabi's unresolved subway status are documented in [LOCATION_SOURCES.md](docs/LOCATION_SOURCES.md).
 
 ## Saves and settings
 
-Manual saves, previous-save backups and three rotating autosave slots use Godot's `user://saves` directory; the Load menu displays its resolved path. Loading validates a candidate before replacing the live session and resumes paused. Backup recovery writes subsequent manual saves to `recovered.json`. Settings control autosave interval, interface volume and text size. In-game save/load passes the headless scene check; extended desktop acceptance remains pending.
+Open **Settings** at the title or press **P → Settings** in a tower. **Apply** commits all categories and **Cancel** discards later edits. Changes to window geometry require confirmation within 15 seconds. The [Settings guide](docs/SETTINGS.md) covers the four audio levels, keyboard shortcuts, camera, accessibility controls and autosave rotation.
+
+Preferences use `user://settings.cfg`. Manual saves, backups and rotating autosaves live separately under `user://saves`. The Load menu shows the resolved folder. Loading validates the tower and resumes paused. Recovering a backup redirects future manual saves to `recovered.json`.
 
 ## Desktop acceptance checklist
 
@@ -108,3 +148,5 @@ Manual saves, previous-save backups and three rotating autosave slots use Godot'
 These are broader acceptance steps, not a statement that every combination passed. Thirty current captures were reviewed, including [complete stair placement](artifacts/placement-stairs-preview.png), [occupied elevator extension](artifacts/placement-extension-built.png), [disconnected construction](artifacts/placement-disconnected.png), [denied duty access](artifacts/transport-access-blocked.png), [service controls](artifacts/transport-access-service.png), management, ownership and retail views. Reproduce all thirty with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\review-management.ps1`; actual input, paused snapshot purity and panel isolation pass. For just the twelve construction views use `tools/review-transport-placement.ps1`. Historical finance/general captures retain their earlier scope. Full manual/accessibility acceptance, fresh-machine reproduction and rendered FPS remain open.
 
 Architecture: `src/VerticalDistrict.Core` owns authoritative state; `Scripts` and `Scenes` provide the Godot adapter; `Data` contains original provisional definitions. See [feature matrix](docs/FEATURE_MATRIX.md), [decisions](docs/DECISIONS.md), [known issues](docs/KNOWN_ISSUES.md), and [next steps](docs/NEXT_STEPS.md).
+
+</details>

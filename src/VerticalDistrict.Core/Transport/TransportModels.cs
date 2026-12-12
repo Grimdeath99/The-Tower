@@ -12,7 +12,7 @@ public sealed record BankDefinition(int Id, int X, int MinFloor, int MaxFloor, i
     int TravelTicksPerFloor = TransportRuleset.PrototypeTravelTicksPerFloor,
     int DoorTicks = TransportRuleset.PrototypeDoorTicks, bool ServiceOnly = false,
     ShaftDefinition[]? AdditionalShafts = null, int[]? Landings = null, string TypeId = "local");
-/// <summary>Direction 0 is bidirectional stairs; +1/-1 is an upward/downward escalator.</summary>
+/// <summary>Direction 0 means stairs. +1/-1 is the primary escalator lane. The saved rules profile determines return service.</summary>
 public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0);
 public sealed record RouteLeg(RouteKind Kind, int FromFloor, int FromX, int ToFloor, int ToX, int BankId = 0, int CarId = 0);
 public sealed record BankView(BankDefinition Definition, bool IsOutOfService, int WaitingCount,
@@ -38,7 +38,11 @@ public sealed record TransportMetrics(double AverageWaitTicks, int P95WaitTicks,
 public sealed record CarSnapshot(int BankId, CarState State, int Floor, int TargetFloor, int TravelStartFloor,
     int Direction, int Timer, int Duration, long[] Passengers, int CarId = 1, bool IsOutOfService = false);
 public sealed record BankSnapshot(BankDefinition Definition, bool IsOutOfService, CarSnapshot Car,
-    CarSnapshot[]? AdditionalCars = null);
+    CarSnapshot[]? AdditionalCars = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public LiftMaintenance? LiftMaintenance { get; init; }
+}
 public sealed record JourneySnapshot(long PersonId, JourneyState State, int Floor, int X,
     int DestinationFloor, int DestinationX, bool Service, int PatienceTicks, RouteLeg[] Route,
     int LegIndex, int RemainingTicks, int LegDuration, long WaitSinceTick, int TotalWaitTicks, int RouteVersion,

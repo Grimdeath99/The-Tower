@@ -60,14 +60,17 @@ public sealed partial class GameSession
         if (travel < 80) reasons.Add("Long journeys or elevator waits.");
         if (experience.CompletionScore < 75) reasons.Add("Recent activities could not be completed.");
         if (!securityCovered) reasons.Add("Security coverage is below peak demand.");
+        var neighborhood = AssessNeighborhood(room, rule.Model);
+        if (neighborhood.Noise.Points >= 8) reasons.Add(NoiseComplaint);
         var location = Locations.Get(LocationId).Demand;
         var modifier = rule.Model switch { "Office" => location.Office, "Home" or "Condo" => location.Residential, "Hotel" => location.Hotel, _ => location.Retail };
         // Price has a direct effect as well as its slower effect through satisfaction.
         var score = (int)Math.Clamp((100m - Math.Max(0, ratio - 1) * 45) * modifier
             * (.5m + experience.Satisfaction / 200m) * Math.Min(op.Cleanliness, op.Condition) / 100m
-            * ProductDemandMultiplier(roomId) / 100m, 0, 100);
+            * ProductDemandMultiplier(roomId) / 100m + neighborhood.NetPoints, 0, 100);
+        if (rule.Model == "Food" && HasRestroomService(roomId)) score = Math.Min(100, score + 12);
         if (!available || op.Condition < 30 || op.Cleanliness < 35) score = 0;
-        return new(score, experience.Satisfaction, Array.AsReadOnly(factors), reasons.AsReadOnly());
+        return new(score, experience.Satisfaction, Array.AsReadOnly(factors), reasons.AsReadOnly(), neighborhood);
     }
 
     private void RecordTravelExperience(PersonState person)
@@ -89,10 +92,10 @@ public sealed partial class GameSession
         foreach (var id in _experiences.Keys.ToArray())
         {
             var assessment = DemandFor(id);
-            if ((Tick + 28500) % 3600 == 0)
+            if ((Tick + ClockOriginSeconds) % 3600 == 0)
             {
                 var current = _experiences[id];
-                var target = (int)assessment.Factors.Average(f => f.Score);
+                var target = Math.Clamp((int)assessment.Factors.Average(f => f.Score) + assessment.Neighborhood.NetPoints, 0, 100);
                 var step = Math.Clamp(target - current.Satisfaction, -Rules.Management.SatisfactionStepPerHour, Rules.Management.SatisfactionStepPerHour);
                 _experiences[id] = current with { Satisfaction = current.Satisfaction + step };
             }
@@ -105,7 +108,7 @@ public sealed partial class GameSession
         }
         var resolved = _complaints.Where(c => c.ResolvedTick != null).OrderByDescending(c => c.ResolvedTick).Skip(Rules.Management.ComplaintHistoryLimit).Select(c => c.Id).ToHashSet();
         _complaints.RemoveAll(c => resolved.Contains(c.Id));
-        if ((Tick + 28500) % 3600 == 0)
+        if ((Tick + ClockOriginSeconds) % 3600 == 0)
         {
             Reputation = _experiences.Count == 0 ? 75 : (int)_experiences.Values.Average(e => e.Satisfaction);
             _satisfactionHistory.Add(new(Tick, Reputation));
@@ -119,7 +122,7 @@ public sealed partial class GameSession
         "Room is awaiting cleaning." => "Cleaning", "Room condition needs maintenance." => "Condition",
         "Maintenance cannot reach this floor." => "ServiceRoute", "Price is high relative to current demand." => "Price",
         "Long journeys or elevator waits." => "Travel", "Recent activities could not be completed." => "Completion",
-        "Security coverage is below peak demand." => "Security", _ => "Unknown"
+        "Security coverage is below peak demand." => "Security", NoiseComplaint => "NeighborhoodNoise", _ => "Unknown"
     };
 
     private SatisfactionSnapshot CaptureSatisfaction() => new(_nextComplaintId, _experiences.Values.ToArray(), _complaints.ToArray(), _satisfactionHistory.ToArray());
@@ -143,11 +146,11 @@ public sealed partial class GameSession
             Require(item.ResolvedTick != null || active.Add((item.RoomId, item.Code)), "Duplicate active complaint.");
             _complaints.Add(item);
         }
-        Require(_complaints.Count(c => c.ResolvedTick != null) <= Rules.Management.ComplaintHistoryLimit && active.Count <= _operations.Count * 11, "Complaint history exceeds limits.");
+        Require(_complaints.Count(c => c.ResolvedTick != null) <= Rules.Management.ComplaintHistoryLimit && active.Count <= _operations.Count * 12, "Complaint history exceeds limits.");
         long lastTick = -1;
         foreach (var sample in state.History)
         {
-            Require(sample != null && sample.Tick > lastTick && sample.Tick <= Tick && (sample.Tick + 28500) % 3600 == 0
+            Require(sample != null && sample.Tick > lastTick && sample.Tick <= Tick && (sample.Tick + ClockOriginSeconds) % 3600 == 0
                 && (lastTick < 0 || sample.Tick - lastTick == 3600) && sample.Score is >= 0 and <= 100, "Invalid satisfaction history.");
             _satisfactionHistory.Add(sample); lastTick = sample.Tick;
         }

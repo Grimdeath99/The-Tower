@@ -10,12 +10,12 @@ public sealed partial class TransportSystem
 
     private StairDefinition? ConnectionFor(RouteLeg leg) => _stairs.FirstOrDefault(connection => connection.X == leg.FromX
         && connection.LowerFloor == Math.Min(leg.FromFloor, leg.ToFloor)
-        && (connection.Direction == 0 || connection.Direction == Math.Sign(leg.ToFloor - leg.FromFloor)));
+        && _ruleset.CanTraverse(connection, Math.Sign(leg.ToFloor - leg.FromFloor)));
 
     private int ConnectionTravelTicks(StairDefinition connection)
         => connection.Direction == 0 ? _ruleset.StairTravelTicks : _ruleset.EscalatorTravelTicks;
 
     private bool CanEnterElevator(Journey journey, RouteLeg leg, Bank bank)
         => Allows(journey.Activity, bank) && bank.Definition.Stops.Contains(leg.FromFloor)
-            && bank.Definition.Stops.Contains(leg.ToFloor) && bank.Cars.Values.Any(car => !IsUnavailable(bank, car));
+            && bank.Definition.Stops.Contains(leg.ToFloor) && HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor);
 }

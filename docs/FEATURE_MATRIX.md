@@ -1,4 +1,42 @@
-# Feature matrix
+# Engineering matrix
+
+## Title screen · 2026-12-12
+
+| Launch brief | Acceptance and implementation | Status and evidence |
+|---|---|---|
+| A, D, E | Title scene delays gameplay until confirmation. Shared DistrictSetup uses LocationCatalog profiles and existing scenario factories. | Verified in Godot with no saves, Back, first lobby on a Tokyo foundation and a paid operating example on a Hawaii waterfront. Geography suite covers network, parcel and dock gates. |
+| B, C | DistrictSaves resolves a known slot and revalidates the file. GameSession stores an optional tower name. | Verified with paused session comparisons and missing, damaged and incompatible files. Persistence tests cover legacy saves, replaced files, backup recovery and preferred order. |
+| F, G, I | TitleScreen owns navigation, loading and focus. Main owns gameplay and return confirmation. | Verified via pointer and keyboard events on all six actions, scrolling, focus restoration and repeated acceptance. |
+| H, J, L | DistrictSettings and DistrictAudio apply shared preferences. TitleBackdrop runs a local animation clock. | Verified display switching, mute, text size and reduced motion. Re-entry checks count players and scenes and compare the save before and after animation. |
+| K | Canvas expand and uniform tower framing. Shared form controls use a scrolling body and a fixed Back button. | Verified with graphical captures from 1280×720 to 2560×1440, including 2560×1080, and text sizes 14, 15 and 20. |
+
+[Implementation, test commands and limits](TITLE_SCREEN.md)
+
+## Lobby construction · 2026-12-12
+
+| Acceptance | Implementation | Evidence |
+|---|---|---|
+| Ground lobby first | Player floor previews, purchases and plan replay require an entrance on G. Upper transfer halls cannot satisfy the rule. | Session tests and viewport drags on 01 and B1 |
+| A–F | One height selector, bidirectional width, open volume, supported roof and room conflicts | Real sidebar clicks and viewport events for 1F, 2F and 3F |
+| G–L | Base access, sealed shaft crossings, adjacent rooms, active elevator passengers and matching extensions | Transport, persistence and occupancy tests |
+| M–O | Cancellations, affordability, geometry changes, pan, zoom, interface scaling and reload | Headless and graphical Godot runs |
+
+[Run the lobby tests and view the cutaways](LOBBY_CONSTRUCTION.md)
+
+## Floor construction · 2026-12-12
+
+| Acceptance | Implementation | Evidence |
+|---|---|---|
+| A–F | One-bay click, reversible level-locked drags, existing coverage, exact extension pricing and no-op overlap | Core tests and Godot viewport input |
+| G–J | Cancellation, whole-command rejection, price and geometry revalidation, camera and interface scaling | Viewport tests including a panel over otherwise valid cells |
+| K–M | Live occupancy and services, split corridors, migration and restoration, permits and boundary levels | Transport and persistence tests, B10 and 249 viewport releases |
+
+[Floor construction test notes](FLOOR_CONSTRUCTION.md) include commands, captures and limitations.
+
+## Historical matrix before the v0.8 implementation
+
+For the current playable features and the supplied design catalogue, see the [player guide](FEATURES.md) and [GDD coverage](GDD_COVERAGE.md).
+
 
 Source **MP §N** means section N of [the master prompt](Vertical_District_Master_Coding_Prompt.md); **BO §N** means FULL BUSINESS OPERATIONS AND FACILITY COVERAGE; **AT §N** means ADVANCED TRANSPORT AND LOCATION-SPECIFIC INFRASTRUCTURE; **TR §N** means the preceding activity/reference correction; **TP §N** means the latest placement/construction/editing correction. Master-prompt phases are 0–8. Current work implements placement and extent editing; 301-case integrated, 30-capture graphical and fresh standalone acceptance pass. E01–E48 are historical; E49 onward current. [TRANSPORT_PLACEMENT_REFERENCE.md](TRANSPORT_PLACEMENT_REFERENCE.md) separates primary English Windows findings from chosen geometry. Approved GDD/exact 87-entry coverage remain unavailable.
 

@@ -9,7 +9,9 @@ public sealed record TransportAccessRule([property: JsonRequired] TransportFamil
     [property: JsonRequired] TransportActivity[] Activities);
 public sealed record TransportPlacementRule([property: JsonRequired] TransportFamily Family,
     [property: JsonRequired] int WidthBays = 1, [property: JsonRequired] bool AllowsRooms = true,
-    [property: JsonRequired] bool SharesAdjacentLandings = false, [property: JsonRequired] int HorizontalClearanceBays = 0);
+    [property: JsonRequired] bool SharesAdjacentLandings = false, [property: JsonRequired] int HorizontalClearanceBays = 0,
+    // Omit zero for the exact rules fingerprint of districts saved before transit spacing.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int MinimumTransitGapBays = 0);
 
 /// <summary>
 /// Selected reference profile with explicitly provisional timing. Geometry, price and progression
@@ -42,6 +44,12 @@ public sealed record TransportRuleset
     }
     [JsonRequired] public bool LocalStopsAtEveryFloor { get; init; } = true;
     [JsonRequired] public bool ExpressStopsAtEveryFloor { get; init; }
+    // The Windows reference does not settle lane count. Omit the single-lane
+    // default when hashing profiles to keep existing districts compatible.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EscalatorIncludesReturnLane { get; init; }
+    public bool CanTraverse(StairDefinition link, int direction) =>
+        direction is 1 or -1 && (link.Direction == 0 || link.Direction == direction || EscalatorIncludesReturnLane);
     public TransportPlacementRule PlacementFor(TransportFamily family)
         => _placement.Single(rule => rule.Family == family);
 
@@ -76,6 +84,7 @@ public sealed record TransportRuleset
             throw new ContentValidationException("This profile maps maintenance and combined jobs to housekeeping permissions; those duty permissions must agree.");
         if (_placement is not { Length: 4 } || _placement.Any(rule => rule == null || !Enum.IsDefined(rule.Family)
                 || rule.WidthBays is < 1 or > 8 || rule.HorizontalClearanceBays is < 0 or > 4
+                || rule.MinimumTransitGapBays is < 0 or > 4
                 || rule.SharesAdjacentLandings && rule.Family is not (TransportFamily.Stair or TransportFamily.Escalator))
             || _placement.Select(rule => rule.Family).Distinct().Count() != 4)
             throw new ContentValidationException("Placement must define each family once with supported footprint and clearance dimensions.");
@@ -94,8 +103,9 @@ public sealed record TransportRuleset
     ];
     private static TransportPlacementRule[] DefaultPlacement() =>
     [
-        new(TransportFamily.Stair, SharesAdjacentLandings: true),
-        new(TransportFamily.Escalator, SharesAdjacentLandings: true),
-        new(TransportFamily.PublicElevator), new(TransportFamily.ServiceElevator)
+        new(TransportFamily.Stair, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
+        new(TransportFamily.Escalator, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
+        new(TransportFamily.PublicElevator, MinimumTransitGapBays: 1),
+        new(TransportFamily.ServiceElevator, MinimumTransitGapBays: 1)
     ];
 }

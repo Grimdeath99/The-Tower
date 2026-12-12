@@ -4,6 +4,50 @@ namespace VerticalDistrict.Core.Simulation;
 
 public sealed partial class GameSession
 {
+    // ConstructionWorld also reconstructs historical ledgers and authors the built-in scenarios.
+    // Apply the street-entrance prerequisite here, at the player command boundary, so loading a
+    // tower that predates the rule never invents an entrance or changes its transaction history.
+    public bool HasGroundLobby => World.Rooms.Any(r => r.DefinitionId == "lobby" && r.Floor == 0);
+    public const string LobbyRequired = "Build a lobby on G first. Select Lobby and drag along street level.";
+
+    public FloorProposal QuoteFloorSpan(int floor, int first, int lastExclusive)
+    {
+        var proposal = World.QuoteFloorSpan(floor, first, lastExclusive);
+        if (!HasGroundLobby && proposal.Added != 0)
+            return proposal with { Check = new(false, LobbyRequired, proposal.Check.CostMinor) };
+        return proposal;
+    }
+
+    public CommandResult BuildFloorSpan(int floor, int first, int lastExclusive)
+    {
+        var proposal = QuoteFloorSpan(floor, first, lastExclusive);
+        if (!proposal.Check.Success || proposal.NoChange) return proposal.Check;
+        return World.BuildFloorSpan(floor, first, lastExclusive);
+    }
+
+    public LobbyProposal QuoteLobby(int floor, int first, int lastExclusive, int height)
+    {
+        var quote = World.QuoteLobby(floor, first, lastExclusive, height);
+        if (!quote.Check.Success || quote.NoChange) return quote;
+        foreach (var (left, end) in ConstructionWorld.Runs(quote.Added))
+        {
+            var placement = Transport.ValidateRoomFootprint(left, floor, end - left, height);
+            if (!placement.Success) return quote with { Check = placement with { CostMinor = quote.Check.CostMinor } };
+        }
+        return quote;
+    }
+
+    public CommandResult BuildLobby(int floor, int first, int lastExclusive, int height)
+    {
+        // Preflight both transport and structure on the command tick. A matching extension
+        // retains the existing operation and every reference to its stable room ID.
+        var quote = QuoteLobby(floor, first, lastExclusive, height);
+        if (!quote.Check.Success || quote.NoChange) return quote.Check;
+        var result = World.BuildLobby(floor, first, lastExclusive, height);
+        if (result.Success && quote.Check.EntityId == null) SynchronizeConstruction();
+        return result;
+    }
+
     public CommandResult ValidateRoom(string id, int x, int floor)
     {
         var result = World.ValidateRoom(id, x, floor);
@@ -14,12 +58,14 @@ public sealed partial class GameSession
         if (id == "subway")
         {
             if (floor >= 0) return new(false, "Subway concourses must be underground.");
-            return Locations.ValidateSubway(LocationId, SiteId, World.Rank);
+            var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
+            return permit.Success ? result : permit;
         }
         if (id == "dock")
         {
             if (floor != 0) return new(false, "Boat terminals connect to the waterfront at ground level.");
-            return Locations.ValidateDock(LocationId, SiteId, World.Rank);
+            var permit = Locations.ValidateDock(LocationId, SiteId, World.Rank);
+            return permit.Success ? result : permit;
         }
         if (id == "parking" && floor >= 0) return new(false, "This garage definition is restricted to basement floors.");
         return result;
@@ -30,35 +76,6 @@ public sealed partial class GameSession
         if (!check.Success) return check;
         var result = World.BuildRoom(id, x, floor);
         if (result.Success) SynchronizeConstruction();
-        return result;
-    }
-    public CommandResult ValidateDemolishRoom(long id)
-    {
-        var result = World.ValidateDemolishRoom(id);
-        if (!result.Success) return result;
-        if (OwnershipDemolitionBlocker(id) is { } ownershipBlocker) return new(false, ownershipBlocker);
-        if (BusinessDemolitionBlocker(id) is { } businessBlocker) return new(false, businessBlocker);
-        if (_pendingBilling.Any(batch => batch.Obligations.Any(bill => bill.RoomId == id)))
-            return new(false, "This room has an unpaid billing obligation. Settle the pending period before demolition.");
-        if (_people.Values.Any(p => p.RoomId == id || p.ServiceTargetId == id)) return new(false, "Close this facility and wait for people and service staff to leave before demolition.");
-        if (_operations.TryGetValue(id, out var op) && op.CondoSold) return new(false, "Buy back the condominium before demolition.");
-        var room = Room(id)!;
-        if (room.DefinitionId == "lobby" && _people.Count > 0) return new(false, "The entrance cannot be removed while people remain in the tower.");
-        return result;
-    }
-    public CommandResult DemolishRoom(long id)
-    {
-        var check = ValidateDemolishRoom(id);
-        if (!check.Success) return check;
-        var result = World.DemolishRoom(id);
-        if (result.Success)
-        {
-            CancelRoomServiceTasks(id);
-            RemoveBusinessRoom(id);
-            RemoveOwnershipRoom(id);
-            _operations.Remove(id);
-            SynchronizeSatisfaction();
-        }
         return result;
     }
     public CommandResult ValidateDemolishFloor(int floor)

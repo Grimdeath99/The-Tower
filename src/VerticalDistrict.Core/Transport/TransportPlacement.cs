@@ -2,19 +2,38 @@ namespace VerticalDistrict.Core.Transport;
 
 /// <summary>Logical channels are independent of the renderer's decoration bounds.</summary>
 public enum PlacementChannel { StructuralSupport, TenantRoom, TransportInstallation, Landing }
-public sealed record PlacementFootprint(PlacementChannel Channel, int X, int Floor, int Width, int Height);
+public sealed record PlacementFootprint(PlacementChannel Channel, int X, int Floor, int Width, int Height,
+    int MinimumTransitGapBays = 0);
 
 public sealed partial class TransportSystem
 {
     private static TransportFamily Family(BankDefinition bank) => bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
     private static TransportFamily Family(StairDefinition connection) => connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator;
-    private static int[] LandingsFor(BankDefinition bank) => bank.Landings ?? Enumerable.Range(bank.MinFloor, bank.MaxFloor - bank.MinFloor + 1).ToArray();
+    private int[] LandingsFor(BankDefinition bank) => bank.Landings ??
+        Enumerable.Range(bank.MinFloor, bank.MaxFloor - bank.MinFloor + 1)
+            .Where(floor => !CrossesLobbyVoid(bank, floor)).ToArray();
+
+    // All cars in a bank share their possible stops. A sealed shaft can cross a tall hall,
+    // but even a disabled landing needs a real surface for every car and its clearance.
+    private bool CrossesLobbyVoid(BankDefinition bank, int floor)
+    {
+        if (_world.LobbyVoidMask(floor) == 0) return false;
+        return CrossesLobbyVoid(bank.X, floor, Family(bank)) ||
+            (bank.AdditionalShafts?.Any(s => s != null && CrossesLobbyVoid(s.X, floor, Family(bank))) ?? false);
+    }
+
+    public bool CrossesLobbyVoid(int x, int floor, TransportFamily family)
+    {
+        var rule = _ruleset.PlacementFor(family);
+        return (ConstructionWorld.SpanMask(x - rule.HorizontalClearanceBays,
+            x + rule.WidthBays + rule.HorizontalClearanceBays) & _world.LobbyVoidMask(floor)) != 0;
+    }
 
     public IReadOnlyList<PlacementFootprint> FootprintsFor(StairDefinition connection)
     {
         var rule = _ruleset.PlacementFor(Family(connection));
         return [new(PlacementChannel.StructuralSupport, connection.X, connection.LowerFloor, rule.WidthBays, 2),
-            new(PlacementChannel.TransportInstallation, connection.X, connection.LowerFloor, rule.WidthBays, 2),
+            new(PlacementChannel.TransportInstallation, connection.X, connection.LowerFloor, rule.WidthBays, 2, rule.MinimumTransitGapBays),
             new(PlacementChannel.Landing, connection.X - rule.HorizontalClearanceBays, connection.LowerFloor,
                 rule.WidthBays + 2 * rule.HorizontalClearanceBays, 2)];
     }
@@ -23,7 +42,8 @@ public sealed partial class TransportSystem
         var rule = _ruleset.PlacementFor(Family(bank));
         return ShaftDefinitions(bank).Select(lane => lane.X).Distinct().SelectMany(x =>
             new[] { new PlacementFootprint(PlacementChannel.StructuralSupport, x, bank.MinFloor, rule.WidthBays, bank.MaxFloor - bank.MinFloor + 1),
-                new PlacementFootprint(PlacementChannel.TransportInstallation, x, bank.MinFloor, rule.WidthBays, bank.MaxFloor - bank.MinFloor + 1) }
+                new PlacementFootprint(PlacementChannel.TransportInstallation, x, bank.MinFloor, rule.WidthBays,
+                    bank.MaxFloor - bank.MinFloor + 1, rule.MinimumTransitGapBays) }
             .Concat(LandingsFor(bank).Select(floor => new PlacementFootprint(PlacementChannel.Landing,
                 x - rule.HorizontalClearanceBays, floor, rule.WidthBays + 2 * rule.HorizontalClearanceBays, 1)))).ToArray();
     }
@@ -57,25 +77,26 @@ public sealed partial class TransportSystem
         var footprints = FootprintsFor(connection);
         var support = ValidateSupport(footprints, rule.AllowsRooms);
         if (!support.Success) return support;
-        if (_banks.Values.Any(bank => Conflict(footprints, FootprintsFor(bank.Definition))))
-            return Fail("The complete connection or its landing clearance intersects an elevator installation.");
+        foreach (var bank in _banks.Values)
+            if (PlacementConflict(footprints, FootprintsFor(bank.Definition), "an elevator") is { } conflict) return conflict;
         foreach (var other in _stairs)
         {
             var sharing = rule.SharesAdjacentLandings && _ruleset.PlacementFor(Family(other)).SharesAdjacentLandings
                 && family == Family(other) && connection.X == other.X && Math.Abs(connection.LowerFloor - other.LowerFloor) == 1;
-            if (!sharing && Conflict(footprints, FootprintsFor(other)))
-                return Fail("The complete connection or its landing clearance intersects another transport unit.");
+            if (!sharing && PlacementConflict(footprints, FootprintsFor(other), "a stair or escalator") is { } conflict)
+                return conflict;
         }
         return ValidateConstructionCharge(costMinor, "Complete adjacent-floor transport unit is valid.");
     }
     public CommandResult ValidateRemoveStair(int lowerFloor, int x)
     {
-        if (!_stairs.Any(stair => stair.LowerFloor == lowerFloor && stair.X == x))
+        var connection = _stairs.FirstOrDefault(stair => stair.LowerFloor == lowerFloor && stair.X == x);
+        if (connection == null)
             return Fail("No stairs or escalator exist at this bay and lower floor.");
         if (_journeys.Values.Any(j => j.State == JourneyState.Walking && j.CurrentLeg is { Kind: RouteKind.Stair } leg
             && Math.Min(leg.FromFloor, leg.ToFloor) == lowerFloor && leg.FromX == x))
             return Fail("Wait for people on this connection to reach the next floor.");
-        return ValidateTopologyChange("Transport connection can be removed.");
+        return TransferBlocker(connection: connection) ?? ValidateTopologyChange("Transport connection can be removed.");
     }
     public CommandResult ValidateInstallBank(BankDefinition definition, long costMinor = 0)
     {
@@ -88,10 +109,10 @@ public sealed partial class TransportSystem
         if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)) return Fail("Wait for every car to reach a floor before removing the bank.");
         if (!recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
             return Fail("Bank has passengers; recover them explicitly before removing it.");
-        return ValidateTopologyChange("Elevator installation can be removed.");
+        return TransferBlocker(bankId: bankId) ?? ValidateTopologyChange("Elevator installation can be removed.");
     }
 
-    private CommandResult ValidateSupport(IReadOnlyList<PlacementFootprint> footprints, bool allowsRooms)
+    private CommandResult ValidateSupport(IReadOnlyList<PlacementFootprint> footprints, bool allowsRooms, bool shaft = false)
     {
         foreach (var part in footprints)
         {
@@ -99,7 +120,23 @@ public sealed partial class TransportSystem
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {
-                if (!_world.Floors.Contains(floor)) return Fail($"A structural floor slab is required on floor {floor}; construction does not add it automatically.");
+                uint needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
+                uint missing = needed & ~_world.FloorMask(floor);
+                if (missing != 0 && (missing & _world.LobbyVoidMask(floor)) != 0)
+                {
+                    if (!shaft || part.Channel == PlacementChannel.Landing)
+                        return Fail($"Level {floor:00} is open lobby space. A landing needs a real floor.");
+                    if (floor == part.Floor || floor == part.Floor + part.Height - 1)
+                        return Fail("A shaft may pass through the lobby but must end on a supported floor.");
+                    missing &= ~_world.LobbyVoidMask(floor);
+                }
+                if (missing != 0)
+                {
+                    var bays = part.Width == 1 ? $"bay {part.X + 1}" : $"bays {part.X + 1}–{part.X + part.Width}";
+                    var level = floor < 0 ? $"B{-floor}" : floor == 0 ? "G" : floor.ToString("00");
+                    var need = part.Channel == PlacementChannel.Landing ? "Landing clearance" : "Transport";
+                    return Fail($"{need} requires a floor slab at {bays} on {level}. Extend the slab first.");
+                }
                 if (!allowsRooms && Enumerable.Range(part.X, part.Width).Any(x => HasRoom(x, floor)))
                     return Fail($"This transport family's placement rule requires room-free space on floor {floor}.");
             }
@@ -108,9 +145,30 @@ public sealed partial class TransportSystem
     }
     private static bool Intersects(PlacementFootprint a, PlacementFootprint b)
         => a.X < b.X + b.Width && b.X < a.X + a.Width && a.Floor < b.Floor + b.Height && b.Floor < a.Floor + a.Height;
-    private static bool Conflict(IReadOnlyList<PlacementFootprint> first, IReadOnlyList<PlacementFootprint> second)
-        => first.Where(part => part.Channel != PlacementChannel.StructuralSupport)
-            .Any(a => second.Where(part => part.Channel != PlacementChannel.StructuralSupport).Any(b => Intersects(a, b)));
+    // Distinct installations may share the same separating space. It is not a landing,
+    // a room reservation or a requirement for an extra slab beyond a building edge.
+    private static CommandResult? PlacementConflict(IReadOnlyList<PlacementFootprint> first,
+        IReadOnlyList<PlacementFootprint> second, string neighbor)
+    {
+        foreach (var a in first)
+        {
+            if (a.Channel == PlacementChannel.StructuralSupport) continue;
+            foreach (var b in second)
+            {
+                if (b.Channel == PlacementChannel.StructuralSupport || a.Floor >= b.Floor + b.Height || b.Floor >= a.Floor + a.Height)
+                    continue;
+                var floor = Math.Max(a.Floor, b.Floor);
+                var gap = Math.Max(a.X - (b.X + b.Width), b.X - (a.X + a.Width));
+                if (gap < 0) return Fail($"Installation or landing clearance overlaps {neighbor} on floor {floor}.");
+                if (a.Channel != PlacementChannel.TransportInstallation || b.Channel != PlacementChannel.TransportInstallation)
+                    continue;
+                var required = Math.Max(a.MinimumTransitGapBays, b.MinimumTransitGapBays);
+                if (gap < required)
+                    return Fail($"Leave at least {required} {(required == 1 ? "bay" : "bays")} between transport installations on floor {floor}.");
+            }
+        }
+        return null;
+    }
     private CommandResult ValidateTopologyChange(string description)
         => _topologyVersion == int.MaxValue ? Fail("The transport topology counter is exhausted.") : Ok(description);
     private CommandResult ValidateConstructionCharge(long costMinor, string description)

@@ -20,6 +20,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         ("Placement save metadata rejects invalid landings, types, missing fields and incompatible geometry", CorruptPlacement),
         ("Saved placement uses the same per-family room, width and clearance validation as construction", SharedPlacementValidation),
         ("Placement profile fingerprints preserve historical fields and reject current profile substitution", ProfileBoundary),
+        ("Adjacent installations retain legacy spacing on load and resave without changing new districts", TransitSpacing),
         ("Landing and placement arrays remain detached through capture and restore", DetachedPlacement),
         ("Rejected placement candidates preserve the last good primary, backup and live session", LastGoodPlacement)
     ];
@@ -33,6 +34,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
     {
         var original = Node(Fixture()); Equal(8, original["schemaVersion"]!.GetValue<int>());
         var game = Read(original.ToJsonString()); var current = Node(game.Serialize());
+        CatalogueMigration.ExpectExpandedCatalogue(original, catalog);
         Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(original[property], current[property]), "Placement migration altered authoritative state: " + property);
@@ -165,6 +167,8 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
     {
         var old = Fixture(); var current = Read(old).Serialize();
         var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        var businesses = projected["businesses"]!.AsArray();
+        businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var transport = projected["transport"]!.AsObject();
         transport.Remove("placement"); transport.Remove("localStopsAtEveryFloor"); transport.Remove("expressStopsAtEveryFloor");
         var oldHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(projected, SimulationRules.JsonOptions)));
@@ -184,6 +188,34 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
             try { SimulationRules.Load(missing.ToJsonString(), catalog); throw new InvalidOperationException("Missing placement rule field accepted: " + field); }
             catch (ContentValidationException) { }
         }
+    }
+
+    private void TransitSpacing()
+    {
+        var oldContent = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
+        foreach (var placement in oldContent["transport"]!["placement"]!.AsArray())
+            placement!.AsObject().Remove("minimumTransitGapBays");
+        var oldRules = SimulationRules.Load(oldContent.ToJsonString(), catalog);
+        var game = new GameSession(catalog, oldRules, locations);
+        Must(game.World.BuildFloor(1));
+        Must(game.BuildRoom("lobby", 0, 0));
+        Must(game.BuildRoom("office", 0, 1));
+        Must(game.Transport.InstallBank(new(1, 0, 0, 1, [0, 1])));
+        Must(game.Transport.BuildStair(0, 1));
+        var saved = game.Serialize();
+        var restored = Read(saved);
+        Equal(saved, restored.Serialize());
+        Check(restored.Rules.Transport.Placement.All(p => p.MinimumTransitGapBays == 0),
+            "The historical session changed its rules profile.");
+        Must(restored.Transport.BuildEscalator(0, 2, -1));
+        Equal(restored.Serialize(), Read(restored.Serialize()).Serialize());
+        var fresh = new GameSession(catalog, rules, locations);
+        Must(fresh.World.BuildFloor(1));
+        Must(fresh.Transport.InstallBank(new(1, 0, 0, 1, [0, 1])));
+        Check(!fresh.Transport.BuildStair(0, 1).Success, "Loading an old save changed new-game rules.");
+        Reject(saved, root => root["rulesFingerprint"] = fresh.CaptureSnapshot().RulesFingerprint);
+        oldContent["transport"]!["stairTravelTicks"] = rules.Transport.StairTravelTicks + 1;
+        Rejected(() => Read(saved, SimulationRules.Load(oldContent.ToJsonString(), catalog)));
     }
 
     private void DetachedPlacement()

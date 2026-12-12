@@ -1,0 +1,428 @@
+using Godot;
+using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private static readonly Color PropertyInk = new("ebf2ff"), PropertyMuted = new("a6b8cf"),
+        PropertyGreen = new("8bda8b");
+    private static readonly (string Name, string Industry)[] OfficeTenants =
+    [
+        ("Nexus Tech", "Technology Company"), ("Meridian Studio", "Design Studio"),
+        ("Northline Engineering", "Engineering Firm"), ("Aster & Co.", "Consulting Firm"),
+        ("Atlas Publishing", "Publishing Company"), ("Kite Systems", "Technology Company"),
+        ("Oro Finance", "Finance Company"), ("Acorn Design", "Design Studio"),
+        ("Signal Works", "Engineering Firm"), ("Portico Media", "Publishing Company"),
+        ("Sumida Group", "Consulting Firm"), ("Banyan Apps", "Technology Company")
+    ];
+    private readonly Button[] _propertyTabs = new Button[4];
+    private readonly List<PropertyMetric> _propertyMetrics = new();
+    private sealed record PropertyMetric(Label Name, Label Value, ProgressBar Bar, Label Note, TextureRect Icon);
+    private Label _propertyName = null!, _propertyAddress = null!, _propertyTenant = null!,
+        _propertyIndustry = null!, _propertyAlternate = null!;
+    private TextureRect _propertyEmblem = null!, _propertyPhoto = null!;
+    private VBoxContainer _propertySummary = null!, _propertyRoom = null!, _propertyDefault = null!;
+    private HBoxContainer _propertyTabStrip = null!, _propertyOtherActions = null!;
+    private Button _propertyService = null!, _propertyPrice = null!, _propertyEvict = null!,
+        _propertyPeople = null!, _propertyLedger = null!;
+    private Control _propertyTenantRow = null!;
+    private ScrollContainer _propertyScroll = null!;
+    private ConfirmationDialog _propertyConfirm = null!;
+    private long? _propertyPendingLease, _propertyLastRoom;
+    private int _propertyTab;
+    private string _propertyPhotoId = "";
+
+    private static StyleBoxFlat PropertyStyle(string fill, string stroke, int radius, int x = 0, int y = 0)
+    {
+        var style = Box(fill, stroke, radius);
+        style.ContentMarginLeft = style.ContentMarginRight = x;
+        style.ContentMarginTop = style.ContentMarginBottom = y;
+        return style;
+    }
+
+    private static Label PropertyLabel(string text, int size, Color color, bool bold = false)
+    {
+        var label = bold ? Heading(text, size) : Text(text, size);
+        label.AddThemeColorOverride("font_color", color);
+        return label;
+    }
+
+    private static TextureRect PropertyIcon(string name, int size, string color = "d1e1f4") => new()
+    {
+        Texture = HudIcon(name, size, color), CustomMinimumSize = new Vector2(size, size),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Nearest
+    };
+
+    private static PanelContainer PropertyFrame(Control child, string fill, string border, int radius, int x, int y)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", PropertyStyle(fill, border, radius, x, y));
+        panel.AddChild(child);
+        return panel;
+    }
+
+    private static void PropertyLine(VBoxContainer box)
+    {
+        box.AddChild(new ColorRect { Color = new("263b52"), CustomMinimumSize = new Vector2(0, 1),
+            MouseFilter = MouseFilterEnum.Ignore });
+    }
+
+    private Button PropertyButton(string text, string icon, Action onPress, bool danger = false)
+    {
+        var b = Button(text, onPress);
+        b.Icon = HudIcon(icon, 17, danger ? "f3a5ab" : "d3e2f5");
+        b.CustomMinimumSize = new Vector2(0, 43);
+        b.AddThemeFontSizeOverride("font_size", 14);
+        b.AddThemeColorOverride("font_color", danger ? new Color("f1adb3") : PropertyInk);
+        b.AddThemeStyleboxOverride("normal", PropertyStyle(danger ? "452b37" : "172d45", danger ? "784856" : "405775", 4, 8, 3));
+        b.AddThemeStyleboxOverride("hover", PropertyStyle(danger ? "5d3643" : "234365", danger ? "c46a77" : "7495b8", 4, 8, 3));
+        b.AddThemeConstantOverride("h_separation", 7);
+        b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        return b;
+    }
+
+    private Control BuildPropertyPanel()
+    {
+        var layout = Column(0);
+        var header = new HBoxContainer { CustomMinimumSize = new Vector2(0, 55) };
+        header.AddThemeConstantOverride("separation", 12);
+        _propertyEmblem = PropertyIcon("office", 36, "e6f4ff");
+        var badge = PropertyFrame(_propertyEmblem, "22557f", "377ea9", 2, 10, 4);
+        badge.CustomMinimumSize = new Vector2(56, 55);
+        header.AddChild(badge);
+        _propertyName = PropertyLabel("Office", 32, PropertyInk, true);
+        _propertyName.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _propertyName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        header.AddChild(_propertyName);
+        _propertyAddress = PropertyLabel("", 16, PropertyMuted);
+        header.AddChild(_propertyAddress);
+        header.AddChild(new Control { CustomMinimumSize = new Vector2(3, 0) });
+        layout.AddChild(header);
+        PropertyLine(layout);
+
+        var content = Column(10);
+        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var inset = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            inset.AddThemeConstantOverride("margin_" + side, side is "left" or "right" ? 13 : 10);
+        inset.AddChild(content);
+        _propertyScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true };
+        _propertyScroll.AddChild(inset);
+        layout.AddChild(_propertyScroll);
+        BuildCivicGuide(content);
+
+        _propertyPhoto = new TextureRect { CustomMinimumSize = new Vector2(0, 128),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            ClipContents = true, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Nearest };
+        content.AddChild(_propertyPhoto);
+        var identity = new HBoxContainer { CustomMinimumSize = new Vector2(0, 55) };
+        _propertyTenantRow = identity;
+        var nameStack = Column(0);
+        nameStack.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        nameStack.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _propertyTenant = PropertyLabel("", 27, PropertyInk, true);
+        _propertyIndustry = PropertyLabel("", 15, PropertyMuted);
+        _propertyTenant.TextOverrunBehavior = _propertyIndustry.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        nameStack.AddChild(_propertyTenant);
+        nameStack.AddChild(_propertyIndustry);
+        identity.AddChild(nameStack);
+        _manageSelection = PropertyButton("Edit Tenant", "edit", OpenSelectedFacility);
+        _manageSelection.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        _manageSelection.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        identity.AddChild(_manageSelection);
+        content.AddChild(identity);
+        BuildElevatorControls(content);
+
+        _propertyTabStrip = new HBoxContainer();
+        _propertyTabStrip.AddThemeConstantOverride("separation", 1);
+        string[] tabNames = ["Overview", "Tenants", "Finances", "Details"];
+        for (var i = 0; i < tabNames.Length; i++)
+        {
+            var tab = i;
+            var button = Button(tabNames[i], () => ShowPropertyTab(tab));
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.CustomMinimumSize = new Vector2(0, 38);
+            button.AddThemeFontSizeOverride("font_size", 14);
+            _propertyTabs[i] = button;
+            _propertyTabStrip.AddChild(button);
+        }
+        content.AddChild(_propertyTabStrip);
+        StylePropertyTabs();
+        _propertyRoom = Column(6);
+        content.AddChild(_propertyRoom);
+        _propertySummary = Column(0);
+        _propertyRoom.AddChild(_propertySummary);
+        foreach (var icon in new[] { "people", "dollar", "smile", "wrench", "status" })
+            AddPropertyMetric(icon);
+        _propertyAlternate = Wrap("", 15, PropertyInk);
+        _propertyRoom.AddChild(_propertyAlternate);
+        _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
+        _propertyRoom.AddChild(_propertyLedger);
+
+        _inspector = Wrap("", 15, PropertyInk);
+        content.AddChild(_inspector);
+        _propertyOtherActions = new HBoxContainer();
+        _locateSelection = PropertyButton("Locate selection", "lift", LocateSelection);
+        _demolishSelection = PropertyButton("Demolish room", "trash", DemolishSelection, true);
+        _propertyOtherActions.AddChild(_locateSelection);
+        _propertyOtherActions.AddChild(_demolishSelection);
+        content.AddChild(_propertyOtherActions);
+
+        _propertyRoom.AddChild(PropertyLabel("Actions", 23, PropertyInk, true));
+        var actions = new GridContainer { Columns = 2 };
+        actions.AddThemeConstantOverride("h_separation", 7);
+        actions.AddThemeConstantOverride("v_separation", 6);
+        _propertyPeople = PropertyButton("View tenants", "people", () => ShowPropertyTab(1));
+        _propertyService = PropertyButton("Manage service", "upgrade", PropertyService);
+        _propertyPrice = PropertyButton("Set Rent", "dollar", EditPropertyPrice);
+        _propertyEvict = PropertyButton("Evict Tenant", "trash", PropertyCloseOrEvict, true);
+        foreach (var b in new[] { _propertyPeople, _propertyService, _propertyPrice, _propertyEvict }) actions.AddChild(b);
+        _propertyRoom.AddChild(actions);
+
+        _propertyDefault = Column(6);
+        _propertyDefault.AddChild(PropertyButton("View daily reports", "chart", OpenReports));
+        _tutorialEntry = PropertyButton("Play Civic Center tutorial", "office", RequestCivicCenter);
+        _propertyDefault.AddChild(_tutorialEntry);
+        content.AddChild(_propertyDefault);
+        _propertyConfirm = new ConfirmationDialog { Title = "End tenancy", OkButtonText = "End tenancy" };
+        _propertyConfirm.Confirmed += () =>
+        {
+            if (_propertyPendingLease is { } lease && SelectedId is { } id && Session.TenantFor(id)?.Id == lease)
+                ApplyOperation(Session.EndTenancy(id));
+            _propertyPendingLease = null;
+        };
+        AddChild(_propertyConfirm);
+        _managementWindows.Add(_propertyConfirm);
+        var panel = PropertyFrame(layout, "0b1728", "476684", 3, 1, 1);
+        panel.CustomMinimumSize = new Vector2(350, 0);
+        panel.Size = new Vector2(410, 720);
+        return panel;
+    }
+
+    private void AddPropertyMetric(string icon)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 48) };
+        row.AddThemeConstantOverride("separation", 9);
+        var metricIcon = PropertyIcon(icon, 24);
+        row.AddChild(metricIcon);
+        var name = PropertyLabel("", 15, PropertyInk);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        row.AddChild(name);
+        var value = PropertyLabel("", 19, PropertyInk, true);
+        if (icon == "status") value.MouseFilter = MouseFilterEnum.Pass;
+        row.AddChild(value);
+        var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(92, 8),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        bar.AddThemeStyleboxOverride("background", PropertyStyle("2a3c4b", "2a3c4b", 2));
+        bar.AddThemeStyleboxOverride("fill", PropertyStyle(icon == "wrench" ? "74b7e7" : "94d887",
+            icon == "wrench" ? "74b7e7" : "94d887", 2));
+        row.AddChild(bar);
+        var note = PropertyLabel("", 14, PropertyMuted);
+        row.AddChild(note);
+        _propertyMetrics.Add(new(name, value, bar, note, metricIcon));
+        _propertySummary.AddChild(row);
+        PropertyLine(_propertySummary);
+    }
+
+    private void SetPropertyMetric(int index, string title, string value, int bar = -1, string note = "", Color? color = null)
+    {
+        var row = _propertyMetrics[index];
+        row.Name.Text = title;
+        row.Value.Text = value;
+        row.Value.AddThemeColorOverride("font_color", color ?? PropertyInk);
+        row.Bar.Visible = bar >= 0;
+        row.Bar.Value = Math.Clamp(bar, 0, 100);
+        row.Note.Visible = note.Length > 0;
+        row.Note.Text = note;
+    }
+
+    private void ShowPropertyTab(int tab)
+    {
+        _propertyTab = tab;
+        _propertyScroll.ScrollVertical = 0;
+        StylePropertyTabs();
+        Refresh();
+    }
+
+    private void StylePropertyTabs()
+    {
+        for (var i = 0; i < _propertyTabs.Length; i++)
+        {
+            bool active = i == _propertyTab;
+            var style = PropertyStyle(active ? "234567" : "14253b", active ? "76bde9" : "2a3e57", 1, 3, 3);
+            style.BorderWidthLeft = style.BorderWidthRight = style.BorderWidthTop = 0;
+            style.BorderWidthBottom = active ? 3 : 1;
+            _propertyTabs[i].AddThemeStyleboxOverride("normal", style);
+            _propertyTabs[i].AddThemeColorOverride("font_color", active ? Colors.White : PropertyMuted);
+        }
+    }
+
+    private void RefreshPropertyPanel(bool inspecting)
+    {
+        RefreshElevatorControls();
+        var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
+        if (_propertyLastRoom != room?.Id)
+        {
+            _propertyLastRoom = room?.Id;
+            _propertyTab = 0;
+            _propertyScroll.ScrollVertical = 0;
+            StylePropertyTabs();
+        }
+        _propertyRoom.Visible = _propertyPhoto.Visible = _propertyTabStrip.Visible = room != null;
+        _propertyTenantRow.Visible = room != null || SelectedBankId.HasValue;
+        _propertyDefault.Visible = !inspecting;
+        _tutorialEntry.Visible = !Session.IsCivicCenter;
+        _inspector.Visible = room == null || _propertyTab == 3;
+        _demolishSelection.Visible = (room != null && _propertyTab == 3) || SelectedConnection.HasValue;
+        _locateSelection.Visible = SelectedPersonId.HasValue || SelectedBankId.HasValue;
+        _propertyOtherActions.Visible = _locateSelection.Visible || _demolishSelection.Visible;
+        if (room == null)
+        {
+            string title = SelectedBankId.HasValue ? "Elevator bank" : SelectedPersonId.HasValue ? "Passenger"
+                : SelectedConnection.HasValue ? "Connection" : Session.TowerName ?? (Session.IsCivicCenter ? "Civic Center" : "District overview");
+            _propertyName.Text = title;
+            _propertyAddress.Text = SelectedBankId is { } bank ? $"Bank {bank}" : SelectedPersonId is { } person ? $"#{person}"
+                : inspecting ? "" : _locations.Get(Session.LocationId).Name;
+            _propertyEmblem.Texture = HudIcon(SelectedPersonId.HasValue ? "people" : inspecting ? "lift" : "office", 36, "e6f4ff");
+            _propertyIndustry.Text = "";
+            _manageSelection.Visible = SelectedBankId.HasValue;
+            return;
+        }
+        var definition = Catalog.Get(room.DefinitionId);
+        var rule = _rules.For(room.DefinitionId)!;
+        var op = Session.OperationFor(room.Id)!;
+        var tenant = Session.TenantFor(room.Id);
+        bool leaseRoom = rule.Model is "Office" or "Home";
+        _propertyName.Text = room.LobbyHeight is int stories ? Catalog.GetLobby(stories).Name : definition.Name;
+        int floorOrder = World.Rooms.Count(r => r.Floor == room.Floor && r.X < room.X) + 1;
+        _propertyAddress.Text = $"{(room.Floor > 0 ? room.Floor + "F" : FloorName(room.Floor))}-{floorOrder}";
+        string icon = rule.Model switch { "Office" => "office", "Home" or "Condo" or "Hotel" => "home",
+            "Food" => "cup", "Shop" => "cube", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
+        _propertyEmblem.Texture = HudIcon(icon, 36, "e6f4ff");
+        bool customLobby = room.LobbyHeight.HasValue;
+        var photoId = customLobby ? $"lobby-{room.LobbyHeight}-{room.LobbyWidth}" : room.DefinitionId + (TenantDisplayName(room.Id) == "Nexus Tech" ? "-nexus" : "");
+        if (_propertyPhotoId != photoId)
+        {
+            _propertyPhotoId = photoId;
+            _propertyPhoto.StretchMode = customLobby ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered;
+            _propertyPhoto.Texture = customLobby ? Canvas.LobbyArtwork(room) : PropertyPhoto(room.DefinitionId);
+        }
+        if (tenant != null && rule.Model == "Office")
+        {
+            var company = OfficeTenantIdentity(tenant);
+            _propertyTenant.Text = company.Name;
+            _propertyIndustry.Text = company.Industry;
+        }
+        else
+        {
+            _propertyTenant.Text = tenant != null ? $"Household {tenant.Id}" : leaseRoom ? "Available to lease" : definition.Name;
+            _propertyIndustry.Text = customLobby ? $"{World.RoomWidth(room)} {(World.RoomWidth(room) == 1 ? "bay" : "bays")}  ·  {World.RoomHeight(room)}F  ·  {ExactMoney(World.RoomConstructionCost(room))}"
+                : rule.Model == "Home" ? "Rental apartment" : definition.Category;
+        }
+        _manageSelection.Visible = true;
+        _manageSelection.Text = tenant != null ? "Edit Tenant" : "Manage";
+        _propertyTabs[1].Text = leaseRoom ? "Tenants" : "People";
+        _propertySummary.Visible = _propertyTab == 0;
+        _propertyAlternate.Visible = _propertyTab is 1 or 2;
+        _propertyLedger.Visible = _propertyTab == 2;
+        _propertyPeople.Text = leaseRoom ? "View Tenants" : "View People";
+        _propertyPrice.Text = leaseRoom ? "Set Rent" : "Edit Terms";
+        _propertyService.Text = GameSession.CanInsulateModel(rule.Model) && !op.Insulated
+            ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
+        _propertyEvict.Text = tenant != null ? "Evict Tenant" : op.Open ? "Close Facility" : "Open Facility";
+        _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
+        if (_propertyTab == 0)
+        {
+            var occupants = Session.Occupancy(room.Id);
+            int pct = rule.Capacity == 0 ? 0 : Math.Min(100, occupants * 100 / rule.Capacity);
+            SetPropertyMetric(0, "Occupancy", rule.Capacity > 0 ? $"{occupants} / {rule.Capacity}" : $"{occupants}",
+                rule.Capacity > 0 ? pct : -1, rule.Capacity > 0 ? $"{pct}%" : "");
+            if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Lease Revenue",
+                Money(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
+            else SetPropertyMetric(1, "Revenue Today", Money(Session.FinanceTransactions(Session.Day)
+                .Where(e => e.EntityId == room.Id && FinanceClassification.Classify(e.Category, e.AmountMinor) == FinancialFlowKind.OperatingRevenue)
+                .Sum(e => e.AmountMinor)));
+            int satisfaction = Session.DemandFor(room.Id).Satisfaction;
+            SetPropertyMetric(2, leaseRoom && _interfaceTextSize <= 17 ? "Tenant Satisfaction" : "Satisfaction", $"{satisfaction}%", satisfaction);
+            SetPropertyMetric(3, "Maintenance", $"{op.Condition}%", op.Condition);
+            string status = Session.OperatingWarning(room.Id);
+            var shortStatus = status switch { "Outside opening hours" => "After hours", "Closed by manager" => "Closed",
+                "Operating" => "Operating", _ => "Needs attention" };
+            SetPropertyMetric(4, "Status", shortStatus,
+                note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
+                color: status == "Operating" ? PropertyGreen : new Color("efbd83"));
+            DistrictHints.Set(_propertyMetrics[4].Value, status);
+            _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, status == "Operating" ? "73d79d" : "efbd83");
+        }
+        else if (_propertyTab == 1)
+        {
+            var members = Session.People.Where(p => p.RoomId == room.Id && p.Role != "Staff").ToArray();
+            var lines = new List<string>();
+            if (tenant != null)
+            {
+                lines.Add($"Lease {tenant.Id}  ·  {tenant.Status}\n{tenant.MemberIds.Length} assigned  ·  renewal Day {tenant.RenewalDay}");
+                lines.AddRange(tenant.MemberIds.Select(id =>
+                    $"#{id}   {members.FirstOrDefault(p => p.Id == id)?.Activity.ToString() ?? "Outside the district"}"));
+            }
+            else if (members.Length > 0) lines.AddRange(members.Select(p => $"{p.Role} #{p.Id}   {p.Activity}"));
+            else lines.Add(leaseRoom ? "This facility is seeking a tenant." : "No visitors are assigned to this facility.");
+            _propertyAlternate.Text = string.Join("\n", lines);
+        }
+        else if (_propertyTab == 2)
+        {
+            _propertyAlternate.Text = $"Cash received     {Money(op.GrossRevenueMinor)}\nCash paid     {Money(op.CostsMinor)}\n"
+                + $"Daily upkeep     {Money(rule.UpkeepMinor)}\nDaily wages     {Money(rule.StaffSalaryMinor * op.Staff)}"
+                + (tenant == null ? "" : $"\nAgreed daily rent     {Money(tenant.AgreedRentMinor)}");
+        }
+    }
+
+    private void EditPropertyPrice()
+    {
+        OpenSelectedFacility();
+        if (_facilityBody.FindChildren("*", "SpinBox", true, false).FirstOrDefault() is not SpinBox price) return;
+        var amount = price.GetLineEdit();
+        amount.GrabFocus();
+        amount.SelectAll();
+    }
+
+    private static (string Name, string Industry) OfficeTenantIdentity(TenantContract tenant)
+    {
+        var identity = OfficeTenants[(int)((tenant.Id - 1) % OfficeTenants.Length)];
+        long branch = (tenant.Id - 1) / OfficeTenants.Length;
+        return branch == 0 ? identity : ($"{identity.Name} {branch + 1}", identity.Industry);
+    }
+
+    private string TenantDisplayName(long roomId)
+    {
+        var tenant = Session.TenantFor(roomId);
+        if (tenant == null) return "";
+        return tenant.Kind == "Office" ? OfficeTenantIdentity(tenant).Name : $"Household {tenant.Id}";
+    }
+
+    private void PropertyService()
+    {
+        if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
+        var room = World.Rooms.First(r => r.Id == id);
+        if (GameSession.CanInsulateModel(_rules.For(room.DefinitionId)!.Model) && !op.Insulated)
+            ApplyOperation(Session.InstallInsulation(id));
+        else { _managementView.Select(0); OpenManagementLoop(); }
+    }
+
+    private void PropertyCloseOrEvict()
+    {
+        if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
+        if (Session.TenantFor(id) is not { } tenant)
+        {
+            ApplyOperation(Session.SetOpen(id, !op.Open));
+            return;
+        }
+        _propertyPendingLease = tenant.Id;
+        _propertyConfirm.DialogText = $"End the lease for {_propertyTenant.Text}? The current tenants will leave and their rent will end.";
+        _propertyConfirm.PopupCentered();
+    }
+}

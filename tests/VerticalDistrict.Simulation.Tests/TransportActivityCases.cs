@@ -34,7 +34,7 @@ internal static class TransportActivityCases
             Check(task.Status == ServiceTaskStatus.Blocked && !game.World.Ledger.Any(e => e.Category.StartsWith("Maintenance.")),
                 "Blocked work changed materials or ownership.");
             Check(game.DemandFor(office).Reasons.Contains("Maintenance cannot reach this floor."), "Missing duty route had no live complaint reason.");
-            Must(game.Transport.InstallBank(new(2, 26, 0, 1, [0, 1], ServiceOnly: true), rules.ElevatorCostMinor));
+            Must(game.Transport.InstallBank(new(2, 25, 0, 1, [0, 1], ServiceOnly: true), rules.ElevatorCostMinor));
             Must(game.RepairRoom(office));
             Check(game.ServiceTaskForRoom(office)!.Id == task.Id, "Recovery replaced the existing task.");
             var worker = game.ServiceTaskForRoom(office)!.WorkerPersonId!.Value;
@@ -57,7 +57,7 @@ internal static class TransportActivityCases
             var depot = Build(game, "service-room", 8, 1); var office = Build(game, "office", 0, 2);
             Must(game.SetOpen(office, false));
             Must(game.Transport.InstallBank(new(1, 27, 0, 1, [0, 1]), rules.ElevatorCostMinor));
-            Must(game.Transport.InstallBank(new(2, 26, 1, 2, [1, 2], ServiceOnly: true), rules.ElevatorCostMinor));
+            Must(game.Transport.InstallBank(new(2, 25, 1, 2, [1, 2], ServiceOnly: true), rules.ElevatorCostMinor));
             game = Wear(game, office);
             Check(game.IsAccessible(depot, TransportActivity.StaffCommute) && !game.IsAccessible(depot, TransportActivity.HousekeepingDuty),
                 "Commute and duty access were conflated.");

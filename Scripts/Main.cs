@@ -17,34 +17,72 @@ public partial class Main : Control
     public string ActiveDefinition { get; private set; } = "office";
     public long? SelectedId { get; private set; }
     public TowerCanvas Canvas { get; private set; } = null!;
-    public bool BlocksWorldInput => !_initialized || _reset?.Visible == true || AnyManagementDialogVisible;
-    public void ReleaseSearchFocus() => _search.ReleaseFocus();
+    public bool BlocksWorldInput => !_initialized || SettingsActive || _reset?.Visible == true || AnyManagementDialogVisible;
+    public void ReleaseSearchFocus()
+    {
+        _search.ReleaseFocus();
+        _roomFinder.ReleaseFocus();
+    }
     private Label _funds = null!, _summary = null!, _inspector = null!, _status = null!, _toolLabel = null!;
-    private Label _ledger = null!;
     private Button _demolishSelection = null!;
     private LineEdit _search = null!;
     private VBoxContainer _roomList = null!;
     private readonly Dictionary<string, Button> _toolButtons = new();
     private ConfirmationDialog _reset = null!;
-    private bool _resetExample;
+    private DistrictStart _pendingDistrict = new();
     private bool _initialized;
-    private static readonly Color Ink = new("dce8e9"), Muted = new("8dabb7"), Accent = new("8ed9bd");
+    private static readonly Color Ink = new("eef5ff"), Muted = new("afc4db"), Accent = new("78d7ff");
 
     public override void _Ready()
     {
         try
         {
+            FitDesktopWindow();
             Catalog = ContentCatalog.Load(Godot.FileAccess.GetFileAsString("res://Data/construction.catalog.json"));
             LoadSessionDefinitions();
-            Session = new GameSession(Catalog, _rules, _locations);
+            InitializeServices();
             CreateTheme();
+            ApplyContrast(Preferences.HighContrast);
+            InitializeSettingsChecks();
+            if (IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
+            {
+                OpenTitle();
+                return;
+            }
+            var placementFixture = IsInGroup("transport_fixture");
+            var lobbyFixture = IsInGroup("lobby_fixture");
+            var demolitionFixture = IsInGroup("demolition_fixture");
+            Session = demolitionFixture ? DemolitionSite() : lobbyFixture ? LobbySite() : placementFixture ? PlacementFixture(splitRoof: true) : MorningDistrictScenario.Create(Catalog, _rules, _locations);
             BuildInterface();
             BuildManagementDialogs();
-            StartSite(true);
+            ResetSessionView();
+            SelectOpeningOffice();
+            Refresh();
+            _statusPanel.Visible = false;
             _initialized = true;
+            if (demolitionFixture)
+            {
+                _runner.SetSpeed(0);
+                FramePlacement(13, 1);
+                SetTool("demolish");
+                Refresh();
+            }
+            if (lobbyFixture)
+            {
+                _runner.SetSpeed(0);
+                ShowRoomsPalette();
+                ChooseLobbyHeight(1);
+            }
+            if (placementFixture)
+            {
+                _runner.SetSpeed(0);
+                ShowBuildCategory("Transport");
+                SetTool("stair");
+                Refresh();
+            }
             if (OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
                 Callable.From(RunSmoke).CallDeferred();
-            else Callable.From(() => _menu.PopupCentered()).CallDeferred();
+
         }
         catch (Exception ex)
         {
@@ -54,21 +92,39 @@ public partial class Main : Control
         }
     }
 
+    private void FitDesktopWindow()
+    {
+        var window = GetWindow();
+        if (DisplayServer.GetName() == "headless" || window.Mode != Window.ModeEnum.Windowed || Engine.IsEmbeddedInEditor()) return;
+        var desktop = DisplayServer.ScreenGetUsableRect(window.CurrentScreen);
+        var room = desktop.Size - new Vector2I(32, 54);
+        if (room.X <= 0 || room.Y <= 0) return;
+        var ratio = Math.Min((float)room.X / window.Size.X, (float)room.Y / window.Size.Y);
+        if (ratio >= 1) return;
+        window.Size = new Vector2I((int)(window.Size.X * ratio), (int)(window.Size.Y * ratio));
+        window.Position = desktop.Position + (desktop.Size - window.Size) / 2;
+    }
+
     public static string Money(long value) => "$" + (value / 100m).ToString("N0", CultureInfo.InvariantCulture);
     private void CreateTheme()
     {
-        Theme = new Theme { DefaultFontSize = 15 };
+        Theme = new Theme { DefaultFontSize = 15, DefaultFont = GD.Load<Font>("res://Assets/Type/PixelifySans.ttf") };
         Theme.SetColor("font_color", "Label", Ink);
         Theme.SetColor("font_color", "Button", Ink);
         Theme.SetColor("font_hover_color", "Button", Colors.White);
         Theme.SetColor("font_pressed_color", "Button", Accent);
         Theme.SetColor("font_disabled_color", "Button", Muted.Darkened(.25f));
-        Theme.SetStylebox("normal", "Button", Box("1a2e3c", "344d59", 6));
-        Theme.SetStylebox("hover", "Button", Box("294351", "80b6b0", 6));
-        Theme.SetStylebox("pressed", "Button", Box("2e514e", "8ed9bd", 6));
-        Theme.SetStylebox("disabled", "Button", Box("14232e", "253946", 6));
-        Theme.SetStylebox("focus", "Button", Box("223c48", "8ed9bd", 6));
-        Theme.SetStylebox("normal", "LineEdit", Box("112431", "344d59", 5));
+        Theme.SetStylebox("normal", "Button", Box("14263c", "415c79", 6));
+        Theme.SetStylebox("hover", "Button", Box("234765", "76cff7", 6));
+        Theme.SetStylebox("pressed", "Button", Box("21436a", "76cdfa", 6));
+        Theme.SetStylebox("disabled", "Button", Box("101a29", "2b4056", 6));
+        Theme.SetStylebox("focus", "Button", Box("183453", "76cdfa", 6));
+        foreach (var state in new[] { "normal", "hover", "pressed", "disabled" })
+            Theme.SetStylebox(state, "OptionButton", Theme.GetStylebox(state, "Button"));
+        Theme.SetStylebox("panel", "AcceptDialog", Box("0e1e32", "3f6387", 5));
+        Theme.SetStylebox("panel", "PopupMenu", Box("0e1e32", "3f6387", 4));
+        Theme.SetColor("font_color", "OptionButton", Ink);
+        Theme.SetStylebox("normal", "LineEdit", Box("0b1727", "415c79", 5));
         Theme.SetColor("font_color", "LineEdit", Ink);
         Theme.SetColor("font_placeholder_color", "LineEdit", Muted);
         Theme.SetConstant("separation", "VBoxContainer", 10);
@@ -77,11 +133,12 @@ public partial class Main : Control
 
     private static StyleBoxFlat Box(string color, string border, int radius = 0)
     {
+        radius = Math.Min(radius, 2);
         var s = new StyleBoxFlat { BgColor = new Color(color), BorderColor = new Color(border),
             BorderWidthBottom = 1, BorderWidthTop = 1, BorderWidthLeft = 1, BorderWidthRight = 1,
             CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, CornerRadiusBottomLeft = radius,
-            CornerRadiusBottomRight = radius, ContentMarginLeft = 14, ContentMarginRight = 14,
-            ContentMarginTop = 12, ContentMarginBottom = 12 };
+            CornerRadiusBottomRight = radius, ContentMarginLeft = 11, ContentMarginRight = 11,
+            ContentMarginTop = 7, ContentMarginBottom = 7 };
         return s;
     }
     private static Label Text(string text, int size = 15, Color? color = null)
@@ -99,8 +156,9 @@ public partial class Main : Control
     }
     private Button Button(string text, Action action, string hint = "")
     {
-        var button = new Button { Text = text, TooltipText = hint, MouseDefaultCursorShape = CursorShape.PointingHand,
+        var button = new Button { Text = text, MouseDefaultCursorShape = CursorShape.PointingHand,
             FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 38) };
+        DistrictHints.Set(button, hint);
         button.Pressed += action;
         return button;
     }
@@ -114,125 +172,49 @@ public partial class Main : Control
 
     private void BuildInterface()
     {
-        var background = new ColorRect { Color = new Color("0b1721"), MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(background);
-        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var page = new VBoxContainer();
+        var page = Column(0);
         AddChild(page);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        page.AddThemeConstantOverride("separation", 0);
-
-        var header = new HBoxContainer();
-        var brand = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        brand.AddThemeConstantOverride("separation", 2);
-        brand.AddChild(Text("VERTICAL  DISTRICT", 26, Accent));
-        brand.AddChild(Text("A CITY, ONE FLOOR AT A TIME", 11, Muted));
-        header.AddChild(brand);
-        var numbers = new VBoxContainer { CustomMinimumSize = new Vector2(190, 0) };
-        numbers.AddThemeConstantOverride("separation", 0);
-        numbers.AddChild(Text("DISTRICT FUNDS", 11, Muted));
-        _funds = Text("", 25, Accent);
-        numbers.AddChild(_funds);
-        header.AddChild(numbers);
-        var rank = new VBoxContainer { CustomMinimumSize = new Vector2(175, 0) };
-        rank.AddThemeConstantOverride("separation", 2);
-        _rankLabel = Text("", 13);
-        _rankCapLabel = Text("", 12, Muted);
-        rank.AddChild(_rankLabel);
-        rank.AddChild(_rankCapLabel);
-        header.AddChild(rank);
-        header.AddChild(Button("New district", OpenNewGame, "Choose a city and fictional building site."));
-        header.AddChild(Button("Example tower", () => ConfirmReset(true), "Every starter room is purchased through normal construction commands."));
-        page.AddChild(Panel(header, "101f2a"));
-
-        var strip = new HBoxContainer();
-        strip.AddChild(Text("DISTRICT OPERATIONS", 12, Accent));
-        strip.AddChild(Text("/", 12, Muted));
-        _locationLabel = Text("", 12, Muted);
-        strip.AddChild(_locationLabel);
-        var spacer = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        strip.AddChild(spacer);
-        _summary = Text("", 12, Muted);
-        strip.AddChild(_summary);
-        page.AddChild(Panel(strip, "142a37"));
-        page.AddChild(BuildOperationsBar());
-
-        var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", 0);
-        page.AddChild(body);
-        var library = new VBoxContainer();
-        library.AddThemeConstantOverride("separation", 6);
-        var left = Panel(library);
-        left.CustomMinimumSize = new Vector2(244, 0);
-        body.AddChild(left);
-        library.AddChild(Text("BUILD YOUR DISTRICT", 16));
-        library.AddChild(Text("01   STRUCTURE", 11, Muted));
-        AddTool(library, "floor", "F   Floor slab  ·  " + Money(World.FloorCostMinor), "Add a full-width slab adjacent to an existing floor.");
-        BuildTransportToolPalette(library);
-        library.AddChild(Text("02   FACILITIES", 11, Muted));
-        _search = new LineEdit { PlaceholderText = "Search rooms…", ClearButtonEnabled = true };
-        _search.TextChanged += _ => RefreshRoomList();
-        library.AddChild(_search);
-        BuildCatalogueFilters(library);
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _roomList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scroll.AddChild(_roomList);
-        library.AddChild(scroll);
+        page.AddChild(BuildMasthead());
+        var stage = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
+        page.AddChild(stage);
+        Canvas = new TowerCanvas { Name = "TowerCanvas", OwnerGame = this, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
+        stage.AddChild(Canvas);
+        Canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var sidebar = BuildSidebar();
+        stage.AddChild(sidebar);
+        sidebar.SetAnchorsPreset(LayoutPreset.LeftWide);
+        sidebar.OffsetTop = 15; sidebar.OffsetBottom = -5; sidebar.OffsetRight = 218;
+        var property = BuildPropertyPanel();
+        stage.AddChild(property);
+        property.SetAnchorsPreset(LayoutPreset.RightWide);
+        property.OffsetLeft = -420; property.OffsetRight = -10;
+        property.OffsetTop = 25; property.OffsetBottom = -50;
+        var floating = Column(4);
+        floating.MouseFilter = MouseFilterEnum.Ignore;
+        floating.GrowVertical = GrowDirection.Begin;
+        stage.AddChild(floating);
+        floating.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        floating.OffsetLeft = -365; floating.OffsetRight = 365;
+        floating.OffsetTop = floating.OffsetBottom = -10;
+        _toolLabel = Text("",14,Accent);
+        _toolPanel = Surface(_toolLabel, "112644", 8, 4);
+        _toolPanel.Visible = false;
+        floating.AddChild(_toolPanel);
+        _status = Wrap("",14,Ink);
+        _statusPanel = Surface(_status,"102035",10,6);
+        _statusPanel.Visible = false;
+        floating.AddChild(_statusPanel);
+        Canvas.SetHudBounds(sidebar, property, floating);
+        page.AddChild(BuildOperationsBar(floating));
+        stage.AddChild(_finderPanel);
+        _finderPanel.SetAnchorsPreset(LayoutPreset.BottomRight);
+        _finderPanel.GrowVertical = GrowDirection.Begin;
+        _finderPanel.OffsetLeft = -390; _finderPanel.OffsetRight = -14;
+        _finderPanel.OffsetTop = _finderPanel.OffsetBottom = -5;
         RefreshRoomList();
-        library.AddChild(Text("03   SITE TOOLS", 11, Muted));
-        var siteTools = new HBoxContainer(); library.AddChild(siteTools);
-        AddTool(siteTools, "select", "Inspect", "V: select a room or slab to inspect it.");
-        AddTool(siteTools, "demolish", "Demolish", "X: remove rooms for a 50% salvage refund. Empty outside slabs have no refund.");
-
-        var center = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        center.AddThemeConstantOverride("separation", 0);
-        body.AddChild(center);
-        var viewTools = new HBoxContainer();
-        _toolLabel = Text("INSPECT", 13, Accent);
-        _toolLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        viewTools.AddChild(_toolLabel);
-        viewTools.AddChild(Button("−", () => Canvas.ChangeZoom(.8f)));
-        viewTools.AddChild(Button("+", () => Canvas.ChangeZoom(1.25f)));
-        viewTools.AddChild(Button("Ground", () => Canvas.ResetView(), "Home: return to the ground floor."));
-        center.AddChild(Panel(viewTools, "142a37"));
-        Canvas = new TowerCanvas { Name = "TowerCanvas", OwnerGame = this, SizeFlagsVertical = SizeFlags.ExpandFill,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
-        center.AddChild(Canvas);
-
-        var details = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var detailScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        detailScroll.AddChild(details);
-        var right = Panel(detailScroll);
-        right.CustomMinimumSize = new Vector2(250, 0);
-        body.AddChild(right);
-        details.AddChild(Text("SITE INSPECTOR", 16));
-        _inspector = Wrap("", 15);
-        _inspector.CustomMinimumSize = new Vector2(220, 190);
-        details.AddChild(_inspector);
-        _demolishSelection = Button("Salvage selected room", DemolishSelection);
-        details.AddChild(_demolishSelection);
-        _manageSelection = Button("Manage selected facility", OpenSelectedFacility);
-        details.AddChild(_manageSelection);
-        _locateSelection = Button("Locate selection", LocateSelection);
-        details.AddChild(_locateSelection);
-        details.AddChild(new HSeparator());
-        details.AddChild(Text("YOUR FIRST FLOORS", 12, Accent));
-        details.AddChild(Wrap("1. Build a ground lobby and extend the floor slabs.\n\n2. Choose a transport construction tool to connect floors. Preview landings before building.\n\n3. Staff a service depot. Monitor queues, cleanliness and operating profit.", 14, Muted));
-        details.AddChild(new HSeparator());
-        details.AddChild(Text("RECENT TRANSACTIONS", 12, Accent));
-        _ledger = Wrap("", 13, Muted);
-        _ledger.SizeFlagsVertical = SizeFlags.ExpandFill;
-        details.AddChild(_ledger);
-        details.AddChild(Wrap("DEVELOPMENT BUILD  /  0.2\nOriginal provisional balance and temporary art. Full catalogue remains unverified.", 12, Muted));
-
-        _status = Text("", 14);
-        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        page.AddChild(Panel(_status, "142a37"));
-        var shortcuts = Text("  MIDDLE DRAG / ARROWS  Pan     WHEEL  Zoom     HOME  Ground     F  Floor     V  Inspect     X  Demolish     ESC / RIGHT CLICK  Cancel", 12, Muted);
-        shortcuts.CustomMinimumSize = new Vector2(0, 32);
-        page.AddChild(shortcuts);
         _reset = new ConfirmationDialog { Title = "Start a new district?", DialogText = "Unsaved changes in the current district will be discarded. Use Save before starting over.", MinSize = new Vector2I(440, 140) };
-        _reset.Confirmed += () => { if (_resetTransfer) StartTransferScenario(); else if (_resetCommute) StartOfficeCommute(); else StartSite(_resetExample); };
+        _reset.Confirmed += () => StartDistrict(_pendingDistrict);
         AddChild(_reset);
     }
 
@@ -246,88 +228,128 @@ public partial class Main : Control
     }
     private void RefreshRoomList()
     {
+        _shopStates.Clear();
         foreach (var child in _roomList.GetChildren()) { _roomList.RemoveChild(child); child.QueueFree(); }
         foreach (var d in FilteredCatalogue())
         {
+            if (d.Id == "lobby" && string.IsNullOrWhiteSpace(_search.Text)) continue;
             var gate = CatalogueGate(d);
-            var b = Button($"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
+            if (_sidebarCategory == "Shops")
+            {
+                _roomList.AddChild(ShopCard(d, gate));
+                continue;
+            }
+            var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () => { if (gate.Length == 0) SetTool("room", d.Id); else OpenCatalogueEntry(d.Id); }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
-            b.CustomMinimumSize = new Vector2(210, 62);
+            b.Icon = DistrictIcons.For(d.Id);
+            b.AddThemeConstantOverride("h_separation", 10);
+            b.CustomMinimumSize = new Vector2(0, 51);
+            b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             b.AddThemeFontSizeOverride("font_size", 14);
             b.ToggleMode = true;
             b.ButtonPressed = ActiveTool == "room" && ActiveDefinition == d.Id;
             b.Name = d.Id;
             _roomList.AddChild(b);
         }
-        if (_roomList.GetChildCount() == 0) _roomList.AddChild(Wrap("No matching facilities.", 14, Muted));
+        if (ShopsOpen && ActiveTool == "room" && InSidebarCategory(Catalog.Get(ActiveDefinition)) &&
+            !_roomList.GetChildren().OfType<Button>().Any(b => b.Name == ActiveDefinition))
+        {
+            // A filtered-out card must not leave an invisible placement tool armed.
+            bool typing = _search.HasFocus();
+            SetTool("select");
+            if (typing) _search.GrabFocus();
+        }
+        if (_roomList.GetChildCount() == 0)
+            _roomList.AddChild(Wrap(_sidebarCategory == "Shops"
+                ? "No matching shops. Clear your search or change the filters."
+                : "No matching facilities.", 14, Muted));
     }
     public void SetTool(string tool, string? definition = null)
     {
-        _search.ReleaseFocus();
+        if (_draftWorld != null && tool is not ("floor" or "room" or "select"))
+        {
+            if (_toolButtons.TryGetValue(tool, out var unavailable)) unavailable.SetPressedNoSignal(false);
+            SetStatus("Blueprints accept floor slabs and facilities. Build or discard this plan to edit transport or salvage.");
+            return;
+        }
+        ReleaseSearchFocus();
+        Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
         ActiveTool = tool;
         if (definition != null) ActiveDefinition = definition;
+        if (IsLobbyTool && !_sidebarStructure.IsVisibleInTree()) ShowRoomsPalette();
+        RefreshLobbyControls();
         foreach (var entry in _toolButtons) entry.Value.SetPressedNoSignal(entry.Key == tool);
-        foreach (var child in _roomList.GetChildren()) if (child is Button b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition);
+        foreach (var child in _roomList.GetChildren()) if (child is Button { ToggleMode: true } b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition);
         var transportChoice = Array.FindIndex(ConstructionTools, choice => choice.Tool == tool);
-        if (transportChoice >= 0) _transportToolChoice.Select(transportChoice);
+        _toolPanel.Visible = !IsLobbyTool && tool is not ("select" or "floor" or "demolish");
         _toolLabel.Text = tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant()
-            : transportChoice >= 0 ? ConstructionTools[transportChoice].Label.ToUpperInvariant() : tool.ToUpperInvariant();
-        SetStatus(tool switch { "floor" => "Choose a floor adjacent to the tower. Cost: " + Money(World.FloorCostMinor),
+            : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant() : tool.ToUpperInvariant();
+        if (tool == "select") _statusPanel.Hide();
+        else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
+        else if (IsLobbyTool) SetStatus($"{LobbyHeight}-floor lobby   ·   Drag along G. Change height with {BoundKey("lobby_1")}, {BoundKey("lobby_2")} or {BoundKey("lobby_3")}. Escape cancels.");
+        else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
             "room" => "Move over a floor to preview placement. Left click to build; right click to cancel.",
             "stair" => "Click the lower landing to build a complete stair connection. Both floor slabs must exist. Escape cancels.",
-            "escalator-up" or "escalator-down" => "Click the lower floor to place a complete directed escalator unit. Both landings are previewed. Escape cancels.",
+            "escalator-up" or "escalator-down" => PairedEscalators
+                ? "Click the lower landing to build both escalator lanes in one purchase. Escape cancels."
+                : "Click the lower floor to place a complete directed escalator unit. Both landings are previewed. Escape cancels.",
             "elevator" or "elevator-express" or "elevator-service" => "Press on a starting floor, drag up or down, release to build one elevator. Its bay stays locked; no floors are added automatically.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
-            "inspect-room" => "Click a room to inspect it, including beneath stairs, escalators or an elevator.",
+            "inspect-room" => "Transport hidden. Click a room to inspect it. Escape restores the transport view.",
             "remove-transport" => "Click transport to remove only that installation. Rooms are preserved; occupied connections cannot be removed.",
-            "demolish" => "Click a room to salvage it, or an empty outermost floor to remove its slab.",
-            _ => "Select a room, person or elevator to inspect it. People lists riders and off-screen workers. Space pauses time." });
+            "demolish" => "Point at a room and click once to remove it. The floor stays. Escape cancels.",
+            "remove-floor" => "Click an empty outer level to remove all its floor sections. No salvage. Escape cancels.",
+            _ => $"Select a room, person or elevator to inspect it. People lists riders and off-screen workers. {BoundKey("pause")} pauses time." });
         Canvas.QueueRedraw();
     }
-    private void ConfirmReset(bool example) { _resetTransfer = false; _resetCommute = false; _resetExample = example; _reset.PopupCentered(); }
-    private void StartSite(bool example)
-    {
-        Session = example
-            ? OperatingExampleScenario.Create(Catalog, _rules, _locations, _newLocationId, _newSiteId, _newSandbox, _exampleFloorCount)
-            : new GameSession(Catalog, _rules, _locations, _newLocationId, _newSiteId, _newSandbox);
-        ResetSessionView();
-        SetStatus(example ? "District open. Workers arrive at 08:00; hotels check in after 14:00. All starter construction was paid from your budget." : "A new foundation. Build a lobby on G, then add floors and a transport connection.");
-    }
-    public RoomInstance? RoomAt(int x, int floor) => World.Rooms.FirstOrDefault(r => { var d = Catalog.Get(r.DefinitionId); return x >= r.X && x < r.X + d.Width && floor >= r.Floor && floor < r.Floor + d.Height; });
+    private void StartSite(bool example) => StartDistrict(new(example ? DistrictScenario.Compact : DistrictScenario.Empty));
+    public RoomInstance? RoomAt(int x, int floor) => World.Rooms.FirstOrDefault(r =>
+        x >= r.X && x < r.X + World.RoomWidth(r) && floor >= r.Floor && floor < r.Floor + World.RoomHeight(r));
     public CommandResult PreviewAt(int x, int floor)
     {
         if (x < 0 || x >= ConstructionWorld.Width) return new CommandResult(false, "Outside the 32-bay building boundary.");
         if (IsTransportTool(ActiveTool)) return PreviewTransportDraft(Canvas.TransportDraftAt(x, floor));
         return ActiveTool switch
         {
-            "floor" => World.ValidateFloor(floor),
-            "room" => Session.ValidateRoom(ActiveDefinition, x, floor),
-            "demolish" => RoomAt(x, floor) is { } r ? Session.ValidateDemolishRoom(r.Id) : Session.ValidateDemolishFloor(floor),
+            "floor" => BuildingSession.QuoteFloorSpan(floor, x, x + 1).Check,
+            "room" when IsLobbyTool => BuildingSession.QuoteLobby(floor, x, x + 1, LobbyHeight).Check,
+            "room" => (_draftWorld ?? Session).ValidateRoom(ActiveDefinition, x, floor),
+            "inspect-room" => RoomAt(x, floor) is { } room ? new(true, $"Inspect {Catalog.Get(room.DefinitionId).Name} #{room.Id}.")
+                : new(false, "No room at this location."),
+            "demolish" => RoomAt(x, floor) is { } r ? Session.QuoteDemolition(r.Id).Check : new(false, "No room here."),
+            "remove-floor" => World.HasFloor(floor, x) ? Session.ValidateDemolishFloor(floor) : new(false, "No floor here."),
             _ => new CommandResult(true, "Click to inspect this bay.")
         };
     }
     public void ClickAt(int x, int floor)
     {
+        if (ActiveTool == "demolish")
+        {
+            if (RoomAt(x, floor) is { } target) RequestDemolition(target.Id);
+            return;
+        }
         _search.ReleaseFocus();
+        if (ActiveTool == "floor") { CommitFloor(floor, x, x == int.MaxValue ? x : x + 1); return; }
+        if (IsLobbyTool) { CommitLobby(floor, x, x == int.MaxValue ? x : x + 1, LobbyHeight); return; }
+        if (_draftWorld != null && ActiveTool == "room") { StageBlueprint(new("room", ActiveDefinition, x, floor)); return; }
         if (IsTransportTool(ActiveTool)) { CommitTransportDraft(Canvas.TransportDraftAt(x, floor)); return; }
         if (ActiveTool is "select" or "inspect-room")
         {
             ClearEntitySelection();
             SelectedId = RoomAt(x, floor)?.Id;
             Refresh();
-            if (SelectedId == null) SetStatus(World.Floors.Contains(floor) ? $"Floor {FloorName(floor)} · structural slab · {ConstructionWorld.Width} bays. Choose a room to build here." : "Unbuilt space. Choose Floor slab to extend your tower.");
+            if (SelectedId == null) SetStatus(World.HasFloor(floor, x) ? $"Floor {FloorName(floor)} · bay {x + 1} · {System.Numerics.BitOperations.PopCount(World.FloorMask(floor))} of {ConstructionWorld.Width} bays built. Choose a room to build here." : $"Unbuilt space. Choose Floor or press {BoundKey("floor")} to extend your tower.");
             return;
         }
         var valid = PreviewAt(x, floor);
         if (!valid.Success) { SetStatus("CANNOT BUILD: " + valid.Message); return; }
         var result = ActiveTool switch
         {
-            "floor" => World.BuildFloor(floor),
             "room" => Session.BuildRoom(ActiveDefinition, x, floor),
-            "demolish" => RoomAt(x, floor) is { } room ? Session.DemolishRoom(room.Id) : Session.DemolishFloor(floor),
+            "remove-floor" => Session.DemolishFloor(floor),
             _ => valid
         };
         if (result.Success && ActiveTool == "room") { ClearEntitySelection(); SelectedId = result.EntityId; }
@@ -343,26 +365,23 @@ public partial class Main : Control
             if (removal.Success) SelectedConnection = null;
             Refresh(); SetStatus(removal.Message); return;
         }
-        if (SelectedId is not { } id) return;
-        var result = Session.DemolishRoom(id);
-        if (result.Success) SelectedId = null;
-        Refresh();
-        SetStatus(result.Message);
+        if (SelectedId is { } id) RequestDemolition(id);
     }
-    public void SetStatus(string value) => _status.Text = value;
+    public void SetStatus(string value)
+    {
+        _status.Text = value;
+        _statusPanel.Visible = true;
+        _statusSeconds = 4;
+    }
     public static string FloorName(int floor) => floor == 0 ? "G" : floor < 0 ? "B" + -floor : floor.ToString("00");
     private void Refresh()
     {
         RefreshCatalogueUnlocks();
-        _funds.Text = Money(World.CashMinor);
-        var tenants = Session.Tenants.Where(t => t.Status is TenancyStatus.Active or TenancyStatus.Notice).ToArray();
-        var assignedResidents = tenants.Where(t => t.Kind == "Home").Sum(t => t.MemberIds.Length)
-            + Session.Ownerships.Where(o => o.Status == CondoOwnershipStatus.Owned).Sum(o => o.ResidentIds.Length);
-        _summary.Text = $"{World.Floors.Count} FLOORS · {World.Rooms.Count} FACILITIES · {Session.PhysicalPopulation} PHYSICALLY INSIDE\n" +
-            $"{tenants.Count(t => t.Kind == "Office")} OFFICE LEASES · {assignedResidents} RESIDENTS · {Session.HotelBookings.Count(b => b.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn)} BOOKINGS · {Session.ActiveComplaints.Count} WARNINGS";
+        RefreshCivicGuide();
+        _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
         var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
-        _demolishSelection.Text = "Salvage selected room";
+        _demolishSelection.Text = "Demolish room";
         _demolishSelection.Disabled = room == null;
         _manageSelection.Disabled = room == null;
         _manageSelection.Text = "Manage selected facility";
@@ -371,39 +390,44 @@ public partial class Main : Control
         {
             var d = Catalog.Get(room.DefinitionId);
             var op = Session.OperationFor(room.Id);
-            _inspector.Text = $"{d.Name}\n{Session.OperatingWarning(room.Id)}\n\nFloor {FloorName(room.Floor)} · bay {room.X + 1}\nOccupancy {Session.Occupancy(room.Id)}/{_rules.For(d.Id)?.Capacity}\nStaff {op?.Staff} · condition {op?.Condition}%\nCleanliness {op?.Cleanliness}%\nBusiness cash receipts {Money(op?.GrossRevenueMinor ?? 0)}\nBusiness cash payments {Money(op?.CostsMinor ?? 0)}\n\nConstruction {Money(d.CostMinor)}\nSalvage {Money(d.CostMinor / 2)}";
+            _inspector.Text = $"{d.Name}\n{Session.OperatingWarning(room.Id)}\n\nFloor {FloorName(room.Floor)} · bay {room.X + 1}\nOccupancy {Session.Occupancy(room.Id)}/{_rules.For(d.Id)?.Capacity}\nStaff {op?.Staff} · condition {op?.Condition}%\nCleanliness {op?.Cleanliness}%\nBusiness cash receipts {Money(op?.GrossRevenueMinor ?? 0)}\nBusiness cash payments {Money(op?.CostsMinor ?? 0)}\n\nConstruction {ExactMoney(World.RoomConstructionCost(room))}\nSalvage {ExactMoney(World.RoomConstructionCost(room) / 2)}";
         }
         else if (!inspectingEntity)
         {
             SelectedId = null;
-            _inspector.Text = "Select a room, person or elevator car.\n\nPeople lists everyone, including riders and people off screen.\n\nGround is G (index 0).\nBasements descend B1–B10.";
+            _inspector.Text = "Click a room, passenger or elevator to see its activity and controls.";
         }
-        // Ledger entries remain owned by the core; presentation formats their public record fields.
-        _ledger.Text = string.Join("\n\n", World.Ledger.TakeLast(4).Reverse().Select(e => $"{e.Description}\n{(e.AmountMinor < 0 ? "" : "+")}{FinanceMoney(e.AmountMinor)}"));
+        RefreshPropertyPanel(inspectingEntity || room != null);
         RefreshPeopleBrowser();
         RefreshFinances();
         RefreshReports();
         RefreshManagementLoop();
         Canvas.QueueRedraw();
     }
+    public override void _Input(InputEvent @event)
+    {
+        if (BlocksWorldInput) return;
+        if (@event is not InputEventKey { Pressed: true, Keycode: Key.Escape }) return;
+        if (_roomFinder.HasFocus())
+        {
+            _roomFinder.Clear();
+            _roomFinder.ReleaseFocus();
+            _finderPanel.Hide();
+        }
+        else if (_search.HasFocus())
+        {
+            _search.Clear();
+            _search.ReleaseFocus();
+            RefreshRoomList();
+        }
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!_initialized) return;
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key || _search.HasFocus() || BlocksWorldInput) return;
-        switch (key.Keycode)
-        {
-            case Key.F: SetTool("floor"); break;
-            case Key.V: case Key.Escape: SetTool("select"); break;
-            case Key.X: SetTool("demolish"); break;
-            case Key.Home: Canvas.ResetView(); break;
-            case Key.Pageup: Canvas.Pan(new Vector2(0, 64 * Canvas.Zoom)); break;
-            case Key.Pagedown: Canvas.Pan(new Vector2(0, -64 * Canvas.Zoom)); break;
-            case Key.Space: _runner.SetSpeed(_runner.Speed == 0 ? 1 : 0); break;
-            case Key.F6: SaveManual(); break;
-            case Key.F9: OpenSaveMenu(); break;
-            default: return;
-        }
-        GetViewport().SetInputAsHandled();
+        if (BlocksWorldInput || @event is not InputEventKey { Pressed: true, Echo: false } key
+            || GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        if (RunGameplayKey(key)) GetViewport().SetInputAsHandled();
     }
 
     private async void RunSmoke()
@@ -416,31 +440,63 @@ public partial class Main : Control
                 await VerifyTransportPlacement();
                 GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
+            {
+                await VerifyShops();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--demolition-smoke"))
+            {
+                await VerifyDemolition();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--lobby-smoke"))
+            {
+                await VerifyLobbyDragging();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--floor-smoke"))
+            {
+                await VerifyFloorDragging();
+                GetTree().Quit(); return;
+            }
+            await VerifyDashboard();
+            VerifyCivicCenterControls();
+            await VerifyShops();
             StartSite(false);
+            VerifyBlueprintCommands();
+            await VerifyFloorDragging();
+            await VerifyLobbyDragging();
+            await VerifyDemolition();
+            StartSite(false);
+            if (!Session.BuildLobby(0, 0, 6, 1).Success) throw new Exception("Street entrance construction failed.");
             var initial = World.CashMinor;
             SetTool("floor");
-            ClickAt(0, 1);
-            if (!World.Floors.Contains(1) || World.CashMinor != initial - World.FloorCostMinor) throw new Exception("Slab command/UI integration failed.");
+            CommitFloor(1, 0, ConstructionWorld.Width);
+            if (!World.Covers(1, 0, ConstructionWorld.Width) || World.CashMinor != initial - World.FloorCostMinor) throw new Exception("Slab command/UI integration failed.");
             SetTool("room", "office");
             var buildPoint = Canvas.GetGlobalRect().Position + Canvas.CellCenter(0, 1);
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = buildPoint }, true);
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = buildPoint }, true);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (World.Rooms.Count != 1) throw new Exception("Canvas input did not construct room.");
+            if (World.Rooms.Count != 2) throw new Exception("Canvas input did not construct room.");
             var after = World.CashMinor;
             ClickAt(0, 1);
-            if (World.Rooms.Count != 1 || World.CashMinor != after) throw new Exception("Invalid placement changed session.");
+            if (World.Rooms.Count != 2 || World.CashMinor != after) throw new Exception("Invalid placement changed session.");
             // A real viewport pointer event over the library must never reach construction input.
+            ShowRoomsPalette();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             _search.GrabFocus();
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = _toolButtons["floor"].GetGlobalRect().GetCenter() }, true);
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = _toolButtons["floor"].GetGlobalRect().GetCenter() }, true);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (World.Rooms.Count != 1 || World.CashMinor != after) throw new Exception("UI click leaked into tower.");
+            if (World.Rooms.Count != 2 || World.CashMinor != after) throw new Exception("UI click leaked into tower.");
             if (_search.HasFocus()) throw new Exception("Choosing a construction tool left keyboard focus in search.");
             SetTool("select"); ClickAt(0, 1);
             if (SelectedId == null || _demolishSelection.Disabled) throw new Exception("Room inspection failed.");
             _demolishSelection.EmitSignal(BaseButton.SignalName.Pressed);
-            if (World.Rooms.Count != 0) throw new Exception("Inspector salvage did not run.");
+            if (World.Rooms.Count != 1 || !Session.HasGroundLobby) throw new Exception("Inspector salvage did not run.");
             Canvas.ChangeZoom(1.25f); Canvas.Pan(new Vector2(20, 20)); Canvas.ResetView();
             StartSite(true);
             Session.Advance(600);

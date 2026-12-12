@@ -1,33 +1,31 @@
 # Content catalogue and operating coverage
 
-This catalogue snapshot retains the 2026-10-02 evidence below. The later [transport-access correction](TRANSPORT_ACCESS.md) changes duty permissions and selects a provisional English Windows [reference](TRANSPORT_REFERENCE_RULES.md); it adds no facility IDs and supersedes this document's former next-work priority.
-
-Updated 2026-10-02. The workspace still contains **17 facility definitions**, plus four original provisional food/shop offerings. The latest request adds coordinated bank/transfer infrastructure through the existing journey system without new facility IDs. Current **260-case, Godot, targeted graphical and standalone export checks passed**; scale results and limits are recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md). The prior retail slice's 236-case acceptance remains historical. The approved complete facility catalogue remains unavailable.
+The current build contains **18 room definitions**, four café and shop offerings, plus separate structural and transport tools. Public Restroom is the eighteenth room. The table below preserves earlier operating evidence and runtime IDs. The current design crosswalk covers all 87 entries in the supplied document. [Design catalogue coverage](GDD_COVERAGE.md) · [Player guide](FEATURES.md)
 
 ## Sources and classification
 
-The source order is the latest user request, an approved GDD if available, established project conventions, then the [master prompt](Vertical_District_Master_Coding_Prompt.md). The current continuation follows **ADVANCED TRANSPORT AND LOCATION-SPECIFIC INFRASTRUCTURE**, preserving the earlier business request's catalogue/ownership and food/retail work. The master prompt's sections 6–7, 9–11 and 18 specify construction, transport, distinct operations, support systems and complete-scope acceptance.
+The supplied v0.8 document describes the intended catalogues, management rules, locations and delivery gates. Runtime prices, schedules and footprints below come from the game data. The older evidence records apply to their dated milestones. [Design document](Vertical_District_GDD_v0.8.md)
 
 | Source class | Current finding |
 | --- | --- |
-| Approved Vertical District requirements | The master prompt and latest request establish system requirements, thirteen locations, seven ranks, final floor limits and geographic restrictions. They do not supply an approved complete per-facility inventory or all business policies. |
+| Vertical District requirements | The v0.8 design specifies thirteen locations, seven ranks, final floor limits, geographic restrictions and 87 catalogue entries. |
 | Original representative content | Sixteen entries below use original representative definitions. Their names, capacities, prices, timing and detailed operating policies remain provisional. **O** in the inventory identifies this class. |
 | Original addition | The double-height atrium is explicitly labelled an original addition. **OA** identifies it; no reference-game provenance is claimed. |
 | Verified reference-game content | No entries have verified Tower II/Yoot Tower edition provenance. The broad similarity of an office, hotel or cinema is insufficient evidence. |
 | Edition-specific/regional reference content | No edition has been selected and no authoritative edition inventory is available. Nothing is asserted as verified regional or expansion content. |
-| Unresolved source | The approved GDD and exact earlier 87-facility draft are absent. Missing names, variants, ranks and dependencies remain unknown; no filler entries are added to reach 87. |
+| Edition audit | Section 20 of the supplied design distinguishes its own proposals from source observations and edition-specific uncertainties. |
 
 Actual definitions live in [construction.catalog.json](../Data/construction.catalog.json), runtime balance in [simulation.rules.json](../Data/simulation.rules.json), and independent geography in [locations.json](../Data/locations.json). **Slice C adds only the Products list to rules data; every previous value and property order is preserved.** No facility ID, construction price, base operating rule, rank or location snapshot changes. The existing `PlannedOperations` type and `Prototype` metadata status remain for compatibility; the behavior table distinguishes verified lifecycles from earlier prototypes.
 
 ## Inventory
 
-Costs below are original provisional USD construction costs. `W×H` counts bays and floors. Every definition has catalogue minimum rank **1**; a dock additionally requires location rank **4**. Subway's separate geography minimum is **1**, not 4. Rank does not bypass network or site eligibility.
+Costs below use the game’s displayed currency. `W×H` counts bays and floors. The room catalogue starts at rank 1. New dock and subway construction also requires rank 4, the appropriate site traits and a valid elevation. Lower-rank subway concourses in an existing save retain their original location.
 
 **Standard site** means any of the thirteen locations on a structurally valid footprint; functioning businesses additionally require real entrance access, utilities, staffing, condition and cleanliness. A supported definition is not a promise that every room placement is operational.
 
 | ID | Display name / category | Model / footprint / cost | Source requirement | Effective rank and site restriction | Art / audio |
 | --- | --- | --- | --- | --- | --- |
-| `lobby` | Entrance Lobby / Circulation | Public; 6×1; $12,000 | O; MP §§6–7 | 1; only an open ground-floor lobby acts as the simulation entrance. Other-floor placement currently remains legal but does not supply an entrance. | A1 / U |
+| `lobby` | Entrance Lobby / Circulation | Public, 1–32 bays by 1, 2 or 3 floors. $2,000, $3,250 or $4,750 per new bay | O, MP §§6–7 | Rank 1, G only. A ground lobby unlocks floors and gives street access when open. Historic 6×1 sections and transfer rooms retain their original price and footprint. | Original modular pixel interiors / U |
 | `office` | Office / Workplaces | Office; 5×1; $22,000 | O; MP §§7,10 | 1; standard site | A1 / U |
 | `studio` | Studio Apartment / Homes | Home; 4×1; $16,000 | O; MP §§7,10 | 1; standard site | A1 / U |
 | `cafe` | Corner Cafe / Food | Food; 4×1; $18,000 | O; MP §§7,10 | 1; standard site | A1 / U |
@@ -42,7 +40,8 @@ Costs below are original provisional USD construction costs. `W×H` counts bays 
 | `parking` | Parking Garage / Parking | Parking; 8×1; $50,000 | O; MP §§7,10 | 1; basements only | A2 / U |
 | `utility-room` | Utility Plant / Utilities | Utility; 4×1; $25,000 | O; MP §§7,11 | 1; standard site | A2 / U |
 | `security-room` | Security Office / Services | Security; 3×1; $18,000 | O; MP §§7,11 | 1; standard site | A2 / U |
-| `subway` | Subway Concourse / Arrivals | Terminal; 8×1; $150,000 | O; MP §§3,7,11 | 1; basement plus qualifying operating subway network **and** connected fictional site | A2 / U |
+| `subway` | Subway Concourse / Arrivals | Terminal, 8×1, $150,000 | GDD §§11,18 | Rank 4, basement, eligible network and connected fictional site | A2 / U |
+| `public-restroom` | Public Restroom / Services | Public, 2×1, $3,000 | GDD §§4,18 | Rank 1, same-floor coverage for nearby cafés | Original cutaway and shared cues |
 | `dock` | Boat Terminal / Arrivals | Terminal; 8×1; $120,000 | O; MP §§3,7,11 | 4; ground floor, **Hawaii only**, compatible waterfront site; optional | A2 / U |
 
 **A1**: original code-drawn placeholder furnishings specific to this ID (bed furnishings shared by studio/hotel; condo sleeping alcove/sofa/kitchenette; shop shelving/checkout counter). **A2**: generic original code-drawn placeholder furnishings. All entries use colored cutaway walls/windows/labels; none has completed production pixel art. **U**: shared synthesized interface cues only; no facility-specific production audio. Source: [TowerCanvas.cs](../Scripts/TowerCanvas.cs) and [Main.Management.cs](../Scripts/Main.Management.cs). There is no per-facility asset manifest to validate yet, and no claim of licensed/reference-game art.
@@ -57,7 +56,8 @@ Evidence abbreviations: **C** = [construction cases](../tests/VerticalDistrict.C
 
 | ID | Capacity / staff / hours | Actual supporting systems and operating coverage | Tests and remaining acceptance |
 | --- | --- | --- | --- |
-| `lobby` | 0 / 0 / 00–24 | **Verified entrance dependency:** open ground lobby connects actual people to rooms and exit. No rent or customer business. | C/S/M commute/access failures. K foundation passed. Explicit non-ground-lobby placement policy still provisional. |
+| `lobby` | 0 / 0 / 00–24 | An open ground lobby connects people to rooms and the street. | Civic Center and commute scenarios exercise the entrance. |
+| `public-restroom` | Local coverage / 0 / 00–24 | An open, clean, powered and publicly accessible restroom serves cafés on its own floor within six bays. It costs $12 per day. | Civic Center tests cover placement, distance, floor boundaries, closure, reopening and the demand effect. |
 | `office` | 8 / 0 / 08–18 | **Verified representative tenancy:** stable tenant/member identities, agreed rent, recurring commute, renewal/notice/physical departure; needs demand, access and ongoing services. | M/P lease identity, price commitment, inaccessible/departing contracts; S commute; F/D billing/endurance. More approved office variants unresolved. |
 | `studio` | 2 / 0 / 00–24 | **Verified representative tenancy:** stable household, evening returns/daytime absence, agreed midnight rent and renewal/departure; same physical/service dependencies. | M/P identity and agreed rent; F/D multi-day continuation. Approved residential variants unresolved. |
 | `cafe` | 8 / 2 / 08–22 | **Verified completed-service/menu model:** two offerings, accepted product/price/duration, real arrival/queue, staff service, one completion receipt and abandonment without sale. Competes for finite Food demand with an explicit lunch modifier. | Existing M/P/S coverage and slice-C product, retail, migration and Godot checks passed in the 236-case run; targeted graphical and standalone export smoke passed. Further approved food variants unresolved. |
@@ -97,7 +97,7 @@ Eight [product-definition cases](../tests/VerticalDistrict.Management.Tests/Prod
 ## Registry boundaries and validation
 
 - [ContentCatalog.cs](../src/VerticalDistrict.Core/ContentCatalog.cs) owns immutable static identity, footprint, construction cost, rank, display metadata and provenance. It rejects duplicate IDs, impossible widths/heights, invalid ranges, missing provenance, unsupported models and duplicate utility references.
-- [SimulationRules.cs](../src/VerticalDistrict.Core/Simulation/SimulationRules.cs) owns operational balance. Loading requires one rule per registered facility, rejects orphan/duplicate IDs and catalogue/model disagreement, requires explicit numeric fields and reports affected IDs/range groups. Occupant/arrival models need positive capacity in both catalogues; public space and advertising may validly use zero. Supported additional variants can load without hardcoding the production catalogue count. Only the inventory regression intentionally fixes today's reviewed 17-entry list.
+- Loading requires one operating rule per registered facility. It checks IDs, model agreement, required numeric fields and valid ranges. Occupant and arrival models need positive capacity. Public space and advertising can use zero. The inventory regression currently exercises 18 rooms. [Simulation rules](../src/VerticalDistrict.Core/Simulation/SimulationRules.cs)
 - Product definitions remain within those rules. Current JSON requires an explicit nonempty Products array and all product fields. Validation rejects duplicate/bad IDs, unsupported models, orphan business references, missing/wrong-model defaults, blank provenance and invalid multipliers. Stable default IDs survive array reordering. Legacy save migration uses the real prior rules fingerprint, rather than accepting missing current product data silently.
 - [ConstructionWorld.cs](../src/VerticalDistrict.Core/ConstructionWorld.cs) owns placed room IDs/coordinates and structural transactions. [GameSession.Commands.cs](../src/VerticalDistrict.Core/Simulation/GameSession.Commands.cs) applies route/shaft/geography gates. These command gates are necessary because current static definitions do not contain a declarative restriction/dependency schema.
 - Active leases, ownership, orders, bookings and service tasks have separate saved entities. Changing an asking price does not rewrite committed terms or historical ledger entries. The UI reads authoritative runtime values rather than treating duplicated `PlannedOperations` figures as a second balance authority.

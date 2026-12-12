@@ -32,10 +32,10 @@ GameSession Fixture(int floors)
     Must(game.BuildRoom("cafe", 0, top - 5)); Must(game.BuildRoom("shop", 5, top - 5));
     var upperStops = Enumerable.Range(top - 5, 6).Prepend(mid).ToArray();
     // Four public cars and two duty cars, all with distinct real shafts and a required transfer.
-    Must(game.Transport.InstallBank(new BankDefinition(1, 24, 0, mid, [0, mid], 16, 1, 2), rules.ElevatorCostMinor));
-    Must(game.Transport.AddCar(1, 2, 25, rules.ElevatorCostMinor));
-    Must(game.Transport.InstallBank(new BankDefinition(2, 26, mid, top, upperStops, 16, 1, 2), rules.ElevatorCostMinor));
-    Must(game.Transport.AddCar(2, 2, 27, rules.ElevatorCostMinor));
+    Must(game.Transport.InstallBank(new BankDefinition(1, 22, 0, mid, [0, mid], 16, 1, 2), rules.ElevatorCostMinor));
+    Must(game.Transport.AddCar(1, 2, 23, rules.ElevatorCostMinor));
+    Must(game.Transport.InstallBank(new BankDefinition(2, 25, mid, top, upperStops, 16, 1, 2), rules.ElevatorCostMinor));
+    Must(game.Transport.AddCar(2, 2, 26, rules.ElevatorCostMinor));
     Must(game.Transport.InstallBank(new BankDefinition(3, 28, 0, mid, [0, mid], 4, 1, 2, ServiceOnly: true), rules.ElevatorCostMinor));
     Must(game.Transport.InstallBank(new BankDefinition(4, 30, mid, top, upperStops, 4, 1, 2, ServiceOnly: true), rules.ElevatorCostMinor));
     Require(game.Transport.CanReach(0, 0, top, 0, TransportActivity.Public), "Fixture lost public access.");

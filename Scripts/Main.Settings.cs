@@ -1,0 +1,94 @@
+using Godot;
+
+namespace VerticalDistrict.Game;
+
+internal enum SettingsOrigin { Title, Pause }
+
+public partial class Main
+{
+    private DistrictDisplay _display = null!;
+    private SettingsControls? _settingsScreen;
+    private Button _pauseSettings = null!;
+    internal PlayerPrefs Preferences => _preferences.Current;
+    internal Window? HintDialog => _managementWindows.FirstOrDefault(w => w.Visible && w.HasFocus());
+    internal bool SettingsActive => _settingsScreen != null;
+    private TitleScreen? TitleMenu => GetNodeOrNull<TitleScreen>("TitleScreen");
+
+    internal void OpenPauseMenu()
+    {
+        if (!_initialized || BlocksWorldInput) return;
+        ReleaseSearchFocus();
+        Canvas.CancelFloorDrag();
+        Canvas.CancelTransportDraft();
+        _menu.PopupCentered();
+        _menu.GetOkButton().GrabFocus();
+    }
+
+    internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false)
+    {
+        if (SettingsActive) return;
+        if (origin == SettingsOrigin.Pause)
+        {
+            if (!_initialized || _reset.Visible || _managementWindows.Any(w => w != _menu && w.Visible)) return;
+            ReleaseSearchFocus();
+            Canvas.CancelFloorDrag();
+            Canvas.CancelTransportDraft();
+            _menu.Hide();
+        }
+        var screen = GD.Load<PackedScene>("res://Scenes/Settings.tscn").Instantiate<SettingsControls>();
+        _settingsScreen = screen;
+        AddChild(screen);
+        screen.Open(origin, _preferences, _display, _audio, ApplyRuntime,
+            reduced => TitleMenu?.PreviewMotion(reduced), () => CloseSettings(origin), toggleScreen);
+    }
+
+    private void CloseSettings(SettingsOrigin origin)
+    {
+        if (_settingsScreen == null) return;
+        _settingsScreen.Hide();
+        _settingsScreen.QueueFree();
+        _settingsScreen = null;
+        if (origin == SettingsOrigin.Title) TitleMenu?.CloseSettings();
+        else
+        {
+            // The pause window owns the clock again on the same input tick.
+            _menu.PopupCentered();
+            _pauseSettings.GrabFocus();
+        }
+    }
+
+    // Called with either the candidate or the last committed preferences on rollback.
+    // No setting advances the clock, reopens a save or changes the runner's chosen speed.
+    private void ApplyRuntime(PlayerPrefs values)
+    {
+        DistrictSettings.ApplyAudio(values);
+        DistrictInput.Apply(values.Bindings);
+        ProjectSettings.SetSetting("gui/timers/tooltip_delay_sec", values.TooltipDelay);
+        ApplyContrast(values.HighContrast);
+        if (_initialized && _interfaceTextSize != values.TextSize)
+            ApplyInterfaceTextSize(values.TextSize);
+        TitleMenu?.UpdateSettings(values);
+    }
+
+    private void PreferencesCommitted(PlayerPrefs values)
+    {
+        if (!_initialized) return;
+        _lastAutosaveBucket = AutosaveHours == 0 ? 0 : Session.Tick / (AutosaveHours * 3600);
+        RefreshBindingHints();
+        Refresh();
+    }
+
+    private void ApplyContrast(bool strong)
+    {
+        Theme.SetColor("font_color", "Label", strong ? Colors.White : Ink);
+        foreach (var type in new[] { "Button", "OptionButton", "LineEdit" })
+        {
+            Theme.SetColor("font_color", type, strong ? Colors.White : Ink);
+            Theme.SetColor("font_disabled_color", type, strong ? new Color("bdd1e6") : Muted.Darkened(.25f));
+            var normal = type == "LineEdit" ? Box("0b1727","415c79",5) : Box("14263c","415c79",6);
+            Theme.SetStylebox("normal", type, strong ? Box("040e1a", "97bddc", 2) : normal);
+            Theme.SetStylebox("focus", type, strong ? Box("10334a", "fff2a1", 2) : Box("183453", "76cdfa", 6));
+        }
+        Theme.SetStylebox("panel", "AcceptDialog", strong ? Box("030d19", "badfff", 2) : Box("0e1e32", "3f6387", 5));
+    }
+}

@@ -42,6 +42,9 @@ internal static class Program
             ("Corrupt old save cannot replace the last good backup", CorruptOldFile),
             ("Storage failure preserves the prior save and backup", StorageFailure),
             ("Three autosave slots rotate without changing other slots", AutosaveSlots),
+            ("Tower names round-trip and remain optional on pre-title saves", TowerNames),
+            ("Continue resolves known slots by last play, then timestamp, without touching saves", DiscoverDistricts),
+            ("Broken, missing and unsupported preferred saves preserve all recovery choices", DiscoverRecovery),
             ("Seeded mixed operations resume with identical authoritative state", DeterministicContinuation),
             ("Standalone ordinal history survives simulation clock adoption", AdoptSimulationClock),
             ("Clock metadata rejects backwards, future, missing, and invalid times", InvalidClock),
@@ -58,7 +61,9 @@ internal static class Program
             .. new RetailPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new ActivityPersistenceCases(_catalog, _rules, _locations).Cases(),
-            .. new PlacementPersistenceCases(_catalog, _rules, _locations).Cases()
+            .. new PlacementPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new FloorSpanPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new LobbyPersistenceCases(_catalog, _rules, _locations).Cases()
         ];
         var failures = 0;
         foreach (var (name, test) in cases)
@@ -360,6 +365,81 @@ internal static class Program
         Throws<ArgumentException>(() => SaveFileStore.SaveAutosave(directory, "../escape", 0, expected[0]));
     });
 
+    private static void TowerNames()
+    {
+        var game = new GameSession(_catalog, _rules, _locations);
+        var legacy = game.Serialize();
+        Require(!legacy.Contains("towerName") && ReadSession(legacy).TowerName == null);
+        game.SetTowerName("  Blå tornet  ");
+        Equal("Blå tornet", ReadSession(game.Serialize()).TowerName);
+        foreach (var invalid in new[] { "Two\nlines", "A\u2029B", new string('x', GameSession.MaxTowerNameLength + 1) })
+        {
+            Throws<ArgumentException>(() => game.SetTowerName(invalid));
+            Equal("Blå tornet", game.TowerName);
+            var root = JsonNode.Parse(legacy)!;
+            root["towerName"] = invalid;
+            Throws<SaveValidationException>(() => ReadSession(root.ToJsonString()));
+        }
+        game.SetTowerName("  ");
+        Equal(legacy, game.Serialize());
+    }
+
+    private static void DiscoverDistricts() => WithStorage(directory =>
+    {
+        var saves = new DistrictSaves(directory, _catalog, _rules, _locations);
+        Require(saves.Discover() is { Continue: null, Warning: null, Entries.Count: 0 });
+        Throws<OperationCanceledException>(() => saves.Discover(new CancellationToken(canceled: true)));
+        var city = _locations.Get("hawaii");
+        var game = new GameSession(_catalog, _rules, _locations, city.Id, city.Sites[0].Id);
+        game.SetTowerName("Harbor");
+        game.Advance(123);
+        var manual = Path.Combine(directory, "district.json");
+        SaveFileStore.Save(manual, game.Serialize());
+        File.SetLastWriteTimeUtc(manual, DateTime.UtcNow.AddHours(-2));
+        var newer = SaveFileStore.SaveAutosave(directory, "district", 1, new GameSession(_catalog, _rules, _locations).Serialize());
+        Equal(newer, saves.Discover().Continue?.Path);
+        Require(DistrictSaves.Remember(manual));
+        var recordedTime = File.GetLastWriteTime(manual);
+        var snapshot = saves.Discover();
+        Equal(2, snapshot.Entries.Count);
+        Equal(new DistrictSave(manual, game.TowerName, city.Name, game.ClockText, game.World.Rank, recordedTime, null), snapshot.Continue);
+        Equal(game.Serialize(), saves.Load(snapshot.Continue!).Serialize());
+        Equal(recordedTime, File.GetLastWriteTime(manual));
+        Require(DistrictSaves.Remember(newer));
+        Equal(newer, saves.Discover().Continue?.Path);
+        SaveFileStore.Save(manual, File.ReadAllText(newer));
+        Throws<SaveValidationException>(() => saves.Load(snapshot.Continue!));
+        Require(!Directory.EnumerateFiles(directory, "*.tmp").Any());
+    });
+
+    private static void DiscoverRecovery() => WithStorage(directory =>
+    {
+        var saves = new DistrictSaves(directory, _catalog, _rules, _locations);
+        var original = ConstructionSaveCodec.Serialize(World());
+        var slot = SaveFileStore.SaveAutosave(directory, "district", 0, original);
+        SaveFileStore.Save(slot, original);
+        Require(DistrictSaves.Remember(slot));
+        var selection = saves.Discover().Continue!;
+        Equal(slot, selection.Path);
+        foreach (var broken in new[] { "{", "[]", "{\"schemaVersion\":999}", "{\"world\":{},\"schemaVersion\":\"bad\"}" })
+        {
+            File.WriteAllText(slot, broken);
+            Throws<SaveValidationException>(() => saves.Load(selection.Path));
+            var result = saves.Discover();
+            Require(result.Warning != null && result.Entries.Count == 2);
+            var failed = result.Entries.Single(e => e.Path == slot);
+            Require(!failed.Usable && !string.IsNullOrEmpty(failed.Error));
+            if (broken.Contains("999")) Require(failed.Error!.Contains("Unsupported"));
+            Equal(slot + ".bak", result.Continue?.Path);
+            Equal(broken, File.ReadAllText(slot));
+            Equal(original, File.ReadAllText(slot + ".bak"));
+        }
+        File.Delete(slot);
+        var missing = saves.Discover();
+        Require(missing.Warning?.Contains("missing") == true && missing.Continue?.Path == slot + ".bak");
+        Equal(ReadSession(original).Serialize(), saves.Load(slot + ".bak").Serialize());
+    });
+
     private static void DeterministicContinuation()
     {
         var continuous = World();
@@ -549,7 +629,7 @@ internal static class Program
         Success(office);
         if (transfer)
         {
-            Success(game.Transport.InstallBank(new BankDefinition(1, 28, 0, 3, [0, 3], Capacity: 1, TravelTicksPerFloor: 4)));
+            Success(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 3, [0, 3], Capacity: 1, TravelTicksPerFloor: 4)));
             Success(game.Transport.InstallBank(new BankDefinition(2, 29, 3, topFloor, [3, topFloor], Capacity: 1, TravelTicksPerFloor: 4)));
         }
         else Success(game.Transport.InstallBank(new BankDefinition(1, 29, 0, topFloor,
@@ -648,7 +728,7 @@ internal static class Program
     private static void InspectServicePerson()
     {
         var (game, office) = InspectionTower(2);
-        Success(game.Transport.InstallBank(new BankDefinition(2, 30, 0, 2, [0, 2], ServiceOnly: true)));
+        Success(game.Transport.InstallBank(new BankDefinition(2, 31, 0, 2, [0, 2], ServiceOnly: true)));
         game.Advance(18 * 3600);
         var depot = game.BuildRoom("service-room", 6, 0);
         Success(depot);

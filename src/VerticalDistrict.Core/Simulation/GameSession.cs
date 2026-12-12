@@ -1,3 +1,4 @@
+using System.Text;
 using VerticalDistrict.Core.Geography;
 using VerticalDistrict.Core.Transport;
 
@@ -20,11 +21,16 @@ public sealed partial class GameSession
     public LocationCatalog Locations { get; }
     public string LocationId { get; }
     public string SiteId { get; }
+    public const int MaxTowerNameLength = 32;
+    public string? TowerName { get; private set; }
     public bool Sandbox { get; }
     public long Tick { get; private set; }
-    public long Day => (Tick + 28500) / 86400 + 1;
-    public int Hour => (int)((Tick + 28500) / 3600 % 24);
-    public int Minute => (int)((Tick + 28500) / 60 % 60);
+    internal const int LegacyClockOrigin = 7 * 3600 + 55 * 60;
+    public bool IsCivicCenter => LocationId == LocationCatalog.CivicCenterId;
+    public int ClockOriginSeconds => IsCivicCenter ? 6 * 3600 : LegacyClockOrigin;
+    public long Day => (Tick + ClockOriginSeconds) / 86400 + 1;
+    public int Hour => (int)((Tick + ClockOriginSeconds) / 3600 % 24);
+    public int Minute => (int)((Tick + ClockOriginSeconds) / 60 % 60);
     public int Reputation { get; private set; } = 75;
     public int CompletedTrips { get; private set; }
     public int PeakPopulation { get; private set; }
@@ -45,11 +51,28 @@ public sealed partial class GameSession
     {
         locations.Get(locationId).GetSite(siteId);
         Rules = rules; Locations = locations; LocationId = locationId; SiteId = siteId; Sandbox = sandbox;
-        World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : 250_000_000, sandbox ? 7 : 1);
+        var budget = IsCivicCenter ? 25_000_000 : 250_000_000;
+        World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1);
+        _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
         Transport = new TransportSystem(World, rules.Transport);
         Notice("Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.", "Tutorial");
     }
+
+    // Display metadata only. File names stay within the established save slots.
+    public void SetTowerName(string? name)
+    {
+        var trimmed = name?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) { TowerName = null; return; }
+        if (!ValidTowerName(trimmed))
+            throw new ArgumentException($"Use a single line of up to {MaxTowerNameLength} characters.", nameof(name));
+        TowerName = trimmed;
+    }
+
+    private static bool ValidTowerName(string name) =>
+        name.Length > 0 && name == name.Trim() && name.EnumerateRunes().Count() <= MaxTowerNameLength
+        && !name.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
+
     public RoomOperation? OperationFor(long id) => _operations.GetValueOrDefault(id);
     public int Occupancy(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff" && p.Activity is PersonActivity.Visiting or PersonActivity.WaitingForService or PersonActivity.BeingServed);
     public int ReservedCapacity(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff" && p.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded));
@@ -108,9 +131,10 @@ public sealed partial class GameSession
             SynchronizeConstruction();
             UpdateBusinesses();
             AssignServiceWork();
+            ServiceElevators();
             PeakPopulation = Math.Max(PeakPopulation, Population);
         }
-        if ((Tick + 28500) % 3600 == 0) HourlyCondition();
+        if ((Tick + ClockOriginSeconds) % 3600 == 0) HourlyCondition();
         if (Tick % 60 == 0) UpdateSatisfaction();
         if (Tick >= _billing.NextDueTick) CloseDay();
         if (Tick % 3600 == 0) EvaluatePromotion();

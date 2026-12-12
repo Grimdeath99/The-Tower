@@ -63,7 +63,7 @@ public sealed partial class GameSession
         Require(saved.NextTaskId > 0 && saved.Tasks != null, "Missing service task state.");
         var unresolvedRooms = new HashSet<long>();
         var workers = new HashSet<long>();
-        var historicRooms = World.Ledger.Where(entry => entry.Category == "Construction.Room" && entry.EntityId.HasValue)
+        var historicRooms = World.Ledger.Where(entry => entry.Category is "Construction.Room" or "Construction.Lobby" && entry.EntityId.HasValue)
             .Select(entry => entry.EntityId!.Value).ToHashSet();
         foreach (var task in saved.Tasks)
         {
@@ -95,7 +95,7 @@ public sealed partial class GameSession
                     var journey = Transport.JourneyFor(worker.Id);
                     var target = Room(task.RoomId)!;
                     Require(journey != null && journey.Activity == ServiceActivity(task.Kind) && journey.DestinationFloor == target.Floor
-                        && journey.DestinationX == target.X, "A service worker's journey does not lead to the assigned room.");
+                        && IsRoomDoor(target, journey.DestinationX), "A service worker's journey does not lead to the assigned room.");
                     Require(task.Status == ServiceTaskStatus.InProgress
                             ? worker.Activity == PersonActivity.Working && task.WorkDueTick == worker.ActionAt
                                 && task.WorkDueTick >= Tick && journey.State == JourneyState.Arrived
@@ -317,7 +317,7 @@ public sealed partial class GameSession
                 Require(amount % rule.StayDays == 0, "The imported hotel receipt cannot be divided into its original nightly rate.");
                 var checkout = !paid ? 0 : person.Activity == PersonActivity.Visiting ? person.ActionAt
                     // Legacy checkout subtracted whole hours/minutes, so retained the arrival second.
-                    : checked(((entryTick + 28500) / 86400 + rule.StayDays) * 86400 + 39600 - 28500 + entryTick % 60);
+                    : checked(((entryTick + LegacyClockOrigin) / 86400 + rule.StayDays) * 86400 + 39600 - LegacyClockOrigin + entryTick % 60);
                 var finished = status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled ? Math.Min(Tick, Math.Max(person.CreatedAt, person.ActionAt)) : 0;
                 var booking = new HotelBooking(_nextBookingId++, person.RoomId, person.Id, person.CreatedAt,
                     paid ? amount / rule.StayDays : op.PriceMinor, rule.StayDays,
@@ -388,6 +388,15 @@ public sealed partial class GameSession
             var journey = Transport.JourneyFor(person.Id)!;
             Require(person.Role == "Staff" ? TransportRuleset.IsDuty(journey.Activity) : journey.Activity == TransportActivity.Public,
                 "A person's journey activity disagrees with its current simulation purpose.");
+            if (person.IsDisplaced)
+            {
+                Require(person.ServiceTargetId == null && !_tenantMembers.ContainsKey(person.Id)
+                    && !_foodByPerson.ContainsKey(person.Id) && !_bookingByPerson.ContainsKey(person.Id)
+                    && !_ownershipResidents.ContainsKey(person.Id)
+                    && !_serviceTasks.Values.Any(task => task.WorkerPersonId == person.Id && ServiceTaskIsClaimed(task)),
+                    "A displaced person still holds a business assignment or service claim.");
+                continue;
+            }
             if (person.Role is "Worker" or "Resident" && person.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded))
                 Require(_tenantMembers.TryGetValue(person.Id, out var tenantId) && _tenants[tenantId].Status != TenancyStatus.Ended,
                     "An active resident or office worker has no tenant contract.");

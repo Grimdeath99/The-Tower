@@ -1,0 +1,108 @@
+using Godot;
+using VerticalDistrict.Core.Simulation;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private ConfirmationDialog _demolitionConfirm = null!;
+    private Label _removalTitle = null!, _removalDetail = null!, _removalCash = null!;
+    private (GameSession Session, RoomDemolitionQuote Offer)? _pendingDemolition;
+
+    // Always reachable, including while browsing the long room and transport palettes.
+    private void BuildDemolitionButton(Container bar)
+    {
+        AddTool(bar, "demolish", "Demolish", "Point at a room to see its complete footprint and salvage.");
+        var tool = _toolButtons["demolish"];
+        tool.Name = "DemolishRoom";
+        tool.Icon = DemolitionArt.Hammer();
+        tool.Alignment = HorizontalAlignment.Center;
+        tool.CustomMinimumSize = new Vector2(0, 58);
+        tool.AddThemeFontSizeOverride("font_size", 18);
+        tool.AddThemeConstantOverride("h_separation", 13);
+        tool.AddThemeColorOverride("font_color", new Color("ffce91"));
+        tool.AddThemeColorOverride("font_pressed_color", new Color("fff3db"));
+        tool.AddThemeColorOverride("font_hover_pressed_color", new Color("fff3db"));
+        tool.AddThemeStyleboxOverride("normal", Box("22293a", "775841"));
+        tool.AddThemeStyleboxOverride("hover", Box("44333a", "e4a654"));
+        var active = Box("623c27", "ffca78");
+        active.BorderWidthLeft = 5;
+        tool.AddThemeStyleboxOverride("pressed", active);
+        tool.AddThemeStyleboxOverride("hover_pressed", active);
+    }
+
+    private void BuildDemolitionDialog()
+    {
+        _demolitionConfirm = new ConfirmationDialog { Name = "ConfirmDemolition", Title = "Room demolition",
+            MinSize = new Vector2I(500, 220), Size = new Vector2I(546, 248), Exclusive = true, OkButtonText = "Demolish room" };
+        // Constrain wrapped labels before Godot measures the native dialog's minimum size.
+        // Leave the two confirmation buttons outside the scrolling content.
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var body = Column(12);
+        body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(body);
+        var title = new HBoxContainer();
+        title.AddThemeConstantOverride("separation", 10);
+        title.AddChild(new TextureRect { Texture = DemolitionArt.Hammer(), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _removalTitle = Heading("", 30);
+        title.AddChild(_removalTitle);
+        body.AddChild(title);
+        _removalDetail = Wrap("", 17, Ink);
+        _removalCash = Wrap("", 17, new Color("9cebc2"));
+        body.AddChild(_removalDetail);
+        body.AddChild(_removalCash);
+        body.AddChild(Wrap("The floor stays. You can build here again.", 15, Muted));
+        _demolitionConfirm.AddChild(scroll);
+        AddChild(_demolitionConfirm);
+        _managementWindows.Add(_demolitionConfirm);
+        var confirm = _demolitionConfirm.GetOkButton();
+        confirm.AddThemeStyleboxOverride("normal", Box("583527", "eeab61"));
+        confirm.AddThemeStyleboxOverride("hover", Box("78472a", "ffca78"));
+        confirm.AddThemeColorOverride("font_color", new Color("ffe6bc"));
+        _demolitionConfirm.Canceled += () => _pendingDemolition = null;
+        _demolitionConfirm.Confirmed += () =>
+        {
+            var pending = _pendingDemolition;
+            _pendingDemolition = null;
+            if (pending is not { } target || target.Session != Session || IsPlanning) return;
+            CommitDemolition(target.Offer);
+        };
+    }
+
+    internal void RequestDemolition(long id)
+    {
+        if (BlocksWorldInput) return;
+        if (IsPlanning) { SetStatus("Build or discard the blueprint before demolishing a room."); return; }
+        var offer = Session.QuoteDemolition(id);
+        if (!offer.Check.Success) { SetStatus($"Blocked   ·   {offer.Name} #{id}    {offer.Check.Message}"); return; }
+        if (!offer.NeedsConfirmation) { CommitDemolition(offer); return; }
+
+        _statusPanel.Hide();
+        _pendingDemolition = (Session, offer);
+        _removalTitle.Text = $"Remove {offer.Name} #{id}?";
+        _removalDetail.Text = offer.Detail;
+        _removalCash.Text = offer.DepartureMinor == 0
+            ? $"Net cash from salvage   +{ExactMoney(offer.NetMinor)}"
+            : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    Parking   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";
+        _demolitionConfirm.PopupCentered();
+        _demolitionConfirm.GetCancelButton().GrabFocus();
+    }
+
+    private void CommitDemolition(RoomDemolitionQuote offer)
+    {
+        var result = Session.DemolishRoom(offer.RoomId, offer);
+        if (result.Success)
+        {
+            if (SelectedId == offer.RoomId) ClearEntitySelection();
+            if (_facilityRoomId == offer.RoomId) _facilityRoomId = null;
+            _propertyPendingLease = null;
+            _finderPanel.Hide();
+            Clear(_matches);
+            PlayCue(330);
+        }
+        Refresh();
+        SetStatus(result.Success
+            ? $"Removed {offer.Name} #{offer.RoomId}   ·   +{ExactMoney(-result.CostMinor)}   ·   Floor preserved"
+            : "No change   ·   " + result.Message);
+    }
+}

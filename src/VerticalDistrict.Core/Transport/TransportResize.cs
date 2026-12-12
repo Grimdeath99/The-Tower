@@ -50,9 +50,9 @@ public sealed partial class TransportSystem
         Changed();
         return new(true, "Elevator extent updated. New landing opportunities are available; enabled stops are unchanged.", valid.CostMinor, bankId);
     }
-    private static BankDefinition ResizedDefinition(BankDefinition original, int minFloor, int maxFloor)
+    private BankDefinition ResizedDefinition(BankDefinition original, int minFloor, int maxFloor)
         => original with { MinFloor = minFloor, MaxFloor = maxFloor,
             Landings = LandingsFor(original).Where(floor => floor >= minFloor && floor <= maxFloor)
                 .Concat(Enumerable.Range(minFloor, maxFloor - minFloor + 1)
-                    .Where(floor => floor < original.MinFloor || floor > original.MaxFloor)).Distinct().Order().ToArray() };
+                    .Where(floor => (floor < original.MinFloor || floor > original.MaxFloor) && !CrossesLobbyVoid(original, floor))).Distinct().Order().ToArray() };
 }

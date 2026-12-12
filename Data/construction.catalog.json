@@ -3,6 +3,11 @@
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,
+    "lobbyVariants": [
+        { "id": "lobby-1", "name": "Street Lobby", "height": 1, "costPerBayMinor": 200000, "visualId": "compact" },
+        { "id": "lobby-2", "name": "Gallery Lobby", "height": 2, "costPerBayMinor": 325000, "visualId": "gallery" },
+        { "id": "lobby-3", "name": "Grand Lobby", "height": 3, "costPerBayMinor": 475000, "visualId": "grand" }
+    ],
     "ranks":  [
                   {
                       "rank":  1,
@@ -574,6 +579,29 @@
                                               "tuningStatus":  "Original provisional tuning; see simulation.rules.json",
                                               "visualStatus":  "Original temporary code-drawn art; production art pending"
                                           }
+                       },
+                       {
+                           "id": "public-restroom",
+                           "name": "Public Restroom",
+                           "category": "Services",
+                           "width": 2,
+                           "height": 1,
+                           "costMinor": 300000,
+                           "minimumRank": 1,
+                           "colorHex": "#71ACA9",
+                           "description": "Open washrooms increase demand at nearby cafés.",
+                           "operations": {
+                               "model": "Public", "status": "Prototype", "dailyUpkeepMinor": 1200,
+                               "capacity": 0, "staffRequired": 0, "utilities": ["Power", "Water"],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Keep the restroom open, clean, powered and publicly accessible within six bays of a café on the same floor.",
+                               "noise": 5, "pricingNotes": "Free public amenity with daily upkeep."
+                           },
+                           "provenance": {
+                               "source": "Vertical District GDD v0.8, section 04",
+                               "tuningStatus": "Original local coverage and operating balance.",
+                               "visualStatus": "Original architectural cutaway."
+                           }
                        }
                    ]
 }

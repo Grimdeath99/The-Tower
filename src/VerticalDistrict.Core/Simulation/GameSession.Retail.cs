@@ -63,6 +63,21 @@ public sealed partial class GameSession
     public int CustomerArrivalInterval(string model) => Rules.Businesses.Where(rule => rule.Model == model)
         .Select(rule => rule.ArrivalIntervalSeconds).DefaultIfEmpty(86400).Min();
 
+    public bool HasRestroomService(long roomId)
+    {
+        if (Room(roomId) is not { } target || Rules.For(target.DefinitionId)?.Model != "Food") return false;
+        int right = target.X + World.RoomWidth(target);
+        foreach (var room in World.Rooms)
+        {
+            if (room.DefinitionId != "public-restroom" || room.Floor != target.Floor) continue;
+            var gap = Math.Max(room.X - right, target.X - room.X - World.RoomWidth(room));
+            if (gap <= 6 && World.Covers(target.Floor, Math.Min(target.X, room.X), Math.Max(target.X, room.X) + 1)
+                && _operations.TryGetValue(room.Id, out var op) && !op.Dirty
+                && Ready(room, op, Rules.For(room.DefinitionId)!)) return true;
+        }
+        return false;
+    }
+
     private void UpdateCustomerDemand()
     {
         foreach (var model in new[] { "Food", "Shop" })

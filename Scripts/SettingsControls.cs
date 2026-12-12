@@ -1,0 +1,250 @@
+using Godot;
+
+namespace VerticalDistrict.Game;
+
+/// <summary>One draft and one modal stack for both ways into the settings screen.</summary>
+public partial class SettingsControls : Control
+{
+    internal enum Section { Display, Audio, Controls, Interface, Saving }
+    private enum Overlay { None, Listening, Conflict, Trial }
+    private Overlay _overlay;
+    private Section _category;
+    private DistrictSettings _store = null!;
+    private DistrictDisplay _display = null!;
+    private DistrictAudio _audio = null!;
+    private Action<PlayerPrefs> _runtime = null!;
+    private Action<bool> _motion = null!;
+    private Action _close = null!;
+    private bool _closing;
+    private ulong _verifyAfter;
+    private Control? _dialogOrigin;
+    private (string Id, string Name, int Slot)? _capture;
+    private Key _openingKey, _downKey;
+    private bool _openingMouse;
+    private string _replacement = "";
+    private int _seconds;
+    internal PlayerPrefs Draft { get; private set; } = null!;
+    internal bool Dirty => Draft != _store.Current;
+    internal bool Listening => _overlay == Overlay.Listening;
+
+    internal void Open(SettingsOrigin origin, DistrictSettings store, DistrictDisplay display, DistrictAudio audio,
+        Action<PlayerPrefs> runtime, Action<bool> motion, Action close, bool toggleScreen)
+    {
+        _store = store;
+        _display = display;
+        _audio = audio;
+        _runtime = runtime;
+        _motion = motion;
+        _close = close;
+        Draft = store.Current;
+        BuildScreen(origin);
+        Select(Section.Display);
+        Message(string.Join(" ", new[] { store.LoadWarning, display.StartupWarning }.Where(s => s.Length > 0)), true);
+        if (toggleScreen)
+        {
+            Edit(Draft with { Fullscreen = !Draft.Fullscreen });
+            Populate();
+            Apply();
+        }
+    }
+
+    private void Edit(PlayerPrefs next, bool preview = false)
+    {
+        Draft = next;
+        if (preview) Preview(next);
+        Message("");
+        UpdateActions();
+    }
+
+    private void Preview(PlayerPrefs values)
+    {
+        DistrictSettings.ApplyAudio(values);
+        _motion(values.ReducedMotion);
+    }
+
+    private void ResetCategory()
+    {
+        var d = new PlayerPrefs();
+        var next = _category switch
+        {
+            Section.Display => Draft with {
+                Fullscreen = DistrictDisplay.Available ? d.Fullscreen : Draft.Fullscreen,
+                WindowWidth = DistrictDisplay.Available ? d.WindowWidth : Draft.WindowWidth,
+                WindowHeight = DistrictDisplay.Available ? d.WindowHeight : Draft.WindowHeight,
+                Monitor = DistrictDisplay.Available ? d.Monitor : Draft.Monitor,
+                FrameLimit = d.FrameLimit, VSync = DistrictDisplay.VSyncAvailable ? d.VSync : Draft.VSync },
+            Section.Audio => Draft with { MasterVolume = d.MasterVolume, Volume = d.Volume,
+                InterfaceVolume = d.InterfaceVolume, MusicVolume = d.MusicVolume },
+            Section.Controls => Draft with { Bindings = d.Bindings, PanSpeed = d.PanSpeed,
+                DragSensitivity = d.DragSensitivity, ZoomSensitivity = d.ZoomSensitivity,
+                EdgeScroll = d.EdgeScroll, EdgeSpeed = d.EdgeSpeed },
+            Section.Interface => Draft with { TextSize = d.TextSize, TooltipDelay = d.TooltipDelay,
+                ReducedMotion = d.ReducedMotion, HighContrast = d.HighContrast },
+            Section.Saving => Draft with { AutosaveHours = d.AutosaveHours, AutosaveEnabled = d.AutosaveEnabled,
+                AutosaveSlots = d.AutosaveSlots },
+            _ => Draft
+        };
+        Edit(next, true);
+        Populate();
+        _reset.GrabFocus();
+    }
+
+    private void Apply()
+    {
+        if (!Dirty || _overlay != Overlay.None) return;
+        if (!DistrictSettings.TryValidate(Draft, out var error)) { Failed(error); return; }
+        if (!DistrictDisplay.Risky(_store.Current, Draft)) { Commit(); return; }
+        if (!_display.BeginTrial(Draft, out error)) { Failed(error); return; }
+        _verifyAfter = Time.GetTicksMsec() + 450;
+        _seconds = _display.SecondsRemaining;
+        ShowDialog(Overlay.Trial, _apply, "Keep this display?", Countdown(), "Keep", "Revert");
+    }
+
+    private string Countdown() => $"The previous window will return in {_seconds} seconds. Keep applies all pending changes.";
+
+    private void Commit()
+    {
+        if (_display.Pending && !_display.VerifyTrial(out var failure)) { Revert(failure); return; }
+        try
+        {
+            if (!_display.ApplyTiming(Draft, out var error)) { Failed(error); return; }
+            _runtime(Draft);
+            if (!_store.TryCommit(Draft, out error)) { Failed(error); return; }
+            _display.Accept();
+        }
+        catch (Exception ex) { Failed("Could not apply preferences. " + ex.Message); return; }
+        Dismiss();
+        Draft = _store.Current;
+        StyleScreen();
+        Populate();
+        _tabs[(int)_category].GrabFocus();
+        Message("Settings applied.");
+    }
+
+    private void Failed(string reason)
+    {
+        _display.Revert();
+        Dismiss();
+        _display.ApplyTiming(_store.Current, out var rollbackError);
+        _runtime(_store.Current);
+        _audio.StopTest();
+        UpdateActions();
+        Message((reason + " " + rollbackError).Trim(), true);
+    }
+
+    private void Revert(string reason)
+    {
+        _display.Revert();
+        var saved = _store.Current;
+        Draft = Draft with { Fullscreen = saved.Fullscreen, Monitor = saved.Monitor,
+            WindowWidth = saved.WindowWidth, WindowHeight = saved.WindowHeight };
+        Dismiss();
+        Populate();
+        if (_apply.Disabled) _tabs[(int)_category].GrabFocus();
+        Message(reason, true);
+    }
+
+    private void StopPreviews()
+    {
+        _display.Revert();
+        _audio.StopTest();
+        Preview(_store.Current);
+    }
+
+    private void Cancel()
+    {
+        if (_closing) return;
+        _closing = true;
+        StopPreviews();
+        SetProcessInput(false);
+        _close();
+    }
+
+    public override void _ExitTree()
+    {
+        if (!_closing && _store != null) StopPreviews();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_overlay != Overlay.Trial || _closing) return;
+        var left = _display.SecondsRemaining;
+        if (left == 0) { Revert("Time expired. Previous display restored."); return; }
+        if (Time.GetTicksMsec() >= _verifyAfter && !_display.VerifyTrial(out var error))
+        { Revert(error); return; }
+        if (_seconds == left) return;
+        _seconds = left;
+        _dialogBody.Text = Countdown();
+    }
+
+    public override void _Notification(int what)
+    {
+        if ((what == NotificationApplicationFocusIn || what == NotificationWMWindowFocusIn)
+            && _overlay == Overlay.Trial && !_closing && _display.SecondsRemaining == 0)
+            Revert("Time expired. Previous display restored.");
+    }
+
+    private void Listen(Button button, string id, string name, int slot)
+    {
+        _capture = (id, name, slot);
+        _openingKey = _downKey;
+        _openingMouse = Input.IsMouseButtonPressed(MouseButton.Left);
+        ShowDialog(Overlay.Listening, button, "Press a key", $"Choose a key for {name}. Escape cancels listening.", "", "Cancel");
+    }
+
+    private void CaptureKey(Key key)
+    {
+        if (_capture is not { } target) return;
+        var conflict = DistrictInput.Conflict(Draft.Bindings, target.Id, target.Slot, key);
+        _replacement = DistrictInput.Assign(Draft.Bindings, target.Id, target.Slot, key);
+        if (conflict == null) { ReplaceBinding(); return; }
+        ShowDialog(Overlay.Conflict, _dialogOrigin!, "Key already assigned",
+            $"Use {DistrictInput.Label(key)} for {target.Name} instead of {conflict}? " + DistrictInput.Replacement(Draft.Bindings, target.Id, target.Slot, key),
+            "Replace", "Cancel");
+    }
+
+    private void ReplaceBinding()
+    {
+        Edit(Draft with { Bindings = _replacement });
+        foreach (var (key, button) in _keys)
+            button.Text = DistrictInput.Label(DistrictInput.Get(Draft.Bindings, key.Id, key.Slot));
+        Dismiss();
+    }
+
+    private void Decline()
+    {
+        if (_overlay == Overlay.Trial) Revert("Previous display restored.");
+        else Dismiss();
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (_closing || _store == null || !Visible) return;
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) _openingMouse = false;
+        if (input is not InputEventKey e) return;
+        var key = e.Keycode != Key.None ? e.Keycode : e.PhysicalKeycode;
+        if (!e.Echo) _downKey = e.Pressed ? key : Key.None;
+        if (!e.Pressed && key == _openingKey) _openingKey = Key.None;
+        if (e.Pressed && !e.Echo && key == Key.Escape)
+        {
+            GetViewport().SetInputAsHandled();
+            if (_overlay != Overlay.None) Decline();
+            else Cancel();
+            return;
+        }
+        if (Listening)
+        {
+            GetViewport().SetInputAsHandled();
+            if (!e.Pressed || e.Echo || _openingKey != Key.None || _openingMouse) return;
+            if (e.CtrlPressed || e.AltPressed || e.MetaPressed || e.ShiftPressed || !DistrictInput.Supported(key))
+            {
+                _dialogBody.Text = "Choose one unmodified letter, number, function or navigation key. Escape cancels.";
+                return;
+            }
+            CaptureKey(key);
+            return;
+        }
+        if (!e.Pressed) return;
+        if (HandleNavigation(e, key)) GetViewport().SetInputAsHandled();
+    }
+}

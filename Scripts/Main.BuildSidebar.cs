@@ -1,0 +1,286 @@
+using Godot;
+using VerticalDistrict.Core;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private static readonly (string Name, string Icon, string Contents)[] SidebarCategories =
+    [
+        ("Rooms", "cube", "All facilities\nFloors, lobby"),
+        ("Shops", "storefront", "Retail stores"),
+        ("Transport", "lift", "Lifts, stairs,\nescalators"),
+        ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
+        ("Leisure", "cup", "Cafés, cinema,\nevents"),
+        ("Services", "service", "Hotels, cleaning,\nsecurity"),
+        ("Decor", "plant", "Atriums,\nbillboards")
+    ];
+
+    private VBoxContainer _sidebarHome = null!, _sidebarManage = null!, _sidebarPalette = null!;
+    private VBoxContainer _sidebarStructure = null!, _sidebarTransport = null!, _sidebarSiteTools = null!;
+    private ScrollContainer _sidebarScroll = null!;
+    private Button _sidebarBuildTab = null!, _sidebarManageTab = null!;
+    private Label _sidebarPaletteTitle = null!;
+    private string _sidebarCategory = "Rooms";
+    private readonly Dictionary<string, (Button Row, ColorRect Marker, TextureRect Icon, PanelContainer Tile)> _sidebarChoices = new();
+
+    private Control BuildSidebar()
+    {
+        var root = new PanelContainer { Name = "DistrictSidebar", CustomMinimumSize = new Vector2(218, 0) };
+        var shell = SidebarStyle("101d2d", "3b5f7c", 2);
+        root.AddThemeStyleboxOverride("panel", shell);
+        var column = Column(0);
+        root.AddChild(column);
+        var tabs = new HBoxContainer { Name = "SidebarTabs" };
+        tabs.AddThemeConstantOverride("separation", 0);
+        column.AddChild(tabs);
+        _sidebarBuildTab = SidebarTab("BUILD", () => ShowSidebarHome(false));
+        _sidebarManageTab = SidebarTab("MANAGE", () => ShowSidebarHome(true));
+        tabs.AddChild(_sidebarBuildTab);
+        tabs.AddChild(_sidebarManageTab);
+
+        _sidebarScroll = new ScrollContainer { Name = "SidebarScroll", FollowFocus = true, SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        column.AddChild(_sidebarScroll);
+        var pages = Column(0);
+        pages.SizeFlagsHorizontal = pages.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _sidebarScroll.AddChild(pages);
+        _sidebarHome = Column(0);
+        _sidebarHome.SizeFlagsVertical = SizeFlags.ExpandFill;
+        pages.AddChild(_sidebarHome);
+        foreach (var category in SidebarCategories)
+            AddCategoryRow(category.Name, category.Icon, category.Contents);
+
+        _sidebarPalette = Column(7);
+        pages.AddChild(SidebarInset(_sidebarPalette));
+        _sidebarPalette.GetParent<Control>().Visible = false;
+        BuildSidebarPalette();
+        _sidebarManage = Column(5);
+        pages.AddChild(SidebarInset(_sidebarManage));
+        _sidebarManage.GetParent<Control>().Visible = false;
+        BuildSidebarManagement();
+
+        BuildDemolitionButton(column);
+        ShowSidebarHome(false);
+        RefreshRoomList();
+        return root;
+    }
+
+    private static StyleBoxFlat SidebarStyle(string fill, string edge, int radius = 0)
+    {
+        var style = Box(fill, edge, radius);
+        style.AntiAliasing = false;
+        style.ContentMarginLeft = style.ContentMarginTop = style.ContentMarginRight = style.ContentMarginBottom = 0;
+        return style;
+    }
+
+    private static MarginContainer SidebarInset(Control child)
+    {
+        var margins = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        foreach (var edge in new[] { "left", "right", "top", "bottom" })
+            margins.AddThemeConstantOverride("margin_" + edge, 9);
+        margins.AddChild(child);
+        return margins;
+    }
+
+    private Button SidebarTab(string title, Action activate)
+    {
+        var button = Button(title, activate);
+        button.Name = title == "BUILD" ? "BuildTab" : "ManageTab";
+        button.FocusMode = FocusModeEnum.All;
+        button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        button.CustomMinimumSize = new Vector2(0, 50);
+        button.AddThemeFontSizeOverride("font_size", 16);
+        var underline = new ColorRect { Name = "ActiveTabLine", Color = new Color("56c8fd"),
+            AnchorTop = 1, AnchorRight = 1, AnchorBottom = 1, OffsetTop = -3, MouseFilter = MouseFilterEnum.Ignore };
+        button.AddChild(underline);
+        return button;
+    }
+
+    private static void HighlightSidebarTab(Button button, bool active)
+    {
+        var background = active ? "203f67" : "132334";
+        button.AddThemeStyleboxOverride("normal", SidebarStyle(background, "39536a"));
+        button.AddThemeStyleboxOverride("hover", SidebarStyle(active ? "254c79" : "1a354e", "54758c"));
+        button.AddThemeColorOverride("font_color", new Color(active ? "e8f4ff" : "becbd8"));
+        button.GetNode<ColorRect>("ActiveTabLine").Visible = active;
+    }
+
+    private void AddCategoryRow(string category, string symbol, string content)
+    {
+        var row = Button("", () => { SetTool("select"); ShowBuildCategory(category); }, $"Open {category.ToLowerInvariant()} construction tools");
+        row.Name = category + "Category";
+        row.FocusMode = FocusModeEnum.All;
+        row.CustomMinimumSize = new Vector2(0, 88);
+        row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _sidebarHome.AddChild(row);
+        var line = new ColorRect { Color = new Color("47c8ff"), AnchorBottom = 1, OffsetRight = 3,
+            MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(line);
+        var body = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", 9);
+        row.AddChild(body);
+        body.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        body.OffsetLeft = 10;
+        body.OffsetRight = -6;
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(56, 68), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore };
+        var icon = new TextureRect { Name = "Pictogram", CustomMinimumSize = new Vector2(42, 42),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore, Texture = HudIcon(symbol, 42) };
+        tile.AddChild(icon);
+        body.AddChild(tile);
+        var captions = Column(4);
+        captions.MouseFilter = MouseFilterEnum.Ignore;
+        captions.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        captions.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        body.AddChild(captions);
+        captions.AddChild(Heading(category, 22));
+        var note = Wrap(content, 13, new Color("b8c5d5"));
+        note.AddThemeConstantOverride("line_spacing", 0);
+        captions.AddChild(note);
+        _sidebarChoices.Add(category, (row, line, icon, tile));
+    }
+
+    private void RefreshSidebarSelection()
+    {
+        foreach (var category in SidebarCategories)
+        {
+            var (row, marker, icon, tile) = _sidebarChoices[category.Name];
+            var active = _sidebarCategory == category.Name;
+            marker.Visible = active;
+            var rowStyle = SidebarStyle(active ? "1c324a" : "101e2e", "324353");
+            rowStyle.BorderWidthTop = rowStyle.BorderWidthLeft = rowStyle.BorderWidthRight = 0;
+            row.AddThemeStyleboxOverride("normal", rowStyle);
+            row.AddThemeStyleboxOverride("hover", SidebarStyle("233b52", "3b596d"));
+            var iconStyle = SidebarStyle(active ? "25415b" : "263748", active ? "73b4d2" : "536477", 1);
+            iconStyle.BorderWidthBottom = iconStyle.BorderWidthRight = 2;
+            tile.AddThemeStyleboxOverride("panel", iconStyle);
+            icon.Texture = HudIcon(category.Icon, 42, active ? "62d9ff" : category.Icon == "plant" ? "77e2d4" : "e2ecfe");
+        }
+    }
+
+    private void ShowSidebarHome(bool manage)
+    {
+        if (ShopsOpen) SetTool("select");
+        _sidebarHome.Visible = !manage;
+        _sidebarManage.GetParent<Control>().Visible = manage;
+        _sidebarPalette.GetParent<Control>().Visible = false;
+        HighlightSidebarTab(_sidebarBuildTab, !manage);
+        HighlightSidebarTab(_sidebarManageTab, manage);
+        RefreshSidebarSelection();
+        _sidebarScroll.ScrollVertical = 0;
+    }
+
+    private void BuildSidebarPalette()
+    {
+        var back = Button("‹   All building tools", () => ShowSidebarHome(false));
+        back.Name = "BackToCategories";
+        back.FocusMode = FocusModeEnum.All;
+        back.ClipText = true;
+        _sidebarPalette.AddChild(back);
+        _sidebarPaletteTitle = Heading("Rooms", 23);
+        _sidebarPalette.AddChild(_sidebarPaletteTitle);
+        _sidebarStructure = Column(4);
+        _sidebarPalette.AddChild(_sidebarStructure);
+        AddTool(_sidebarStructure, "floor", "Floor   ·   Drag   [F]", "Build a lobby on G first. Drag along a level to add or extend a floor. A full floor costs " + ExactMoney(World.FloorCostMinor) + ".");
+        _toolButtons["floor"].Name = "FloorSpan";
+        BuildLobbyControls();
+        _sidebarStructure.AddChild(Button("Blueprint", OpenSidebarBlueprint));
+        _sidebarTransport = Column(4);
+        BuildTransportToolPalette(_sidebarTransport);
+        _sidebarPalette.AddChild(_sidebarTransport);
+        _search = new LineEdit { Name = "FacilitySearch", PlaceholderText = "Search facilities…", ClearButtonEnabled = true };
+        _search.TextChanged += _ => RefreshRoomList();
+        _sidebarPalette.AddChild(_search);
+        var filters = Column(4);
+        var filterButton = Button("Catalogue filters", () => filters.Visible = !filters.Visible);
+        filterButton.FocusMode = FocusModeEnum.All;
+        filterButton.ToggleMode = true;
+        _sidebarPalette.AddChild(filterButton);
+        BuildCatalogueFilters(filters);
+        filters.Visible = false;
+        _sidebarPalette.AddChild(filters);
+        _sidebarSiteTools = Column(3);
+        _sidebarPalette.AddChild(_sidebarSiteTools);
+        var siteTools = new HBoxContainer();
+        siteTools.AddThemeConstantOverride("separation", 3);
+        _sidebarSiteTools.AddChild(siteTools);
+        AddTool(siteTools, "select", "Inspect", "V · Inspect a room or slab.");
+        AddTool(siteTools, "remove-floor", "Remove floor", "Remove all built sections of an empty outer level. No salvage.");
+        _toolButtons["remove-floor"].Name = "RemoveFloor";
+        _toolButtons["remove-floor"].AddThemeFontSizeOverride("font_size", 13);
+        _roomList = Column(4);
+        _sidebarPalette.AddChild(_roomList);
+    }
+
+    private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
+
+    private void ShowRoomsPalette() => ShowBuildCategory("Rooms");
+
+    private void ShowBuildCategory(string category)
+    {
+        _sidebarCategory = category;
+        _sidebarPaletteTitle.Text = category == "Shops" ? "SHOPS" : category;
+        _search.PlaceholderText = category == "Shops" ? "Search shops…" : "Search facilities…";
+        _sidebarStructure.Visible = category == "Rooms";
+        _sidebarTransport.Visible = category == "Transport";
+        _sidebarSiteTools.Visible = category == "Rooms";
+        _sidebarHome.Visible = false;
+        _sidebarManage.GetParent<Control>().Visible = false;
+        _sidebarPalette.GetParent<Control>().Visible = true;
+        HighlightSidebarTab(_sidebarBuildTab, true);
+        HighlightSidebarTab(_sidebarManageTab, false);
+        _catalogueCategory.Select(0);
+        _catalogueFilter.Select(0);
+        _search.Clear();
+        RefreshRoomList();
+        _sidebarScroll.ScrollVertical = 0;
+    }
+
+    private bool InSidebarCategory(FacilityDefinition d) => _sidebarCategory switch
+    {
+        "Shops" => d.Operations.Model == "Shop",
+        "Transport" => d.Id is "parking" or "subway" or "dock",
+        "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
+        "Leisure" => d.Id is "cafe" or "cinema" or "event-hall",
+        "Services" => d.Id is "hotel-room" or "service-room" or "security-room" or "public-restroom",
+        "Decor" => d.Id is "atrium" or "billboard",
+        _ => true
+    };
+
+    private void OpenSidebarBlueprint()
+    {
+        ShowRoomsPalette();
+        if (!_planStart.Disabled) BeginBlueprint();
+    }
+
+    private void BuildSidebarManagement()
+    {
+        void Section(string title) => _sidebarManage.AddChild(Text(title, 12, new Color("8baac1")));
+        void Entry(string title, Action open)
+        {
+            var action = Button(title, open);
+            action.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _sidebarManage.AddChild(action);
+        }
+        Section("DISTRICT OPERATIONS");
+        Entry("People", OpenPeople);
+        Entry("Transport", () => _transportPanel.OpenFor(Session));
+        Entry("Finances", () => OpenFinances());
+        Entry("District management", OpenManagementLoop);
+        Entry("Daily reports", OpenReports);
+        Entry("Facility guide", () => OpenCatalogueEntry(ActiveDefinition));
+        Section("PLANNING");
+        Entry("Blueprint", OpenSidebarBlueprint);
+        Entry("New district", OpenNewGame);
+        Entry("Play Civic Center tutorial", RequestCivicCenter);
+        Section("GAME");
+        Entry("Save district", SaveManual);
+        Entry("Load district", OpenSaveMenu);
+        Entry("Settings", () => OpenSettings(SettingsOrigin.Pause));
+        Entry("Return to title", PromptForTitle);
+        Entry("Pause menu", OpenPauseMenu);
+    }
+}

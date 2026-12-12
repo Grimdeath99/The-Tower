@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
 using VerticalDistrict.Core.Simulation;
@@ -10,7 +11,12 @@ using VerticalDistrict.Core.Transport;
 
 if (args.Length != 2) throw new ArgumentException("Use output.json and data-directory arguments from repository root.");
 var catalog = ContentCatalog.Load(File.ReadAllText(Path.Combine(args[1], "construction.catalog.json")));
-var rules = SimulationRules.Load(File.ReadAllText(Path.Combine(args[1], "simulation.rules.json")), catalog);
+// The historical comparison fixes four adjacent shaft positions across both
+// dispatch models. Use the same pre-spacing profile as their legacy saves.
+var content = JsonNode.Parse(File.ReadAllText(Path.Combine(args[1], "simulation.rules.json")))!;
+if (content["transport"]?["placement"] is JsonArray placement)
+    foreach (var family in placement) family!.AsObject().Remove("minimumTransitGapBays");
+var rules = SimulationRules.Load(content.ToJsonString(), catalog);
 var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(args[1], "locations.json")));
 #if COORDINATED
 const bool coordinated = true;
@@ -93,7 +99,7 @@ File.WriteAllText(args[0], JsonSerializer.Serialize(new {
     logicalProcessors = Environment.ProcessorCount, harnessBuild = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration,
     coreBuild = typeof(GameSession).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration,
     coreSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(GameSession).Assembly.Location))), coordinated,
-    fixture = "25 rooms:12offices/96workers,3studios,3hotels,cafe,shop,lobby,transfer-lobby,depot,utility,security; four16-seat shafts, genuine lower/upper transfers; unchanged business rules; sandbox pays all construction. One day plus1h exact resumed comparison.",
+    fixture = "25 rooms:12offices/96workers,3studios,3hotels,cafe,shop,lobby,transfer-lobby,depot,utility,security; four16-seat shafts at legacy zero spacing, genuine lower/upper transfers; unchanged business rules; sandbox pays all construction. One day plus1h exact resumed comparison.",
     scope = "Full authoritative mixed business/service simulation, unthrottled logical seconds. Same shaft geometry before/after; coordination changes traffic and workload. No renderer/audio, so frame time and FPS are not measured. One run per height, not statistical regression certification.",
     measurements
 }, new JsonSerializerOptions { WriteIndented = true }));

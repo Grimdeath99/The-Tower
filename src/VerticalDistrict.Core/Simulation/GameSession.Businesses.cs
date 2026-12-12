@@ -82,6 +82,11 @@ public sealed partial class GameSession
         var journeys = Transport.Journeys.ToDictionary(j => j.PersonId);
         foreach (var person in _people.Values.ToArray())
         {
+            if (person.IsDisplaced)
+            {
+                ResolveDisplacement(person, journeys[person.Id]);
+                continue;
+            }
             if (person.Role == "Staff") continue;
             if (person.Activity != PersonActivity.Leaving && (BusinessActorMustLeave(person) || OwnershipActorMustLeave(person))) { BeginLeave(person); continue; }
             if (person.Activity is PersonActivity.WaitingForService or PersonActivity.BeingServed) continue;
@@ -127,6 +132,8 @@ public sealed partial class GameSession
         long? officeDeparture = rule.Model == "Office" ? checked(person.CreatedAt + person.ActionAt) : null;
         if (officeDeparture <= Tick) { BeginLeave(person); return; }
         RecordTenantArrival(person);
+        if (IsCivicCenter && rule.Model == "Office" && person.Role == "Worker" && room.Floor > 0)
+            RecordCivicArrival(person);
         if (rule.Model is "Food" or "Shop") { SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - 2) }); QueueFoodOrder(person); return; }
         if (rule.Model == "Hotel") { if (!CheckInHotel(person)) BeginLeave(person); return; }
         if (rule.Model == "Condo") { if (!EnterOwnedResidence(person)) BeginLeave(person); return; }

@@ -199,7 +199,7 @@ public static partial class Program
             Build(game, "lobby", 0, 0);
             var hotel = Build(game, "hotel-room", 0, 1);
             Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], TravelTicksPerFloor: 60), tuning.ElevatorCostMinor));
-            Succeed(game.Transport.InstallBank(new BankDefinition(2, 26, 0, 1, [0, 1], ServiceOnly: true), tuning.ElevatorCostMinor));
+            Succeed(game.Transport.InstallBank(new BankDefinition(2, 25, 0, 1, [0, 1], ServiceOnly: true), tuning.ElevatorCostMinor));
             Until(game, () => game.HotelBookingFor(hotel)?.Status == HotelBookingStatus.Reserved, 12 * 3600, "Hotel demand did not create a reservation");
             var depot = Build(game, "service-room", 8, 0);
             Succeed(game.SetStaff(depot, 1));

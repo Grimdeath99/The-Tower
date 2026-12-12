@@ -25,13 +25,14 @@
     "defaultTravelTicksPerFloor": 2,
     "defaultDoorTicks": 2,
     "placement": [
-      { "family": "Stair", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0 },
-      { "family": "Escalator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0 },
-      { "family": "PublicElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0 },
-      { "family": "ServiceElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0 }
+      { "family": "Stair", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
+      { "family": "Escalator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
+      { "family": "PublicElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
+      { "family": "ServiceElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 }
     ],
     "localStopsAtEveryFloor": true,
-    "expressStopsAtEveryFloor": false
+    "expressStopsAtEveryFloor": false,
+    "escalatorIncludesReturnLane": false
   },
   "management": {
     "leaseDays": 7,
@@ -100,6 +101,21 @@
     }
   ],
   "businesses": [
+    {
+      "id": "public-restroom",
+      "model": "Public",
+      "capacity": 0,
+      "priceMinor": 0,
+      "upkeepMinor": 1200,
+      "staffSalaryMinor": 0,
+      "staff": 0,
+      "openHour": 0,
+      "closeHour": 24,
+      "visitSeconds": 60,
+      "arrivalIntervalSeconds": 600,
+      "stayDays": 1,
+      "serviceSeconds": 60
+    },
     {
       "id": "lobby",
       "model": "Public",

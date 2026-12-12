@@ -5,5 +5,6 @@ public sealed record ComplaintState(long Id, long RoomId, string Code, string Me
 public sealed record SatisfactionSample(long Tick, int Score);
 public sealed record SatisfactionSnapshot(long NextComplaintId, RoomExperience[] Experiences, ComplaintState[] Complaints, SatisfactionSample[] History);
 public sealed record SatisfactionFactor(string Name, int Score);
-public sealed record DemandAssessment(int Score, int Satisfaction, IReadOnlyList<SatisfactionFactor> Factors, IReadOnlyList<string> Reasons);
+public sealed record DemandAssessment(int Score, int Satisfaction, IReadOnlyList<SatisfactionFactor> Factors,
+    IReadOnlyList<string> Reasons, NeighborhoodImpact Neighborhood = default);
 

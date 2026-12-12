@@ -19,6 +19,35 @@ long Build(GameSession game, string id, int x, int floor)
     Succeed(result);
     return result.EntityId!.Value;
 }
+cases.Add(("Only a physical entrance on G unlocks player floor commands", () =>
+{
+    var game = new GameSession(catalog, rules, locations, sandbox: true);
+    Succeed(game.World.BuildFloorSpan(1, 0, 7)); // pre-rule structural history
+    Build(game, "lobby", 0, 1); // a historic transfer hall is not a street entrance
+    string old = game.Serialize();
+    game = GameSession.Deserialize(catalog, rules, locations, old);
+    foreach (var level in new[] { -1, 1, 2 })
+    {
+        Check(!game.QuoteFloorSpan(level, 0, 12).Check.Success, "missing entrance passed preview");
+        Check(!game.BuildFloorSpan(level, 0, 12).Success && old == game.Serialize(), "missing entrance debited or built");
+    }
+    var hall = game.BuildLobby(0, 8, 11, 2);
+    Succeed(hall);
+    Succeed(game.SetOpen(hall.EntityId!.Value, false));
+    Succeed(game.BuildFloorSpan(2, 8, 11));
+    Succeed(game.BuildFloorSpan(-1, 8, 11));
+    Check(!game.BuildFloorSpan(1, 8, 11).Success, "entrance permit subdivided upper void");
+}));
+cases.Add(("Floor release rechecks the lobby after demolition", () =>
+{
+    var game = new GameSession(catalog, rules, locations);
+    var id = Build(game, "lobby", 0, 0);
+    Succeed(game.QuoteFloorSpan(1, 0, 6).Check);
+    Succeed(game.DemolishRoom(id));
+    var before = game.Serialize();
+    Check(!game.BuildFloorSpan(1, 0, 6).Success && before == game.Serialize(), "stale entrance permit");
+}));
+
 GameSession Tower(bool bank = true, string location = "tokyo", string site = "central", bool sandbox = false, SimulationRules? tuning = null)
 {
     var game = new GameSession(catalog, tuning ?? rules, locations, location, site, sandbox);
@@ -132,7 +161,7 @@ cases.Add(("Hotel checkout remains dirty until staffed cleaning physically compl
     game.Advance(3600);
     Check(Op(game, hotel).Dirty && game.ReservedCapacity(hotel) == 0, "Dirty unserviced room was reassigned.");
     var depot = Build(game, "service-room", 6, 0);
-    Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
+    Succeed(game.Transport.InstallBank(new BankDefinition(2, 27, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
     Succeed(game.SetStaff(depot, 0)); game.Advance(600);
     Check(Op(game, hotel).Dirty, "An unstaffed depot cleaned a room.");
     Succeed(game.SetStaff(depot, rules.For("service-room")!.Staff));
@@ -170,7 +199,7 @@ cases.Add(("Maintenance cannot repair across a disconnected service route", () =
     Check(game.People.All(p => p.ServiceTargetId != office), "Staff dispatched through a nonexistent service route.");
     Check(!game.RepairRoom(office).Success, "Maintenance request claimed success without an available route.");
     Succeed(game.Transport.SetBankOutOfService(1, false));
-    Succeed(game.Transport.InstallBank(new BankDefinition(2, 28, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
+    Succeed(game.Transport.InstallBank(new BankDefinition(2, 27, 0, 3, [0, 1, 2, 3], ServiceOnly: true), rules.ElevatorCostMinor));
     Succeed(game.RepairRoom(office));
     Check(game.People.Any(p => p.ServiceTargetId == office), "Maintenance command did not immediately dispatch a physical worker.");
     var assignedCount = game.People.Count(p => p.ServiceTargetId == office);
@@ -293,6 +322,31 @@ cases.Add(("Session construction keeps all geography restrictions in sandbox", (
     }
     var normal = new GameSession(catalog, rules, locations, "hawaii", "waterfront");
     Check(!normal.ValidateRoom("dock", 0, 0).Success, "Normal rank-one tower bypassed optional dock rank.");
+}));
+cases.Add(("Subway rank-four permit preserves old concourses and rejects new stations before promotion", () =>
+{
+    var geographyJson = JsonNode.Parse(File.ReadAllText(Path.Combine(dataPath, "locations.json")))!.AsObject();
+    geographyJson["subwayMinimumRank"] = 1;
+    var oldLocations = LocationCatalog.Load(geographyJson.ToJsonString());
+    var old = new GameSession(catalog, rules, oldLocations, "tokyo", "transit");
+    Succeed(old.World.BuildFloor(-1));
+    Build(old, "lobby", 0, 0);
+    Succeed(old.Transport.BuildStair(-1, 0, rules.StairCostMinor));
+    long station = Build(old, "subway", 0, -1);
+    var serialized = old.Serialize();
+    var game = GameSession.Deserialize(catalog, rules, locations, serialized);
+    Check(game.IsAccessible(station) && game.World.CashMinor == old.World.CashMinor, "Old station or cash lost.");
+    var denied = game.BuildRoom("subway", 9, -1);
+    Check(!denied.Success && denied.Message.Contains("4") && game.Serialize() == serialized, "A new station bypassed the permit.");
+    game = GameSession.Deserialize(catalog, rules, locations, game.Serialize());
+    Succeed(game.World.PromoteRank(4));
+    Check(game.ValidateRoom("subway", 9, -1).CostMinor == catalog.Get("subway").CostMinor, "Wrong construction preview price.");
+    Build(game, "subway", 9, -1);
+    var inland = JsonNode.Parse(serialized)!.AsObject();
+    inland["siteId"] = "central";
+    try { GameSession.Deserialize(catalog, rules, locations, inland.ToJsonString()); }
+    catch (VerticalDistrict.Core.Persistence.SaveValidationException) { return; }
+    throw new Exception("Legacy station carried over to a disconnected parcel.");
 }));
 cases.Add(("Fixed steps produce identical sessions across render deltas and speeds", () =>
 {
@@ -558,7 +612,10 @@ cases.Add(("Office commute late-arrival fixture departs physically after the shi
     Check(late.World.Ledger.All(e => e.Category != "Lease.Office"), "A closed-shift late arrival earned office rent.");
 }));
 
+RoomDisplacementCases.Register(cases, catalog, rules, locations);
 TransferCases.Register(cases, catalog, rules, locations);
+LiftMaintenanceCases.Register(cases, catalog, rules, locations);
+CivicCenterCases.Register(cases, catalog, rules, locations);
 TransportActivityCases.Register(cases, catalog, rules, locations);
 SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);
 var failures = 0;

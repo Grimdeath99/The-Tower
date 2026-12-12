@@ -18,6 +18,8 @@ public sealed record PlannedOperations(
 
 public sealed record ContentProvenance(string Source, string TuningStatus, string VisualStatus);
 public sealed record RankDefinition(int Rank, string Name, int AboveGroundFloorCap, string Provenance);
+/// <summary>Variants share the lobby facility's operating rule, rank and street access on G.</summary>
+public sealed record LobbyVariant(string Id, string Name, int Height, long CostPerBayMinor, string VisualId);
 
 public sealed class ContentValidationException(string message) : ArgumentException(message);
 
@@ -30,8 +32,9 @@ public sealed class ContentCatalog
     public long FloorConstructionCostMinor { get; }
     public IReadOnlyList<FacilityDefinition> Definitions { get; }
     public IReadOnlyList<RankDefinition> Ranks { get; }
+    public IReadOnlyList<LobbyVariant> LobbyVariants { get; }
 
-    private ContentCatalog(CatalogData data, FacilityDefinition[] facilities, RankDefinition[] ranks)
+    private ContentCatalog(CatalogData data, FacilityDefinition[] facilities, RankDefinition[] ranks, LobbyVariant[] variants)
     {
         SchemaVersion = data.SchemaVersion;
         CurrencyCode = data.CurrencyCode!;
@@ -39,6 +42,7 @@ public sealed class ContentCatalog
         FloorConstructionCostMinor = data.FloorConstructionCostMinor;
         Definitions = Array.AsReadOnly(facilities);
         Ranks = Array.AsReadOnly(ranks);
+        LobbyVariants = Array.AsReadOnly(variants);
         _byId = new ReadOnlyDictionary<string, FacilityDefinition>(facilities.ToDictionary(x => x.Id, StringComparer.Ordinal));
     }
 
@@ -46,6 +50,9 @@ public sealed class ContentCatalog
         ? definition : throw new KeyNotFoundException($"Unknown facility '{id}'.");
 
     public bool TryGet(string id, out FacilityDefinition? definition) => _byId.TryGetValue(id, out definition);
+
+    public LobbyVariant GetLobby(int height) => height is >= 1 and <= 3
+        ? LobbyVariants[height - 1] : throw new ArgumentOutOfRangeException(nameof(height), "Choose a 1, 2 or 3 floor lobby.");
 
     public RankDefinition GetRank(int rank) => rank is >= 1 and <= 7
         ? Ranks[rank - 1] : throw new ArgumentOutOfRangeException(nameof(rank), "Rank must be between 1 and 7.");
@@ -130,7 +137,22 @@ public sealed class ContentCatalog
             facilities.Add(new FacilityDefinition(label, facility.Name!, facility.Category!, facility.Width, facility.Height,
                 facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!));
         }
-        return new ContentCatalog(data, facilities.ToArray(), ranks);
+        Require(ids.Contains("lobby"), "A shared lobby facility is required.");
+        Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
+        var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
+            .OrderBy(v => v.Height).ToArray();
+        for (int i = 0; i < variants.Length; i++)
+        {
+            var variant = variants[i];
+            Require(variant.Height == i + 1, "Lobby heights must cover 1, 2 and 3 exactly once.");
+            Require(variant.Id is not null && Regex.IsMatch(variant.Id, "^[a-z][a-z0-9-]*$") && ids.Add(variant.Id),
+                "Each lobby variant needs a unique content ID.");
+            Require(!string.IsNullOrWhiteSpace(variant.Name) && !string.IsNullOrWhiteSpace(variant.VisualId),
+                "Each lobby variant needs a name and a visual resource.");
+            Require(variant.CostPerBayMinor is > 0 and <= long.MaxValue / ConstructionWorld.Width,
+                "A lobby must have a positive per-bay price that fits a full-width purchase.");
+        }
+        return new ContentCatalog(data, facilities.ToArray(), ranks, variants);
     }
 
     private static void Require(bool condition, string message)
@@ -139,7 +161,7 @@ public sealed class ContentCatalog
     }
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
-        long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities);
+        long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance);

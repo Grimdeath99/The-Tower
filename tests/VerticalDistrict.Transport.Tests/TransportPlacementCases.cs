@@ -12,7 +12,10 @@ internal static class TransportPlacementCases
         cases.Add(("Placement: complete stairs preserve rooms in both construction orders and independent demolition", RoomCoexistence));
         cases.Add(("Placement: per-family room exclusions remain symmetric and configurable", RoomExclusions));
         cases.Add(("Placement: stacked stairs and escalators share landings while duplicate and active removals reject", StackedConnections));
+        cases.Add(("Placement: optional escalator return lane shares the purchase and resumes an active descent", EscalatorLanes));
         cases.Add(("Placement: configured width and landing clearance drive the complete validated footprint", WidthAndClearance));
+        cases.Add(("Placement: distinct installations share a transit gap without reserving room or edge space", TransitGap));
+        cases.Add(("Placement: asymmetric gaps apply in either order, even to passing shafts without landing doors", AsymmetricTransitGap));
         cases.Add(("Placement: pure previews and commits agree on geometry money and exhausted topology", AtomicPreview));
         cases.Add(("Placement: basement upper-floor and cap elevator extents use existing support only", ExtentBoundaries));
         cases.Add(("Placement: live elevator extension preserves car state stops assignments and exact continuation", LiveExtension));
@@ -98,6 +101,27 @@ internal static class TransportPlacementCases
                 Check(world.Rooms.Count == 3, "Connection deletion damaged rooms.");
             }
         }
+        void EscalatorLanes()
+        {
+            var profile = new TransportRuleset { EscalatorIncludesReturnLane = true };
+            var world = World();
+            var t = new TransportSystem(world, profile);
+            var count = world.Ledger.Count;
+            Good(t.BuildEscalator(0, 5, 1, 200));
+            Check(world.Ledger.Count == count + 1 && t.Stairs.Count == 1 && !t.ValidateEscalator(0, 5, -1).Success,
+                "The return lane duplicated a purchase or allowed a second installation.");
+            Check(t.CanReach(0, 5, 1, 5) && t.CanReach(1, 5, 0, 5) && !t.CanReach(1, 5, 0, 5, TransportActivity.MaintenanceDuty),
+                "The lane direction changed escalator permissions.");
+            Good(t.RequestJourney(1, 1, 5, 0, 5));
+            t.Step(1);
+            Check(!t.ValidateRemoveStair(0, 5).Success, "An occupied return lane could be removed.");
+            var resumed = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot(), profile);
+            for (int tick = 2; tick <= 20; tick++) { t.Step(tick); resumed.Step(tick); }
+            Check(resumed.JourneyFor(1)?.State == JourneyState.Arrived &&
+                JsonSerializer.Serialize(t.CaptureSnapshot()) == JsonSerializer.Serialize(resumed.CaptureSnapshot()),
+                "A saved return-lane trip diverged.");
+        }
+
         void WidthAndClearance()
         {
             var profile = new TransportRuleset();
@@ -131,6 +155,50 @@ internal static class TransportPlacementCases
             Check(service.GetResizeDefinition(1, int.MinValue, int.MaxValue) == null && service.GetResizeDefinition(999, 0, 5) == null,
                 "Invalid resize draft bounds or identity were accepted.");
             Check(serviceBefore == Json(service.CaptureSnapshot()), "Resize definition inspection changed installation state.");
+        }
+        void TransitGap()
+        {
+            var game = Session();
+            var system = game.Transport;
+            Check(system.Ruleset.Placement.All(rule => rule.MinimumTransitGapBays == 1), "New tower spacing was not loaded.");
+            Good(system.BuildStair(0, 0)); Good(system.BuildStair(1, 0));
+            Good(game.BuildRoom("office", 0, 1));
+            var body = system.FootprintsFor(system.Stairs[0]).Single(p => p.Channel == PlacementChannel.TransportInstallation);
+            Check(body.MinimumTransitGapBays == 1 && body.Width == 1 && !system.Occupies(1, 1),
+                "The separating bay became a physical part of the unit.");
+            var before = game.Serialize();
+            var quote = system.ValidateEscalator(1, 1, 1, 125);
+            Check(!quote.Success && quote.Message.Contains("1 bay") && system.BuildEscalator(1, 1, 1, 125) == quote,
+                "The quoted one-bay gap and the committed check disagreed.");
+            Check(game.Serialize() == before, "A rejected placement mutated the tower.");
+            Good(system.BuildEscalator(1, 2, 1, 125));
+            Good(game.World.BuildFloor(3)); Good(game.World.BuildFloor(4));
+            Good(system.InstallBank(new(1, 3, 3, 4, [3, 4])));
+            Good(system.InstallBank(new(2, 5, 0, 1, [0, 1], ServiceOnly: true)));
+            Good(system.InstallBank(new(3, 5, 2, 4, [2, 4])));
+            Check(system.Banks.Count == 3, "Disjoint shaft extents at the same X merged.");
+            before = game.Serialize();
+            Check(!system.ValidateResizeBank(1, 2, 4, 125).Success && !system.ResizeBank(1, 2, 4, 125).Success,
+                "An extension ignored a neighboring escalator on its first new floor.");
+            Check(game.Serialize() == before, "An invalid extension charged or replaced the shaft.");
+            Good(system.InstallBank(new(4, ConstructionWorld.Width - 1, 0, 1, [0, 1])));
+        }
+        void AsymmetricTransitGap()
+        {
+            var profile = new TransportRuleset();
+            profile = profile with { Placement = profile.Placement.Select(rule => rule.Family == TransportFamily.Stair
+                ? rule with { WidthBays = 2, MinimumTransitGapBays = 2 }
+                : rule with { MinimumTransitGapBays = 0 }).ToArray() };
+            foreach (var stairFirst in new[] { false, true })
+            foreach (var x in new[] { 7, 8 })
+            {
+                var system = new TransportSystem(World(3), profile);
+                CommandResult Shaft() => system.InstallBank(new(1, x, 0, 3, [0, 3], Landings: [0, 3]));
+                Good(stairFirst ? system.BuildStair(1, 4) : Shaft());
+                var second = stairFirst ? Shaft() : system.BuildStair(1, 4);
+                Check(second.Success == (x == 8), "Body separation changed with construction order or missing landing doors.");
+                if (second.Success) Good(system.InstallBank(new(2, x + 1, 0, 3, [0, 3], ServiceOnly: true)));
+            }
         }
         void AtomicPreview()
         {
@@ -205,7 +273,7 @@ internal static class TransportPlacementCases
             Good(system.InstallBank(new(1, 2, 0, 3, [0, 3], Capacity: 2)));
             Good(system.AddCar(1, 2, costMinor: 100));
             Check(system.Cars.Count == 2 && system.Cars.All(car => car.X == 2) && !system.Occupies(3, 1), "Compact fleet reserved another bay.");
-            Good(system.BuildStair(0, 3));
+            Good(system.BuildStair(0, 4));
             var used = new HashSet<int>();
             for (var id = 1; id <= 16; id++) Good(system.RequestJourney(id, 0, 2, 3, 2, patienceTicks: 1000));
             for (var step = 0; step < 300 && system.Journeys.Any(person => person.State != JourneyState.Arrived); step++)

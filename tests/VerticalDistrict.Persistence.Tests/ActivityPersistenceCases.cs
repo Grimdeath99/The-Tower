@@ -34,6 +34,7 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
     {
         var original = Fixture(name); var old = Node(original); Equal(7, old["schemaVersion"]!.GetValue<int>());
         var game = Read(original); var current = Node(game.Serialize());
+        CatalogueMigration.ExpectExpandedCatalogue(old, catalog);
         Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(old[property], current[property]), "Activity migration changed existing state " + property);
@@ -148,6 +149,8 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
     {
         var old = Fixture("schema7-housekeeping-public-rider"); var current = Read(old).Serialize();
         var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject(); projected.Remove("transport");
+        var businesses = projected["businesses"]!.AsArray();
+        businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var oldHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(projected, SimulationRules.JsonOptions)));
         Equal(Node(old)["rulesFingerprint"]!.GetValue<string>(), oldHash);
         Reject(current, r => r["rulesFingerprint"] = oldHash);

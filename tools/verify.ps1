@@ -22,33 +22,35 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "$suite tests failed with exit code $LASTEXITCODE." }
     }
 
-    $logPath = Join-Path $toolchain.RepositoryRoot 'artifacts/headless-smoke.log'
-    # Truncate the previous artifact before launch so stale success markers cannot
-    # satisfy this run. The current process output must also contain its marker.
-    [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host 'Running the integrated Godot scene smoke test (60-second limit)...'
-    $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds 60 -Arguments @(
-        '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--', '--construction-smoke'
-    )
-    $processOutput = $smoke.StandardOutput + [Environment]::NewLine + $smoke.StandardError
-    Write-Host $processOutput.Trim()
-    $logOutput = if (Test-Path -LiteralPath $logPath -PathType Leaf) { Get-Content -LiteralPath $logPath -Raw } else { '' }
-    $allOutput = $processOutput + [Environment]::NewLine + $logOutput
-
-    if ($allOutput -match 'Failed to read the root certificate store\.') {
-        Write-Warning 'Godot reported that it could not read the Windows root certificate store. This environment startup diagnostic is recorded in the log; the offline scene test does not use network certificates.'
+    function Invoke-VerticalDistrictSceneCheck {
+        param([string] $Scenario, [string] $LogName)
+        $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
+        [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
+        $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds 60 -Arguments @(
+            '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--', "--$Scenario-smoke"
+        )
+        $processOutput = $smoke.StandardOutput + [Environment]::NewLine + $smoke.StandardError
+        Write-Host $processOutput.Trim()
+        $logOutput = Get-Content -LiteralPath $logPath -Raw
+        $allOutput = $processOutput + [Environment]::NewLine + $logOutput
+        if ($allOutput -match 'Failed to read the root certificate store\.') {
+            Write-Warning 'Godot could not read the Windows root certificate store. These offline tests do not use network certificates.'
+        }
+        $errors = @($allOutput -split '\r?\n' | Where-Object {
+            $_ -match '(?i)^\s*(SCRIPT ERROR:|ERROR:)|(CONSTRUCTION|TITLE|SETTINGS)_SMOKE_FAIL|Unhandled exception' -and
+            $_ -notmatch '^\s*ERROR: Failed to read the root certificate store\.\s*$'
+        } | Select-Object -Unique)
+        if ($smoke.ExitCode -ne 0) { throw "Godot exited with code $($smoke.ExitCode). Log: $logPath" }
+        if ($errors.Count -gt 0) { throw "Godot reported errors: $($errors -join [Environment]::NewLine). Log: $logPath" }
+        # Require a fresh marker in this process, even if a stale log was present.
+        $marker = $Scenario.ToUpperInvariant() + '_SMOKE_PASS:'
+        if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }
-    $errors = @($allOutput -split '\r?\n' | Where-Object {
-        $_ -match '(?i)^\s*(SCRIPT ERROR:|ERROR:)|CONSTRUCTION_SMOKE_FAIL|Unhandled exception' -and
-        $_ -notmatch '^\s*ERROR: Failed to read the root certificate store\.\s*$'
-    } | Select-Object -Unique)
-    if ($smoke.ExitCode -ne 0) { throw "Godot smoke test exited with code $($smoke.ExitCode). Log: $logPath" }
-    if ($errors.Count -gt 0) { throw "Godot reported errors: $($errors -join [Environment]::NewLine). Log: $logPath" }
-    if ($processOutput -notmatch '(?m)^CONSTRUCTION_SMOKE_PASS:') {
-        throw "Godot exited without the required CONSTRUCTION_SMOKE_PASS marker. Log: $logPath"
-    }
-
-    Write-Host "Verification passed: solution build, all seven test suites, and integrated Godot scene smoke. Log: $logPath"
+    Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'settings' -LogName 'settings-smoke.log'
+    Write-Host 'Verification passed. Solution build, seven test suites, construction, title and settings scenes.'
 }
 finally {
     Pop-Location

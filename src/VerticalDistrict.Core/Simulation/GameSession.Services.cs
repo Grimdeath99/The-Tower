@@ -121,7 +121,7 @@ public sealed partial class GameSession
     /// <summary>Staff own ordinary transport journeys; no task completion can bypass their arrival.</summary>
     private void ResolveServiceWorkers()
     {
-        foreach (var worker in _people.Values.Where(person => person.Role == "Staff").ToArray())
+        foreach (var worker in _people.Values.Where(person => person.Role == "Staff" && !person.IsDisplaced).ToArray())
         {
             var journey = Transport.JourneyFor(worker.Id);
             var task = _serviceTasks.Values.FirstOrDefault(task => task.WorkerPersonId == worker.Id && ServiceTaskIsClaimed(task));
@@ -247,12 +247,17 @@ public sealed partial class GameSession
 
     private void CancelRoomServiceTasks(long roomId)
     {
-        foreach (var task in _serviceTasks.Values.Where(task => task.RoomId == roomId && !ServiceTaskIsTerminal(task)).ToArray())
+        // The committed displacement plan owns the worker's route. Do not recall that worker a second
+        // time here, especially when the car has not yet reached a safe landing.
+        foreach (var task in _serviceTasks.Values.Where(task => !ServiceTaskIsTerminal(task)
+            && (task.RoomId == roomId || task.DepotRoomId == roomId)).ToArray())
         {
-            FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The serviced room was demolished.");
-            if (task.WorkerPersonId is { } workerId && _people.TryGetValue(workerId, out var worker)) ReturnServiceWorker(worker);
+            if (task.RoomId == roomId)
+                FinishServiceTask(task with { WorkDueTick = null }, ServiceTaskStatus.Cancelled, "The serviced room was demolished.");
+            else
+                // Keep the surviving room's need and stable task ID available to another depot.
+                BlockUnclaimedTask(task, "Service depot removed. Awaiting a new assignment.");
         }
-        TrimServiceHistory();
     }
 
     private void CancelDepotServiceTasks(long depotId)

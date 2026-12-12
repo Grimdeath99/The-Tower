@@ -33,9 +33,9 @@ public sealed partial class GameSession
         && o.Status is CondoOwnershipStatus.Evacuating or CondoOwnershipStatus.Cancelled && o.ResidentIds.Any(_people.ContainsKey));
     private bool OwnershipActorMustLeave(PersonState person) => OwnershipForResident(person.Id)?.Status
         is CondoOwnershipStatus.Evacuating or CondoOwnershipStatus.Reacquired or CondoOwnershipStatus.Cancelled;
-    private static long NextOwnershipDeparture(long tick)
+    private long NextOwnershipDeparture(long tick)
     {
-        var dayStart = (tick + 28500) / 86400 * 86400 - 28500;
+        var dayStart = (tick + ClockOriginSeconds) / 86400 * 86400 - ClockOriginSeconds;
         var departure = dayStart + 8 * 3600;
         return departure > tick ? departure : checked(departure + 86400);
     }

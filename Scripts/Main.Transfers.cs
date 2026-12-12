@@ -6,28 +6,6 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    private bool _resetTransfer;
-
-    private void AddTransferSetup(VBoxContainer body)
-    {
-        body.AddChild(new HSeparator());
-        body.AddChild(Text("TWO-BANK TRANSFER SCENARIO", 16, Accent));
-        body.AddChild(Wrap("24 workers commute to floor 19 through two public banks, with a walk across floor 9. Duty work needs service elevators or stairs; these public cars do not admit housekeeping or maintenance. Normal budget and real construction costs; no stairs bypass the transfer.", 14, Muted));
-        body.AddChild(Button("Start transfer scenario", () =>
-        {
-            var location = _locations.Locations[_citySelect.Selected];
-            _newLocationId = location.Id; _newSiteId = location.Sites[_siteSelect.Selected].Id; _newSandbox = false;
-            _resetCommute = false; _resetTransfer = true; _newGame.Hide(); _reset.PopupCentered();
-        }));
-    }
-
-    private void StartTransferScenario()
-    {
-        Session = TransferScenario.Create(Catalog, _rules, _locations, _newLocationId, _newSiteId);
-        ResetSessionView();
-        SetStatus("Transfer scenario: 24 workers, two lower-bank cars, floor 9 transfer and upper offices on floor 19. Select a person to highlight their remaining route.");
-    }
-
     private async Task VerifyTransferInspection()
     {
         Session = TransferScenario.Create(Catalog, _rules, _locations);

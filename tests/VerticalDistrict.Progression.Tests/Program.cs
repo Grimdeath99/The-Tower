@@ -38,8 +38,8 @@ void Run(LocationDefinition location)
     Check(game.World.Rank == 1 && game.World.CashMinor == 250_000_000 && !game.Sandbox, "Scenario must use an ordinary new district.");
     for (var floor = 1; floor <= 19; floor++) Succeed(game.World.BuildFloor(floor));
     for (var floor = 0; floor < 19; floor++) Succeed(game.Transport.BuildStair(floor, 31, rules.StairCostMinor));
-    Succeed(game.Transport.InstallBank(new BankDefinition(1, 29, 0, 9, Enumerable.Range(0, 10).ToArray(), Capacity: 64), rules.ElevatorCostMinor));
-    Succeed(game.Transport.InstallBank(new BankDefinition(2, 30, 0, 19, [0, .. Enumerable.Range(10, 10)], Capacity: 64), rules.ElevatorCostMinor));
+    Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 9, Enumerable.Range(0, 10).ToArray(), Capacity: 64), rules.ElevatorCostMinor));
+    Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 19, [0, .. Enumerable.Range(10, 10)], Capacity: 64), rules.ElevatorCostMinor));
     Build("lobby"); Build("cafe"); Build("shop"); Build("studio");
     var stages = new[]
     {

@@ -1,5 +1,7 @@
 # Windows desktop export
 
+The current package includes the playable game and a `Guide` folder containing the illustrated feature and settings guides, the v0.8 design document and the 87-entry coverage table, and the SIL Open Font Licenses for Jersey 10 and Pixelify Sans. Run `VerticalDistrict.exe` alongside its PCK and runtime directory. The older evidence sections below describe the builds identified in their headings.
+
 The project has a Windows x86_64 export preset using its existing Compatibility renderer, Godot 4.7.2 .NET, and the pinned .NET SDK. The build script validates the exact installed engine version and matching export-template versions. It stores templates under `.build/templates/4.7.2.stable.mono`; it does not install templates globally or change the engine version.
 
 Prepare templates without building the evolving game:
@@ -8,7 +10,7 @@ Prepare templates without building the evolving game:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.ps1 -AllowDownloads -PrepareTemplatesOnly
 ```
 
-Build, export, and run the exported construction smoke test:
+The following command builds the game, exports it and checks the construction, title and Settings scenes in the exported executable. All three checks use isolated saves and settings.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.ps1 -AllowDownloads
@@ -16,9 +18,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.p
 
 `-AllowDownloads` permits fetching the official matching template archive and missing Microsoft 8.0.28 Windows runtime packages from NuGet's official flat-container endpoint. Packages are cached under `.build/templates/runtime-packages`, and restore uses local package feeds. The flag can be omitted after these are cached. An already downloaded official archive can be supplied with `-TemplateArchivePath`; `-GodotPath` selects an installed engine when automatic discovery cannot find it. The export-template archive contains other platforms, but the script extracts only the four named Windows x86_64 files after checking `templates/version.txt`.
 
-The output is `artifacts/windows/VerticalDistrict.exe` plus `VerticalDistrict.pck` and the generated .NET runtime data directory. Keep that complete folder together. The script exports into a fresh staging directory and only publishes it after the exported smoke passes. Any previous export is retained as `artifacts/windows.previous-<id>`. Export uses the engine's `ExportRelease` publishing pipeline and excludes C# source contents, tests, documentation, build artifacts, and editor-only addon directories. The Main scene, its dependencies, and `Data/*.json` are included. The installed Godot AI export plugin removes its editor helper autoload from the exported settings without modifying `project.godot`; required runtime-helper dependencies remain eligible in the preset if needed.
+The output is `artifacts/windows/VerticalDistrict.exe` plus `VerticalDistrict.pck` and the generated .NET runtime data directory. Keep that complete folder together. The script exports into a fresh staging directory and only publishes it after the exported smoke passes. Any previous export is retained as `artifacts/windows.previous-<id>`. Export uses the engine's `ExportRelease` publishing pipeline and excludes C# source contents, tests, documentation, build artifacts, and editor-only addon directories. The preset includes the Title, TitleBackdrop, Settings and Main scenes and their dependencies, both pixel fonts and their licenses, the cutaway illustrations and `Data/*.json`. The installed Godot AI export plugin removes its editor helper autoload from the exported settings without modifying `project.godot`; required runtime-helper dependencies remain eligible in the preset if needed.
 
-The script records restore, build, export, and outside-editor smoke logs in `artifacts/export-*.log`. It requires a successful process exit, actual executable/PCK/game-assembly outputs, no unexpected engine errors, and the current `CONSTRUCTION_SMOKE_PASS` marker. It does not infer success from an old artifact. Export and smoke child processes use workspace-local `APPDATA` and `LOCALAPPDATA` under `.build/export-profile`; the user's editor settings and saved games remain untouched. Smoke-generated saves are retained under `artifacts/export-smoke-evidence-<id>` rather than distributed with the game. The known Windows certificate-store startup diagnostic is recorded and excluded from the smoke error filter because this game path is offline.
+The script records restore, build, export, and outside-editor smoke logs in `artifacts/export-*.log`. It requires a successful process exit, actual executable/PCK/game-assembly outputs, no unexpected engine errors, and the `CONSTRUCTION_SMOKE_PASS`, `TITLE_SMOKE_PASS` and `SETTINGS_SMOKE_PASS` markers from the current run. It does not infer success from an old artifact. Export and smoke child processes use workspace-local `APPDATA` and `LOCALAPPDATA` under `.build/export-profile`; the user's editor settings and saved games remain untouched. Smoke-generated saves are retained under `artifacts/export-smoke-evidence-<id>` rather than distributed with the game. The known Windows certificate-store startup diagnostic is recorded and excluded from the smoke error filter because this game path is offline.
+
+**Settings release, 12 December 2026.** The [Windows x64 ZIP](../artifacts/VerticalDistrict-Settings-Windows-x64.zip) includes the Settings scene, shared controller and illustrated guide. Construction, title and Settings each passed against the standalone executable. [Commands and checks](SETTINGS_VERIFICATION.md)
+
+**Title screen release, 12 December 2026.** The [Windows x64 ZIP](../artifacts/VerticalDistrict-Title-Windows-x64.zip) includes the illustrated title guide and both font licenses. Both headless checks passed in the exported game. After extraction, the desktop renderer passed the title check, including the save and return loop. [Test evidence and limitations](TITLE_SCREEN.md#verification-and-limits)
 
 After automated checks, launch the executable normally and exercise construction, transport, operation controls, manual save/load, and pause/speed controls. A headless exported smoke does not establish graphical performance or complete release acceptance.
 
