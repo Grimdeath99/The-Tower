@@ -21,6 +21,7 @@ internal static partial class Program
         ("Partial slabs support an atrium only across its full two-story footprint", SpanAtrium),
         ("Floor commands revalidate affordability and intervening purchases at commit", SpanStaleQuote),
         ("Span masks and permits enforce inclusive plot and story extremes", SpanBoundaries),
+        ("Every lobby height extends across the original boundary without buying floors or connecting wings", WideLobbies),
         ("Prorated floor costs reconcile across separately purchased bays", SpanRounding),
         ("Variable lobby heights use distinct prices and reserve only the selected volume", LobbyVolumes),
         ("Lobby extensions retain identity and price the union once", LobbyExtensions),
@@ -119,7 +120,7 @@ internal static partial class Program
         {
             Equal(definition, _catalog.Get(definition.Id), $"Lookup of {definition.Id}");
             True(definition.CostMinor >= 0, "Nonnegative construction price");
-            True(definition.Width > 0 && definition.Width <= 32, "Usable room width");
+            True(definition.Width > 0 && definition.Width <= ConstructionWorld.Width, "Usable room width");
             True(definition.MinimumRank is >= 1 and <= 7, "Usable unlock rank");
         }
     }
@@ -188,16 +189,16 @@ internal static partial class Program
         {
             var world = World(rank: 7);
             BuildFloors(world, 0, definition.Height - 1);
-            foreach (var x in new[] { -1, 33 - definition.Width, 32, int.MinValue, int.MaxValue })
+            foreach (var x in new[] { -1, world.SiteWidth + 1 - definition.Width, world.SiteWidth, int.MinValue, int.MaxValue })
                 RejectedUnchanged(world, () => world.BuildRoom(definition.Id, x, 0), $"{definition.Id} at x={x}");
-            Succeeds(world.BuildRoom(definition.Id, 32 - definition.Width, 0));
+            Succeeds(world.BuildRoom(definition.Id, world.SiteWidth - definition.Width, 0));
         }
     }
 
     private static void VariableWidths()
     {
         var first = _catalog.Definitions.OrderBy(definition => definition.Width).First();
-        var second = _catalog.Definitions.First(definition => definition.Width != first.Width && definition.Width + first.Width <= 32);
+        var second = _catalog.Definitions.First(definition => definition.Width != first.Width && definition.Width + first.Width <= ConstructionWorld.Width);
         var world = World(rank: 7);
         BuildFloors(world, 0, Math.Max(first.Height, second.Height) - 1);
         Succeeds(world.BuildRoom(first.Id, 0, 0));
@@ -408,7 +409,7 @@ internal static partial class Program
         RejectCatalog(root => root["facilities"]!.AsArray().Add(Facility(root, id).DeepClone()), "Duplicate facility ID");
         foreach (var (property, value) in new (string, int)[]
         {
-            ("width", 0), ("width", 33), ("height", 0), ("height", 261),
+            ("width", 0), ("width", ConstructionWorld.MaximumSiteWidth + 1), ("height", 0), ("height", 261),
             ("costMinor", -1), ("minimumRank", 0), ("minimumRank", 8)
         })
             RejectCatalog(root => Facility(root, id)[property] = value, $"Invalid {property}={value}");
@@ -443,7 +444,7 @@ internal static partial class Program
         {
             var operation = random.Next(8);
             var floor = random.Next(-12, 28);
-            var x = random.Next(-3, 35);
+            var x = random.Next(-3, world.SiteWidth + 3);
             var contentIndex = random.Next(_catalog.Definitions.Count + 1);
             var definitionId = contentIndex == _catalog.Definitions.Count ? "missing-content" : _catalog.Definitions[contentIndex].Id;
             var entityId = world.Rooms.Count > 0 && random.Next(4) != 0 ? world.Rooms[random.Next(world.Rooms.Count)].Id : long.MaxValue;
@@ -501,7 +502,7 @@ internal static partial class Program
                 True(world.Floors.Contains(floor), "Every room footprint slab exists");
                 for (var x = room.X; x < room.X + definition.Width; x++)
                 {
-                    True(x is >= 0 and < 32, "Room cell within horizontal bounds");
+                    True(x >= 0 && x < world.SiteWidth, "Room cell within horizontal bounds");
                     True(cells.Add((x, floor)), "Room footprints never overlap");
                 }
             }
@@ -553,7 +554,7 @@ internal static partial class Program
         => JsonSerializer.Serialize(new
         {
             world.CashMinor, world.Rank, world.TopologyVersion,
-            Floors = world.Floors.OrderBy(floor => floor).Select(floor => new { Floor = floor, Mask = world.FloorMask(floor) }),
+            Floors = world.Floors.OrderBy(floor => floor).Select(floor => new { Floor = floor, Mask = world.FloorMask(floor).ToString("X") }),
             world.Rooms, world.Ledger
         });
 

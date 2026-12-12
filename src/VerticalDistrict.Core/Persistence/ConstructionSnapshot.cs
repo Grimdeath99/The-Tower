@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -7,7 +9,7 @@ namespace VerticalDistrict.Core.Persistence;
 
 /// <summary>Floors indexes occupied structural levels. The purchase and demolition ledger replays
 /// their exact coverage. Schema 4 adds lobby volumes and extensions, schema 3 adds partial slabs,
-/// and schema 1 and 2 purchases cover all bays. A lobby void is never a structural level.
+/// and schema 1 and 2 purchases cover the original 32 bays. A lobby void is never a structural level.
 /// Draft gestures, route caches and visual edges are never serialized here.</summary>
 public sealed record ConstructionSnapshot(
     [property: JsonRequired] int SchemaVersion,
@@ -21,7 +23,36 @@ public sealed record ConstructionSnapshot(
     [property: JsonRequired] int[] Floors,
     [property: JsonRequired] RoomInstance[] Rooms,
     [property: JsonRequired] LedgerEntry[] Ledger,
-    [property: JsonRequired] ConstructionClockSnapshot? Clock = null);
+    [property: JsonRequired] ConstructionClockSnapshot? Clock = null)
+{
+    // Unversioned here so earlier snapshots can inherit today's site without
+    // rewriting the original save or any historical ledger entry.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SiteWidth { get; init; }
+}
+
+/// <summary>Keep decimal JSON integers exact across the old 32-bit and wider ledgers.</summary>
+internal sealed class BayMaskConverter : JsonConverter<BigInteger?>
+{
+    public override BigInteger? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.Number ||
+            (reader.HasValueSequence ? reader.ValueSequence.Length : reader.ValueSpan.Length) > ConstructionWorld.MaximumSiteWidth / 3 + 1)
+            throw new JsonException("Invalid construction coverage.");
+        if (reader.TryGetUInt64(out var small)) return small;
+        using var token = JsonDocument.ParseValue(ref reader);
+        if (!BigInteger.TryParse(token.RootElement.GetRawText(), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            || value.GetBitLength() > ConstructionWorld.MaximumSiteWidth)
+            throw new JsonException("Construction coverage exceeds the permitted range.");
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, BigInteger? value, JsonSerializerOptions options)
+    {
+        if (value is { } mask) writer.WriteRawValue(mask.ToString(CultureInfo.InvariantCulture));
+        else writer.WriteNullValue();
+    }
+}
 
 public sealed record ConstructionClockSnapshot(
     [property: JsonRequired] long CurrentTick,
@@ -74,7 +105,7 @@ public static class ConstructionSaveCodec
         return JsonSerializer.Serialize(world.CaptureSnapshot(), Options);
     }
 
-    public static ConstructionWorld Deserialize(ContentCatalog catalog, string json)
+    public static ConstructionWorld Deserialize(ContentCatalog catalog, string json, int siteWidth = ConstructionWorld.Width)
     {
         try
         {
@@ -82,7 +113,7 @@ public static class ConstructionSaveCodec
             if (JsonNode.Parse(json) is JsonObject root && UpgradeLegacySnapshot(root)) json = root.ToJsonString();
             var snapshot = JsonSerializer.Deserialize<ConstructionSnapshot>(json, Options)
                 ?? throw new SaveValidationException("The save is empty.");
-            return ConstructionWorld.FromSnapshot(catalog, snapshot);
+            return ConstructionWorld.FromSnapshot(catalog, snapshot, siteWidth);
         }
         catch (JsonException error)
         {

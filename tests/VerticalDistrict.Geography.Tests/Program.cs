@@ -17,6 +17,23 @@ void Reject(Action<JsonObject> change)
 }
 JsonObject First(JsonObject node) => node["locations"]![0]!.AsObject();
 
+cases.Add(("All sites inherit the absolute plot size and accept independent overrides", () =>
+{
+    Assert(catalog.Locations.SelectMany(l => l.Sites).All(site => site.BuildableBays == 256)
+        && catalog.Get(LocationCatalog.CivicCenterId).GetSite("central").BuildableBays == 256, "The default is 256 bays.");
+    var edited = JsonNode.Parse(json)!.AsObject();
+    edited["buildableBays"] = 140;
+    First(edited)["sites"]![0]!["buildableBays"] = 384;
+    var configured = LocationCatalog.Load(edited.ToJsonString());
+    Assert(configured.Get("tokyo").GetSite("central").BuildableBays == 384 &&
+        configured.Get("tokyo").GetSite("transit").BuildableBays == 140, "A plot override affected another site.");
+    Reject(root => root["buildableBays"] = ConstructionWorld.LegacyWidth - 1);
+    Reject(root => First(root)["sites"]![0]!["buildableBays"] = ConstructionWorld.MaximumSiteWidth + 1);
+    edited.Remove("buildableBays");
+    Assert(LocationCatalog.Load(edited.ToJsonString()).Get("tokyo").GetSite("transit").BuildableBays == ConstructionWorld.Width,
+        "An older profile should inherit the default expansion.");
+}));
+
 cases.Add(("Thirteen stable IDs, explicit scopes and dated provenance", () =>
 {
     var expected = new[] { "tokyo", "osaka", "seoul", "dubai", "abu-dhabi", "new-york", "shanghai", "hong-kong",

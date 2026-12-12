@@ -80,7 +80,7 @@ public sealed partial class GameSession
     }
     public CommandResult ValidateDemolishFloor(int floor)
     {
-        if (Enumerable.Range(0, ConstructionWorld.Width).Any(x => Transport.Occupies(x, floor)))
+        if (Enumerable.Range(0, World.SiteWidth).Any(x => Transport.Occupies(x, floor)))
             return new(false, "Remove or reconfigure transport on this floor first.");
         if (Transport.Journeys.Any(j => j.Floor == floor && j.State is not (JourneyState.Arrived or JourneyState.Abandoned)))
             return new(false, "A journey still uses this floor.");

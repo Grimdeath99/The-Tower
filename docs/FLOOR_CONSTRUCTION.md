@@ -1,6 +1,6 @@
 # Horizontal floor construction
 
-Updated 2026-12-12 · Godot 4.7.2 .NET · C# · 32 bays
+Updated 2026-12-12 · Godot 4.7.2 .NET · C# · [256 buildable bays](WIDE_SITES.md)
 
 ## Try a drag
 
@@ -22,12 +22,12 @@ Even if some bays show a green plus, **Blocked** rejects the entire selection. E
 
 The interaction baseline is the horizontal single-level drag specified in the supplied requirement. The preview symbols, cancellation, extension rules and pricing are Vertical District decisions.
 
-- The UI displays bays 1–32. Commands take zero-based, half-open ranges. For example, visible bays 2–6 map to `[1, 6)`. The renderer, proposal and commit share this conversion. Floor 0 is the permanent foundation. Rank caps apply to upper levels through 249. Basement construction stops at −10.
-- One 32-bit mask in `ConstructionWorld` records each level. Set bits represent supported bays. Sorted level keys retain the existing `Floors` API. Rooms, shafts, landings and multi-story interiors require coverage and own their separate placement channels. New construction writes only previously absent bits. It cannot replace a reserved opening or an occupied room.
+- The UI displays bays 1–256 on the standard site. Commands take zero-based, half-open ranges. For example, visible bays 2–6 map to `[1, 6)`. The renderer, proposal and commit share this conversion. Floor 0 is the permanent foundation. Rank caps apply to upper levels through 249. Basement construction stops at −10.
+- One nonnegative `BigInteger` mask in `ConstructionWorld` records each built level. Set bits represent supported bays. Sorted level keys retain the existing `Floors` API. Rooms, shafts, landings and multi-story interiors require coverage and own their separate placement channels. New construction writes only previously absent bits. It cannot replace a reserved opening or an occupied room.
 - Each added bay must have support at the same horizontal position one level closer to G or on a lobby ceiling. There is no gap threshold, automatic room or shaft support purchase, or cantilever. Drafts replay the same commands and charge their actual accumulated costs.
-- The price is the difference between the cumulative prices of the covered bay counts before and after the operation. Each cumulative price is the catalogue's full-floor cost in minor units times the covered count divided by 32, rounded down. This also reconciles custom prices that do not divide evenly. One complete level currently costs $5,000. Each new bay costs $156.25.
+- The price is the difference between the cumulative prices of the covered bay counts before and after the operation. Each cumulative price is the catalogue's 32-bay cost in minor units times the covered count divided by 32, rounded down. This also reconciles custom prices that do not divide evenly. Each new bay costs $156.25. A 32-bay section costs $5,000, and a complete 256-bay level costs $40,000.
 - Release recomputes the proposal. Invalid and duplicate spans change neither cash nor topology. A purchase writes one `Construction.Floor` entry and advances structural topology once. The existing navigation cache observes this version. Same-level walks require a continuous run, including walks to elevator cars. Distinct wings may still have a real detour through another level.
-- The live session retains its existing envelope. Legacy construction schemas 1 and 2 replay whole-floor purchases as all 32 bits. Construction schema 3 records `addedFloorMask` on partial purchases and reconstructs coverage from the ordered ledger. Reload checks support, continuity, costs, footprint reservations and active route geometry. Previews never enter the save. Old builds cannot read schema 3.
+- The world snapshot now records `siteWidth`. Older saves inherit the site setting. A purchase without a mask always covers the original bays 1–32. Construction schemas 3 and 4 use `addedFloorMask` to replay other spans from the ordered ledger, including purchases past bay 32. Reload checks support, continuity, costs, footprint reservations and active route geometry. Previews never enter the save. Old builds cannot read schema 3.
 - **Build → Rooms → Remove floor** removes all sections of an empty outer level without a refund. The [Demolish hammer](DEMOLITION.md) only removes rooms and leaves existing floor coverage intact. Individual slab bays cannot be removed separately.
 
 ## Changed files

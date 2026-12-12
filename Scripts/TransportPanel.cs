@@ -39,6 +39,7 @@ public partial class TransportPanel : AcceptDialog
     {
         _session = session;
         if (!_built) return;
+        _x.MaxValue = _stairX.MaxValue = session.World.SiteWidth;
         var paired = session.Rules.Transport.EscalatorIncludesReturnLane;
         _connectorType.SetItemText(1, paired ? "Escalator pair" : "Escalator up");
         _connectorType.SetItemDisabled(2, paired);
@@ -47,7 +48,7 @@ public partial class TransportPanel : AcceptDialog
         _status.AddThemeColorOverride("font_color", new Color("8dabb7"));
         RefreshBanks(selectedBankId);
         SelectCar(selectedCarId);
-        _costs.Text = $"Installation / added car: {Main.Money(session.Rules.ElevatorCostMinor)} · Extension per shaft-floor: {Main.Money(session.World.FloorCostMinor)}\nStairs: {Main.Money(session.Rules.StairCostMinor)} · Escalator: {Main.Money(session.Rules.EscalatorCostMinor)}";
+        _costs.Text = $"Installation / added car: {Main.Money(session.Rules.ElevatorCostMinor)} · Extension per shaft-floor: {Main.Money(session.World.Catalog.FloorConstructionCostMinor)}\nStairs: {Main.Money(session.Rules.StairCostMinor)} · Escalator: {Main.Money(session.Rules.EscalatorCostMinor)}";
         _stairFloor.Value = session.World.Floors.Max() == 0 && session.World.Floors.Min() < 0 ? -1 : 0;
         SuggestConnectionBay();
         RefreshMetrics();
@@ -222,7 +223,7 @@ public partial class TransportPanel : AcceptDialog
                     profile.DefaultElevatorCapacity, profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
                     Landings: landings);
             }
-            definition = Enumerable.Range(0, ConstructionWorld.Width).Select(Proposal)
+            definition = Enumerable.Range(0, _session.World.SiteWidth).Select(Proposal)
                 .FirstOrDefault(candidate => _session.Transport.ValidateBank(candidate).Success) ?? Proposal(0);
         }
         _x.Value = definition.X + 1; _min.Value = definition.MinFloor; _max.Value = definition.MaxFloor;
@@ -244,7 +245,7 @@ public partial class TransportPanel : AcceptDialog
     {
         if (_session == null) return;
         int direction = _connectorType.Selected == 2 ? -1 : _connectorType.Selected;
-        _stairX.Value = 1 + Enumerable.Range(0, ConstructionWorld.Width).FirstOrDefault(x =>
+        _stairX.Value = 1 + Enumerable.Range(0, _session.World.SiteWidth).FirstOrDefault(x =>
             _session.Transport.ValidateVerticalConnection(new((int)_stairFloor.Value, x, direction)).Success);
     }
 

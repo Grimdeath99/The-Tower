@@ -6,8 +6,8 @@ public partial class TowerCanvas
 {
     // Only steps initiated by the player scale with the preference. Home, programmatic
     // framing and inspecting an entity keep their established world transforms.
-    internal void ZoomStep(int steps) =>
-        ChangeZoom(Mathf.Pow(1.1f, (float)OwnerGame.Preferences.ZoomSensitivity * steps));
+    internal void ZoomStep(int steps, Vector2? focus = null) =>
+        ChangeZoom(Mathf.Pow(1.1f, (float)OwnerGame.Preferences.ZoomSensitivity * steps), focus);
 
     internal void AdvanceCamera(double delta, Vector2? edgePointer)
     {
@@ -29,8 +29,7 @@ public partial class TowerCanvas
     {
         if (!IsWorldPoint(local)) return Vector2.Zero;
         const int edge = 14;
-        float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X : 0;
-        float right = _propertySidebar is { Visible: true } ? _propertySidebar.GetRect().Position.X : Size.X;
+        float left = RailLeft, right = RailRight;
         if (local.X < left || local.X >= right) return Vector2.Zero;
         var direction = new Vector2(local.X < left + edge ? 1 : local.X >= right - edge ? -1 : 0,
             local.Y < edge ? 1 : local.Y >= Size.Y - edge ? -1 : 0);

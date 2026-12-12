@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "buildableBays": 256,
   "snapshotDate": "2026-09-30",
   "subwayMinimumRank": 4,
   "dockMinimumRank": 4,

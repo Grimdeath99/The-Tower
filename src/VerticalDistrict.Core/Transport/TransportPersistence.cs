@@ -28,7 +28,13 @@ public sealed partial class TransportSystem
         Require(snapshot.SchemaVersion == 4, "Unsupported transport schema.");
         Require(snapshot.CurrentTick >= 0 && snapshot.TopologyVersion >= 0 && snapshot.ObservedWorldTopologyVersion >= 0
             && snapshot.ObservedWorldTopologyVersion <= world.TopologyVersion, "Invalid transport clock or topology.");
-        Require(snapshot.Banks is { Length: <= 8320 } && snapshot.Stairs is { Length: <= 8320 }
+        bool CoordinatesValid(int floor, int x) => floor is >= ConstructionWorld.MinFloor and <= ConstructionWorld.MaxFloor
+            && x >= 0 && x < world.SiteWidth;
+        var siteCells = world.SiteWidth * (ConstructionWorld.MaxFloor - ConstructionWorld.MinFloor + 1);
+        // A single horizontal leg can now take longer than the longest allowed stair flight.
+        var maxLegDuration = Math.Max(3600, (world.SiteWidth - 1) * profile.WalkTicksPerBay);
+        Require(snapshot.Banks != null && snapshot.Banks.Length <= siteCells
+            && snapshot.Stairs != null && snapshot.Stairs.Length <= siteCells
             && snapshot.Journeys is { Length: <= 100000 } && snapshot.WaitSamples is { Length: <= 2048 }, "Invalid transport collections.");
         Require(snapshot.AbandonedTrips >= 0 && snapshot.OccupiedCarTicks >= 0 && snapshot.AvailableSeatTicks >= snapshot.OccupiedCarTicks,
             "Invalid transport counters.");
@@ -78,7 +84,7 @@ public sealed partial class TransportSystem
             Require(CoordinatesValid(state!.Floor, state.X) && CoordinatesValid(state.DestinationFloor, state.DestinationX), "Journey endpoint is invalid.");
             Require(state.PatienceTicks is >= 1 and <= 86400 && state.Route is { Length: <= 10000 }
                 && state.LegIndex >= 0 && state.LegIndex <= state.Route.Length && state.RemainingTicks >= 0
-                && state.LegDuration >= state.RemainingTicks && state.LegDuration <= 3600
+                && state.LegDuration >= state.RemainingTicks && state.LegDuration <= maxLegDuration
                 && state.WaitSinceTick >= 0 && state.WaitSinceTick <= snapshot.CurrentTick && state.TotalWaitTicks >= 0
                 && state.RouteVersion >= -1 && state.RouteVersion <= snapshot.TopologyVersion
                 && state.AssignedCarId is null or > 0 && state.CompletedRides >= 0 && state.CompletedRides <= snapshot.CurrentTick,
@@ -328,7 +334,4 @@ public sealed partial class TransportSystem
     {
         if (!condition) throw new ArgumentException($"Invalid transport save: {message}");
     }
-
-    private static bool CoordinatesValid(int floor, int x) => floor is >= ConstructionWorld.MinFloor and <= ConstructionWorld.MaxFloor
-        && x is >= 0 and < ConstructionWorld.Width;
 }

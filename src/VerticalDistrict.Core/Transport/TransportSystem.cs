@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace VerticalDistrict.Core.Transport;
 
 /// <summary>
@@ -59,7 +61,7 @@ public sealed partial class TransportSystem
 
     public CommandResult ValidateBank(BankDefinition definition, int? replacingId = null)
     {
-        if (definition is null || definition.Id <= 0 || definition.X is < 0 or >= ConstructionWorld.Width)
+        if (definition is null || definition.Id <= 0 || definition.X < 0 || definition.X >= _world.SiteWidth)
             return Fail("A bank needs a positive ID and a shaft inside the building.");
         if (definition.MinFloor < ConstructionWorld.MinFloor || definition.MaxFloor > ConstructionWorld.MaxFloor
             || definition.MinFloor >= definition.MaxFloor) return Fail("A shaft must span at least two supported floors.");
@@ -78,7 +80,7 @@ public sealed partial class TransportSystem
             return Fail("Enabled stops must be existing landing opportunities within the physical extent.");
         if (_banks.ContainsKey(definition.Id) && replacingId != definition.Id) return Fail("Bank ID already exists.");
         var shafts = ShaftDefinitions(definition);
-        if (shafts.Length > ConstructionWorld.Width || shafts.Any(s => s == null || s.Id <= 0 || s.X is < 0 or >= ConstructionWorld.Width)
+        if (shafts.Length > _world.SiteWidth || shafts.Any(s => s == null || s.Id <= 0 || s.X < 0 || s.X >= _world.SiteWidth)
             || shafts.Select(s => s.Id).Distinct().Count() != shafts.Length)
             return Fail("Each coordinated car needs a unique positive lane ID; ID 1 is the primary car. Cars may share one installation bay.");
         var physicalXs = shafts.Select(lane => lane.X).Distinct().Order().ToArray();
@@ -515,10 +517,10 @@ public sealed partial class TransportSystem
     // A preview can cross hundreds of potential stops. Explore from the lobby once, using
     // the same edges as a passenger, then look up only the accessible horizontal spans.
     private (int Floor, int X, TransportActivity Activity, int Structure, int Transport)? _accessKey;
-    private readonly Dictionary<int, uint> _reachableBays = [];
+    private readonly Dictionary<int, BigInteger> _reachableBays = [];
     public bool CanAccessAny(int fromFloor, int fromX, int targetX, IEnumerable<int> targetFloors, TransportActivity activity)
     {
-        if (!Enum.IsDefined(activity) || !_world.HasFloor(fromFloor, fromX) || (uint)targetX >= ConstructionWorld.Width)
+        if (!Enum.IsDefined(activity) || !_world.HasFloor(fromFloor, fromX) || targetX < 0 || targetX >= _world.SiteWidth)
             return false;
         var key = (fromFloor, fromX, activity, _world.TopologyVersion, _topologyVersion);
         if (_accessKey != key)
@@ -527,14 +529,15 @@ public sealed partial class TransportSystem
             var routes = SearchRoutes((fromFloor, fromX), null, activity, false, false);
             foreach (var (floor, x) in routes.Keys.Append((fromFloor, fromX)))
             {
-                if ((_reachableBays.GetValueOrDefault(floor) & (1u << x)) != 0) continue;
+                if ((_reachableBays.GetValueOrDefault(floor) & (BigInteger.One << x)) != 0) continue;
                 foreach (var (first, end) in ConstructionWorld.Runs(_world.FloorMask(floor)))
                     if (first <= x && x < end)
                         _reachableBays[floor] = _reachableBays.GetValueOrDefault(floor) | ConstructionWorld.SpanMask(first, end);
             }
             _accessKey = key;
         }
-        return targetFloors.Any(f => (_reachableBays.GetValueOrDefault(f) & (1u << targetX)) != 0);
+        var target = BigInteger.One << targetX;
+        return targetFloors.Any(f => (_reachableBays.GetValueOrDefault(f) & target) != 0);
     }
 
     private Dictionary<(int Floor, int X), RouteLeg> SearchRoutes((int Floor, int X) start, (int Floor, int X)? goal,

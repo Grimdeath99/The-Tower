@@ -8,7 +8,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `floor` | Playable | Drag along a supported level, including basements, to build or extend sections. Overlapping existing coverage is free. Intentional gaps interrupt walking until connected. The playable plot is 32 bays wide. The reference design’s 64-cell plot remains a target. |
+| `floor` | Playable | Drag along a supported level, including basements, to build or extend sections. Overlapping existing coverage is free. Intentional gaps interrupt walking until connected. The playable site now spans [256 bays](WIDE_SITES.md). |
 | `lobby` | Playable | Drag or extend a contiguous lobby on G before building floors or basements. Arrivals use its left edge and rooms expose their route from that entrance. Independent lobby-throughput limits remain planned. |
 | `lobby_multilevel` | Playable | One entrance serves all three selectable heights. The hall reserves open space above G and supports a paid slab above its ceiling. Elevator shafts may pass through the interior without stops. The Double-height Atrium remains a separate amenity. |
 | `transfer_lounge` | Partial | People walk between served banks on supported transfer floors. The lounge with its own footprint, amenities and expenses is planned. |

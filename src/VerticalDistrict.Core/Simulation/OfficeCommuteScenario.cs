@@ -25,7 +25,7 @@ public static class OfficeCommuteScenario
         if (officeCount is < 1 or > 6) throw new ArgumentOutOfRangeException(nameof(officeCount), "Choose one through six offices.");
         if (elevatorCapacity is < 1 or > 256) throw new ArgumentOutOfRangeException(nameof(elevatorCapacity), "Elevator capacity must be from 1 through 256.");
         var session = new GameSession(catalog, rules, locations, locationId, siteId, sandbox: false);
-        for (var floor = 1; floor <= TopFloor; floor++) Require(session.World.BuildFloor(floor));
+        for (var floor = 1; floor <= TopFloor; floor++) Require(session.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
         Require(session.BuildRoom("lobby", 0, 0));
         Require(session.Transport.InstallBank(new BankDefinition(BankId, ShaftX, 0, TopFloor,
             [0, 1, 2, 3], elevatorCapacity), rules.ElevatorCostMinor));

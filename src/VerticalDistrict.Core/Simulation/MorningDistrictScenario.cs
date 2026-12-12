@@ -9,8 +9,8 @@ public static class MorningDistrictScenario
     public static GameSession Create(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations)
     {
         var game = new GameSession(catalog, rules, locations, "tokyo", "central");
-        for (int level = -1; level >= -3; level--) Build(game.World.BuildFloor(level));
-        for (int level = 1; level <= 11; level++) Build(game.World.BuildFloor(level));
+        for (int level = -1; level >= -3; level--) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
+        for (int level = 1; level <= 11; level++) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
         var stops = Enumerable.Range(-3, 15).ToArray();
         Build(game.Transport.InstallBank(new BankDefinition(1, 5, -3, 11, stops, 12, 2, 2), rules.ElevatorCostMinor));
         for (var floor = -3; floor < 11; floor++) Build(game.Transport.BuildStair(floor, 26, rules.StairCostMinor));

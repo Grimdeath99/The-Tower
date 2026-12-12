@@ -11,7 +11,7 @@ public static class OperatingExampleScenario
     {
         if (floorCount is not (4 or 20)) throw new ArgumentOutOfRangeException(nameof(floorCount), "Choose the four-floor or twenty-floor example.");
         var game = new GameSession(catalog, rules, locations, locationId, siteId, sandbox);
-        for (var floor = 1; floor < floorCount; floor++) Must(game.World.BuildFloor(floor));
+        for (var floor = 1; floor < floorCount; floor++) Must(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
         foreach (var room in new[] { ("lobby", 0), ("cafe", 6), ("service-room", 10) })
             Must(game.BuildRoom(room.Item1, room.Item2, 0));
         // The compact layout is the original operating example. The large variant spreads the same

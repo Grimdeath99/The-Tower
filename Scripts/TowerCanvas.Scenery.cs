@@ -1,5 +1,6 @@
 using Godot;
 using VerticalDistrict.Core;
+using BigInteger = System.Numerics.BigInteger;
 
 namespace VerticalDistrict.Game;
 
@@ -232,10 +233,27 @@ public partial class TowerCanvas
         }
     }
 
-    private void DrawShell(int y, int width, int floor)
+    private ConstructionWorld? _frontageWorld;
+    private int _frontageVersion;
+    private BigInteger _frontage;
+
+    // The permanent street provides structural support on every bay. Only developed
+    // frontage gets a facade and a roof, so vacant land stays clear between wings.
+    private BigInteger GroundFrontage()
     {
-        uint coverage = OwnerGame.World.FloorMask(floor);
-        if (coverage == 0) return;
+        var world = OwnerGame.World;
+        if (_frontageWorld == world && _frontageVersion == world.TopologyVersion) return _frontage;
+        _frontageWorld = world;
+        _frontageVersion = world.TopologyVersion;
+        _frontage = world.FloorMask(1);
+        foreach (var room in world.Rooms)
+            if (room.Floor == 0)
+                _frontage |= ConstructionWorld.SpanMask(room.X, room.X + world.RoomWidth(room));
+        return _frontage;
+    }
+
+    private void DrawShell(int y, int width, int floor, BigInteger coverage)
+    {
         int module = Bay * 3;
         bool basement = floor < 0;
         var shell = Art(basement ? "foundation-bay" : "steel-bay", module, Story, p =>
@@ -277,11 +295,13 @@ public partial class TowerCanvas
         foreach (var (first, lastExclusive) in ConstructionWorld.Runs(coverage))
         {
             int left = first * Bay, right = lastExclusive * Bay;
+            if (!VisibleSpan(left, right)) continue;
             // Anchor the tile pattern to the site so extending or joining spans never moves existing detail.
-            for (int x = left; x < right;)
+            int visibleRight = Math.Min(right, _visibleEnd * Bay);
+            for (int x = Math.Max(left, _visibleFirst * Bay); x < visibleRight;)
             {
                 int sourceX = x % module;
-                int length = Math.Min(module - sourceX, right - x);
+                int length = Math.Min(module - sourceX, visibleRight - x);
                 DrawTextureRectRegion(shell, new Rect2(x, y, length, Story), new Rect2(sourceX, 0, length, Story));
                 x += length;
             }
@@ -294,11 +314,12 @@ public partial class TowerCanvas
         }
         if (floor > 0) DrawEdgeBalconies(y, width, floor);
         if (floor < 0) return;
-        uint above = floor == ConstructionWorld.MaxFloor ? 0u : OwnerGame.World.FloorMask(floor + 1);
+        var above = floor == ConstructionWorld.MaxFloor ? BigInteger.Zero : OwnerGame.World.FloorMask(floor + 1);
         // The tall lobby has its own exposed roof. No roof equipment belongs inside it.
         if (floor == 0) above |= OwnerGame.World.LobbyVoidMask(1);
         foreach (var (first, lastExclusive) in ConstructionWorld.Runs(coverage & ~above))
-            DrawRoof(y, first * Bay, lastExclusive * Bay, width);
+            if (first < _visibleEnd && lastExclusive > _visibleFirst)
+                DrawRoof(y, first * Bay, lastExclusive * Bay, width);
     }
 
     private void DrawRoof(int y, int left, int right, int siteWidth)
@@ -322,20 +343,64 @@ public partial class TowerCanvas
             p.R(99, 14, 2, 17, "768779"); p.R(96, 13, 8, 2, "a5a68e");
         });
         int spanWidth = right - left;
-        if (spanWidth >= plant.GetWidth())
+        if (spanWidth >= plant.GetWidth() && VisibleSpan(right - 154, right))
             DrawTexture(plant, new Vector2(Math.Max(left, right - 154), y - 36));
         if (OwnerGame.World.Floors.Max() >= 5)
         {
             var tree = Scenery.Palms ? Art("street-palm", 44, 60, PaintPalm) : Art("street-tree", 44, 60, PaintTree);
-            for (int x = left + 10; x < right - 190; x += 74)
+            int skip = Math.Max(0, _visibleFirst * Bay - left - 10) / 74;
+            int visibleRight = Math.Min(right, _visibleEnd * Bay);
+            for (int x = left + 10 + skip * 74; x < Math.Min(right - 190, visibleRight); x += 74)
             {
                 if ((x - left) / 74 % 3 != 1)
                     DrawTextureRect(tree, new Rect2(x + 11, y - 36, 24, 31), false);
                 DrawTexture(RoofPlanter(), new Vector2(x, y - 20));
             }
-            for (int x = left; x < right; x += 24) Rect(x, y - 17, Math.Min(2, right - x), 11, "4c5766");
+            int firstPost = left + Math.Max(0, _visibleFirst * Bay - left) / 24 * 24;
+            for (int x = firstPost; x < visibleRight; x += 24) Rect(x, y - 17, Math.Min(2, right - x), 11, "4c5766");
             Rect(left, y - 18, spanWidth, 2, "55626f");
             Rect(left, y - 19, spanWidth, 1, "bfc9df");
+        }
+    }
+
+    private void DrawPlot(int width)
+    {
+        // A continuous foundation strip shows where ground-level building is possible.
+        // Repeat the pavement at native bay spacing, independent of the site's extent.
+        if (Origin.Y >= 0 && Origin.Y - 6 * Zoom <= Size.Y)
+        {
+            var curb = Art("street-curb", Bay * 8, 6, p =>
+            {
+                p.R(0, 0, p.Width, 6, "1a2731");
+                p.R(0, 1, p.Width, 3, "718181");
+                p.R(0, 4, p.Width, 1, "40505a");
+                for (int x = 0; x < p.Width; x += Bay)
+                {
+                    p.R(x + 1, 0, Bay - 1, 1, "d2ceb0");
+                    p.R(x, 1, 1, 2, "455861");
+                }
+            });
+            DrawSiteStrip(curb, -6);
+        }
+        if (OwnerGame.ActiveTool == "select") return;
+        var color = new Color(C("83d3f0"), .72f);
+        float top = Math.Max(-Origin.Y / Zoom, -(ConstructionWorld.MaxFloor + 1) * Story);
+        float bottom = Math.Min((Size.Y - Origin.Y) / Zoom, -ConstructionWorld.MinFloor * Story);
+        if (top >= bottom) return;
+        foreach (int x in new[] { 0, width })
+            if (VisibleSpan(x - 1, x + 1))
+                DrawDashedLine(new Vector2(x, top), new Vector2(x, bottom), color, 1 / Zoom, 5 / Zoom);
+    }
+
+    private void DrawSiteStrip(Texture2D strip, int y, Color? color = null)
+    {
+        int step = strip.GetWidth();
+        int end = _visibleEnd * Bay;
+        for (int x = _visibleFirst * Bay / step * step; x < end; x += step)
+        {
+            int length = Math.Min(step, end - x);
+            DrawTextureRectRegion(strip, new Rect2(x, y, length, strip.GetHeight()),
+                new Rect2(0, 0, length, strip.GetHeight()), color ?? Colors.White);
         }
     }
 
@@ -343,8 +408,11 @@ public partial class TowerCanvas
     {
         var line = new Color(C("526f74"), .31f);
         DrawLine(new Vector2(0, y + Story), new Vector2(width, y + Story), line);
-        for (int x = 0; x <= width; x += Bay)
-            DrawRect(new Rect2(x, y + Story - 2, 1, 4), line);
+        var marks = Art("bay-ticks", Bay * 16, 4, p =>
+        {
+            for (int x = 0; x < p.Width; x += Bay) p.R(x, 0, 1, 4, "ffffff");
+        });
+        DrawSiteStrip(marks, y + Story - 2, line);
     }
 
     private ImageTexture RoofPlanter() => Art("terrace-planter", 49, 16, p =>
@@ -363,7 +431,8 @@ public partial class TowerCanvas
         if (floor % 3 != 1) return;
         foreach (bool right in new[] { false, true })
         {
-            int bay = right ? ConstructionWorld.Width - 1 : 0;
+            int bay = right ? OwnerGame.World.SiteWidth - 1 : 0;
+            if (bay < _visibleFirst || bay >= _visibleEnd) continue;
             if (OwnerGame.RoomAt(bay, floor)?.DefinitionId is not ("studio" or "hotel-room" or "condo" or "atrium")) continue;
             int x = right ? width + 4 : -16;
             Rect(x, y + Story - 6, 12, 4, "222e33"); Rect(x, y + Story - 8, 12, 2, "bfc0b2");
@@ -375,7 +444,9 @@ public partial class TowerCanvas
     private void DrawFloorMarker(int y, int floor, bool built)
     {
         string label = floor == 0 ? "G" : floor < 0 ? "B" + -floor : floor.ToString();
-        var plate = new Rect2(-57, y + 1, 45, Story - 2);
+        int x = _visibleFirst == 0 ? -57 : OwnerGame.World.SiteWidth * Bay + 12;
+        if (x * Zoom + Origin.X >= Size.X) return;
+        var plate = new Rect2(x, y + 1, 45, Story - 2);
         DrawRect(plate, C(built ? "18212a" : "303e4a"));
         Rect(plate.Position.X, y + 1, plate.Size.X, 2, "60666a");
         Rect(plate.Position.X + plate.Size.X - 2, y + 4, 2, plate.Size.Y - 5, "0b121a");

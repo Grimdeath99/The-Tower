@@ -14,5 +14,8 @@ internal static class CatalogueMigration
         if ((string?)world["contentFingerprint"] != ContentFingerprint.ForCatalog(catalog, beforePublicRestroom: true))
             throw new InvalidOperationException("Historical fixture no longer matches the original facility catalogue.");
         world["contentFingerprint"] = ContentFingerprint.ForCatalog(catalog);
+        // The extra land is metadata only. In particular, do not edit the fixture's
+        // paid floor entries or transport geometry in the expected snapshot.
+        world["siteWidth"] = ConstructionWorld.Width;
     }
 }

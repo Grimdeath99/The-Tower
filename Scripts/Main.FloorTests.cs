@@ -40,7 +40,7 @@ public partial class Main
             await PointerButton(x, floor, true);
             Check(Canvas.HasFloorDrag, $"press did not anchor bay {x} on level {floor}");
         }
-        static uint Span(int first, int end) => ConstructionWorld.SpanMask(first, end);
+        static System.Numerics.BigInteger Span(int first, int end) => ConstructionWorld.SpanMask(first, end);
 
         await Fresh();
         SetTool("select");
@@ -175,9 +175,9 @@ public partial class Main
 
         await Fresh();
         Canvas.ResetView();
-        await PointerDrag(0, 1, 31, 1);
-        Check(World.FloorMask(1) == uint.MaxValue && World.Ledger.Single(e => e.Category == "Construction.Floor").AmountMinor == -World.FloorCostMinor,
-            "not all bays were reachable at the default empty-site camera");
+        await PointerDrag(0, 1, ConstructionWorld.LegacyWidth - 1, 1);
+        Check(World.FloorMask(1) == Span(0, ConstructionWorld.LegacyWidth) && World.Ledger.Single(e => e.Category == "Construction.Floor").AmountMinor == -Catalog.FloorConstructionCostMinor,
+            "the original frontage must remain visible and keep its existing price");
         await Fresh(true);
         foreach (int dir in new[] { -1, 1 })
         {

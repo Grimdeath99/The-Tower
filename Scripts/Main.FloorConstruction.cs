@@ -20,7 +20,7 @@ public partial class Main
     {
         if (!quote.Check.Success || quote.NoChange) return quote.Check.Message;
         if (entrance == null) return "The lobby on G is closed. Reopen it for public access.";
-        uint covered = game.World.FloorMask(quote.Floor);
+        var covered = game.World.FloorMask(quote.Floor);
         foreach (var (first, end) in ConstructionWorld.Runs(covered))
             if (first <= quote.LastExclusive && end >= quote.First
                 && game.Transport.CanAccessAny(entrance.Floor, entrance.X, first, [quote.Floor], TransportActivity.Public))

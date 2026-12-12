@@ -19,7 +19,7 @@ public partial class Main
         foreach (int level in new[] { 1, 2, 3 })
         {
             Build(site.World.BuildFloorSpan(level, 0, 6));
-            Build(site.World.BuildFloorSpan(level, 24, 32));
+            Build(site.World.BuildFloorSpan(level, 24, ConstructionWorld.LegacyWidth));
         }
         Build(site.BuildRoom("cafe", 0, 0));
         Build(site.BuildRoom("studio", 0, 1));

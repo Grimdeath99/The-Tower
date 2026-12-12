@@ -187,7 +187,7 @@ public partial class TowerCanvas
                     var gap = footprint.MinimumTransitGapBays * Bay;
                     foreach (float side in new[] { bounds.Position.X - gap, bounds.End.X })
                     {
-                        float left = Math.Max(0, side), right = Math.Min(ConstructionWorld.Width * Bay, side + gap);
+                        float left = Math.Max(0, side), right = Math.Min(OwnerGame.World.SiteWidth * Bay, side + gap);
                         if (right <= left) continue;
                         var margin = new Rect2(left, bounds.Position.Y, right - left, bounds.Size.Y);
                         DrawRect(margin, new Color(C("102035"), .45f));

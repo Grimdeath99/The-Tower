@@ -15,6 +15,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         ("Genuine schema-six first-bank riders retain physical routes, queues, money, and schedules", LegacyFirstBank),
         ("Genuine schema-six transfer queues retain completed rides and second-car ownership", LegacyTransfer),
         ("Multiple cars and physical transfer approaches resume with identical authoritative state", MultiCarContinuation),
+        ("Wide site: an occupied lift at the last bay survives repeated reloads and completes its trip", WideLiftContinuation),
         ("A moving disabled car resumes its retained passenger ownership before evacuation", DisabledCarContinuation),
         ("Transport snapshot shaft, passenger, and route arrays are detached", DetachedTransport),
         ("Transport rejects duplicate car ownership, invalid assignments, geometry, and timers", CorruptTransport),
@@ -87,6 +88,28 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         return game;
     }
 
+    private void WideLiftContinuation()
+    {
+        var game = new GameSession(catalog, rules, locations);
+        int width = game.World.SiteWidth, right = width - 1;
+        Must(game.BuildLobby(0, 0, 6, 1));
+        Must(game.BuildFloorSpan(1, width - 8, width));
+        var office = game.BuildRoom("office", width - 7, 1);
+        Must(office);
+        Must(game.Transport.InstallBank(new(1, right, 0, 1, [0, 1], Capacity: 2, TravelTicksPerFloor: 8), rules.ElevatorCostMinor));
+        Until(game, () => game.Transport.Journeys.Any(j => j.State == JourneyState.Riding && j.DrawFloor % 1 != 0), 1800);
+        var saved = game.Serialize();
+        var resumed = Read(Read(saved).Serialize());
+        Equal(saved, resumed.Serialize());
+        Equal(width, resumed.World.SiteWidth);
+        Equal(right, resumed.Transport.Cars.Single().X);
+        Check(!resumed.World.HasFloor(1, ConstructionWorld.LegacyWidth) && resumed.World.Covers(1, width - 8, width),
+            "Replaying an eastern purchase built a bridge or removed floor coverage.");
+        game.Advance(300); resumed.Advance(300);
+        Equal(game.Serialize(), resumed.Serialize());
+        Check(resumed.Occupancy(office.EntityId!.Value) > 0, "The restored passenger failed to reach the east office.");
+    }
+
     private void MultiCarContinuation()
     {
         var game = MultiCar();
@@ -134,7 +157,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         {
             r => Banks(r)[0]!["additionalCars"]![0]!["carId"] = 1,
             r => Banks(r)[0]!["additionalCars"] = new JsonArray(),
-            r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["x"] = 32,
+            r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["x"] = ConstructionWorld.Width,
             r => Banks(r)[0]!["definition"]!["additionalShafts"]![0]!["id"] = 9,
             r => Banks(r)[0]!["additionalCars"]![0]!["timer"] = -1,
             r => Journeys(r).OfType<JsonObject>().First(j => j["state"]!.GetValue<string>() == "Riding")["assignedCarId"] = 99,

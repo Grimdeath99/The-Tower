@@ -75,11 +75,11 @@ internal static class Program
         return failures == 0 ? 0 : 1;
     }
 
-    private static ConstructionWorld World()
+    private static ConstructionWorld World(int slabWidth = ConstructionWorld.Width)
     {
         var world = new ConstructionWorld(_catalog, 2_000_000_000, rank: 5);
-        Success(world.BuildFloor(-1));
-        Success(world.BuildFloor(1));
+        Success(world.BuildFloorSpan(-1, 0, slabWidth));
+        Success(world.BuildFloorSpan(1, 0, slabWidth));
         Success(world.BuildRoom("lobby", 0, 0));
         Success(world.BuildRoom("office", 0, 1));
         return world;
@@ -159,12 +159,13 @@ internal static class Program
 
     private static void InvalidJson()
     {
-        var json = ConstructionSaveCodec.Serialize(World());
+        var json = ConstructionSaveCodec.Serialize(World(ConstructionWorld.LegacyWidth));
         foreach (var bad in new[] { "", "{", "null", "[]", json[..^4], json.Replace("\"schemaVersion\": 2", "\"schemaVersion\": 2, \"schemaVersion\": 2") })
             RejectJson(bad);
         var root = JsonNode.Parse(json)!.AsObject();
         foreach (var key in root.Select(pair => pair.Key).ToArray())
         {
+            if (key == "siteWidth") continue; // Older files inherit the current parcel bounds.
             var copy = root.DeepClone().AsObject();
             copy.Remove(key);
             RejectJson(copy.ToJsonString());
@@ -191,7 +192,9 @@ internal static class Program
     {
         var snapshot = World().CaptureSnapshot();
         Reject(snapshot with { SchemaVersion = 0 });
-        Reject(snapshot with { SchemaVersion = 3 });
+        Reject(snapshot with { SchemaVersion = 2 });
+        Reject(snapshot with { SiteWidth = -1 });
+        Reject(snapshot with { SiteWidth = ConstructionWorld.MaximumSiteWidth + 1 });
         Reject(snapshot with { ContentFingerprint = "unknown" });
         Reject(snapshot with { ContentFingerprint = null! });
     }
@@ -449,7 +452,7 @@ internal static class Program
         {
             var action = random.Next(5);
             var floor = random.Next(-3, 9);
-            var x = random.Next(0, 32);
+            var x = random.Next(0, continuous.SiteWidth);
             var id = random.Next(1, 40);
             var amount = random.Next(-200_000, 200_000);
             foreach (var world in new[] { continuous, resumed })
@@ -543,26 +546,27 @@ internal static class Program
     {
         var root = JsonNode.Parse(ConstructionSaveCodec.Serialize(world))!.AsObject();
         root["schemaVersion"] = 1;
+        root.Remove("siteWidth");
         root.Remove("clock");
         return root.ToJsonString();
     }
 
     private static void LegacyConstructionClock()
     {
-        var old = World();
+        var old = World(ConstructionWorld.LegacyWidth);
         var json = LegacyConstructionJson(old);
         var restoredWorld = ConstructionSaveCodec.Deserialize(_catalog, json);
         Require(restoredWorld.Ledger.SequenceEqual(old.Ledger));
         Equal(2, restoredWorld.CaptureSnapshot().SchemaVersion);
         Require(restoredWorld.SimulationClockTicks is null);
-        Success(restoredWorld.BuildFloor(2));
+        Success(restoredWorld.BuildFloorSpan(2, 0, ConstructionWorld.LegacyWidth));
         Equal(restoredWorld.Ledger[^1].Sequence, restoredWorld.Ledger[^1].TimestampTicks);
 
         var imported = ReadSession(json);
         Require(imported.World.Ledger.SequenceEqual(old.Ledger));
         Require(imported.World.Ledger.All(entry => !imported.World.UsesSimulationTimestamp(entry)));
         imported.Advance(77);
-        Success(imported.World.BuildFloor(2));
+        Success(imported.World.BuildFloorSpan(2, 0, ConstructionWorld.LegacyWidth));
         Equal(77L, imported.World.Ledger[^1].TimestampTicks);
         Require(imported.World.UsesSimulationTimestamp(imported.World.Ledger[^1]));
         Equal(imported.Serialize(), ReadSession(imported.Serialize()).Serialize());
@@ -571,12 +575,13 @@ internal static class Program
     private static void LegacySessionClock()
     {
         var session = Session();
-        Success(session.World.BuildFloor(1));
+        Success(session.World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth));
         session.Advance(123);
-        Success(session.World.BuildFloor(2));
+        Success(session.World.BuildFloorSpan(2, 0, ConstructionWorld.LegacyWidth));
         var root = JsonNode.Parse(session.Serialize())!.AsObject();
         var world = root["world"]!.AsObject();
         world["schemaVersion"] = 1;
+        world.Remove("siteWidth");
         world.Remove("clock");
         foreach (var entry in world["ledger"]!.AsArray()) entry!["timestampTicks"] = entry["sequence"]!.DeepClone();
         var migrated = ReadSession(root.ToJsonString());
@@ -584,12 +589,13 @@ internal static class Program
         Equal(123L, migrated.World.SimulationClockTicks!.Value);
         Require(migrated.World.Ledger.All(entry => entry.TimestampTicks == entry.Sequence && !migrated.World.UsesSimulationTimestamp(entry)));
         migrated.Advance(7);
-        Success(migrated.World.BuildFloor(3));
+        Success(migrated.World.BuildFloorSpan(3, 0, ConstructionWorld.LegacyWidth));
         Equal(130L, migrated.World.Ledger[^1].TimestampTicks);
         Require(migrated.World.UsesSimulationTimestamp(migrated.World.Ledger[^1]));
         var restored = ReadSession(migrated.Serialize());
         migrated.Advance(8); restored.Advance(8);
-        Success(migrated.World.BuildFloor(4)); Success(restored.World.BuildFloor(4));
+        Success(migrated.World.BuildFloorSpan(4, 0, ConstructionWorld.LegacyWidth));
+        Success(restored.World.BuildFloorSpan(4, 0, ConstructionWorld.LegacyWidth));
         Equal(138L, restored.World.Ledger[^1].TimestampTicks);
         Equal(migrated.Serialize(), restored.Serialize());
     }

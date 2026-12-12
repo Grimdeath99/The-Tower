@@ -310,7 +310,7 @@ public partial class Main : Control
         x >= r.X && x < r.X + World.RoomWidth(r) && floor >= r.Floor && floor < r.Floor + World.RoomHeight(r));
     public CommandResult PreviewAt(int x, int floor)
     {
-        if (x < 0 || x >= ConstructionWorld.Width) return new CommandResult(false, "Outside the 32-bay building boundary.");
+        if (x < 0 || x >= World.SiteWidth) return new CommandResult(false, $"Outside the {World.SiteWidth}-bay building boundary.");
         if (IsTransportTool(ActiveTool)) return PreviewTransportDraft(Canvas.TransportDraftAt(x, floor));
         return ActiveTool switch
         {
@@ -341,7 +341,7 @@ public partial class Main : Control
             ClearEntitySelection();
             SelectedId = RoomAt(x, floor)?.Id;
             Refresh();
-            if (SelectedId == null) SetStatus(World.HasFloor(floor, x) ? $"Floor {FloorName(floor)} · bay {x + 1} · {System.Numerics.BitOperations.PopCount(World.FloorMask(floor))} of {ConstructionWorld.Width} bays built. Choose a room to build here." : $"Unbuilt space. Choose Floor or press {BoundKey("floor")} to extend your tower.");
+            if (SelectedId == null) SetStatus(World.HasFloor(floor, x) ? $"Floor {FloorName(floor)} · bay {x + 1} · {ConstructionWorld.BayCount(World.FloorMask(floor))} of {World.SiteWidth} bays built. Choose a room to build here." : $"Unbuilt space. Choose Floor or press {BoundKey("floor")} to extend your tower.");
             return;
         }
         var valid = PreviewAt(x, floor);
@@ -440,6 +440,11 @@ public partial class Main : Control
                 await VerifyTransportPlacement();
                 GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs().Contains("--wide-site-smoke"))
+            {
+                await VerifyWideSite();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
             {
                 await VerifyShops();
@@ -468,12 +473,13 @@ public partial class Main : Control
             await VerifyFloorDragging();
             await VerifyLobbyDragging();
             await VerifyDemolition();
+            await VerifyWideSite();
             StartSite(false);
             if (!Session.BuildLobby(0, 0, 6, 1).Success) throw new Exception("Street entrance construction failed.");
             var initial = World.CashMinor;
             SetTool("floor");
-            CommitFloor(1, 0, ConstructionWorld.Width);
-            if (!World.Covers(1, 0, ConstructionWorld.Width) || World.CashMinor != initial - World.FloorCostMinor) throw new Exception("Slab command/UI integration failed.");
+            CommitFloor(1, 0, World.SiteWidth);
+            if (!World.Covers(1, 0, World.SiteWidth) || World.CashMinor != initial - World.FloorCostMinor) throw new Exception("Slab command/UI integration failed.");
             SetTool("room", "office");
             var buildPoint = Canvas.GetGlobalRect().Position + Canvas.CellCenter(0, 1);
             GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = buildPoint }, true);

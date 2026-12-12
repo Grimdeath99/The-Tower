@@ -22,8 +22,15 @@ public partial class TowerCanvas : Control
     private Control? _buildSidebar, _propertySidebar, _floatingStatus;
     private const int Bay = 27, Story = 64;
     private float _streetHeight = .80f;
-    private Vector2 Origin => new(Mathf.Round(Size.X * .492f - ConstructionWorld.Width * Bay * Zoom / 2 + _pan.X),
+    // Keep the original opening shot at normal scale. The full site is reachable by
+    // scrolling or zooming out, independently of the size of the first built wing.
+    private float HomeX => Size.X * .492f - ConstructionWorld.LegacyWidth * Bay * Zoom / 2;
+    private float RailLeft => _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X : 0;
+    private float RailRight => _propertySidebar is { Visible: true } ? _propertySidebar.GetRect().Position.X : Size.X;
+    private Vector2 Origin => new(Mathf.Round(HomeX + _pan.X),
         Mathf.Round(Size.Y * _streetHeight + _pan.Y));
+    private int _visibleFirst, _visibleEnd;
+    private bool VisibleSpan(float left, float right) => left < _visibleEnd * Bay && right > _visibleFirst * Bay;
     private static Color C(string value) => new(value);
     public override void _Ready()
     {
@@ -40,26 +47,44 @@ public partial class TowerCanvas : Control
         int above = Math.Clamp(OwnerGame.World.Floors.Max() + 1, 1, 12);
         int below = Math.Clamp(-OwnerGame.World.Floors.Min(), 0, 3);
         // The home view frames a street-level section. Taller towers remain navigable by pan and zoom.
-        // Leave the entire frontage inside the unobstructed cutaway, even on an empty site.
+        // A remote first development gets the same framing on reload as the original starting plot.
         float center = Size.X * .492f;
         float right = Size.X + (_propertySidebar?.OffsetLeft ?? -420);
         float left = _buildSidebar?.OffsetRight ?? 218;
-        float fitWidth = 2 * Math.Min(center - left - 12, right - center - 12) / (ConstructionWorld.Width * Bay);
+        float fitWidth = 2 * Math.Min(center - left - 12, right - center - 12) / (ConstructionWorld.LegacyWidth * Bay);
         float fitHeight = (Size.Y - 15) / (Story * (above + below) + 34);
         Zoom = Math.Clamp(Math.Min(fitWidth, fitHeight), .35f, 1.15f);
         _streetHeight = below == 0 ? .8f : Math.Min(.82f, (Size.Y - 6 - below * Story * Zoom) / Size.Y);
+        var street = OwnerGame.World.Rooms.Where(room => room.Floor == 0).Select(room => room.X).DefaultIfEmpty().Min();
+        if (street >= ConstructionWorld.LegacyWidth)
+            _pan.X = -Math.Min(street, OwnerGame.World.SiteWidth - ConstructionWorld.LegacyWidth) * Bay * Zoom;
         QueueRedraw();
     }
-    public void ChangeZoom(float factor)
+    public void ChangeZoom(float factor, Vector2? focus = null)
     {
-        Zoom = Mathf.Clamp(Zoom * factor, .35f, 2.4f);
-        QueueRedraw();
+        float fit = (RailRight - RailLeft - 32) / (OwnerGame.World.SiteWidth * Bay);
+        float previous = Zoom;
+        Zoom = Mathf.Clamp(previous * factor, Mathf.Clamp(fit, .1f, .35f), 2.4f);
+        // The bay under the cursor (or the center for keyboard zoom) stays put even
+        // when it is thousands of pixels away from the original entrance.
+        var pivot = focus ?? new Vector2((RailLeft + RailRight) * .5f, Size.Y * _streetHeight);
+        var offset = new Vector2(Size.X * .492f, Size.Y * _streetHeight) - pivot;
+        _pan = (_pan + offset) * (Zoom / previous) - offset;
+        Pan(Vector2.Zero);
     }
     public void Pan(Vector2 amount)
     {
         _pan += amount;
-        _pan.X = Mathf.Clamp(_pan.X, -1000 * Zoom, 1000 * Zoom);
-        _pan.Y = Mathf.Clamp(_pan.Y, -11 * Story * Zoom, 250 * Story * Zoom);
+        float width = OwnerGame.World.SiteWidth * Bay * Zoom;
+        float cutaway = RailRight - RailLeft;
+        // Allow both ends well inside the usable cutaway, then smoothly constrain
+        // overscroll as the complete plot comes into view at overview scale.
+        float room = Math.Max(0, width - cutaway + 32);
+        float margin = Mathf.Lerp(.75f, .5f, Mathf.Clamp(Zoom - 1.4f, 0, 1));
+        float travel = room / 2 + Math.Min(cutaway * margin, room);
+        float center = (RailRight + RailLeft - width) * .5f - HomeX;
+        _pan.X = Mathf.Clamp(_pan.X, center - travel, center + travel);
+        _pan.Y = Mathf.Clamp(_pan.Y, (ConstructionWorld.MinFloor - 1) * Story * Zoom, (ConstructionWorld.MaxFloor + 1) * Story * Zoom);
         QueueRedraw();
     }
     public Vector2 CellCenter(int x, int floor) => Origin + new Vector2((x + .5f) * Bay, -(floor + .5f) * Story) * Zoom;
@@ -93,8 +118,8 @@ public partial class TowerCanvas : Control
         _hovering = true;
         switch (button.ButtonIndex)
         {
-            case MouseButton.WheelUp: ZoomStep(1); break;
-            case MouseButton.WheelDown: ZoomStep(-1); break;
+            case MouseButton.WheelUp: ZoomStep(1, button.Position); break;
+            case MouseButton.WheelDown: ZoomStep(-1, button.Position); break;
             case MouseButton.Right: OwnerGame.SetTool("select"); break;
             case MouseButton.Left:
                 // Room demolition never enters the inspection, floor or transport handlers.
@@ -140,19 +165,25 @@ public partial class TowerCanvas : Control
         var right = (Size.X - Origin.X) / Zoom;
         var soilHeight = Math.Max(0, (Size.Y - Origin.Y) / Zoom);
         if (soilHeight > 0) DrawEarth(left, right, soilHeight);
-        var width = ConstructionWorld.Width * Bay;
+        var world = OwnerGame.World;
+        var width = world.SiteWidth * Bay;
+        _visibleFirst = Math.Max(0, Mathf.FloorToInt(left / Bay) - 1);
+        _visibleEnd = Math.Min(world.SiteWidth, Mathf.CeilToInt(right / Bay) + 1);
+        var visible = ConstructionWorld.SpanMask(_visibleFirst, _visibleEnd);
+        DrawPlot(width);
         for (var f = ConstructionWorld.MinFloor; f <= ConstructionWorld.MaxFloor; f++)
         {
             var y = -(f + 1) * Story;
             if ((y + Story) * Zoom + Origin.Y < 0 || y * Zoom + Origin.Y > Size.Y) continue;
-            uint coverage = OwnerGame.World.FloorMask(f);
+            var coverage = f == 0 ? GroundFrontage() : world.FloorMask(f);
             bool built = coverage != 0;
-            if (coverage != uint.MaxValue && OwnerGame.ActiveTool != "select") DrawPlanningGrid(y, width);
-            if (built) DrawShell(y, width, f);
-            if (built || OwnerGame.ActiveTool != "select") DrawFloorMarker(y, f, built);
+            if (OwnerGame.ActiveTool != "select" && (coverage & visible) != visible) DrawPlanningGrid(y, width);
+            if ((coverage & visible) != 0) DrawShell(y, width, f, coverage);
+            if (built || f == 0 || OwnerGame.ActiveTool != "select") DrawFloorMarker(y, f, built || f == 0);
         }
         foreach (var room in OwnerGame.World.Rooms)
         {
+            if (room.X >= _visibleEnd || room.X + world.RoomWidth(room) <= _visibleFirst) continue;
             var def = OwnerGame.Catalog.Get(room.DefinitionId);
             var y = -(room.Floor + OwnerGame.World.RoomHeight(room)) * Story;
             if (-room.Floor * Story * Zoom + Origin.Y < 0 || (y - 36) * Zoom + Origin.Y > Size.Y) continue;
@@ -174,6 +205,7 @@ public partial class TowerCanvas : Control
         else if (OwnerGame.ActiveTool == "floor") DrawFloorPreview();
         else DrawPreview();
         DrawSetTransform(Vector2.Zero);
+        if (Zoom < .35f && OwnerGame.ActiveTool == "select") DrawBayRuler();
         if ((_hovering || HasFloorDrag) && OwnerGame.ActiveTool != "select")
         {
             if (OwnerGame.IsLobbyTool) { DrawLobbyFeedback(); return; }
@@ -190,6 +222,40 @@ public partial class TowerCanvas : Control
             Caption(panel.Position + new Vector2(12, 40), $"Floor {Main.FloorName(cell.Floor)}  ·  bay {cell.X + 1}" + (price > 0 ? "  ·  " + Main.Money(price) : "  ·  right click to cancel"), 12, C("93b2ba"));
         }
     }
+    // Screen-sized ticks stay legible when the whole parcel fits between the panels.
+    private void DrawBayRuler()
+    {
+        var strip = ConstructionHintArea(32);
+        var count = OwnerGame.World.SiteWidth;
+        float start = Origin.X, pitch = Bay * Zoom;
+        float left = Math.Max(strip.Position.X, start), right = Math.Min(strip.End.X, start + count * pitch);
+        if (right <= left) return;
+        float y = strip.Position.Y;
+        Rect(left, y, right - left, strip.Size.Y, "0c1b2bea");
+        Rect(left, y, right - left, 1, "547798");
+        foreach (var (first, end) in ConstructionWorld.Runs(GroundFrontage()))
+        {
+            float a = Math.Max(left, start + first * pitch), b = Math.Min(right, start + end * pitch);
+            if (a < b) Rect(a, y - 2, b - a, 4, "6cd3ff");
+        }
+        void Mark(int number, float x)
+        {
+            if (x < left || x > right || right - left < 44) return;
+            Rect(Mathf.Round(x) - 1, y, 2, 7, "93defd");
+            DrawString(OwnerGame.Theme.DefaultFont, new Vector2(Math.Clamp(x - 22, left, right - 44), y + 24),
+                number.ToString(), HorizontalAlignment.Center, 44, 15, C("d3eaff"));
+        }
+        Mark(1, start);
+        for (int i = 8; i < count; i += 8)
+        {
+            float x = start + i * pitch;
+            if (x < left || x > right) continue;
+            if (i % 32 == 0 && (count - i) * pitch >= 56) Mark(i, x);
+            else Rect(Mathf.Round(x), y, 1, 4, "7396b7");
+        }
+        Mark(count, start + count * pitch);
+    }
+
     private Rect2 ConstructionHintArea(float height)
     {
         float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X + 12 : 12;
@@ -303,6 +369,7 @@ public partial class TowerCanvas : Control
             if (!OwnerGame.ShowShaft(bank.Definition.Id)) continue;
             var d = bank.Definition; var x = shaft.X * Bay;
             var width = OwnerGame.PlacementWidth(d.ServiceOnly ? "elevator-service" : "elevator") * Bay;
+            if (!VisibleSpan(x, x + width)) continue;
             var equipment = OwnerGame.Session.Transport.MaintenanceFor(d.Id);
             for (var floor = d.MinFloor; floor <= d.MaxFloor; floor++)
             {
@@ -319,6 +386,7 @@ public partial class TowerCanvas : Control
         foreach (var car in OwnerGame.Session.Transport.Cars)
         {
             var area = CarDrawingRect(car); var y = area.Position.Y; var x = area.Position.X; var width = area.Size.X;
+            if (!VisibleSpan(x, x + width)) continue;
             if (y * Zoom + Origin.Y > Size.Y || (y + 44) * Zoom + Origin.Y < 0) continue;
             DrawLiftCar(car, area);
             if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
@@ -328,6 +396,7 @@ public partial class TowerCanvas : Control
         {
             var color = stair.Direction == 0 ? C("d7d9d4") : C("ddb976");
             var width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up") * Bay;
+            if (!VisibleSpan(stair.X * Bay, stair.X * Bay + width)) continue;
             float y = -(stair.LowerFloor + 1) * Story;
             if ((y + Story) * Zoom + Origin.Y < 0 || (y - 16) * Zoom + Origin.Y > Size.Y) continue;
             DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color);
@@ -355,6 +424,6 @@ public partial class TowerCanvas : Control
         }
         if (OwnerGame.Overlay == "Traffic")
             foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => j.Floor))
-                Caption(new Vector2(ConstructionWorld.Width * Bay - 140, -group.Key * Story - 22), $"{group.Count()} WAITING", 12, C("f0c889"));
+                Caption(new Vector2(Math.Min(OwnerGame.World.SiteWidth * Bay, (RailRight - Origin.X) / Zoom) - 140, -group.Key * Story - 22), $"{group.Count()} WAITING", 12, C("f0c889"));
     }
 }

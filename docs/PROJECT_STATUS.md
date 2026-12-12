@@ -1,5 +1,9 @@
 # Vertical District project status
 
+## 2026-12-12 · 256 buildable bays
+
+The default plot expanded from 32 to 256 bays on the right. Floors, lobby volumes, rooms, shops, transport and walking paths share the saved site width. The overview ruler highlights developed frontage. Existing purchases retain their original price and coverage. [Controls, migration, file list and verification](WIDE_SITES.md) · [Overview](wide-overview.png) · [Shop at the far edge](wide-district.png)
+
 ## 2026-12-12 · Shops in the Build menu
 
 **Build → Shops** opens the retail catalogue between Rooms and Transport. It selects facilities whose existing `Operations.Model` is `Shop`. The current catalogue contains one, Corner Shop (`shop`). The card uses the cutaway art, live construction budget and existing rank and site rules. Product offerings stay in the inspector. No catalogue values, simulation rules, serialised IDs or save formats changed.
@@ -44,7 +48,7 @@ Godot 4.7.2 .NET passed the A–O scene checks with the graphical renderer and h
 
 ## 2026-12-12 · Floor construction
 
-The Floor tool now builds and extends individual bays in the game and in blueprints. A single drag commits one supported span at the verified release price. It can cross paid bays or close a chosen gap. Other wings, occupants and transport stay intact. The catalogue still prices a full level at $5,000. A new bay currently costs $156.25. Existing full-width saves load unchanged. A partial purchase activates construction schema 3.
+The Floor tool now builds and extends individual bays in the game and in blueprints. A single drag commits one supported span at the verified release price. It can cross paid bays or close a chosen gap. Other wings, occupants and transport stay intact. The catalogue prices the original 32 bays at $5,000. A new bay currently costs $156.25. Existing full-width saves load unchanged. A partial purchase activates construction schema 3.
 
 **Evidence.** Godot 4.7.2 .NET passed the A–M viewport suite headlessly and with the graphics renderer. In a separate live Godot MCP session, a vertical pointer drift held the preview on level 12. The 10-bay purchase cost $1,562.50. Extending across five existing bays and seven new bays cost $1,093.75. The integrated verifier passed all 334 tests in seven suites and the game scene, including the floor, blueprint and transport checks. The focus-loss case injects Godot’s notification. Physical switching between desktop applications remains unverified.
 

@@ -3,12 +3,12 @@ using System.Numerics;
 namespace VerticalDistrict.Core;
 
 /// <summary>A width selection on G. Each bit describes the full selected height at one bay.</summary>
-public sealed record LobbyProposal(int Floor, int First, int LastExclusive, int Height, uint Existing,
-    uint Added, CommandResult Check)
+public sealed record LobbyProposal(int Floor, int First, int LastExclusive, int Height, BigInteger Existing,
+    BigInteger Added, CommandResult Check)
 {
     public long Width => (long)LastExclusive - First;
-    public int NewCount => BitOperations.PopCount(Added);
-    public int ExistingCount => BitOperations.PopCount(Existing);
+    public int NewCount => ConstructionWorld.BayCount(Added);
+    public int ExistingCount => ConstructionWorld.BayCount(Existing);
     public bool NoChange => Check.Success && Added == 0;
 }
 
@@ -16,7 +16,7 @@ public sealed partial class ConstructionWorld
 {
     public int RoomWidth(RoomInstance room) => room.LobbyWidth ?? Catalog.Get(room.DefinitionId).Width;
     public int RoomHeight(RoomInstance room) => room.LobbyHeight ?? Catalog.Get(room.DefinitionId).Height;
-    private uint RoomMask(RoomInstance room) => SpanMask(room.X, room.X + RoomWidth(room));
+    private BigInteger RoomMask(RoomInstance room) => SpanMask(room.X, room.X + RoomWidth(room));
 
     public long RoomConstructionCost(RoomInstance room)
     {
@@ -29,19 +29,19 @@ public sealed partial class ConstructionWorld
 
     // Only the base is a corridor. The upper volume and roof are derived from the room itself
     // and never become independent walkable or separately purchasable interior geometry.
-    public uint LobbyVoidMask(int floor)
+    public BigInteger LobbyVoidMask(int floor)
     {
         if (floor is < 1 or > 2) return 0;
-        uint mask = 0;
+        BigInteger mask = 0;
         foreach (var room in _rooms)
             if (room.LobbyHeight > floor) mask |= RoomMask(room);
         return mask;
     }
 
-    public uint LobbySupportMask(int floor)
+    public BigInteger LobbySupportMask(int floor)
     {
         if (floor is < 1 or > 3) return 0;
-        uint mask = 0;
+        BigInteger mask = 0;
         foreach (var room in _rooms)
             if (room.LobbyHeight == floor) mask |= RoomMask(room);
         return mask;
@@ -49,19 +49,19 @@ public sealed partial class ConstructionWorld
 
     public LobbyProposal QuoteLobby(int floor, int first, int lastExclusive, int height)
     {
-        uint selected = SpanMask(first, lastExclusive);
+        var selected = lastExclusive <= SiteWidth ? SpanMask(first, lastExclusive) : BigInteger.Zero;
         if (height is < 1 or > 3 || selected == 0)
             return new(floor, first, lastExclusive, height, 0, 0, Fail(height is < 1 or > 3
-                ? "Choose a 1, 2 or 3 floor lobby." : $"Select a span inside bays 1–{Width}."));
+                ? "Choose a 1, 2 or 3 floor lobby." : $"Select a span inside bays 1–{SiteWidth}."));
 
         var variant = Catalog.GetLobby(height);
         var entrances = _rooms.Where(room => room.DefinitionId == "lobby" && room.Floor == 0).ToArray();
-        uint compatible = 0;
+        BigInteger compatible = 0;
         foreach (var room in entrances)
             if (RoomHeight(room) == height) compatible |= RoomMask(room);
-        uint existing = compatible & selected;
-        uint added = selected & ~compatible;
-        long cost = variant.CostPerBayMinor * BitOperations.PopCount(added);
+        BigInteger existing = compatible & selected;
+        BigInteger added = selected & ~compatible;
+        long cost = variant.CostPerBayMinor * ConstructionWorld.BayCount(added);
         LobbyProposal Quote(CommandResult result) => new(floor, first, lastExclusive, height, existing, added, result);
         LobbyProposal Block(string message) => Quote(new(false, message, cost));
 
@@ -86,7 +86,7 @@ public sealed partial class ConstructionWorld
             // Grow one in place without consuming the IDs or paid bays of its neighbours.
             target = entrances.FirstOrDefault(room => IsContinuous(RoomMask(room) | added));
             if (target is null) return Block("This lobby has separate sections. Extend one edge at a time.");
-            if (definition.CostMinor > long.MaxValue - variant.CostPerBayMinor * Width
+            if (definition.CostMinor > long.MaxValue - variant.CostPerBayMinor * SiteWidth
                 && RoomConstructionCost(target) > long.MaxValue - cost)
                 return Block("The extended lobby price would exceed the accounting range.");
         }
@@ -95,22 +95,22 @@ public sealed partial class ConstructionWorld
         foreach (var room in _rooms)
         {
             if (room.Floor >= height || room.Floor + RoomHeight(room) <= 0) continue;
-            uint overlap = RoomMask(room) & added;
+            BigInteger overlap = RoomMask(room) & added;
             if (overlap != 0)
-                return Block($"Bay {BitOperations.TrailingZeroCount(overlap) + 1} overlaps {Catalog.Get(room.DefinitionId).Name} #{room.Id}.");
+                return Block($"Bay {FirstBay(overlap) + 1} overlaps {Catalog.Get(room.DefinitionId).Name} #{room.Id}.");
         }
         for (int level = 1; level < height; level++)
         {
-            uint blocked = added & FloorMask(level);
+            BigInteger blocked = added & FloorMask(level);
             if (blocked != 0)
-                return Block($"Floor {level} occupies bay {BitOperations.TrailingZeroCount(blocked) + 1} inside this lobby.");
+                return Block($"Floor {level} occupies bay {FirstBay(blocked) + 1} inside this lobby.");
         }
         return Quote(ValidateTransaction(cost, target == null ? $"Build {variant.Name}." : $"Extend {variant.Name}.")
             with { EntityId = target?.Id });
     }
 
-    private static bool IsContinuous(uint mask) => mask != 0 && BitOperations.PopCount(mask)
-        == Width - BitOperations.LeadingZeroCount(mask) - BitOperations.TrailingZeroCount(mask);
+    private static bool IsContinuous(BigInteger mask) => mask != 0 && ConstructionWorld.BayCount(mask)
+        == EndBay(mask) - FirstBay(mask);
 
     public CommandResult BuildLobby(int floor, int first, int lastExclusive, int height)
     {
@@ -118,12 +118,12 @@ public sealed partial class ConstructionWorld
         if (!proposal.Check.Success || proposal.NoChange) return proposal.Check;
         var variant = Catalog.GetLobby(height);
         int index = proposal.Check.EntityId is long existing ? _rooms.FindIndex(room => room.Id == existing) : -1;
-        uint previous = index < 0 ? 0 : RoomMask(_rooms[index]);
-        uint footprint = previous | proposal.Added;
+        BigInteger previous = index < 0 ? 0 : RoomMask(_rooms[index]);
+        BigInteger footprint = previous | proposal.Added;
         long id = index < 0 ? _nextRoomId : _rooms[index].Id;
-        var lobby = new RoomInstance(id, "lobby", BitOperations.TrailingZeroCount(footprint), 0)
+        var lobby = new RoomInstance(id, "lobby", FirstBay(footprint), 0)
         {
-            LobbyWidth = BitOperations.PopCount(footprint),
+            LobbyWidth = ConstructionWorld.BayCount(footprint),
             LobbyHeight = height
         };
         var transaction = PrepareTransaction(index < 0 ? "Construction.Lobby" : "Construction.LobbyExtension",

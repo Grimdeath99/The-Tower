@@ -4,7 +4,7 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-internal sealed record BlueprintPlacement(string Tool, string Definition, int X, int Floor, int LastExclusive = 0, uint Added = 0, long Cost = 0, int Height = 1)
+internal sealed record BlueprintPlacement(string Tool, string Definition, int X, int Floor, int LastExclusive = 0, System.Numerics.BigInteger Added = default, long Cost = 0, int Height = 1)
 {
     public CommandResult Build(GameSession game) => Tool switch
     {
@@ -125,7 +125,7 @@ public partial class Main
         if (!Session.BuildLobby(0, 0, 6, 1).Success) throw new InvalidOperationException("Blueprint entrance fixture failed.");
         var before = Session.Serialize();
         BeginBlueprint();
-        CommitFloor(1, 0, ConstructionWorld.Width);
+        CommitFloor(1, 0, World.SiteWidth);
         SetTool("room", "office");
         ClickAt(0, 1);
         ClickAt(0, 1);

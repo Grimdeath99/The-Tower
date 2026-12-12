@@ -11,11 +11,11 @@ public sealed partial class ConstructionWorld
         var schema = lobbyHistory ? 4 : _ledger.Any(e => e.AddedFloorMask.HasValue) ? 3 : 2;
         var fingerprint = lobbyHistory ? ContentFingerprint.ForLobbyCatalog(Catalog) : ContentFingerprint.ForCatalog(Catalog);
         return new(schema, fingerprint, StartingCashMinor, CashMinor, Rank, _nextRoomId, _commandSequence,
-            TopologyVersion, _floorMasks.Keys.ToArray(), _rooms.ToArray(), _ledger.ToArray(), _clock);
+            TopologyVersion, _floorMasks.Keys.ToArray(), _rooms.ToArray(), _ledger.ToArray(), _clock) { SiteWidth = SiteWidth };
     }
 
     /// <summary>Validates a detached candidate completely before returning a replacement world.</summary>
-    public static ConstructionWorld FromSnapshot(ContentCatalog catalog, ConstructionSnapshot snapshot)
+    public static ConstructionWorld FromSnapshot(ContentCatalog catalog, ConstructionSnapshot snapshot, int siteWidth = Width)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -48,7 +48,10 @@ public sealed partial class ConstructionWorld
         // A ceiling can support a slab over open rows. Replay validates support by bay and in purchase order.
         foreach (var floor in floors)
             RequireSave(floor >= MinFloor && floor <= MaxFloor && floor < cap, "Save floor exceeds world or rank limits.");
-        var candidate = new ConstructionWorld(catalog, snapshot.StartingCashMinor, snapshot.Rank);
+        RequireSave(snapshot.SiteWidth is null or >= LegacyWidth and <= MaximumSiteWidth, "Invalid saved site width.");
+        // These are absolute bay counts. Loading can grant land but never add a paid floor or move an entity.
+        var candidate = new ConstructionWorld(catalog, snapshot.StartingCashMinor, snapshot.Rank,
+            Math.Max(siteWidth, snapshot.SiteWidth ?? LegacyWidth));
         var occupied = new HashSet<(int X, int Floor)>();
         var liveRooms = new Dictionary<long, RoomInstance>();
         long previousRoomId = 0;
@@ -66,10 +69,10 @@ public sealed partial class ConstructionWorld
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
             if (room.LobbyWidth.HasValue || room.LobbyHeight.HasValue)
                 RequireSave(snapshot.SchemaVersion == 4 && room.DefinitionId == "lobby" && room.Floor == 0
-                    && room.LobbyWidth is >= 1 and <= Width && room.LobbyHeight is >= 1 and <= 3,
+                    && room.LobbyWidth >= 1 && room.LobbyWidth <= candidate.SiteWidth && room.LobbyHeight is >= 1 and <= 3,
                     "Save contains invalid lobby dimensions or base.");
             int width = candidate.RoomWidth(room), height = candidate.RoomHeight(room);
-            RequireSave(room.X >= 0 && (long)room.X + width <= Width, "Save room exceeds building width.");
+            RequireSave(room.X >= 0 && (long)room.X + width <= candidate.SiteWidth, "Save room exceeds building width.");
             RequireSave(room.Floor >= MinFloor && (long)room.Floor + height - 1 <= MaxFloor
                 && (long)room.Floor + height - 1 < cap, "Save room exceeds world or rank floor limits.");
             for (var floor = room.Floor; floor < room.Floor + height; floor++)
@@ -115,7 +118,7 @@ public sealed partial class ConstructionWorld
             RequireSave(!string.IsNullOrWhiteSpace(entry.Category) && !string.IsNullOrWhiteSpace(entry.Description)
                 && entry.EntityId is not <= 0, "Save ledger metadata is invalid.");
             RequireSave(entry.AddedFloorMask == null || entry.Category == "Construction.Floor"
-                && entry.AddedFloorMask is > 0 and < uint.MaxValue,
+                && entry.AddedFloorMask > 0 && entry.AddedFloorMask <= SiteMask && entry.AddedFloorMask != LegacySlab,
                 "Only partial floor purchases carry a nonempty mask of added bays.");
             RequireSave(entry.Category is "Construction.Lobby" or "Construction.LobbyExtension"
                 || entry.AddedLobbyMask == null && entry.PreviousLobbyMask == null && entry.LobbyHeight == null && entry.LobbyVariantId == null,
@@ -147,7 +150,7 @@ public sealed partial class ConstructionWorld
             switch (entry.Category)
             {
                 case "Construction.Floor":
-                    var added = entry.AddedFloorMask ?? uint.MaxValue;
+                    var added = entry.AddedFloorMask ?? LegacySlab;
                     var before = coverage.GetValueOrDefault(floor);
                     var support = coverage.GetValueOrDefault(floor > 0 ? floor - 1 : floor + 1) | LobbySupportMask(floor);
                     RequireSave(entry.EntityId is null && floor != 0 && added != 0 && (before & added) == 0
@@ -155,7 +158,7 @@ public sealed partial class ConstructionWorld
                         "Save floor purchase is empty, redundant, unsupported or inside an open lobby.");
                     // A single drag may cross existing coverage. It cannot leave an unpurchased
                     // hole between the first and last new bays unless that hole was built earlier.
-                    var span = SpanMask(BitOperations.TrailingZeroCount(added), Width - BitOperations.LeadingZeroCount(added));
+                    var span = SpanMask(FirstBay(added), EndBay(added));
                     RequireSave((span & ~before) == added, "Save floor purchase does not describe a continuous selection.");
                     var price = FloorSpanCost(catalog.FloorConstructionCostMinor, before, added);
                     RequireSave(entry.AmountMinor == -price && (price == 0 || balance >= 0),
@@ -184,9 +187,9 @@ public sealed partial class ConstructionWorld
                     if (priorSpans.TryGetValue(_nextRoomId, out var prior))
                     {
                         var legacy = catalog.Get("lobby");
-                        RequireSave(floor == 0 && prior is > 0 && IsContinuous(prior.Value)
-                            && BitOperations.PopCount(prior.Value) == legacy.Width, "Invalid prior fixed lobby footprint.");
-                        savedRoom = new RoomInstance(_nextRoomId, "lobby", BitOperations.TrailingZeroCount(prior!.Value), floor);
+                        RequireSave(floor == 0 && prior > 0 && prior <= SiteMask && IsContinuous(prior.Value)
+                            && BayCount(prior.Value) == legacy.Width, "Invalid prior fixed lobby footprint.");
+                        savedRoom = new RoomInstance(_nextRoomId, "lobby", FirstBay(prior!.Value), floor);
                     }
                     if (savedRoom != null)
                     {
@@ -238,12 +241,12 @@ public sealed partial class ConstructionWorld
     private void ReplayLobby(LedgerEntry entry)
     {
         RequireSave(entry.EntityId.HasValue && entry.Floor == 0 && entry.LobbyHeight is >= 1 and <= 3
-            && entry.AddedLobbyMask is > 0, "A lobby purchase needs an ID, base, height and added bays.");
+            && entry.AddedLobbyMask > 0 && entry.AddedLobbyMask <= SiteMask, "A lobby purchase needs an ID, base, height and added bays.");
         var added = entry.AddedLobbyMask!.Value;
         // Re-run the authoritative command on this detached world. A drag's paid outermost bays
         // determine the same transaction, including an extension spanning an existing lobby.
         var count = _ledger.Count;
-        var built = BuildLobby(0, BitOperations.TrailingZeroCount(added), Width - BitOperations.LeadingZeroCount(added),
+        var built = BuildLobby(0, FirstBay(added), EndBay(added),
             entry.LobbyHeight!.Value);
         RequireSave(built.Success && _ledger.Count == count + 1, "Saved lobby purchase was blocked or redundant.");
         var actual = _ledger[count];
@@ -254,9 +257,9 @@ public sealed partial class ConstructionWorld
         _ledger.RemoveAt(count); // The caller records the original timestamp and description.
     }
 
-    private static bool RoomCouldFit(SortedDictionary<int, uint> coverage, FacilityDefinition definition, int floor)
+    private bool RoomCouldFit(SortedDictionary<int, BigInteger> coverage, FacilityDefinition definition, int floor)
     {
-        uint shared = uint.MaxValue;
+        var shared = SiteMask;
         for (var level = floor; level < floor + definition.Height; level++)
             shared &= coverage.GetValueOrDefault(level);
         return Runs(shared).Any(run => run.LastExclusive - run.First >= definition.Width);

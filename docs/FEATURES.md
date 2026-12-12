@@ -69,6 +69,12 @@ For example, build a **3 Floors** lobby across bays 8–17, then drag from bay 1
 
 Keep the lobby in one continuous run. Include any gap in the drag if you want to close it. Floor sections outside the lobby footprint can still branch into separate wings. In **Blueprint**, stage the lobby first and then add floors. [More examples and test evidence](LOBBY_CONSTRUCTION.md)
 
+## Build across 256 bays
+
+You can build from bay **1** to **256** on every standard site. Older towers have 224 more bays of vacant land on the right. Hold the middle mouse button and drag the view left to reach them. In selection mode, zoom out with the wheel until the numbered ruler appears. Cyan marks show street-level frontage. Zoom in over the bay you want to develop.
+
+Build a lobby on **G** first. Extend an existing lobby at the same height and drag a supported floor across the old edge. Each additional floor bay costs **$156.25**. The first 32 bays cost **$5,000** and a full 256-bay floor costs **$40,000**. [See the lobby extension, floor preview and shop at bay 256](WIDE_SITES.md).
+
 ## Drag a floor or extend a wing
 
 1. On the Tokyo Central morning scenario, press **Space** to pause and **−** twice to show the space above the roof. Choose **Build → Rooms → Floor** or press **F**.
@@ -159,4 +165,4 @@ Vertical District’s architectural cutaway, skyline, room illustrations, passen
 
 ## Design coverage
 
-This version uses a 32-bay plot with independently buildable sections and provisional prices and permit thresholds. The design describes a 64-cell Civic Center prototype and an eventual catalogue of 87 facilities, upgrades and building elements. The accompanying crosswalk identifies the playable counterparts, partial implementations and remaining production work. [Design coverage](GDD_COVERAGE.md) · [Original design document](Vertical_District_GDD_v0.8.md)
+This version uses a 256-bay plot with independently buildable sections and provisional prices and permit thresholds. The design describes a 64-cell Civic Center prototype and an eventual catalogue of 87 facilities, upgrades and building elements. The accompanying crosswalk identifies the playable counterparts, partial implementations and remaining production work. [Design coverage](GDD_COVERAGE.md) · [Original design document](Vertical_District_GDD_v0.8.md)

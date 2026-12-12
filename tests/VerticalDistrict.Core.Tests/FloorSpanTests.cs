@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace VerticalDistrict.Core.Tests;
 
 internal static partial class Program
@@ -29,7 +31,7 @@ internal static partial class Program
         Equal(version + 1, world.TopologyVersion, "One topology invalidation for the span");
         Equal(entries + 1, world.Ledger.Count, "One ledger entry for the span");
         Equal(-200L, world.Ledger[^1].AmountMinor, "Exact extension ledger debit");
-        Equal<uint?>(0x60u, world.Ledger[^1].AddedFloorMask, "Exact extension ledger geometry");
+        Equal<BigInteger?>(0x60, world.Ledger[^1].AddedFloorMask, "Exact extension ledger geometry");
 
         var join = world.QuoteFloorSpan(1, 0, 9);
         Equal(0x83u, join.Added, "Left extension and enclosed gap are the only new bays");
@@ -98,28 +100,33 @@ internal static partial class Program
         var result = Succeeds(world.BuildFloorSpan(1, preview.First, preview.LastExclusive));
         Equal(200L, result.CostMinor, "An intervening purchase reduces the amount due at commit");
         Equal(0L, world.CashMinor, "Exactly affordable final balance");
-        Equal<uint?>(0x9u, world.Ledger[^1].AddedFloorMask, "One transaction pays the two remaining ends");
+        Equal<BigInteger?>(0x9, world.Ledger[^1].AddedFloorMask, "One transaction pays the two remaining ends");
         Equal(0xFu, world.FloorMask(1), "Exactly the original selected width is now committed");
     }
 
     private static void SpanBoundaries()
     {
         var world = World();
-        Equal(uint.MaxValue, world.FloorMask(0), "All 32 starting ground bays exist");
-        True(ConstructionWorld.Runs(uint.MaxValue).SequenceEqual([(0, 32)]), "A complete mask is one run through bay 31");
-        True(ConstructionWorld.Runs(0x80000001u).SequenceEqual([(0, 1), (31, 32)]), "The two extreme bits are independent bays");
-        foreach (var (first, last) in new[] { (-1, 1), (31, 33), (0, 0), (12, 8), (int.MinValue, int.MaxValue) })
+        Equal(256, world.SiteWidth, "Default plot in construction bays");
+        int width = world.SiteWidth;
+        var highBit = BigInteger.One << (width - 1);
+        Equal((BigInteger.One << width) - 1, world.FloorMask(0), "All starting ground bays exist");
+        True(ConstructionWorld.Runs(world.SiteMask).SequenceEqual([(0, width)]), "A complete mask is one run");
+        True(ConstructionWorld.Runs(highBit | 1).SequenceEqual([(0, 1), (width - 1, width)]), "The two extreme bits are independent bays");
+        foreach (var (first, last) in new[] { (-1, 1), (width - 1, width + 1), (0, 0), (12, 8), (int.MinValue, int.MaxValue) })
         {
             Fails(world.QuoteFloorSpan(1, first, last).Check);
             RejectedUnchanged(world, () => world.BuildFloorSpan(1, first, last), "Invalid endpoints must not be clamped");
         }
-        True(!world.HasFloor(0, -1) && !world.HasFloor(0, 32), "Out-of-bounds queries cannot wrap to an occupied bit");
+        True(!world.HasFloor(0, -1) && !world.HasFloor(0, width), "Out-of-bounds queries cannot wrap to an occupied bit");
         for (int floor = -1; floor >= -10; floor--)
             Succeeds(world.BuildFloorSpan(floor, 0, 1));
         for (int floor = 1; floor <= 249; floor++)
-            Succeeds(world.BuildFloorSpan(floor, 31, 32));
-        Equal(1u, world.FloorMask(-10), "B10 includes the leftmost bay");
-        Equal(0x80000000u, world.FloorMask(249), "Floor 249 includes the rightmost bay");
+            Succeeds(world.BuildFloorSpan(floor, width - 1, width));
+        Equal(BigInteger.One, world.FloorMask(-10), "B10 includes the leftmost bay");
+        Equal(highBit, world.FloorMask(249), "Floor 249 includes the rightmost bay");
+        True(!world.HasFloor(249, 31) && !world.HasFloor(249, 63) && !world.HasFloor(249, 127),
+            "The last bay may not alias any earlier word");
         foreach (int floor in new[] { -11, 250, int.MinValue, int.MaxValue })
             RejectedUnchanged(world, () => world.BuildFloorSpan(floor, 0, 1), "Outside the world floor limits");
 
@@ -137,18 +144,19 @@ internal static partial class Program
         foreach (int fullPrice in new[] { 1, 101 })
         {
             var catalog = AlterCatalog(root => root["floorConstructionCostMinor"] = fullPrice);
-            var world = World(fullPrice, catalog: catalog);
-            for (int i = 0; i < 32; i++)
+            long total = (long)fullPrice * ConstructionWorld.Width / ConstructionWorld.LegacyWidth;
+            var world = World(total, catalog: catalog);
+            for (int i = 0; i < world.SiteWidth; i++)
             {
-                int x = i * 13 % 32;
+                int x = i * 13 % world.SiteWidth;
                 var quote = world.QuoteFloorSpan(1, x, x + 1);
                 True(!quote.NoChange && quote.NewCount == 1, "A new bay is real construction even when its prorated price is zero");
-                long due = (i + 1) * fullPrice / 32 - i * fullPrice / 32;
+                long due = (i + 1) * fullPrice / ConstructionWorld.LegacyWidth - i * fullPrice / ConstructionWorld.LegacyWidth;
                 Equal(due, Succeeds(world.BuildFloorSpan(1, x, x + 1)).CostMinor, "Carry fractional minor units to later purchases");
             }
-            Equal(0L, world.CashMinor, "Thirty-two separate purchases equal the complete slab price");
-            Equal(uint.MaxValue, world.FloorMask(1), "Every bit present regardless of purchase order");
-            Equal(32, world.TopologyVersion, "Zero-price and positive-price purchases each change topology once");
+            Equal(0L, world.CashMinor, "Separate purchases equal the complete slab price at the original rate");
+            Equal(world.SiteMask, world.FloorMask(1), "Every bit present regardless of purchase order");
+            Equal(world.SiteWidth, world.TopologyVersion, "Zero-price and positive-price purchases each change topology once");
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json.Serialization;
 using VerticalDistrict.Core.Persistence;
 
@@ -34,13 +35,16 @@ public sealed record LedgerEntry(
 {
     // Legacy whole-storey commands have no mask. Partial purchases record only the newly paid bays.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? AddedFloorMask { get; init; }
+    [JsonConverter(typeof(BayMaskConverter))]
+    public BigInteger? AddedFloorMask { get; init; }
     // A lobby extension retains the purchased room ID. Keep both masks for strict replay,
     // including the first time a legacy fixed-width section is widened.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? AddedLobbyMask { get; init; }
+    [JsonConverter(typeof(BayMaskConverter))]
+    public BigInteger? AddedLobbyMask { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public uint? PreviousLobbyMask { get; init; }
+    [JsonConverter(typeof(BayMaskConverter))]
+    public BigInteger? PreviousLobbyMask { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LobbyHeight { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -55,10 +59,16 @@ public sealed record LedgerEntry(
 /// </summary>
 public sealed partial class ConstructionWorld
 {
-    public const int Width = 32;
+    // Width is the fallback for older location catalogues and standalone construction.
+    // The configured/saved parcel determines every runtime bound through SiteWidth.
+    public const int Width = 256;
+    public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
+    public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
+    public int SiteWidth { get; }
+    public BigInteger SiteMask { get; }
     public const int MinFloor = -10;
     public const int MaxFloor = 249;
-    private readonly SortedDictionary<int, uint> _floorMasks = new() { [0] = uint.MaxValue };
+    private readonly SortedDictionary<int, BigInteger> _floorMasks = new();
     private readonly List<RoomInstance> _rooms = [];
     private readonly List<LedgerEntry> _ledger = [];
     private long _nextRoomId = 1;
@@ -71,15 +81,19 @@ public sealed partial class ConstructionWorld
     public int Rank { get; private set; }
     public int TopologyVersion { get; private set; }
     public long? SimulationClockTicks => _clock?.CurrentTick;
-    public long FloorCostMinor => Catalog.FloorConstructionCostMinor;
+    public long FloorCostMinor => FloorSpanCost(Catalog.FloorConstructionCostMinor, 0, SiteMask);
     public IReadOnlyCollection<int> Floors => _floorMasks.Keys;
     public IReadOnlyList<RoomInstance> Rooms { get; }
     public IReadOnlyList<LedgerEntry> Ledger { get; }
 
-    public ConstructionWorld(ContentCatalog catalog, long startingCash = 250_000_000, int rank = 1)
+    public ConstructionWorld(ContentCatalog catalog, long startingCash = 250_000_000, int rank = 1, int siteWidth = Width)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (startingCash < 0) throw new ArgumentOutOfRangeException(nameof(startingCash), "Starting cash cannot be negative.");
+        if (siteWidth is < LegacyWidth or > MaximumSiteWidth) throw new ArgumentOutOfRangeException(nameof(siteWidth));
+        SiteWidth = siteWidth;
+        SiteMask = SpanMask(0, siteWidth);
+        _floorMasks.Add(0, SiteMask);
         catalog.GetRank(rank);
         Catalog = catalog;
         StartingCashMinor = startingCash;
@@ -97,7 +111,7 @@ public sealed partial class ConstructionWorld
         if (definitionId == "lobby" && floor == 0 && _rooms.Any(r => r.LobbyHeight.HasValue))
             return Fail("Use the matching Lobby tool to extend the existing street entrance.");
         // Use long before adding to reject hostile/extreme input without integer wrapping.
-        if (x < 0 || (long)x + room.Width > Width) return Fail($"Room must fit within columns 0 to {Width - 1}.");
+        if (x < 0 || (long)x + room.Width > SiteWidth) return Fail($"Room must fit within columns 0 to {SiteWidth - 1}.");
         var bounds = ValidateFloorBounds(floor);
         if (!bounds.Success) return bounds;
         var topFloor = (long)floor + room.Height - 1;

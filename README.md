@@ -4,13 +4,15 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Title-Windows-x64.zip) · [Player guide](docs/FEATURES.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-256-Bays-Windows-x64.zip) · [Player guide](docs/FEATURES.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
 For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
 ## At the controls
+
+All locations offer **256 buildable bays**. Pan with the middle mouse button or zoom out with the wheel to see the numbered bay ruler. Old towers keep their original position and gain 224 vacant bays on the right. [Build past bay 32](docs/WIDE_SITES.md)
 
 - **Lobby** comes first. On an empty foundation, press **L**, choose **1 Floor**, **2 Floors** or **3 Floors**, and drag along **G**. Extend using the same height. A lobby unlocks upper floors and basements. [Lobby guide and verification](docs/LOBBY_CONSTRUCTION.md)
 - **Floor** is available under **Build → Rooms** or with **F**. Drag across a supported level in either direction and release to buy just the new bays. A click buys one bay. **Escape** cancels a held drag. [Floor construction and test notes](docs/FLOOR_CONSTRUCTION.md)

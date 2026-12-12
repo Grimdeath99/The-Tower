@@ -26,7 +26,7 @@ internal static class CivicCenterCases
                 throw new Exception("Invalid tutorial starting profile.");
             Expect(CivicMilestone.Lobby);
             Build("lobby", 0, 0); Expect(CivicMilestone.UpperFloor);
-            Must(game.World.BuildFloor(1)); Expect(CivicMilestone.Elevator);
+            Must(game.World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth)); Expect(CivicMilestone.Elevator);
             Must(game.Transport.InstallBank(new BankDefinition(1, 25, 0, 1, [0, 1]), rules.ElevatorCostMinor));
             Expect(CivicMilestone.Offices);
             for (int i = 0; i < 4; i++) Build("office", i * 5, 1);
@@ -63,7 +63,7 @@ internal static class CivicCenterCases
             Must(game.BuildRoom("lobby", 0, 0));
             long cafe = Must(game.BuildRoom("cafe", 6, 0)).EntityId!.Value;
             Must(game.BuildRoom("public-restroom", 18, 0));
-            Must(game.World.BuildFloor(1));
+            Must(game.World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth));
             Must(game.Transport.BuildStair(0, 2, rules.StairCostMinor));
             Must(game.BuildRoom("public-restroom", 6, 1));
             if (game.HasRestroomService(cafe)) throw new Exception("A distant or other-floor restroom counted.");

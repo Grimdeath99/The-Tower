@@ -73,8 +73,8 @@ public sealed partial class GameSession
     // lobby expands left. Only a documented former entrance remains a valid destination.
     private bool IsRoomDoor(RoomInstance room, int x) => room.X == x || room.LobbyWidth.HasValue
         && x > room.X && x < room.X + World.RoomWidth(room)
-        && World.Ledger.Any(e => e.EntityId == room.Id && e.PreviousLobbyMask is uint prior
-            && System.Numerics.BitOperations.TrailingZeroCount(prior) == x);
+        && World.Ledger.Any(e => e.EntityId == room.Id && e.PreviousLobbyMask is { } prior
+            && ConstructionWorld.FirstBay(prior) == x);
 
     private string InspectionDestination(PersonState person, JourneyView journey)
     {

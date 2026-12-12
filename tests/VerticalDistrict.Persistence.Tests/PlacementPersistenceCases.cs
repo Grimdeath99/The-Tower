@@ -34,6 +34,10 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
     {
         var original = Node(Fixture()); Equal(8, original["schemaVersion"]!.GetValue<int>());
         var game = Read(original.ToJsonString()); var current = Node(game.Serialize());
+        Check(game.World.SiteWidth == ConstructionWorld.Width &&
+            game.World.Floors.Where(level => level != 0).All(level =>
+                game.World.FloorMask(level) == ConstructionWorld.SpanMask(0, ConstructionWorld.LegacyWidth)),
+            "The original occupied building gained unpaid slabs during expansion.");
         CatalogueMigration.ExpectExpandedCatalogue(original, catalog);
         Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
@@ -121,7 +125,8 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
             var game = legacy ? Read(Fixture()) : CoLocated();
             if (!legacy) Until(game, () => game.Transport.Cars.Any(car => car.State == CarState.Traveling && car.PassengerCount > 0), 800);
             var oldTop = game.Transport.Banks.Single().Definition.MaxFloor;
-            Must(game.World.BuildFloor(-1)); Must(game.World.BuildFloor(oldTop + 1));
+            Must(game.World.BuildFloor(-1));
+            Must(game.World.BuildFloorSpan(oldTop + 1, 0, legacy ? ConstructionWorld.LegacyWidth : game.World.SiteWidth));
             var before = game.Transport.CaptureSnapshot(); var balance = game.World.CashMinor; var ledgerCount = game.World.Ledger.Count;
             var expected = game.World.FloorCostMinor * 2 * (legacy ? 2 : 1);
             var preview = game.Transport.ValidateResizeBank(1, -1, oldTop + 1, game.World.FloorCostMinor);

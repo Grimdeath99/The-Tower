@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VerticalDistrict.Core;
@@ -15,6 +16,7 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
     [
         ("Fragmented and rejoined floor purchases restore exact coverage, costs and demolition history", SpanHistory),
         ("Standalone construction schemas one and two upgrade full slabs and retain old charges", LegacyFullSlabs),
+        ("Wide plots keep high bays, gaps, full slabs and larger custom dimensions across repeated loads", WidePlots),
         ("Malformed, unsupported, overlapping and repriced floor-span histories are rejected", InvalidSpanHistory),
         ("Saved multi-storey rooms require the whole footprint at the moment of construction", HistoricalRoomSupport),
         ("Populated floor extensions restore separate wings, passengers, contracts and service assignments", LiveExtension)
@@ -65,18 +67,22 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
     private void LegacyFullSlabs()
     {
         var initial = new ConstructionWorld(catalog);
-        Must(initial.BuildFloor(-1)); Must(initial.BuildFloor(1));
-        Must(initial.BuildRoom("office", Width - catalog.Get("office").Width, 1));
+        Must(initial.BuildFloorSpan(-1, 0, LegacyWidth)); Must(initial.BuildFloorSpan(1, 0, LegacyWidth));
+        Must(initial.BuildRoom("office", LegacyWidth - catalog.Get("office").Width, 1));
         var original = Write(initial);
         var old = JsonNode.Parse(original)!.AsObject();
+        old.Remove("siteWidth");
+        var schemaTwo = old.ToJsonString();
         old["schemaVersion"] = 1;
         old.Remove("clock");
-        foreach (var legacy in new[] { old.ToJsonString(), original })
+        foreach (var legacy in new[] { old.ToJsonString(), schemaTwo })
         {
             var restored = Read(legacy);
             Check(Write(restored) == original && !original.Contains("addedFloorMask")
                 && restored.CaptureSnapshot().SchemaVersion == 2 && restored.FloorMask(1) == uint.MaxValue
-                && restored.FloorMask(-1) == uint.MaxValue, "Legacy full-width purchases were reinterpreted.");
+                && restored.FloorMask(-1) == uint.MaxValue && restored.SiteWidth == Width
+                && !restored.BuildFloorSpan(2, LegacyWidth - 1, LegacyWidth + 1).Success,
+                "Legacy full-width purchases were reinterpreted or acquired unpaid support.");
             var cash = restored.CashMinor;
             Must(restored.BuildFloorSpan(2, 27, 32));
             var next = Read(Write(restored));
@@ -88,6 +94,48 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
             Check(imported.Serialize() == resumed.Serialize() && resumed.World.FloorMask(2) == next.FloorMask(2),
                 "Importing a standalone span world with its ordinal history lost committed state.");
         }
+    }
+
+    private void WidePlots()
+    {
+        var old = new ConstructionWorld(catalog, siteWidth: LegacyWidth);
+        Must(old.BuildFloor(1));
+        Must(old.BuildLobby(0, 25, LegacyWidth, 1));
+        var expanded = Read(Write(old));
+        Check(expanded.SiteWidth == Width && expanded.FloorMask(1) == SpanMask(0, LegacyWidth)
+            && expanded.Rooms.SequenceEqual(old.Rooms) && expanded.Ledger.SequenceEqual(old.Ledger),
+            "A recorded smaller plot moved its lobby or rewrote its original slab.");
+        Must(expanded.BuildLobby(0, LegacyWidth - 1, 68, 1));
+        Must(expanded.BuildFloorSpan(1, LegacyWidth - 1, 68));
+        Must(expanded.BuildRoom("shop", 64, 1));
+        Must(expanded.BuildFloorSpan(1, 127, 131));
+        Must(expanded.BuildFloorSpan(1, Width - 1, Width));
+        Must(expanded.BuildFloor(-1));
+        var saved = Write(expanded);
+        Check(expanded.Ledger[^1].AddedFloorMask == expanded.SiteMask
+            && expanded.Ledger[^2].AddedFloorMask == (BigInteger.One << (Width - 1)),
+            "The two highest-value masks were not stored exactly.");
+        for (int i = 0; i < 3; i++)
+        {
+            expanded = Read(Write(expanded));
+            Check(saved == Write(expanded) && expanded.SiteWidth == Width && expanded.FloorMask(-1) == expanded.SiteMask
+                && Runs(expanded.FloorMask(1)).SequenceEqual([(0, 68), (127, 131), (Width - 1, Width)]),
+                "Reload changed land area, gaps, purchases or the high bit.");
+        }
+
+        var custom = new ConstructionWorld(catalog, siteWidth: 384);
+        Must(custom.BuildFloorSpan(1, 380, 384));
+        Must(custom.BuildRoom("shop", 380, 1));
+        var loaded = Read(Write(custom));
+        Check(loaded.SiteWidth == 384 && loaded.HasFloor(1, 383) && !loaded.HasFloor(1, 384)
+            && Write(loaded) == Write(custom), "A wider recorded layout was truncated.");
+        var imported = GameSession.Deserialize(catalog, rules, locations, Write(custom));
+        var resumed = GameSession.Deserialize(catalog, rules, locations, imported.Serialize());
+        Check(resumed.World.SiteWidth == 384 && resumed.World.Rooms.SequenceEqual(custom.Rooms)
+            && resumed.Serialize() == imported.Serialize(), "Session load resized an imported custom plot.");
+        var forged = JsonNode.Parse(Write(custom))!;
+        forged["siteWidth"] = Width;
+        RejectSave(() => Read(forged.ToJsonString()));
     }
 
     private void InvalidSpanHistory()
@@ -109,11 +157,14 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
         Reject(root => { root["schemaVersion"] = 1; root.Remove("clock"); });
         Reject(root => root["ledger"]![0]!["addedFloorMask"] = 0);
         Reject(root => root["ledger"]![0]!["addedFloorMask"] = uint.MaxValue);
-        Reject(root => root["ledger"]![0]!["addedFloorMask"] = (long)uint.MaxValue + 1);
+        Reject(root => root["ledger"]![0]!["addedFloorMask"] = JsonNode.Parse((new BigInteger(15) << Width).ToString()));
+        Reject(root => root["ledger"]![0]!["addedFloorMask"] = JsonNode.Parse((BigInteger.One << MaximumSiteWidth).ToString()));
+        Reject(root => root["ledger"]![0]!["addedFloorMask"] = -1);
+        Reject(root => root["ledger"]![0]!["addedFloorMask"] = 15.5);
         Reject(root => root["ledger"]![0]!["addedFloorMask"] = 0b110011);
         Reject(root => root["ledger"]![0]!.AsObject().Remove("addedFloorMask"));
-        Reject(root => root["ledger"]![1]!["addedFloorMask"] = SpanMask(3, 7));
-        Reject(root => root["ledger"]![2]!["addedFloorMask"] = SpanMask(10, 14));
+        Reject(root => root["ledger"]![1]!["addedFloorMask"] = (int)SpanMask(3, 7));
+        Reject(root => root["ledger"]![2]!["addedFloorMask"] = (int)SpanMask(10, 14));
         Reject(root => root["ledger"]![3]!["addedFloorMask"] = 1);
         Reject(root => root["ledger"]![4]!["addedFloorMask"] = 1);
         Reject(root => root["floors"] = new JsonArray(0, 1, 2));
@@ -141,8 +192,8 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
         moved["rooms"]![0]!["x"] = 12;
         RejectSave(() => Read(moved.ToJsonString()));
         var swapped = JsonNode.Parse(json)!;
-        swapped["ledger"]![1]!["addedFloorMask"] = SpanMask(12, 18);
-        swapped["ledger"]![3]!["addedFloorMask"] = SpanMask(0, 6);
+        swapped["ledger"]![1]!["addedFloorMask"] = (int)SpanMask(12, 18);
+        swapped["ledger"]![3]!["addedFloorMask"] = (int)SpanMask(0, 6);
         RejectSave(() => Read(swapped.ToJsonString()));
         Check(json == Write(Read(json)), "The correctly supported multi-storey room failed to roundtrip.");
 
@@ -151,8 +202,8 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
         // Move one paid bay from the first upper wing to the second. Both floor purchases are
         // supported and correctly billed, but a six-bay atrium could not have been built there.
         var entries = forged["ledger"]!.AsArray();
-        entries[1]!["addedFloorMask"] = SpanMask(0, 5);
-        entries[3]!["addedFloorMask"] = SpanMask(11, 18);
+        entries[1]!["addedFloorMask"] = (int)SpanMask(0, 5);
+        entries[3]!["addedFloorMask"] = (int)SpanMask(11, 18);
         var saving = FloorSpanCost(catalog.FloorConstructionCostMinor, SpanMask(0, 5), SpanMask(5, 6));
         entries[1]!["amountMinor"] = (long)entries[1]!["amountMinor"]! + saving;
         entries[3]!["amountMinor"] = (long)entries[3]!["amountMinor"]! - saving;

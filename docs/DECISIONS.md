@@ -7,7 +7,7 @@ The latest 2026-10-03 request prioritizes construction interactions, spatial pla
 | D01 | Extend the existing root Godot project and retain its addon. | Preserve repository work; no second game project. |
 | D02 | Godot 4.7.2 .NET, SDK 10.0.301, net8.0, Compatibility rendering. | Installed engine and local binding evidence; versions pinned in project/global files. |
 | D03 | Authoritative construction, transport, money and simulation remain plain C#. | Godot draws state and issues commands; rendering cadence must not change outcomes. |
-| D04 | Ground 0; above-ground 0–249; basements -1–-10; width 32 bays. | Confirmed prompt limits. Floor caps count ground. |
+| D04 | G through 249 and B1 through B10, 256 bays wide. | Ground counts toward the 250-floor cap. Additional land is on the right so saved coordinates remain stable. |
 | D05 | Provisional rank caps: 20, 40, 80, 150, 250, 250, 250. | Rank 5 full-height unlock is confirmed; intermediate values and names remain original draft tuning. |
 | D06 | Use 17 representative original prototype facilities. | Approved GDD and exact 87-entry list remain absent. The newly selected transport edition does not approve a complete facility inventory. Do not invent catalogue parity or fill a target count. |
 | D07 | Typed JSON separates construction, business tuning, and geography. | Stable IDs; immutable catalogue definitions; separate runtime room/person/transport state. |
@@ -55,7 +55,7 @@ The latest 2026-10-03 request prioritizes construction interactions, spatial pla
 
 ## Provisional values and limits
 
-Normal starting cash is 250,000,000 minor units ($2,500,000); sandbox starts at 2,500,000,000 minor units and rank 7. Full-width slabs cost 500,000 minor units. Ground is free and permanent. Room demolition returns half its construction price, rounded down; slabs return no salvage. The example tower pays through ordinary commands.
+Normal starting cash is 250,000,000 minor units ($2,500,000); sandbox starts at 2,500,000,000 minor units and rank 7. Slabs cost 500,000 minor units per 32 bays, or 4,000,000 across all 256. Ground is free and permanent. Room demolition returns half its construction price, rounded down; slabs return no salvage. The example tower pays through ordinary commands.
 
 Business prices, staffing, costs, timing and mixed promotion thresholds are in `Data/simulation.rules.json`. No borrowing, taxes, insurance, unavoidable catastrophe, or reference-game economic claim is added without approved scope.
 

@@ -12,7 +12,7 @@ public static class TransferScenario
         string locationId = "tokyo", string siteId = "central")
     {
         var game = new GameSession(catalog, rules, locations, locationId, siteId);
-        for (var floor = 1; floor <= TopFloor; floor++) Must(game.World.BuildFloor(floor));
+        for (var floor = 1; floor <= TopFloor; floor++) Must(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
         Must(game.BuildRoom("lobby", 0, 0)); Must(game.BuildRoom("service-room", 6, 0));
         Must(game.BuildRoom("lobby", 16, TransferFloor));
         for (var i = 0; i < 3; i++) Must(game.BuildRoom("office", i * 5, TopFloor));

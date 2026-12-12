@@ -25,7 +25,7 @@ Costs below use the game’s displayed currency. `W×H` counts bays and floors. 
 
 | ID | Display name / category | Model / footprint / cost | Source requirement | Effective rank and site restriction | Art / audio |
 | --- | --- | --- | --- | --- | --- |
-| `lobby` | Entrance Lobby / Circulation | Public, 1–32 bays by 1, 2 or 3 floors. $2,000, $3,250 or $4,750 per new bay | O, MP §§6–7 | Rank 1, G only. A ground lobby unlocks floors and gives street access when open. Historic 6×1 sections and transfer rooms retain their original price and footprint. | Original modular pixel interiors / U |
+| `lobby` | Entrance Lobby / Circulation | Public, 1–256 bays by 1, 2 or 3 floors. $2,000, $3,250 or $4,750 per new bay | O, MP §§6–7 | Rank 1, G only. A ground lobby unlocks floors and gives street access when open. Historic 6×1 sections and transfer rooms retain their original price and footprint. | Original modular pixel interiors / U |
 | `office` | Office / Workplaces | Office; 5×1; $22,000 | O; MP §§7,10 | 1; standard site | A1 / U |
 | `studio` | Studio Apartment / Homes | Home; 4×1; $16,000 | O; MP §§7,10 | 1; standard site | A1 / U |
 | `cafe` | Corner Cafe / Food | Food; 4×1; $18,000 | O; MP §§7,10 | 1; standard site | A1 / U |

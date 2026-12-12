@@ -127,7 +127,7 @@ internal static class TransportPlacementCases
             var profile = new TransportRuleset();
             profile = profile with { Placement = profile.Placement.Select(rule => rule with { WidthBays = 2, HorizontalClearanceBays = 1 }).ToArray() };
             var world = World(3); var system = new TransportSystem(world, profile);
-            Check(!system.ValidateStair(0, 0).Success && !system.ValidateStair(0, 30).Success, "Boundary ignored landing clearance.");
+            Check(!system.ValidateStair(0, 0).Success && !system.ValidateStair(0, world.SiteWidth - 2).Success, "Boundary ignored landing clearance.");
             Good(system.BuildStair(0, 1)); Good(system.BuildStair(1, 1));
             Check(system.Occupies(2, 1) && !system.Occupies(3, 1), "Installation width and clearance were conflated.");
             Check(system.FootprintsFor(system.Stairs[0]).Single(part => part.Channel == PlacementChannel.Landing).Width == 4, "Landing channel missing clearance.");
@@ -181,7 +181,7 @@ internal static class TransportPlacementCases
             Check(!system.ValidateResizeBank(1, 2, 4, 125).Success && !system.ResizeBank(1, 2, 4, 125).Success,
                 "An extension ignored a neighboring escalator on its first new floor.");
             Check(game.Serialize() == before, "An invalid extension charged or replaced the shaft.");
-            Good(system.InstallBank(new(4, ConstructionWorld.Width - 1, 0, 1, [0, 1])));
+            Good(system.InstallBank(new(4, game.World.SiteWidth - 1, 0, 1, [0, 1])));
         }
         void AsymmetricTransitGap()
         {

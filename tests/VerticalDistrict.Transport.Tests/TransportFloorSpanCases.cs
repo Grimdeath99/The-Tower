@@ -10,6 +10,8 @@ internal static class TransportFloorSpanCases
     public static void Register(List<(string, Action)> cases, ContentCatalog catalog)
     {
         cases.Add(("Floor spans: gap fill invalidates public and service routes without moving waiting people", BridgeGap));
+        cases.Add(("Wide site: independent edge corridors, high-bay access cache, stairs, escalators and lift extension", WideSite));
+        cases.Add(("Wide site: custom limits, full landing clearance and long walks survive restore", CustomWidth));
         cases.Add(("Floor spans: independent wings use real permitted detours and distinct bank halls", SeparateHalls));
         cases.Add(("Floor spans: stairs, escalators and elevator clearances require complete bay support in either order", Placement));
         cases.Add(("Floor spans: restore rejects active walks over missing bays even after a topology edit", InvalidWalk));
@@ -17,6 +19,63 @@ internal static class TransportFloorSpanCases
         cases.Add(("Floor spans: a café and restroom need a continuous local corridor even when both wings have access", LocalService));
 
         ConstructionWorld World() => new(catalog, 250_000_000, 7);
+        void WideSite()
+        {
+            var world = World();
+            int width = world.SiteWidth, right = width - 1;
+            Check(width == 256, "The default site must include bay 256.");
+            Good(world.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth));
+            Good(world.BuildFloorSpan(1, width - 10, width));
+            var t = new TransportSystem(world);
+            Good(t.BuildStair(0, 0));
+            bool Preview(int x) => t.CanAccessAny(0, 0, x, [1], TransportActivity.Public);
+            Check(Preview(31) && !Preview(32) && !Preview(right) && !t.CanReach(0, 0, 1, right),
+                "The disconnected east wing aliased the live west corridor.");
+            foreach (int x in new[] { -1, width, int.MaxValue })
+                Check(!Preview(x) && !t.ValidateStair(0, x).Success && !t.ValidateEscalator(0, x, 1).Success
+                    && !t.ValidateBank(new(1, x, 0, 1, [0, 1])).Success && !t.RequestJourney(1, 0, 0, 0, x).Success,
+                    "Transport accepted an off-site bay.");
+            Check(!t.ValidateRoomFootprint(right - 2, 1, 4, 2).Success && t.ValidateRoomFootprint(right - 3, 1, 4, 2).Success,
+                "A room's right edge did not respect the site boundary.");
+            Good(t.InstallBank(new(1, right, 0, 1, [0, 1])));
+            Check(Preview(right) && !Preview(127) && t.CanReach(0, 0, 1, right) && !t.ValidateResizeBank(1, 0, 2, 1).Success,
+                "Reachability or shaft support was incorrect beyond the original site.");
+            Good(world.BuildFloorSpan(2, width - 10, width));
+            Good(t.ResizeBank(1, 0, 2, 1));
+            Good(t.ConfigureBank(t.Banks.Single().Definition with { Stops = [0, 1, 2] }));
+            Good(t.BuildStair(1, right - 3));
+            Good(t.BuildEscalator(0, right - 6, 1));
+            Check(t.CanReach(0, 0, 2, right) && t.Occupies(right, 2) && t.Occupies(right - 6, 1),
+                "Transport failed to reach the new upper floor.");
+            Good(t.SetBankOutOfService(1, true));
+            Check(t.CanReach(0, 0, 2, right), "The escalator and stairs did not offer an independent route.");
+        }
+
+        void CustomWidth()
+        {
+            var profile = new TransportRuleset { WalkTicksPerBay = 60 };
+            profile = profile with { Placement = profile.Placement.Select(rule => rule.Family == TransportFamily.Stair
+                ? rule with { WidthBays = 2, HorizontalClearanceBays = 1 } : rule).ToArray() };
+            foreach (int width in new[] { 137, ConstructionWorld.Width + 16 })
+            {
+                var world = new ConstructionWorld(catalog, 250_000_000, 7, width);
+                Good(world.BuildFloorSpan(1, width - 6, width));
+                var t = new TransportSystem(world, profile);
+                Check(!t.ValidateStair(0, width - 2).Success && t.ValidateStair(0, width - 3).Success,
+                    "The final landing clearance ignored the configured width.");
+                Check(!t.ValidateBank(new(1, width - 4, 0, 1, [0, 1], AdditionalShafts: [new(2, width)])).Success,
+                    "A secondary shaft was placed beyond the site.");
+                Good(t.RequestJourney(1, 0, 0, 0, width - 1));
+                Advance(t, 125);
+                var saved = t.CaptureSnapshot();
+                Check(saved.Journeys.Single().LegDuration > 3600, "The test did not cover a long walk.");
+                var resumed = TransportSystem.RestoreSnapshot(world, saved, profile);
+                Advance(t, 300); Advance(resumed, 300);
+                Check(JsonSerializer.Serialize(t.CaptureSnapshot()) == JsonSerializer.Serialize(resumed.CaptureSnapshot()),
+                    "A long walk changed progress after loading.");
+            }
+        }
+
         void BridgeGap()
         {
             var world = World();

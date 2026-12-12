@@ -51,7 +51,7 @@ public sealed partial class TransportSystem
     /// <summary>Tenant/transport compatibility only; the world remains responsible for room/room and slab validation.</summary>
     public CommandResult ValidateRoomFootprint(int x, int floor, int width, int height)
     {
-        if (width <= 0 || height <= 0 || x < 0 || x > ConstructionWorld.Width - width
+        if (width <= 0 || height <= 0 || x < 0 || x > _world.SiteWidth - width
             || floor < ConstructionWorld.MinFloor || floor > ConstructionWorld.MaxFloor - height + 1)
             return Fail("Room footprint is outside supported building bounds.");
         var room = new PlacementFootprint(PlacementChannel.TenantRoom, x, floor, width, height);
@@ -116,12 +116,12 @@ public sealed partial class TransportSystem
     {
         foreach (var part in footprints)
         {
-            if (part.X < 0 || part.Width <= 0 || part.X > ConstructionWorld.Width - part.Width)
+            if (part.X < 0 || part.Width <= 0 || part.X > _world.SiteWidth - part.Width)
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
+            var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {
-                uint needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
-                uint missing = needed & ~_world.FloorMask(floor);
+                var missing = needed & ~_world.FloorMask(floor);
                 if (missing != 0 && (missing & _world.LobbyVoidMask(floor)) != 0)
                 {
                     if (!shaft || part.Channel == PlacementChannel.Landing)

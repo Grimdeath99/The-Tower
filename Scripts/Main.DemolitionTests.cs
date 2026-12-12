@@ -19,7 +19,7 @@ public partial class Main
         }
         var game = new GameSession(Catalog, _rules, _locations);
         Build(game.BuildLobby(0, 0, 6, 1));
-        for (var level = 1; level <= 3; level++) Build(game.World.BuildFloor(level));
+        for (var level = 1; level <= 3; level++) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
         var target = Build(game.BuildRoom("office", 21, 1));
         Build(game.SetOpen(target, false));
         // Let wear accumulate before hiring the first maintenance worker.
@@ -135,7 +135,7 @@ public partial class Main
         Check(!_demolitionConfirm.Visible && ActiveTool == "demolish" && SelectedId == null &&
             World.Rooms.All(r => r.Id != atrium.Id) && RoomAt(17, 1) == hotel && RoomAt(5, 1) == office &&
             Session.Transport.Occupies(13, 1) && Session.Transport.Occupies(13, 2) &&
-            World.Covers(1, 0, 32) && World.Covers(2, 0, 32) && World.CashMinor == cash + quote.NetMinor &&
+            World.Covers(1, 0, ConstructionWorld.LegacyWidth) && World.Covers(2, 0, ConstructionWorld.LegacyWidth) && World.CashMinor == cash + quote.NetMinor &&
             World.Ledger.Count == ledger + 1 && World.Ledger.Last().Category == "Demolition.Room",
             "A held press removed the wrong room, geometry, transport, neighbor or cash.");
         var cleared = Session.Serialize();

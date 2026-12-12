@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace VerticalDistrict.Core.Tests;
 
 internal static partial class Program
@@ -52,8 +54,8 @@ internal static partial class Program
         Equal(6, world.RoomWidth(world.Rooms.Single()), "Connected extent");
         Equal(initial, world.Ledger.First(), "Original payment is immutable");
         Equal(2, world.TopologyVersion, "One change per drag");
-        Equal<uint?>(0xC0u, world.Ledger.Last().PreviousLobbyMask, "Original two bays");
-        Equal<uint?>(0x330u, world.Ledger.Last().AddedLobbyMask, "Exactly four added bays");
+        Equal<BigInteger?>(0xC0, world.Ledger.Last().PreviousLobbyMask, "Original two bays");
+        Equal<BigInteger?>(0x330, world.Ledger.Last().AddedLobbyMask, "Exactly four added bays");
         var before = Snapshot(world);
         Equal(0L, Succeeds(world.BuildLobby(0, 5, 9, 3)).CostMinor, "Repeated coverage is free");
         Equal(before, Snapshot(world), "No duplicate ledger or topology changes");
@@ -133,6 +135,32 @@ internal static partial class Program
         Equal(-700_000L, Succeeds(world.DemolishRoom(left!.Value)).CostMinor, "Legacy price and extension rounded once");
     }
 
+    private static void WideLobbies()
+    {
+        for (int height = 1; height <= 3; height++)
+        {
+            var world = World();
+            int edge = ConstructionWorld.LegacyWidth;
+            var id = Succeeds(world.BuildLobby(0, edge - 5, edge, height)).EntityId;
+            Succeeds(world.BuildFloorSpan(height, edge - 5, edge));
+            var extension = Succeeds(world.BuildLobby(0, edge - 1, 132, height));
+            Equal(id, extension.EntityId, "A right extension preserves lobby identity");
+            Equal((132 - edge) * _catalog.GetLobby(height).CostPerBayMinor, extension.CostMinor, "Charge only for added bays");
+            Equal(ConstructionWorld.SpanMask(edge - 5, edge), world.FloorMask(height), "No slab was added by extending the lobby");
+            for (int level = 1; level < height; level++)
+            {
+                Equal(BigInteger.Zero, world.FloorMask(level), "No intermediate floor in an open lobby");
+                RejectedUnchanged(world, () => world.BuildFloorSpan(level, 128, 132), "High bays remain reserved");
+            }
+            Succeeds(world.BuildFloorSpan(height, edge - 1, 64));
+            Succeeds(world.BuildFloorSpan(height, 65, 132));
+            RejectedUnchanged(world, () => world.BuildFloorSpan(height + 1, 63, 66), "A one-bay gap still blocks support");
+            var shop = Succeeds(world.BuildRoom("shop", 128, height));
+            Succeeds(world.DemolishRoom(shop.EntityId!.Value));
+            True(world.Covers(height, 128, 132) && !world.HasFloor(height, 64), "Demolition kept the new slab and the gap");
+        }
+    }
+
     private static void LobbyContent()
     {
         RejectCatalog(root => root.Remove("lobbyVariants"), "Missing lobby options");
@@ -143,10 +171,10 @@ internal static partial class Program
         RejectedUnchanged(world, () => world.BuildLobby(0, 0, 1, 3), "All stories count against the rank limit");
         foreach (var (floor, first, end, height) in new[]
                  { (-1, 2, 6, 1), (1, 3, 4, 1), (0, 0, 1, 4), (0, 0, 1, 0), (0, 0, 0, 1),
-                   (0, -1, 1, 2), (0, 31, 33, 2), (0, int.MinValue, int.MaxValue, 2) })
+                   (0, -1, 1, 2), (0, world.SiteWidth - 1, world.SiteWidth + 1, 2), (0, int.MinValue, int.MaxValue, 2) })
             RejectedUnchanged(world, () => world.BuildLobby(floor, first, end, height), "Invalid lobby request");
-        Succeeds(world.BuildLobby(0, 31, 32, 2));
-        Succeeds(world.BuildLobby(0, 0, 32, 2));
-        Equal(uint.MaxValue, world.LobbyVoidMask(1), "The entire width can be reserved");
+        Succeeds(world.BuildLobby(0, world.SiteWidth - 1, world.SiteWidth, 2));
+        Succeeds(world.BuildLobby(0, 0, world.SiteWidth, 2));
+        Equal(world.SiteMask, world.LobbyVoidMask(1), "The entire width can be reserved");
     }
 }

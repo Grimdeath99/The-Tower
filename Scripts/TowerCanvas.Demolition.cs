@@ -36,7 +36,8 @@ public partial class TowerCanvas
         // individual room artwork or the outlines of the neighboring structural bays.
         DrawRect(new Rect2(area.Position + Vector2.One, new Vector2(area.Size.X - 2, 5)), accent);
         DrawRect(new Rect2(area.Position + new Vector2(1, area.Size.Y - 6), new Vector2(area.Size.X - 2, 5)), accent);
-        for (float x = area.Position.X + 5; x < area.End.X - 8; x += 12)
+        float firstMark = area.Position.X + 5 + 12 * Math.Max(0, Mathf.FloorToInt(-area.Position.X / 12));
+        for (float x = firstMark; x < Math.Min(area.End.X - 8, Size.X); x += 12)
         {
             DrawLine(new Vector2(x, area.Position.Y + 6), new Vector2(x + 4, area.Position.Y + 2), ink, 3);
             DrawLine(new Vector2(x, area.End.Y - 2), new Vector2(x + 4, area.End.Y - 6), ink, 3);

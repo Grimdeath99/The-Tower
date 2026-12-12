@@ -76,12 +76,12 @@ internal sealed class LobbyPersistenceCases(ContentCatalog catalog, SimulationRu
         Must(restored.DemolishFloor(3));
         var salvage = restored.DemolishRoom(1);
         Must(salvage);
-        Check(-salvage.CostMinor == 9 * catalog.GetLobby(3).CostPerBayMinor / 2,
+        Check(-salvage.CostMinor == (Width - 23) * catalog.GetLobby(3).CostPerBayMinor / 2,
             "The refund did not include both historical purchases.");
         Must(restored.BuildLobby(0, 0, Width, 2));
         Must(restored.BuildFloor(2));
         var next = Read(Write(restored));
-        Check(Write(next) == Write(restored) && next.Rooms.Single().Id == 2 && next.LobbyVoidMask(1) == uint.MaxValue
+        Check(Write(next) == Write(restored) && next.Rooms.Single().Id == 2 && next.LobbyVoidMask(1) == next.SiteMask
             && next.Floors.SequenceEqual(new[] { 0, 2 }), "A rebuild revived the earlier lobby volume.");
     }
 
@@ -137,12 +137,12 @@ internal sealed class LobbyPersistenceCases(ContentCatalog catalog, SimulationRu
         Reject(root => root["rooms"]![1]!["lobbyHeight"] = 1);
         Reject(root => root["rooms"]![0]!.AsObject().Remove("lobbyWidth"));
         Reject(root => root["ledger"]![0]!["lobbyVariantId"] = catalog.GetLobby(1).Id);
-        Reject(root => root["ledger"]![0]!["addedLobbyMask"] = SpanMask(6, 11) | SpanMask(12, 13));
+        Reject(root => root["ledger"]![0]!["addedLobbyMask"] = (int)(SpanMask(6, 11) | SpanMask(12, 13)));
         Reject(root => root["ledger"]![1]!["entityId"] = 2);
-        Reject(root => root["ledger"]![1]!["previousLobbyMask"] = SpanMask(7, 12));
+        Reject(root => root["ledger"]![1]!["previousLobbyMask"] = (int)SpanMask(7, 12));
         Reject(root => root["ledger"]![1]!["lobbyHeight"] = 1);
         Reject(root => root["ledger"]![2]!["addedLobbyMask"] = 1);
-        Reject(root => root["ledger"]![2]!["addedFloorMask"] = SpanMask(5, 10));
+        Reject(root => root["ledger"]![2]!["addedFloorMask"] = (int)SpanMask(5, 10));
         Reject(root =>
         {
             var ledger = root["ledger"]!.AsArray();

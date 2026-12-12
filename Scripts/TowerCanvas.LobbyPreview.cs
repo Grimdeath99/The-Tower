@@ -33,9 +33,9 @@ public partial class TowerCanvas
         int top = -Story * q.Height;
         var bounds = new Rect2(q.First * Bay, top, q.Width * Bay, -top);
         DrawRect(bounds, new Color(C("0a2542"), .60f));
-        for (int x = Math.Max(0, q.First); x < Math.Min(ConstructionWorld.Width, q.LastExclusive); x++)
+        for (int x = Math.Max(_visibleFirst, q.First); x < Math.Min(_visibleEnd, q.LastExclusive); x++)
         {
-            bool old = (q.Existing & (1u << x)) != 0;
+            bool old = (q.Existing & (System.Numerics.BigInteger.One << x)) != 0;
             var mark = old ? C("a5d6ff") : ink;
             DrawRect(new Rect2(x * Bay + 1, top + 3, Bay - 2, -top - 6), new Color(mark, old ? .12f : .23f));
             DrawRect(new Rect2(x * Bay + 1, -8, Bay - 2, 6), mark);
@@ -49,7 +49,7 @@ public partial class TowerCanvas
             DrawRect(new Rect2(anchor.X * Bay, top, Bay, -top), C("ffde89"), false, 2);
             DrawRect(new Rect2(anchor.X * Bay + 6, top, Bay - 12, 6), C("ffde89"));
         }
-        if (q.Floor == 0 && q.First >= 0 && q.LastExclusive <= ConstructionWorld.Width)
+        if (q.Floor == 0 && q.First >= 0 && q.LastExclusive <= OwnerGame.World.SiteWidth)
         {
             DraftTag(bounds.Position + new Vector2(0, -6), $"ABOVE   {Main.FloorName(q.Height)}", ink);
             if (q.Height > 1 && q.Width * Bay * Zoom >= 114)
@@ -75,7 +75,7 @@ public partial class TowerCanvas
         DrawString(Main.PixelHeading, label, state, HorizontalAlignment.Left, 110, 26, color);
         var heading = $"{q.Height}F Lobby    Width {q.Width}    + {q.NewCount} new    = {q.ExistingCount} existing    Above {Main.FloorName(q.Height)}";
         Caption(label + new Vector2(118, -1), heading, 16, C("e9f4ff"), panel.Size.X - 310);
-        bool offPlot = q.First < 0 || q.LastExclusive > ConstructionWorld.Width;
+        bool offPlot = q.First < 0 || q.LastExclusive > OwnerGame.World.SiteWidth;
         DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 175, 28),
             offPlot ? "—" : Main.ExactMoney(q.Check.CostMinor), HorizontalAlignment.Right, 156, 27, color);
         bool closed = q.Check.EntityId is long id && OwnerGame.BuildingSession.OperationFor(id)?.Open == false;

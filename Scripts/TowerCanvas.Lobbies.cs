@@ -5,15 +5,18 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    // One cached image covers the entire cutaway, with no fractional joins when zooming.
-    // The existing ground slab supplies the bottom six pixels, including the street edge.
-    internal Texture2D LobbyArtwork(RoomInstance room)
+    // Wide lobbies reuse fixed-size sections. Only the first has an entrance and desk.
+    // This also bounds the inspector thumbnail and the largest generated GPU texture.
+    private const int LobbySection = 12;
+    internal Texture2D LobbyArtwork(RoomInstance room) =>
+        LobbyArtwork(room, Math.Min(OwnerGame.World.RoomWidth(room), LobbySection), true);
+
+    private Texture2D LobbyArtwork(RoomInstance room, int bays, bool entrance)
     {
-        int bays = OwnerGame.World.RoomWidth(room);
         int height = OwnerGame.World.RoomHeight(room);
         var style = OwnerGame.Catalog.GetLobby(height).VisualId;
-        return Art($"entrance-{style}-{height}-{bays}", bays * Bay, height * Story - 6,
-            p => PaintLobby(p, bays, style));
+        return Art($"entrance-{style}-{height}-{bays}-{entrance}", bays * Bay, height * Story - 6,
+            p => PaintLobby(p, bays, style, entrance));
     }
 
     private void DrawLobby(RoomInstance room)
@@ -25,7 +28,8 @@ public partial class TowerCanvas
         // A newly paid upper slab replaces only the corresponding stretch of parapet.
         if (top > 1)
         {
-            uint exposed = ConstructionWorld.SpanMask(first, end) & ~world.FloorMask(top);
+            var exposed = ConstructionWorld.SpanMask(Math.Max(first, _visibleFirst), Math.Min(end, _visibleEnd))
+                & ~world.FloorMask(top);
             foreach (var (left, right) in ConstructionWorld.Runs(exposed))
             {
                 int length = (right - left) * Bay;
@@ -35,12 +39,17 @@ public partial class TowerCanvas
                 Rect(left * Bay, y - 2, length, 1, "485159");
             }
         }
-        DrawTexture(LobbyArtwork(room), new Vector2(x, y));
+        int section = first + Math.Max(0, _visibleFirst - first) / LobbySection * LobbySection;
+        for (; section < Math.Min(end, _visibleEnd); section += LobbySection)
+        {
+            var texture = LobbyArtwork(room, Math.Min(LobbySection, end - section), section == first);
+            DrawTexture(texture, new Vector2(section * Bay, y));
+        }
         if (OwnerGame.SelectedId == room.Id)
             DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C("ffcd77"), false, 2);
     }
 
-    internal static void PaintLobby(PixelArt p, int bays, string style)
+    internal static void PaintLobby(PixelArt p, int bays, string style, bool entrance = true)
     {
         bool grand = style == "grand", compact = style == "compact";
         int w = p.Width, h = p.Height;
@@ -100,13 +109,18 @@ public partial class TowerCanvas
 
         // Door and reception are both single installations. Subsequent modules are seating
         // and trees. All furniture uses ground-relative coordinates, even in the tallest hall.
-        LobbyDoor(p, Bay / 2, foot);
-        if (bays == 1) return;
-        int deskBay = bays >= 5 ? 2 : 1;
-        int deskBays = bays >= 4 ? 2 : 1;
-        if (deskBay == 2) LobbyTree(p, Bay + Bay / 2, foot, !compact);
-        LobbyReception(p, deskBay * Bay + 4, foot, deskBays * Bay - 8);
-        for (int n = deskBay + deskBays; n < bays; n++)
+        int seating = 0;
+        if (entrance)
+        {
+            LobbyDoor(p, Bay / 2, foot);
+            if (bays == 1) return;
+            int deskBay = bays >= 5 ? 2 : 1;
+            int deskBays = bays >= 4 ? 2 : 1;
+            if (deskBay == 2) LobbyTree(p, Bay + Bay / 2, foot, !compact);
+            LobbyReception(p, deskBay * Bay + 4, foot, deskBays * Bay - 8);
+            seating = deskBay + deskBays;
+        }
+        for (int n = seating; n < bays; n++)
         {
             int center = n * Bay + Bay / 2;
             if (n == bays - 1 || n % 4 == 2) LobbyTree(p, center, foot, !compact);

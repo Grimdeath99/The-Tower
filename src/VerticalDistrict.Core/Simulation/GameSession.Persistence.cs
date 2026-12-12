@@ -33,6 +33,7 @@ public sealed partial class GameSession
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
                 if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName")
+                    && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name == "insulated")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
@@ -74,8 +75,9 @@ public sealed partial class GameSession
             // Tested migration of an earlier standalone construction schema into the live-session format.
             if (document.RootElement.TryGetProperty("contentFingerprint", out _) && !document.RootElement.TryGetProperty("world", out _))
             {
-                var legacyWorld = ConstructionSaveCodec.Deserialize(catalog, json);
-                var migrated = new GameSession(catalog, rules, locations) { World = legacyWorld };
+                var migrated = new GameSession(catalog, rules, locations);
+                var legacyWorld = ConstructionSaveCodec.Deserialize(catalog, json, migrated.World.SiteWidth);
+                migrated.World = legacyWorld;
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
                 migrated.Transport = new TransportSystem(legacyWorld, rules.Transport);
@@ -197,7 +199,8 @@ public sealed partial class GameSession
             Require(save.Tick is >= 0 and <= 315360000 && save.NextPersonId > 0 && save.RandomState != 0, "Invalid clock, ID, or random state.");
             Require(save.Reputation is >= 0 and <= 100 && save.CompletedTrips >= 0 && save.PeakPopulation >= 0 && save.TodayRevenue >= 0 && save.TodayExpenses >= 0
                 && save.TodayArrivals >= 0 && save.TodayDepartures >= 0 && save.TodayAbandoned >= 0, "Invalid session counters.");
-            var world = ConstructionWorld.FromSnapshot(catalog, save.World!);
+            var site = locations.Get(save.LocationId).GetSite(save.SiteId);
+            var world = ConstructionWorld.FromSnapshot(catalog, save.World!, site.BuildableBays);
             Require(legacyClock || world.SimulationClockTicks == save.Tick, "Construction and session clocks disagree.");
             if (legacyClock) world.SetSimulationClock(save.Tick);
             Require(save.Transport!.SchemaVersion == 4, "Current sessions require the current transport schema.");

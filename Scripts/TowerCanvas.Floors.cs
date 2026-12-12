@@ -20,7 +20,7 @@ public partial class TowerCanvas
     {
         if (HasFloorDrag || !IsWorldPoint(local)) return;
         var (x, floor) = Cell(local);
-        if (OwnerGame.IsLobbyTool && (floor != 0 || (uint)x >= ConstructionWorld.Width))
+        if (OwnerGame.IsLobbyTool && (floor != 0 || x < 0 || x >= OwnerGame.World.SiteWidth))
         {
             OwnerGame.SetStatus("Start a lobby on G inside the plot. Drag sideways to choose its width.");
             return;
@@ -130,10 +130,11 @@ public partial class TowerCanvas
         DrawRect(footprint, new Color(C("0a2542"), .67f));
         DrawRect(footprint, line, false, 2);
         // Old, new and unsupported bays have different marks as well as different colours.
-        for (int i = Math.Max(0, quote.First); i < Math.Min(ConstructionWorld.Width, quote.LastExclusive); i++)
+        for (int i = Math.Max(_visibleFirst, quote.First); i < Math.Min(_visibleEnd, quote.LastExclusive); i++)
         {
-            bool old = (quote.Existing & (1u << i)) != 0;
-            bool blocked = (quote.Unsupported & (1u << i)) != 0 || !ok && quote.Unsupported == 0;
+            var bit = System.Numerics.BigInteger.One << i;
+            bool old = (quote.Existing & bit) != 0;
+            bool blocked = (quote.Unsupported & bit) != 0 || !ok && quote.Unsupported == 0;
             var color = C(old ? "93c8ff" : blocked ? "ff897a" : "78f6c7");
             var tile = new Rect2(i * Bay + 1, y + 2, Bay - 2, Story - 4);
             DrawRect(tile, new Color(color, old ? .12f : .25f));
@@ -165,7 +166,7 @@ public partial class TowerCanvas
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), ink);
         var label = panel.Position + new Vector2(17, 26);
         DrawString(Main.PixelHeading, label, state, HorizontalAlignment.Left, 110, 26, ink);
-        bool outside = quote.First < 0 || quote.LastExclusive > ConstructionWorld.Width;
+        bool outside = quote.First < 0 || quote.LastExclusive > OwnerGame.World.SiteWidth;
         var span = $"Floor {Main.FloorName(quote.Floor)}     Bays {quote.First + 1}–{quote.LastExclusive}     Width {quote.Width}";
         var counts = outside ? "" : $"     + {quote.NewCount} new     = {quote.ExistingCount} existing";
         Caption(label + new Vector2(118, -1), span + counts, 16, C("e9f4ff"), panel.Size.X - 310);

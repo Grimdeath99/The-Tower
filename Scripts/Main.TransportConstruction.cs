@@ -80,7 +80,7 @@ public partial class Main
     public CommandResult PreviewTransportDraft(TransportDraft draft)
     {
         if (!IsTransportTool(draft.Tool)) return new(false, "Select a transport tool first.");
-        if (draft.X is < 0 or >= ConstructionWorld.Width) return new(false, "Outside the building's horizontal boundary.");
+        if (draft.X < 0 || draft.X >= World.SiteWidth) return new(false, "Outside the building's horizontal boundary.");
         if (draft.MinFloor < ConstructionWorld.MinFloor) return new(false, "Lower landing is outside the building.");
         if (draft.MaxFloor > ConstructionWorld.MaxFloor) return new(false, "Upper landing is outside the building.");
         if (IsConnectionTool(draft.Tool) && draft.MaxFloor != draft.MinFloor + 1)
@@ -92,7 +92,7 @@ public partial class Main
             ? new(false, "Drag up or down to another floor.", _rules.ElevatorCostMinor)
             : Session.Transport.ValidateInstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
         if (draft.Tool == "extend-elevator") return draft.BankId == 0 ? new(false, "Press an existing elevator's top or bottom handle.")
-            : Session.Transport.ValidateResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.FloorCostMinor);
+            : Session.Transport.ValidateResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.Catalog.FloorConstructionCostMinor);
         if (draft.Tool is "remove-transport" or "inspect-transport")
         {
             if (ConnectionAt(draft.X, draft.MinFloor) is { } connection)
@@ -157,7 +157,7 @@ public partial class Main
         else if (draft.Tool is "escalator-up" or "escalator-down") result = Session.Transport.BuildEscalator(draft.MinFloor, draft.X,
             draft.Tool == "escalator-up" ? 1 : -1, _rules.EscalatorCostMinor);
         else if (IsElevatorBuildTool(draft.Tool)) result = Session.Transport.InstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
-        else if (draft.Tool == "extend-elevator") result = Session.Transport.ResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.FloorCostMinor);
+        else if (draft.Tool == "extend-elevator") result = Session.Transport.ResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.Catalog.FloorConstructionCostMinor);
         else if (draft.Tool == "remove-transport" && ConnectionAt(draft.X, draft.MinFloor) is { } connection) result = Session.Transport.RemoveStair(connection.LowerFloor, connection.X);
         else if (draft.Tool == "remove-transport" && ElevatorAt(draft.X, draft.MinFloor) is { } bank) result = Session.Transport.RemoveBank(bank.Definition.Id);
         else result = new(false, "The selected transport was removed before this action.");

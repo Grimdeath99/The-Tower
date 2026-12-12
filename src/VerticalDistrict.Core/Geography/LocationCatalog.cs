@@ -8,7 +8,12 @@ namespace VerticalDistrict.Core.Geography;
 public enum SubwayEligibility { Unknown, Eligible, Ineligible }
 
 /// <summary>A fictional building parcel, not a promise of a real property or station connection.</summary>
-public sealed record SiteProfile(string Id, string Name, bool SubwayConnection, bool Waterfront);
+public sealed record SiteProfile(string Id, string Name, bool SubwayConnection, bool Waterfront)
+{
+    // Geometry is carried by the construction snapshot, independently of the
+    // existing strict geography fingerprint (eligibility, demand and waterfront).
+    [JsonIgnore] public int BuildableBays { get; init; } = ConstructionWorld.Width;
+}
 public sealed record NetworkSource(string Publisher, string Title, string Url, string CheckedOn, string Evidence);
 public sealed record DemandModifiers(decimal Residential, decimal Office, decimal Retail, decimal Hotel, string Status);
 public sealed record LocationDefinition(string Id, string Name, string GeographicScope,
@@ -48,7 +53,7 @@ public sealed class LocationCatalog
         _byId = locations.ToDictionary(l => l.Id, StringComparer.Ordinal);
         _byId.Add(CivicCenterId, new LocationDefinition(CivicCenterId, "Civic Center", "Neutral tutorial district",
             SubwayEligibility.Ineligible, "An inland civic plot with a street entrance.",
-            Array.AsReadOnly(new[] { new SiteProfile("central", "Civic Center", false, false) }),
+            Array.AsReadOnly(new[] { new SiteProfile("central", "Civic Center", false, false) { BuildableBays = data.BuildableBays } }),
             new DemandModifiers(1, 1, 1, 1, "Neutral tutorial"), Array.Empty<NetworkSource>()));
     }
 
@@ -107,6 +112,8 @@ public sealed class LocationCatalog
         }
         catch (JsonException error) { throw new ContentValidationException($"Invalid location JSON: {error.Message}"); }
         Require(data.SchemaVersion == 1, "Unsupported location schema version; expected 1.");
+        Require(data.BuildableBays is >= ConstructionWorld.LegacyWidth and <= ConstructionWorld.MaximumSiteWidth,
+            "The default construction width is out of range.");
         Require(IsDate(data.SnapshotDate), "Location snapshot date must use yyyy-MM-dd.");
         Require(data.SubwayMinimumRank is >= 1 and <= 7 && data.DockMinimumRank is >= 1 and <= 7,
             "Transport rank gates must be between 1 and 7.");
@@ -130,7 +137,10 @@ public sealed class LocationCatalog
                 Require(site is not null && site.Id is not null && Regex.IsMatch(site.Id, "^[a-z][a-z0-9-]*$")
                     && siteIds.Add(site.Id) && HasText(site.Name), $"{item.Id}: invalid or duplicate fictional site.");
                 // Site suitability is an independent fictional fact; network permission is checked separately.
-                sites.Add(new SiteProfile(site!.Id!, site.Name!, site.SubwayConnection, site.Waterfront));
+                var width = site!.BuildableBays ?? data.BuildableBays;
+                Require(width is >= ConstructionWorld.LegacyWidth and <= ConstructionWorld.MaximumSiteWidth,
+                    $"{item.Id}/{site.Id}: construction width is out of range.");
+                sites.Add(new SiteProfile(site.Id!, site.Name!, site.SubwayConnection, site.Waterfront) { BuildableBays = width });
             }
             Require(item.Demand is not null && item.Demand.Residential == 1 && item.Demand.Office == 1
                 && item.Demand.Retail == 1 && item.Demand.Hotel == 1 && item.Demand.Status == "ProvisionalNeutral",
@@ -160,10 +170,10 @@ public sealed class LocationCatalog
 
     private sealed record CatalogData(int SchemaVersion, string? SnapshotDate,
         [property: JsonRequired] int SubwayMinimumRank, [property: JsonRequired] int DockMinimumRank,
-        string? RankGateProvenance, LocationData?[]? Locations);
+        string? RankGateProvenance, LocationData?[]? Locations, int BuildableBays = ConstructionWorld.Width);
     private sealed record LocationData(string? Id, string? Name, string? GeographicScope,
         [property: JsonRequired] SubwayEligibility SubwayNetwork, string? NetworkNotes,
         SiteData?[]? Sites, DemandModifiers? Demand, NetworkSource?[]? Sources);
     private sealed record SiteData(string? Id, string? Name, [property: JsonRequired] bool SubwayConnection,
-        [property: JsonRequired] bool Waterfront);
+        [property: JsonRequired] bool Waterfront, int? BuildableBays = null);
 }

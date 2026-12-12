@@ -1,3 +1,4 @@
+using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
 using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
@@ -8,7 +9,7 @@ public static partial class Program
     {
         var game = new GameSession(Catalog, Rules, Locations, LocationCatalog.CivicCenterId);
         Build(game, "lobby", 26, 0);
-        Succeed(game.World.BuildFloor(1));
+        Succeed(game.World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth));
         Succeed(game.Transport.InstallBank(new BankDefinition(1, 8, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
         foreach (var x in new[] { 12, 17, 22, 27 }) Build(game, "office", x, 1);
         Build(game, "utility-room", 22, 0);

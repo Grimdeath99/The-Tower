@@ -49,10 +49,10 @@ public sealed partial class GameSession
     public GameSession(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations,
         string locationId = "tokyo", string siteId = "central", bool sandbox = false)
     {
-        locations.Get(locationId).GetSite(siteId);
+        var site = locations.Get(locationId).GetSite(siteId);
         Rules = rules; Locations = locations; LocationId = locationId; SiteId = siteId; Sandbox = sandbox;
         var budget = IsCivicCenter ? 25_000_000 : 250_000_000;
-        World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1);
+        World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1, site.BuildableBays);
         _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
         Transport = new TransportSystem(World, rules.Transport);

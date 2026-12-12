@@ -83,7 +83,8 @@ public sealed class ContentCatalog
         Require(data.SchemaVersion == 1, "Unsupported catalog schema version; expected 1.");
         Require(data.CurrencyCode is not null && Regex.IsMatch(data.CurrencyCode, "^[A-Z]{3}$"), "Currency code must contain three uppercase letters.");
         Require(data.MinorUnitsPerMajor == 100, "This construction catalog uses 100 minor units per currency unit.");
-        Require(data.FloorConstructionCostMinor > 0, "Floor construction cost must be positive.");
+        Require(data.FloorConstructionCostMinor is > 0 and <= long.MaxValue / (ConstructionWorld.MaximumSiteWidth / ConstructionWorld.LegacyWidth),
+            "Floor construction cost must be positive and fit the accounting range.");
         Require(data.Ranks is { Length: 7 }, "Exactly seven rank definitions are required.");
         var ranks = data.Ranks!.Select(r => r ?? throw new ContentValidationException("A rank definition is null."))
             .OrderBy(r => r.Rank).ToArray();
@@ -109,7 +110,7 @@ public sealed class ContentCatalog
             var label = facility.Id!;
             Require(!string.IsNullOrWhiteSpace(facility.Name) && !string.IsNullOrWhiteSpace(facility.Category)
                 && !string.IsNullOrWhiteSpace(facility.Description), $"{label}: name, category, and description are required.");
-            Require(facility.Width is >= 1 and <= ConstructionWorld.Width, $"{label}: width must fit the building.");
+            Require(facility.Width is >= 1 and <= ConstructionWorld.MaximumSiteWidth, $"{label}: width must fit the building.");
             Require(facility.Height is >= 1 and <= 260, $"{label}: height is outside the supported floor range.");
             Require(facility.CostMinor >= 0, $"{label}: construction cost cannot be negative.");
             Require(facility.MinimumRank is >= 1 and <= 7, $"{label}: minimum rank must be between 1 and 7.");
@@ -149,7 +150,7 @@ public sealed class ContentCatalog
                 "Each lobby variant needs a unique content ID.");
             Require(!string.IsNullOrWhiteSpace(variant.Name) && !string.IsNullOrWhiteSpace(variant.VisualId),
                 "Each lobby variant needs a name and a visual resource.");
-            Require(variant.CostPerBayMinor is > 0 and <= long.MaxValue / ConstructionWorld.Width,
+            Require(variant.CostPerBayMinor is > 0 and <= long.MaxValue / ConstructionWorld.MaximumSiteWidth,
                 "A lobby must have a positive per-bay price that fits a full-width purchase.");
         }
         return new ContentCatalog(data, facilities.ToArray(), ranks, variants);

@@ -77,7 +77,7 @@ long Build(GameSession game, string definition, int x, int floor)
 GameSession SmallTower()
 {
     var game = NewGame();
-    for (var floor = 1; floor <= 3; floor++) Succeed(game.World.BuildFloor(floor));
+    for (var floor = 1; floor <= 3; floor++) Succeed(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
     Succeed(game.Transport.InstallBank(new BankDefinition(1, 29, 0, 3, [0, 1, 2, 3], 16), rules.ElevatorCostMinor));
     for (var floor = 0; floor < 3; floor++) Succeed(game.Transport.BuildStair(floor, 31, rules.StairCostMinor));
     BuildFirst("lobby"); BuildFirst("cafe"); BuildFirst("shop"); BuildFirst("studio");
@@ -145,7 +145,7 @@ void CapitalClassification()
     Succeed(game.World.BuildFloor(1));
     var office = Build(game, "office", 0, 1);
     Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1]), rules.ElevatorCostMinor));
-    var spent = catalog.FloorConstructionCostMinor + catalog.Get("office").CostMinor + rules.ElevatorCostMinor;
+    var spent = game.World.FloorCostMinor + catalog.Get("office").CostMinor + rules.ElevatorCostMinor;
     Succeed(game.DemolishRoom(office));
     var summary = game.CurrentFinances;
     Check(summary.CapitalSpendingMinor == spent && summary.CapitalReceiptsMinor == catalog.Get("office").CostMinor / 2,

@@ -54,11 +54,11 @@ public partial class Main
         if (splitRoof)
         {
             static void Add(CommandResult result) { if (!result.Success) throw new Exception(result.Message); }
-            Add(fixture.World.BuildFloor(-1));
+            Add(fixture.World.BuildFloorSpan(-1, 0, ConstructionWorld.LegacyWidth));
             for (var level = 4; level <= 5; level++)
             {
                 Add(fixture.World.BuildFloorSpan(level, 0, 9));
-                Add(fixture.World.BuildFloorSpan(level, 20, ConstructionWorld.Width));
+                Add(fixture.World.BuildFloorSpan(level, 20, ConstructionWorld.LegacyWidth));
             }
             Add(fixture.BuildRoom("office", 0, 4));
             Add(fixture.BuildRoom("shop", 21, 4));
@@ -207,7 +207,7 @@ public partial class Main
         foreach (var bank in Session.Transport.Banks.Where(bank => bank.Definition.Id != 1).ToArray())
             Must(Session.Transport.SetBankOutOfService(bank.Definition.Id, true));
 
-        Must(World.BuildFloor(4)); Must(World.BuildFloor(-1)); Must(Session.SetOpen(occupiedOffice, false));
+        Must(World.BuildFloorSpan(4, 0, ConstructionWorld.LegacyWidth)); Must(World.BuildFloorSpan(-1, 0, ConstructionWorld.LegacyWidth)); Must(Session.SetOpen(occupiedOffice, false));
         for (var second = 0; second < 600 && !Session.Transport.Cars.Any(car => car.BankId == 1 && car.State == CarState.Traveling && car.PassengerCount > 0); second++) Session.Step();
         if (!Session.Transport.Cars.Any(car => car.BankId == 1 && car.State == CarState.Traveling && car.PassengerCount > 0))
             throw new Exception("Live extension fixture has no moving occupied car.");
@@ -221,7 +221,7 @@ public partial class Main
         var extended = Session.Transport.Banks.Single(bank => bank.Definition.Id == 1).Definition;
         if (extended.MaxFloor != 4 || !extended.Stops.SequenceEqual(oldStops) || extended.Landings?.Contains(4) != true
             || cars != JsonSerializer.Serialize(Session.Transport.Cars) || journeys != JsonSerializer.Serialize(Session.Transport.Journeys)
-            || cash - World.CashMinor != World.FloorCostMinor)
+            || cash - World.CashMinor != Catalog.FloorConstructionCostMinor)
             throw new Exception("Live extension reset its identity, cars, passengers, stops, or charged more than its added geometry.");
         FramePlacement(27, 0); await PointerDrag(27, 0, 25, -1);
         if (Session.Transport.Banks.Single(bank => bank.Definition.Id == 1).Definition.MinFloor != -1
@@ -238,7 +238,7 @@ public partial class Main
         Session.Advance(400); resumed.Advance(400);
         if (Session.Serialize() != resumed.Serialize()) throw new Exception("Saved layout/active extension did not resume exactly.");
 
-        Must(World.BuildFloor(5)); Must(World.BuildFloor(6)); await ChooseTransportTool("elevator-service"); FramePlacement(22, 5);
+        Must(World.BuildFloorSpan(5, 0, ConstructionWorld.LegacyWidth)); Must(World.BuildFloorSpan(6, 0, ConstructionWorld.LegacyWidth)); await ChooseTransportTool("elevator-service"); FramePlacement(22, 5);
         await PointerMove(22, 5); await PointerButton(22, 5, true); await PointerMove(22, 6);
         var draft = Canvas.TransportDraftAt(22, 6);
         if (!PreviewTransportDraft(draft).Success || !TransportPlacementWarning(draft).StartsWith("Access warning:"))
@@ -306,7 +306,7 @@ public partial class Main
             throw new Exception("Safe shortening of the selected elevator failed.");
         await PointerDrag(22, 4, 23, 5);
         if (ElevatorAt(22, 5)?.Definition.Id != lift.Id || _landingButtons[5].ButtonPressed
-            || World.CashMinor != cash - World.FloorCostMinor)
+            || World.CashMinor != cash - Catalog.FloorConstructionCostMinor)
             throw new Exception("Re-extending the same elevator lost its identity, disabled stop or incremental quote.");
         await ClickPlacementControl(_landingButtons[5]);
         if (!ElevatorAt(22, 5)!.Definition.Stops.Contains(5) || !Session.Transport.CanReach(0, 0, 5, 22))
@@ -391,7 +391,7 @@ public partial class Main
         content["transport"]!["escalatorIncludesReturnLane"] = true;
         var custom = SimulationRules.Load(content.ToJsonString(), Catalog);
         Session = new GameSession(Catalog, custom, _locations); ResetSessionView(); _runner.SetSpeed(0);
-        if (!World.BuildFloor(1).Success || !Session.Transport.InstallBank(new(1, 8, 0, 1, [0, 1]), custom.ElevatorCostMinor).Success)
+        if (!World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth).Success || !Session.Transport.InstallBank(new(1, 8, 0, 1, [0, 1]), custom.ElevatorCostMinor).Success)
             throw new Exception("Configured-clearance fixture failed.");
         await ChooseTransportTool("stair"); FramePlacement(6, 0); await PointerMove(6, 0);
         var before = Session.Serialize();
@@ -403,7 +403,7 @@ public partial class Main
         if (before != Session.Serialize()) throw new Exception("Rejected clearance overlap changed the tower.");
         await PointerClick(5, 0);
         if (!Session.Transport.Stairs.Any(connection => connection.X == 5)) throw new Exception("Separated connection still rejected valid landing clearance.");
-        if (!World.BuildFloor(2).Success) throw new Exception("Could not build the upper escalator landing.");
+        if (!World.BuildFloorSpan(2, 0, ConstructionWorld.LegacyWidth).Success) throw new Exception("Could not build the upper escalator landing.");
         await ChooseTransportTool("escalator-up"); FramePlacement(14, 1);
         var entries = World.Ledger.Count;
         await PointerClick(14, 1);
