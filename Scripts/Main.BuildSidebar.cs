@@ -270,6 +270,7 @@ public partial class Main
         Entry("Transport", () => _transportPanel.OpenFor(Session));
         Entry("Finances", () => OpenFinances());
         Entry("District management", OpenManagementLoop);
+        Entry("Analytics", ToggleAnalytics);
         Entry("Daily reports", OpenReports);
         Entry("Facility guide", () => OpenCatalogueEntry(ActiveDefinition));
         Section("PLANNING");

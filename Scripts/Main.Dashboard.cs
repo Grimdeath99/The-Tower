@@ -14,6 +14,22 @@ public partial class Main
     private readonly Dictionary<int, Button> _speedControls = new();
     private readonly Dictionary<string, Button> _views = new();
     private OptionButton _speedPicker = null!;
+    private HBoxContainer _topBar = null!, _bottomBar = null!;
+    private Label _brandTitle = null!;
+    private VBoxContainer _speedDetails = null!;
+
+    // Preserve the full logical viewport for the cutaway when text grows.
+    private void FitHudText()
+    {
+        if (_topBar == null || _bottomBar == null) return;
+        bool compact = _interfaceTextSize > 16;
+        _topBar.AddThemeConstantOverride("separation",compact ? 5 : 14);
+        _bottomBar.AddThemeConstantOverride("separation",compact ? 5 : 13);
+        _brandTitle.Text = compact ? "VERTICAL DISTRICT" : "V E R T I C A L   D I S T R I C T";
+        _summary.Text = compact ? "PEOPLE BUILD HIGHER" : "P E O P L E   B U I L D   H I G H E R";
+        _speedDetails.Visible = _interfaceTextSize <= 18;
+        _roomFinder.CustomMinimumSize = new Vector2(compact ? 164 : 242,48);
+    }
     private LineEdit _roomFinder = null!;
     private VBoxContainer _matches = null!;
     private Control _finderPanel = null!, _statusPanel = null!, _toolPanel = null!;
@@ -94,11 +110,11 @@ public partial class Main
 
     private Control BuildMasthead()
     {
-        var row = Row(14);
+        var row = _topBar = Row(14);
         row.AddChild(Glyph("district", 48, "86c6ff"));
         var brand = Column(0);
         brand.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        brand.AddChild(Heading("V E R T I C A L   D I S T R I C T", 25));
+        brand.AddChild(_brandTitle = Heading("V E R T I C A L   D I S T R I C T", 25));
         _summary = Text("P E O P L E   B U I L D   H I G H E R",12,new Color("87abcd"));
         brand.AddChild(_summary);
         row.AddChild(brand);
@@ -149,6 +165,7 @@ public partial class Main
         rating.AddChild(stars);
         Divide();
         _alerts = Button("ALERTS", OpenAlerts);
+        DistrictHints.Set(_alerts, "All active alerts across the tower · open Analytics to investigate.");
         _alerts.Icon = HudIcon("bell",24,"ffa293");
         _alerts.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _alerts.CustomMinimumSize = new Vector2(158,39);
@@ -167,13 +184,12 @@ public partial class Main
 
     private void OpenAlerts()
     {
-        _managementView.Select(1);
-        OpenManagementLoop();
+        OpenAnalytics(true);
     }
 
     private Control BuildOperationsBar(VBoxContainer floating)
     {
-        var bar = Row(13);
+        var bar = _bottomBar = Row(13);
         var speeds = Row(2);
         foreach (var (speed, icon) in new[] { (0,"pause"), (1,"play"), (2,"fast"), (4,"fastest") })
         {
@@ -185,7 +201,7 @@ public partial class Main
             _speedControls.Add(speed,b);
         }
         Separator(speeds,36);
-        var picker = Column(0);
+        var picker = _speedDetails = Column(0);
         picker.CustomMinimumSize = new(124,0);
         picker.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         picker.AddChild(Text(" Game Speed",13,Muted));
@@ -216,7 +232,7 @@ public partial class Main
         bar.AddChild(Space());
         if (DistrictDisplay.Available) bar.AddChild(IconAction("expand", ToggleFullscreen, "Preview fullscreen  ·  F11"));
         BuildBlueprintControls(bar, floating);
-        bar.AddChild(IconAction("chart", OpenReports, "Daily reports and finances",25,"7bc6ff"));
+        bar.AddChild(IconAction("chart", ToggleAnalytics, "Analytics · tower performance and active alerts",25,"7bc6ff"));
         _roomFinder = new LineEdit { Name = "FindRoom", PlaceholderText = "Search rooms, tenants…",
             CustomMinimumSize = new Vector2(242,48), SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsStretchRatio = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter, ClearButtonEnabled = true,
@@ -244,6 +260,7 @@ public partial class Main
 
     private void ResetDashboard()
     {
+        ResetAnalytics();
         _roomFinder.Clear();
         _finderPanel.Hide();
         _sidebarCategory = "Rooms";
@@ -363,14 +380,18 @@ public partial class Main
         _calendar.Text = $"YEAR {(Session.Day-1)/365+1}   " + date.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
         _clockLabel.Text = date.AddHours(Session.Hour).AddMinutes(Session.Minute).ToString("ddd hh:mm tt", CultureInfo.InvariantCulture).ToUpperInvariant();
         _weather.Texture = Session.Hour is >= 6 and < 19 ? HudIcon("sun",34,"ffc45e") : HudIcon("moon",34,"c4ceff");
-        _operatingValue.Text = (Session.TodayProfitMinor >= 0 ? "+" : "") + Money(Session.TodayProfitMinor) + " today";
+        _operatingValue.Text = Session.Billing.LastSettledDay == Session.Day-1
+            ? (Session.TodayProfitMinor >= 0 ? "+" : "") + FinanceMoney(Session.TodayProfitMinor) + " operating today"
+            : "Awaiting settlement";
         _operatingValue.AddThemeColorOverride("font_color", Session.TodayProfitMinor < 0 ? new Color("ffa289") : new Color("78e6a3"));
         _populationValue.Text = $"{Session.PhysicalPopulation:N0} / {Session.RegisteredPopulation:N0}";
         var score = Session.Satisfaction / 20d;
         _satisfactionValue.Text = score.ToString("0.0", CultureInfo.InvariantCulture);
         for (int i=0;i<5;i++)
             _stars[i].Texture = HudIcon("star",20, score >= i+.5 ? "ffc35f" : "48596e");
-        _alerts.Text = Session.ActiveComplaints.Count == 1 ? "1 ALERT" : Session.ActiveComplaints.Count + " ALERTS";
+        var alertCount = AnalyticsOpen && _report != null && _scope.Floor == null && _scope.Model == null
+            ? _report.Conditions.Alerts.Length : Session.AnalyticsAlerts.Count;
+        _alerts.Text = alertCount == 1 ? "1 ALERT" : alertCount + " ALERTS";
         var speed = _draftWorld == null ? _runner.Speed : 0;
         _speedPicker.Select(speed == 4 ? 3 : speed);
         DistrictHints.Set(_speedPicker, _draftWorld != null ? "Planning holds the clock." :

@@ -27,9 +27,12 @@ try {
         $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
-        $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds 60 -Arguments @(
-            '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--', "--$Scenario-smoke"
-        )
+        $flags = @("--$Scenario-smoke")
+        if ($Scenario -eq 'analytics') { $flags += '--construction-smoke' }
+        $arguments = @(
+            '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
+        ) + $flags
+        $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds 60 -Arguments $arguments
         $processOutput = $smoke.StandardOutput + [Environment]::NewLine + $smoke.StandardError
         Write-Host $processOutput.Trim()
         $logOutput = Get-Content -LiteralPath $logPath -Raw
@@ -50,7 +53,8 @@ try {
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'settings' -LogName 'settings-smoke.log'
-    Write-Host 'Verification passed. Solution build, seven test suites, construction, title and settings scenes.'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'analytics' -LogName 'analytics-smoke.log'
+    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings and analytics scenes.'
 }
 finally {
     Pop-Location

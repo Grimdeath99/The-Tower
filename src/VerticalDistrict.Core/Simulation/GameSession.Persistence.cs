@@ -21,6 +21,7 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TowerName { get; init; }
     public PopulationSnapshot? Population { get; init; }
+    public AnalyticsArchive? Analytics { get; init; }
 }
 
 public sealed partial class GameSession
@@ -33,7 +34,7 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name == "insulated")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
@@ -66,7 +67,8 @@ public sealed partial class GameSession
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { CivicCommutes = CivicCommuteHistory, TowerName = TowerName,
-            Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity) };
+            Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity),
+            Analytics = new(1, CaptureTraffic(), CaptureConditions()) };
     public string Serialize() => JsonSerializer.Serialize(CaptureSnapshot(), SaveOptions);
     public static GameSession Deserialize(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations, string json)
     {
@@ -84,6 +86,7 @@ public sealed partial class GameSession
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
                 migrated.Transport = new TransportSystem(legacyWorld, rules.Transport);
+                migrated.AttachTraffic();
                 migrated.SynchronizeConstruction();
                 migrated.Notice("Imported construction save. Historical construction times remain command ordinals; simulation starts at Day 1, 07:55.", "Migration");
                 return migrated;
@@ -282,6 +285,10 @@ public sealed partial class GameSession
                     && (history.First.Day != history.Latest.Day || history.First == history.Latest), "Invalid Civic Center commute history.");
                 session.CivicCommuteHistory = history;
             }
+            Require(save.Analytics == null || save.Analytics is { Version: 1, Traffic: not null, Conditions: not null },
+                "Unsupported or incomplete analytics archive.");
+            session.RestoreTraffic(save.Analytics?.Traffic);
+            session.RestoreConditions(save.Analytics?.Conditions);
             return session;
         }
         catch (JsonException ex) { throw new SaveValidationException("Invalid session JSON: " + ex.Message); }

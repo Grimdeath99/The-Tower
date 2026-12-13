@@ -56,6 +56,7 @@ public sealed partial class GameSession
         _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
         Transport = new TransportSystem(World, rules.Transport);
+        AttachTraffic();
         Notice("Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.", "Tutorial");
     }
 
@@ -89,8 +90,7 @@ public sealed partial class GameSession
     public bool HasUtilities(long roomId)
     {
         // A provisional municipal connection supports the first 16 rooms; staffed plants extend capacity.
-        var capacity = 16 + World.Rooms.Where(r => r.DefinitionId == "utility-room" && IsAccessible(r.Id)
-            && _operations.TryGetValue(r.Id, out var op) && op.Open && op.Staff > 0).Sum(r => Rules.For(r.DefinitionId)!.Capacity);
+        var capacity = UtilityCapacity;
         return World.Rooms.OrderBy(r => r.Id).Take(capacity).Any(r => r.Id == roomId);
     }
     public string OperatingWarning(long id)
@@ -141,6 +141,7 @@ public sealed partial class GameSession
         if (Tick % 60 == 0) UpdateSatisfaction();
         if (Tick >= _billing.NextDueTick) CloseDay();
         if (Tick % 3600 == 0) EvaluatePromotion();
+        if (Tick % 60 == 0) TrackConditions();
     }
     public void Advance(int seconds) { if (seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds)); for (var i = 0; i < seconds; i++) Step(); }
     private uint RandomValue()

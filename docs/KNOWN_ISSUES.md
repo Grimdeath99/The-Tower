@@ -1,6 +1,13 @@
 # Known issues and limits
 
-Updated 2026-12-13. See [the inhabited tower](INHABITED_TOWER.md) for the latest acceptance run.
+Updated 2026-12-13. See [Analytics](ANALYTICS.md) for reporting definitions and [the inhabited tower](INHABITED_TOWER.md) for the operations scenario.
+
+## Analytics
+
+- Utilities allocate shared capacity in room slots. Electricity, water and decibel readings have no simulation source. The dashboard exposes slot usage and the real 0–24 disturbance index. Positive demand with zero supply has no defined percentage. The shortage count still shows unserved demand. Municipal capacity normally prevents that case.
+- Occupancy, noise, queue lengths and bank seat use describe the current tower. Occupancy history is unavailable. Tower reputation updates on its own schedule, so it may differ from the current room mean. The cutaway stays tower-wide when the report is filtered.
+- An older save begins measuring waits and sampling room conditions at load. Up to 30 closed days are available. Heavy traffic can shorten retention. Ledger history remains independent. A removed room keeps its receipt name and ID where available. Ambiguous legacy names cannot reliably supply a category.
+- Display choices for cards and filters are local to the running game. The archive stores simulation observations and alert clocks. No stress benchmark covers a fully occupied 256-by-250 site or the complete list with thousands of simultaneous problems.
 
 Historical placement milestone, 2026-10-03. The placement correction passed **301/301 cases**, a clean build, seven Godot markers, review of all 30 final captures and fresh standalone Windows acceptance. Previous activity-profile evidence is historical. The scoped construction/placement/editing milestone is complete; historical fidelity gaps and the wider transport/business backlog remain.
 

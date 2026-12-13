@@ -1,5 +1,53 @@
 # Vertical District project status
 
+## 2026-12-13 · Tower analytics
+
+The [Analytics dock](ANALYTICS.md) opens from the chart icon, the Manage list or the alert badge. The chart button previously opened Daily reports. The older reports, room inspectors and bank controls remain accessible. The dock uses the existing pixel fonts, room artwork and overlay selection. The construction menu, Shops category, first-floor lobby rule, 256-bay width and progression are unchanged.
+
+The old HUD compared two population counts, displayed rounded operating profit and treated active complaints as the only alerts. It had no period selector, attributable floor results, completed wait distribution or history for service coverage. The updated HUD labels operating profit and uses the same active issues as unfiltered Analytics. Read [metric definitions, alert thresholds and coverage](ANALYTICS.md) and [limitations](KNOWN_ISSUES.md).
+
+### Implementation map
+
+| Area | Files |
+| --- | --- |
+| Dock, cards, charts, controls and interaction checks | `Scripts/Main.Analytics.cs`, `Main.AnalyticsOverview.cs`, `Main.AnalyticsDetails.cs`, `AnalyticsChart.cs`, `Main.AnalyticsTests.cs` and Godot UIDs |
+| Integration | `Scripts/Main.cs`, `Main.BuildSidebar.cs`, `Main.Dashboard.cs`, `Main.Management.cs`, `Main.TextScale.cs`, `Main.PixelIcons.cs`, `TowerCanvas.cs` |
+| Simulation and versioned save archive | `src/VerticalDistrict.Core/Simulation/AnalyticsScope.cs`, `GameSession.cs`, `GameSession.Persistence.cs`, `GameSession.Analytics.cs`, `GameSession.ConditionAnalytics.cs`, `GameSession.FinancialAnalytics.cs`, `GameSession.TrafficAnalytics.cs` |
+| Real passenger events and queue snapshots | `src/VerticalDistrict.Core/Transport/TransportSystem.cs` |
+| Fixtures | `tests/VerticalDistrict.Management.Tests/Program.cs`, `AnalyticsDashboardCases.cs`, `ConditionAnalyticsCases.cs`, `FinanceAnalyticsCases.cs`, `TrafficAnalyticsCases.cs`. The time-jump fixture in `tests/VerticalDistrict.Simulation.Tests/Program.cs` starts with no measurements for the skipped hours. |
+| Packaging and player help | `tools/verify.ps1`, `tools/export-windows.ps1`, `README.md`, `docs/FEATURES.md`, `ANALYTICS.md`, `analytics-overview.png`, `analytics-alerts.png`, `PROJECT_STATUS.md`, `KNOWN_ISSUES.md` |
+
+### Reproduce the checks
+
+Run these commands from the repository root in PowerShell. The local Godot installation path may differ. The two Godot commands exercise the same dashboard test, with image capture enabled only on the rendered run.
+
+```powershell
+dotnet build VerticalDistrict.Game.csproj --no-restore --nologo
+dotnet run --project tests/VerticalDistrict.Management.Tests -c AnalyticsConditions --no-restore -- "Analytics"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
+& 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64_console.exe' --headless --path . --log-file .build/analytics.log -- --construction-smoke --analytics-smoke
+& 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64.exe' --path . --audio-driver Dummy --log-file .build/analytics-render.log -- --construction-smoke --analytics-smoke --management-captures
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.ps1
+```
+
+The verification script builds `VerticalDistrict.sln` and runs seven Release suites. The integrated run passed **410 cases**, including 20 analytics checks. Godot MCP opened the dock from the toolbar in the running main scene. The rendered test used pointer and keyboard input to exercise the cards, tabs, chart, scroll region, filtered alerts, investigation, overlay synchronization, stable floor selection and explicit camera controls. It compared serialized gameplay before and after the paused UI pass. The full-height fixture selected B10 from 260 built levels.
+
+Checked dashboard bounds at 960×540, 1280×720, 1920×1080 and 2560×1080, and text sizes 14, 15 and 20 across the run. The largest text initially pushed the right edge outside the viewport. The compact HUD now keeps the close action visible. Rendered images under `artifacts/analytics-*.png` show all five tabs, the outage case and small-window layout. These tests use injected inputs and some direct selector signals. They do not measure screen-reader behavior, operating-system scaling on every monitor or frame time in a fully occupied maximum-size tower.
+
+The exported Windows executable passed the construction, analytics, title and settings checks. All 229 nonempty files in [the Windows ZIP](../artifacts/VerticalDistrict-Analytics-Windows-x64.zip) matched the export by SHA-256. The ZIP digest is `751AC7431547F9A898190420E9D4F76B4F09F84AC749A3D464E3FB8375A0A089`. Godot reported a Windows root certificate store warning in the offline test environment. These checks do not use network services.
+
+### Analytics acceptance checks
+
+| Checks | Evidence |
+| --- | --- |
+| A, B | Compared selected income, expenses, losses and signed cash movement with individual ledger postings, opening balances, closing balances and the midnight settlement boundary. |
+| C, D | Checked agreements, sale completion, room readiness and physical presence separately. Pooled unequal passenger wait samples and tested transfers, percentiles and an offline bank. |
+| E, F | Exercised missing periods, empty inventory, absent waits, low sample counts, a zero baseline and a 90% to 92% change. Tested zero supply in the ratio function because the municipal connection always provides capacity in a normal game. |
+| G, J | Crossed midnight, restored in-flight travel and checked a removed shop after a replacement was built. Tested absent and malformed archives and the 30-day observation window. |
+| H, I | Created an outage, compared badge and row counts, filtered critical traffic issues, investigated the named bank, located it and checked overlay buttons. |
+| K, L | Compared paused session bytes through view changes. Scrolled a separate 260-level structural fixture to B10 without duplicating a tall lobby's inventory. |
+| M, N | Checked maximum text against viewport edges, focus and arrow-key chart readouts, the tooltip value, row expansion, close actions and isolation from construction. Reviewed the rendered dock and expanded view. |
+
 ## 2026-12-13 · Inhabited tower
 
 The [Tokyo acceptance scenario](INHABITED_TOWER.md) joins households, a company, a condominium, two hotels, retail, food, a public restroom and a crew depot. One seeded run reached day 4 with 1,180 trips, 143 shop purchases, 272 meals and four paid stays. All 1,059 ledger entries reconciled. The same run at a different speed and frame rate matched after multiple save and restore checkpoints.

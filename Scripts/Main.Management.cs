@@ -215,6 +215,7 @@ public partial class Main
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);
+        TickAnalytics(delta);
         _hudTime += delta;
         if (_hudTime >= .25)
         {

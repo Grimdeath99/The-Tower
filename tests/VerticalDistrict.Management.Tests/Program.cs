@@ -16,6 +16,10 @@ public static partial class Program
     {
         var cases = new List<(string Name, Action Run)>();
         void Test(string name, Action run) => cases.Add((name, run));
+        RegisterTrafficAnalytics(Test);
+        RegisterConditionAnalytics(Test);
+        RegisterFinanceAnalytics(Test);
+        RegisterDashboardAnalytics(Test);
         Test("Routines: failed first move-in releases capacity without charging rent", MissedMoveIn);
         Test("Routines: parking, an in-tower café trip and the original departure fee", ParkingVisit);
         Test("Routines: free restroom capacity, closing, assignment integrity and return route", ServiceBreak);

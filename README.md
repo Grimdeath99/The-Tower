@@ -4,7 +4,7 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Inhabited-Windows-x64.zip) · [Player guide](docs/FEATURES.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Analytics-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 

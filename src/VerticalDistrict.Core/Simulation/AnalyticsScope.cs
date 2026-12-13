@@ -9,3 +9,5 @@ public sealed record AnalyticsScope(int? Floor = null, string? Model = null, int
 }
 
 public sealed record AnalyticsPoint(string Label, double? Value);
+
+public sealed record AnalyticsArchive(int Version, TrafficArchive Traffic, ConditionArchive Conditions);

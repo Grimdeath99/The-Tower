@@ -206,6 +206,7 @@ public partial class Main : Control
         _statusPanel.Visible = false;
         floating.AddChild(_statusPanel);
         Canvas.SetHudBounds(sidebar, property, floating);
+        BuildAnalytics(stage, sidebar, property, floating);
         page.AddChild(BuildOperationsBar(floating));
         stage.AddChild(_finderPanel);
         _finderPanel.SetAnchorsPreset(LayoutPreset.BottomRight);
@@ -273,6 +274,7 @@ public partial class Main : Control
             SetStatus("Blueprints accept floor slabs and facilities. Build or discard this plan to edit transport or salvage.");
             return;
         }
+        if (tool != "select") CloseAnalytics();
         ReleaseSearchFocus();
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
@@ -420,6 +422,7 @@ public partial class Main : Control
             _search.ReleaseFocus();
             RefreshRoomList();
         }
+        else if (AnalyticsOpen) CloseAnalytics();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -435,6 +438,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--analytics-smoke"))
+            {
+                await VerifyAnalytics();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--inhabited-smoke"))
             {
                 await VerifyInhabited();

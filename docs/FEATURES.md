@@ -32,7 +32,7 @@ Use **Manage → District management → Activity diagnostics** to check candida
 
 ## Read the tower
 
-The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active complaints and opens **Demand and satisfaction** so you can identify the affected rooms. Permit progress appears under **Manage → District management → Progression**.
+The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Permit progress appears under **Manage → District management → Progression**.
 
 Click a room to open its inspector. The **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
 
@@ -42,11 +42,15 @@ Click a room to open its inspector. The **Overview** tab shows current occupants
 | Finances | Review the room’s receipts, payments, daily upkeep and wages. **View transactions** opens its ledger. |
 | Details | Check the room’s floor and bay, staffing, cleanliness, construction cost and salvage value. |
 
-The left sidebar has two tabs. **Build** opens seven construction categories. Select a category to see its tools, then choose **All building tools** to return. **Manage** opens operations, finances, daily reports and saved districts. The clock keeps running while you browse the sidebar. Press **Space** to plan while paused.
+The left sidebar has two tabs. **Build** opens seven construction categories. Select a category to see its tools, then choose **All building tools** to return. **Manage** opens operations, Analytics, finances, daily reports and saved districts. The clock keeps running while you browse the sidebar. Press **Space** to plan while paused.
 
 Use **Search rooms, tenants…** in the bottom toolbar to find an existing room by facility name, tenant or floor label. Click a result or press **Enter** to select the first match. The camera centers on that room and opens its inspector. Press **Escape** to dismiss the finder. The search inside **Build → Rooms** finds facilities available for construction.
 
-The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** and daily reports. **View** switches the cutaway between **All**, **Transport**, **Tenants**, **Utilities**, **Satisfaction** and **Traffic**. Choose **All** to return to the architectural view.
+The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** and the **Analytics** chart button. **View** switches the cutaway between **All**, **Transport**, **Tenants**, **Utilities**, **Satisfaction** and **Traffic**. Choose **All** to return to the architectural view.
+
+## Read the tower
+
+Open the [Analytics guide](ANALYTICS.md) for the controls, chart definitions, room inventory rules and history limits. Try **Traffic → Show on tower** to compare current queues with completed elevator waits. Choose **Overview → All floors** to inspect a floor without moving the camera. **Locate** moves to the selected floor, room or bank.
 
 ## Your first two mornings
 

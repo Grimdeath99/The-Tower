@@ -83,6 +83,10 @@ public partial class Main
                 if (name == "escalator-up") { Stroke(2,8,8,2); Fill(4,2,5,1); Fill(8,2,1,5); }
                 else { Stroke(11,17,17,11); Fill(11,17,5,1); Fill(11,13,1,5); }
                 break;
+            case "noise":
+                Fill(1,8,4,5); for (int i=0;i<5;i++) Fill(5+i,8-i,1,5+2*i);
+                Stroke(12,7,14,9); Stroke(14,10,12,13);
+                Stroke(14,4,18,8); Fill(18,9,1,3); Stroke(18,12,14,16); break;
             case "lift":
                 Outline(3,4,14,14); Fill(6,1,3,2); Fill(11,1,3,2); Fill(10,5,1,12,shade);
                 Fill(7,8,1,6); Fill(6,9,3,1); Fill(5,10,5,1);

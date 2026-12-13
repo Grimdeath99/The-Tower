@@ -149,7 +149,7 @@ public partial class TowerCanvas : Control
     public override void _Process(double delta)
     {
         if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); CancelFloorDrag(); return; }
-        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || OwnerGame.AnalyticsFocused) return;
         bool useEdge = OwnerGame.Preferences.EdgeScroll && _hovering && GetWindow().HasFocus()
             && !Input.IsMouseButtonPressed(MouseButton.Middle);
         AdvanceCamera(delta, useEdge ? GetLocalMousePosition() : null);
@@ -194,6 +194,11 @@ public partial class TowerCanvas : Control
         DrawSelectedRoute();
         DrawPeople();
         DrawStreet(width);
+        if (OwnerGame.AnalyticsLevel is int inspected)
+        {
+            foreach (var (first,end) in ConstructionWorld.Runs(world.FloorMask(inspected) & visible))
+                DrawRect(new Rect2(first * Bay, -(inspected + 1) * Story, (end - first) * Bay, Story), C("6be2ff"), false, 2 / Zoom);
+        }
         DrawBlueprintFootprints();
         if (OwnerGame.ActiveTool == "demolish")
         {
@@ -358,8 +363,14 @@ public partial class TowerCanvas : Control
         int height = OwnerGame.World.RoomHeight(room) * Story;
         var area = new Rect2(room.X * Bay + 2, -room.Floor * Story - height + 4, OwnerGame.World.RoomWidth(room) * Bay - 4, height - 10);
         DrawRect(area, new Color(color, .32f));
-        DrawRect(new Rect2(area.Position + new Vector2(3, 2), new Vector2(Math.Min(38, area.Size.X - 5), 17)), C("142431"));
-        if (area.Size.X >= 42) Caption(area.Position + new Vector2(6, 15), value + "%", 12, Colors.White);
+        var caption = OwnerGame.Overlay switch
+        {
+            "Satisfaction" => value + "/100", "Utilities" => value == 0 ? "OFF" : "ON", _ => value + "%"
+        };
+        var badge = OwnerGame.Overlay == "Satisfaction" ? 56 : 38;
+        if (area.Size.X < badge + 4) return;
+        DrawRect(new Rect2(area.Position + new Vector2(3, 2), new Vector2(badge, 17)), C("142431"));
+        Caption(area.Position + new Vector2(6, 15), caption, 12, Colors.White);
     }
     private void DrawTransport()
     {

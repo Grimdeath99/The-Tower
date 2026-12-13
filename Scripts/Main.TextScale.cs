@@ -33,6 +33,7 @@ public partial class Main
             Theme.SetFontSize(key, "RichTextLabel", _interfaceTextSize);
         Theme.SetFontSize("title_font_size", "Window", _interfaceTextSize);
         ScaleInterfaceBranch(this);
+        FitHudText();
         _roomFinder.PlaceholderText = _interfaceTextSize > 17 ? "Find a room…" : "Search rooms, tenants…";
         _propertyPhoto.CustomMinimumSize = new Vector2(0, _interfaceTextSize > 17 ? 118 : 128);
     }

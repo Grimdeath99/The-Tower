@@ -600,7 +600,8 @@ cases.Add(("Office commute late-arrival fixture departs physically after the shi
     // deadline. Arriving ActionAt remains its existing duration format; no rules are changed.
     var state = game.CaptureSnapshot();
     var shiftEnd = state.People.Single(p => p.Id == 1).CreatedAt + state.People.Single(p => p.Id == 1).ActionAt;
-    state = state with { Tick = shiftEnd, World = state.World with { Clock = state.World.Clock! with { CurrentTick = shiftEnd } },
+    // The synthetic time jump has no intervening hourly observations. Start a fresh analytics window at the jump.
+    state = state with { Analytics = null, Tick = shiftEnd, World = state.World with { Clock = state.World.Clock! with { CurrentTick = shiftEnd } },
         Transport = state.Transport with { CurrentTick = shiftEnd } };
     var late = GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(state, SimulationRules.JsonOptions));
     for (var tick = 0; tick < 600 && late.People.Count > 0; tick++)

@@ -2,6 +2,9 @@ using System.Numerics;
 
 namespace VerticalDistrict.Core.Transport;
 
+internal enum TrafficEvent { Boarded, CompletedRide, Abandoned }
+internal readonly record struct HallWait(long PersonId, int Floor, int BankId, long WaitSinceTick);
+
 /// <summary>
 /// Deterministic single-thread transport. Empty cars answer the oldest hall call; occupied cars
 /// serve destinations in their current direction, collecting matching-direction calls en route.
@@ -23,6 +26,9 @@ public sealed partial class TransportSystem
     private long _abandoned;
     private long _occupiedCarTicks;
     private long _availableSeatTicks;
+    // Observe the same edges as the transport counters. No event replay when
+    // restoring a snapshot, nor during planning, path finding or inspection.
+    internal event Action<TrafficEvent, long, int, int>? TrafficObserved;
     public long CurrentTick { get; private set; }
     public int TopologyVersion => _topologyVersion;
     public TransportRuleset Ruleset => _ruleset.DetachedCopy();
@@ -34,6 +40,29 @@ public sealed partial class TransportSystem
         b.Definition.Capacity, car.Passengers.ToArray(), car.Id, car.Id, car.X, IsUnavailable(b, car)))).ToArray();
     public IReadOnlyList<JourneyView> Journeys => _journeys.Values.Select(View).ToArray();
     public JourneyView? JourneyFor(long personId) => _journeys.TryGetValue(personId, out var journey) ? View(journey) : null;
+
+    // Dashboard queries need neither a route copy for every person nor a second
+    // scan of the entire passenger population for each elevator bank.
+    internal IEnumerable<HallWait> HallWaits() => _journeys.Values.Where(j => j.State == JourneyState.Waiting)
+        .Select(j => new HallWait(j.PersonId, j.Floor, j.CurrentLeg!.BankId, j.WaitSinceTick));
+
+    internal IEnumerable<(int Id, int X, int Floor, int Riders, int Seats)> LiveBankLoads(int? floor)
+    {
+        foreach (var bank in _banks.Values)
+        {
+            var definition = bank.Definition;
+            if (floor.HasValue && !definition.Stops.Contains(floor.Value)) continue;
+            int riders = 0, seats = 0;
+            foreach (var car in bank.Cars.Values)
+            {
+                if (IsUnavailable(bank, car)) continue;
+                riders += car.Passengers.Count;
+                seats += definition.Capacity;
+            }
+            yield return (definition.Id, definition.X, floor ?? definition.Stops.MinBy(f => Math.Abs(f)), riders, seats);
+        }
+    }
+
     public TransportMetrics Metrics
     {
         get
@@ -229,6 +258,7 @@ public sealed partial class TransportSystem
         journey.State = JourneyState.Abandoned;
         journey.AssignedCarId = null;
         _abandoned++;
+        TrafficObserved?.Invoke(TrafficEvent.Abandoned, journey.PersonId, journey.Floor, 0);
         return Ok("Journey cancelled.");
     }
 
@@ -271,6 +301,7 @@ public sealed partial class TransportSystem
                     journey.State = JourneyState.Abandoned;
                     journey.AssignedCarId = null;
                     _abandoned++;
+                    TrafficObserved?.Invoke(TrafficEvent.Abandoned, journey.PersonId, journey.Floor, 0);
                 }
             }
             else if (journey.State == JourneyState.Walking && --journey.RemainingTicks <= 0)
@@ -327,6 +358,7 @@ public sealed partial class TransportSystem
                 {
                     var journey = _journeys[id];
                     if (journey.CurrentLeg!.ToFloor != car.Floor) continue;
+                    TrafficObserved?.Invoke(TrafficEvent.CompletedRide, id, journey.CurrentLeg.FromFloor, 0);
                     car.Passengers.Remove(id);
                     journey.Floor = car.Floor;
                     journey.X = car.X;
@@ -356,6 +388,7 @@ public sealed partial class TransportSystem
                     var wait = checked((int)(CurrentTick - journey.WaitSinceTick));
                     journey.TotalWaitTicks += wait;
                     _waitSamples.Enqueue(wait);
+                    TrafficObserved?.Invoke(TrafficEvent.Boarded, journey.PersonId, journey.Floor, wait);
                     if (_waitSamples.Count > 2048) _waitSamples.Dequeue();
                     journey.State = JourneyState.Riding;
                     car.Passengers.Add(journey.PersonId);

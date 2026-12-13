@@ -171,7 +171,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+    foreach ($guide in @('FEATURES.md', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
@@ -190,6 +190,13 @@ try {
     if ($smoke.ExitCode -ne 0) { throw "Exported smoke exited with code $($smoke.ExitCode). See artifacts/export-smoke-process.log." }
     Assert-NoEngineErrors -Text $smokeOutput -Context 'Exported smoke'
     if ($smokeOutput -notmatch '(?m)^CONSTRUCTION_SMOKE_PASS:') { throw 'Exported executable did not report CONSTRUCTION_SMOKE_PASS.' }
+    Write-Host 'Checking the exported Analytics dashboard and tower navigation...'
+    $analyticsLog = Join-Path $artifactsRoot 'export-analytics.log'
+    $analytics = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $analyticsLog, '--', '--construction-smoke', '--analytics-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $analyticsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-analytics-process.log') -Result $analytics
+    if ($analytics.ExitCode -ne 0) { throw "Exported Analytics check failed. See artifacts/export-analytics-process.log." }
+    Assert-NoEngineErrors -Text $analyticsOutput -Context 'Exported Analytics smoke'
+    if ($analyticsOutput -notmatch '(?m)^ANALYTICS_SMOKE_PASS:') { throw 'Missing exported Analytics success marker.' }
     Write-Host 'Checking the exported title, credits resources and saved session handoff...'
     $titleLog = Join-Path $artifactsRoot 'export-title.log'
     $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
