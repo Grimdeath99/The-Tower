@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-13 · Inhabited tower
+
+The [Tokyo acceptance scenario](INHABITED_TOWER.md) joins households, a company, a condominium, two hotels, retail, food, a public restroom and a crew depot. One seeded run reached day 4 with 1,180 trips, 143 shop purchases, 272 meals and four paid stays. All 1,059 ledger entries reconciled. The same run at a different speed and frame rate matched after multiple save and restore checkpoints.
+
+The integrated build passed 390 cases across seven suites. The shop and inhabited scene checks also passed in the rendered game. The first shop test confirmed the live clock, construction registry and existing order loop. Missing links were personal funding, repeated orders per member, internal trips back to a reserved assignment, and visibility into why a visit failed. Schema 10 stores those additions. New menu and inspector checks cover service and independent return trips, plus blocked access, personal budgets and active demolition. [Remaining limitations](KNOWN_ISSUES.md) include provisional allowances and aggregate counter staffing.
+
 ## 2026-12-12 · 256 buildable bays
 
 The default plot expanded from 32 to 256 bays on the right. Floors, lobby volumes, rooms, shops, transport and walking paths share the saved site width. The overview ruler highlights developed frontage. Existing purchases retain their original price and coverage. [Controls, migration, file list and verification](WIDE_SITES.md) · [Overview](wide-overview.png) · [Shop at the far edge](wide-district.png)

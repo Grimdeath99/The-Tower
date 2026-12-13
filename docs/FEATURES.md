@@ -20,9 +20,19 @@ Tokyo’s skyline and furnished interiors use original pixel artwork. Illustrate
 
 ![Tokyo Central with construction categories to the left of the cutaway and the selected property on the right.](district-overview.png)
 
+## Follow a household or worker
+
+Choose **New Game → Inhabited tower · Tokyo → Start Game**. This four-level sandbox starts at 07:55. The first eight workers need two elevator loads. Their company pays one lease. At noon, follow one worker from a desk to the café and back. Check the wallet before and after the meal. Watch hotel check-ins after 14:00, move-ins after 18:00 and evening shopping after 19:00. [Scenario guide and annotated schedule](INHABITED_TOWER.md)
+
+Open **Manage → People** and filter for **Being served**. The inspector shows the destination, order, waiting time and remaining budget. A gold ellipsis marks a queue, a green hourglass marks a timed purchase and a blue hourglass marks a staff job. A red exclamation point indicates trouble with a journey.
+
+![A shopper with a quoted order, visit clock and wallet](management-shopper.png)
+
+Use **Manage → District management → Activity diagnostics** to check candidates, admissions, destinations reached, completed services, payments, departures, trips and the last access problem. Compare the room’s available places with its actual opening hours, staff, utilities and routes.
+
 ## Read the tower
 
-The top strip shows the game date and clock, available cash, today’s operating result, people inside and district capacity. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active complaints and opens **Demand and satisfaction** so you can identify the affected rooms. Permit progress appears under **Manage → District management → Progression**.
+The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active complaints and opens **Demand and satisfaction** so you can identify the affected rooms. Permit progress appears under **Manage → District management → Progression**.
 
 Click a room to open its inspector. The **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
 
@@ -124,11 +134,11 @@ Travel wears elevator equipment. The bank panel shows condition, remaining work 
 |---|---|
 | Offices and apartments | Set asking rent, inspect an agreed lease and follow persistent workers or residents. Changing the asking price affects new terms. Existing agreements keep their rent. |
 | Condominiums | Sell to a household, track ownership and buy back the recorded purchase before redevelopment. Sale proceeds and rental income use different contracts. |
-| Cafés and shops | Pick an offering, set price and staffing, and observe arrivals, queues and completed sales. Customers keep their accepted price and service time. A working nearby restroom raises café demand by up to 12 points. |
+| Cafés and shops | Pick an offering, set price and staffing, and observe arrivals, queues and completed sales. Customers keep their accepted price and service time. Payment and the cost of goods or ingredients post together on completion. Visitors have a finite budget. A working nearby restroom raises café demand by up to 12 points. |
 | Hotel rooms | Inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
 | Service, utility and security rooms | Add service capacity, dispatch cleaning and repairs, supply utilities and provide security coverage as the population grows. Inspect the reason when a room cannot operate. |
 | Cinema, event hall and billboard | Select a film, prepare an event or earn exposure income. These are early operating models. The full design specifies additional ticket, campaign and venue contracts. |
-| Parking, subway and dock | Parking serves routed drivers in a basement. Terminals bring visitor groups into the building. A new subway needs a qualifying city, connected underground site and Rank 4. The dock requires Rank 4 and a Hawaii waterfront. |
+| Parking, subway and dock | Drivers keep their basement space and parking fee reserved while making a purchase upstairs. Terminals bring visitor groups into the building. A new subway needs a qualifying city, connected underground site and Rank 4. The dock requires Rank 4 and a Hawaii waterfront. |
 
 ### Neighborhood effects
 

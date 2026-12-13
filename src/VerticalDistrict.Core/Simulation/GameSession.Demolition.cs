@@ -48,18 +48,29 @@ public sealed partial class GameSession
             return Block("The entrance must stay while people remain in the tower.");
         if (DisplacementBlocker(id, out movePeople) is { } blocked) return Block(blocked);
 
-        var affected = _people.Values.Where(p => p.RoomId == id || p.ServiceTargetId == id).ToArray();
+        var affected = _people.Values.Where(p => p.RoomId == id || p.ServiceTargetId == id || OutingFor(p.Id)?.OriginRoomId == id).ToArray();
         // Drivers pay on departure. Settle only physical stays, never future arrivals or
         // drivers who paid on a previous tick. Record each sale before the structural entry.
-        var parked = affected.Where(p => p.Role == "Driver" && p.Activity == PersonActivity.Visiting).ToArray();
+        var parked = affected.Where(p => p.Role == "Driver" && AssignmentRoom(p) == id
+            && (p.Activity == PersonActivity.Visiting || _outings.ContainsKey(p.Id))).ToArray();
         long departures = 0;
         if (parked.Length != 0 && op != null)
         {
-            var charges = parked.Select(p => new FinancialPosting(id, op.PriceMinor,
+            if (parked.Any(p => !_wallets.TryGetValue(p.Id, out var wallet) || wallet.AdmissionQuoteMinor == null
+                || wallet.BalanceMinor < wallet.AdmissionQuoteMinor))
+                return Block("A parked vehicle has no valid funded parking quote.");
+            var charges = parked.Select(p => new FinancialPosting(id, _wallets[p.Id].AdmissionQuoteMinor!.Value,
                 "Parking.Departure", $"Parking stay completed by vehicle #{p.Id}.")).ToArray();
-            if (!PrepareBatch(charges, out settleParking, -check.CostMinor))
+            if (!PrepareBatch(charges, out var post, -check.CostMinor))
                 return Block("Final parking charges and salvage exceed the supported accounting range.");
-            departures = checked(op.PriceMinor * parked.Length);
+            settleParking = () =>
+            {
+                var sequence = (long)World.Ledger.Count + 1;
+                post();
+                for (int i = 0; i < parked.Length; i++)
+                    DebitWallet(parked[i].Id, sequence + i, charges[i].Amount);
+            };
+            departures = charges.Sum(charge => charge.Amount);
         }
         var confirm = affected.Length != 0 || HasDemolitionObligations(id);
         var detail = DescribeDemolitionObligations(id);

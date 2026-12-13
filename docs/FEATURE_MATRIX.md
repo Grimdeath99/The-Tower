@@ -1,5 +1,9 @@
 # Engineering matrix
 
+## Inhabited tower · 2026-12-13
+
+[Integrated evidence and file list](INHABITED_TOWER.md) covers the Shops round trip, company and household schedules, budgeted purchases, hotel turnover, employee breaks, parking, service work, demolition, schema 10 and deterministic replay. The full catalogue and supplier economy remain outside this milestone.
+
 ## Title screen · 2026-12-12
 
 | Launch brief | Acceptance and implementation | Status and evidence |

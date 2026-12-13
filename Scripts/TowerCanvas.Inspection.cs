@@ -8,16 +8,27 @@ public partial class TowerCanvas
 {
     private sealed record PersonVisual(PersonState Person, JourneyView Journey, Vector2 Position);
 
-    private IEnumerable<PersonVisual> PersonVisuals()
+    private IEnumerable<PersonVisual> PersonVisuals(Dictionary<long, JourneyView>? snapshot = null)
     {
-        var journeys = OwnerGame.Session.Transport.Journeys.ToDictionary(j => j.PersonId);
+        var journeys = snapshot ?? OwnerGame.Session.Transport.Journeys.ToDictionary(j => j.PersonId);
         // Queue spacing is cosmetic. Physical positions, capacity and dispatch remain in the core.
         var queueOffsets = new Dictionary<long, Vector2>();
-        foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => (j.Floor, j.BankId)))
+        foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => (j.Floor, j.BankId, Bay: (int)j.X)))
         {
+            // Form the queue on the side with room. Never draw people floating over
+            // a gap or beyond either edge, even for an isolated one-bay landing.
+            int spaceLeft = 0, spaceRight = 0;
+            while (spaceLeft < 3 && OwnerGame.World.HasFloor(group.Key.Floor, group.Key.Bay - spaceLeft - 1)) spaceLeft++;
+            while (spaceRight < 3 && OwnerGame.World.HasFloor(group.Key.Floor, group.Key.Bay + spaceRight + 1)) spaceRight++;
+            int side = spaceLeft >= spaceRight ? -1 : 1;
+            int across = Math.Clamp(Math.Max(spaceLeft, spaceRight) * Bay / 10, 1, 6);
             var index = 0;
             foreach (var j in group.OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
-            { queueOffsets[j.PersonId] = new Vector2(-8 * (index % 6 + 1), -5 * (index / 6 % 3)); index++; }
+            {
+                var distance = across == 1 ? 5 : 17 + 10 * (index % across);
+                queueOffsets[j.PersonId] = new Vector2(side * distance, -5 * (index / across % 3));
+                index++;
+            }
         }
         var roomSlots = new Dictionary<long, int>();
         foreach (var person in OwnerGame.Session.People)
@@ -36,16 +47,17 @@ public partial class TowerCanvas
                         : (float)(area.Position.X + area.Size.X * (.09 + .82 * (journey.DrawFloor - lower)));
                 }
             }
-            if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService)
+            if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working)
             {
-                var room = OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == person.RoomId);
+                var room = OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == (person.ServiceTargetId ?? person.RoomId));
                 if (room != null)
                 {
                     int slot = roomSlots.GetValueOrDefault(room.Id);
                     roomSlots[room.Id] = slot + 1;
                     int interior = OwnerGame.World.RoomWidth(room) * Bay - 18;
-                    position.X = room.X * Bay + 9 + (slot * 17 + 3) % interior;
-                    position.Y -= slot % 3 == 0 ? 2 : 0;
+                    int across = Math.Max(1, interior / 14 + 1);
+                    position.X = room.X * Bay + 9 + (slot % across) * 14 + (slot / across % 2) * 3;
+                    position.Y -= 4 * (slot / across % 3);
                 }
             }
             if (queueOffsets.TryGetValue(person.Id, out var offset)) position += offset;

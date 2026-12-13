@@ -34,7 +34,7 @@ public sealed partial class GameSession
         var id = _nextFoodOrderId; _nextFoodOrderId = checked(id + 1);
         var order = new FoodOrder(id, room.Id, personId, Tick, _operations[room.Id].PriceMinor,
             FoodOrderStatus.Traveling, 0, 0, 0, Tick + Rules.Management.FoodPatienceSeconds, 0,
-            ProductForRoom(room.Id)!.Id, ProductServiceSeconds(room.Id));
+            ProductForRoom(room.Id)!.Id, ProductServiceSeconds(room.Id)) { MemberVisit = _outings.ContainsKey(personId) };
         _foodOrders.Add(order.Id, order); _foodByPerson.Add(personId, order.Id); _activeFoodOrders.Add(order.Id);
     }
     private void CreateHotelBooking(RoomInstance room, long personId)
@@ -59,12 +59,13 @@ public sealed partial class GameSession
         if (Tick > booking.CheckInDeadline || _operations[person.RoomId].Dirty || HotelClaimedWork(person.RoomId) != null)
         { CancelBooking(booking, "The assigned room was not ready before the check-in deadline."); return false; }
         var charge = checked(booking.AgreedNightlyPriceMinor * booking.Nights);
-        if (!Post(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival."))
+        if (!PayFromWallet(person.Id, new(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival.")))
         { CancelBooking(booking, "The check-in charge could not be completed."); return false; }
         var checkout = checked(((Tick + ClockOriginSeconds) / 86400 + booking.Nights) * 86400 + 11 * 3600 - ClockOriginSeconds);
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedIn, CheckedInAt = Tick, CheckoutAt = checkout, ChargedMinor = charge };
         _activeHotelBookings.Remove(booking.Id);
         _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = checkout, Satisfaction = DemandFor(person.RoomId).Satisfaction };
+        CountService();
         RecordManagementOutcome(person.RoomId, true);
         return true;
     }
@@ -134,13 +135,13 @@ public sealed partial class GameSession
                     continue;
                 }
                 if (Tick < order.CompletesAt) continue;
-                if (!Post(order.RoomId, order.AgreedPriceMinor, "Sales." + rule.Model,
-                    $"Order #{order.Id}, customer #{order.PersonId}: {order.ProductId} {rule.Model.ToLowerInvariant()} service completed at the agreed price.")) continue;
+                if (!PayOrder(order, rule)) continue;
                 _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Completed, FinishedAt = Tick };
                 _activeFoodOrders.Remove(order.Id);
                 if (_people.TryGetValue(order.PersonId, out var customer))
                     _people[customer.Id] = customer with { Activity = PersonActivity.Visiting, ActionAt = rule.Model == "Shop" ? Tick : Tick + rule.VisitSeconds,
                         Satisfaction = DemandFor(order.RoomId).Satisfaction };
+                CountService();
                 RecordManagementOutcome(order.RoomId, true);
             }
             if (!ready) continue;
@@ -221,14 +222,19 @@ public sealed partial class GameSession
         _selectedProducts.Remove(roomId);
         foreach (var tenant in _tenants.Values.Where(t => t.RoomId == roomId).ToArray())
         { _tenants.Remove(tenant.Id); foreach (var id in tenant.MemberIds) _tenantMembers.Remove(id); }
-        foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) { _foodOrders.Remove(order.Id); _foodByPerson.Remove(order.PersonId); _activeFoodOrders.Remove(order.Id); }
+        foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) { ForgetOrder(order); _activeFoodOrders.Remove(order.Id); }
         foreach (var booking in _hotelBookings.Values.Where(b => b.RoomId == roomId).ToArray()) { _hotelBookings.Remove(booking.Id); _bookingByPerson.Remove(booking.PersonId); _activeHotelBookings.Remove(booking.Id); }
+    }
+    private void ForgetOrder(FoodOrder order)
+    {
+        _foodOrders.Remove(order.Id);
+        if (_foodByPerson.GetValueOrDefault(order.PersonId) == order.Id) _foodByPerson.Remove(order.PersonId);
     }
     private void TrimBusinessHistory()
     {
         foreach (var order in _foodOrders.Values.Where(o => o.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned)
-            .Where(o => !_people.ContainsKey(o.PersonId)).OrderByDescending(o => o.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
-        { _foodOrders.Remove(order.Id); _foodByPerson.Remove(order.PersonId); }
+            .Where(o => !_people.ContainsKey(o.PersonId) || _foodByPerson.GetValueOrDefault(o.PersonId) != o.Id).OrderByDescending(o => o.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
+        { ForgetOrder(order); }
         foreach (var booking in _hotelBookings.Values.Where(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled)
             .Where(b => !_people.ContainsKey(b.PersonId)).OrderByDescending(b => b.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
         { _hotelBookings.Remove(booking.Id); _bookingByPerson.Remove(booking.PersonId); }

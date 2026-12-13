@@ -33,7 +33,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     {
         var original = Fixture("schema5-mixed-retail.json"); var old = Node(original);
         Equal(5, old["schemaVersion"]!.GetValue<int>());
-        var game = Read(original); Equal(9, game.CaptureSnapshot().SchemaVersion);
+        var game = Read(original); Equal(10, game.CaptureSnapshot().SchemaVersion);
         CatalogueMigration.ExpectExpandedCatalogue(old, catalog);
         Equal(old["tick"]!.GetValue<long>(), game.Tick); Equal(old["nextPersonId"]!.GetValue<long>(), game.CaptureSnapshot().NextPersonId);
         Equal(old["randomState"]!.GetValue<uint>(), game.CaptureSnapshot().RandomState);

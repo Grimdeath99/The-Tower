@@ -59,7 +59,7 @@ public sealed partial class GameSession
             var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
             if (rule?.Model != "Condo" || rule.Capacity < 1 || op == null || Hour != 18 || OwnershipFor(room.Id) != null
                 || _people.Values.Any(p => p.RoomId == room.Id && p.Role == "Owner") || !Ready(room, op, rule, false)
-                || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
+                || !CanAffordContract("Condo", op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
             var nextPerson = checked(_nextPersonId + rule.Capacity); var nextOwnership = checked(_nextOwnershipId + 1);
             var residents = Enumerable.Range(0, rule.Capacity).Select(index => _nextPersonId + index).ToArray();
             var ownership = new CondoOwnership(_nextOwnershipId, room.Id, residents[0], residents, op.PriceMinor,

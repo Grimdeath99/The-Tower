@@ -87,14 +87,17 @@ public sealed partial class GameSession
             var rooms = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == model).OrderBy(room => room.Id).ToArray();
             if (rooms.Length == 0) continue;
             _customerDemand[model] = new(model, Tick, checked(Tick + CustomerArrivalInterval(model)), checked(cursor.Attempts + 1));
+            CountCandidate();
             if (ChooseCustomerDestination(rooms) is { } selected) Spawn(selected, "Customer", Rules.For(selected.DefinitionId)!.VisitSeconds);
+            else if (rooms.All(r => !IsAccessible(r.Id))) NoteBlock(rooms[0].Id, "No public route from an open lobby.");
         }
     }
 
     private RoomInstance? ChooseCustomerDestination(IEnumerable<RoomInstance> rooms)
     {
         var choices = rooms.Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!, Op: _operations[room.Id]))
-            .Where(candidate => Ready(candidate.Room, candidate.Op, candidate.Rule) && ReservedCapacity(candidate.Room.Id) < candidate.Rule.Capacity)
+            .Where(candidate => Ready(candidate.Room, candidate.Op, candidate.Rule) && CanAffordVisit(_nextPersonId, candidate.Room)
+                && ReservedCapacity(candidate.Room.Id) < candidate.Rule.Capacity)
             .Select(candidate => (candidate.Room, Score: DemandFor(candidate.Room.Id).Score,
                 Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))
             .Where(candidate => candidate.Score > 0).OrderBy(candidate => candidate.Room.Id).ToArray();

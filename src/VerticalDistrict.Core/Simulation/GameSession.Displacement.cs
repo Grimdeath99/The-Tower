@@ -11,11 +11,21 @@ public sealed partial class GameSession
     private string? DisplacementBlocker(long roomId, out Action applyDisplacement)
     {
         applyDisplacement = static () => { };
-        var affected = _people.Values.Where(person => person.RoomId == roomId || person.ServiceTargetId == roomId);
+        var affected = _people.Values.Where(person => person.RoomId == roomId || person.ServiceTargetId == roomId
+            || OutingFor(person.Id)?.OriginRoomId == roomId);
+        List<Action> returns = [];
         List<(PersonState Person, Action Redirect)> plans = [];
         var entrance = Entrance;
         foreach (var person in affected)
         {
+            if (OutingFor(person.Id) is { } outing && outing.OriginRoomId != roomId)
+            {
+                var origin = Room(outing.OriginRoomId)!;
+                var homeward = Transport.PrepareDiversion(person.Id, origin.Floor, origin.X);
+                if (homeward == null) return $"Restore a route back to room #{origin.Id} for {person.Role} #{person.Id}.";
+                returns.Add(() => ReturnFromOuting(person, outing, homeward));
+                continue;
+            }
             // When only a job disappears its worker still belongs to the original depot.
             bool returnToDepot = person.Role == "Staff" && person.RoomId != roomId;
             var target = returnToDepot ? Room(person.RoomId) : entrance;
@@ -40,8 +50,10 @@ public sealed partial class GameSession
         }
         applyDisplacement = () =>
         {
+            foreach (var returnHome in returns) returnHome();
             foreach (var (person, redirect) in plans)
             {
+                if (_outings.Remove(person.Id)) DetachOrder(person.Id);
                 redirect();
                 _people[person.Id] = person;
             }

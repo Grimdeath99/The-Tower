@@ -138,7 +138,7 @@ public sealed partial class GameSession
             {
                 Require(member > 0 && member < _nextPersonId && _tenantMembers.TryAdd(member, tenant.Id), "Tenant members reuse an ID or exceed the person counter.");
                 if (_people.TryGetValue(member, out var person))
-                    Require(person.RoomId == tenant.RoomId && person.Role == (tenant.Kind == "Office" ? "Worker" : "Resident"),
+                    Require(AssignmentRoom(person) == tenant.RoomId && person.Role == (tenant.Kind == "Office" ? "Worker" : "Resident"),
                         "A tenant member is assigned to a different room or population category.");
             }
             _tenants.Add(tenant.Id, tenant with { MemberIds = tenant.MemberIds.ToArray() });
@@ -149,8 +149,8 @@ public sealed partial class GameSession
             var order = legacyRetail ? UpgradeLegacyOrder(original) : original;
             Require(order.Id > 0 && order.Id < saved.NextFoodOrderId && !_foodOrders.ContainsKey(order.Id)
                 && Room(order.RoomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Food" or "Shop"
-                && order.PersonId > 0 && order.PersonId < _nextPersonId && !_foodByPerson.ContainsKey(order.PersonId)
-                && !_tenantMembers.ContainsKey(order.PersonId) && Enum.IsDefined(order.Status)
+                && order.PersonId > 0 && order.PersonId < _nextPersonId && (order.MemberVisit || !_tenantMembers.ContainsKey(order.PersonId) && !_foodByPerson.ContainsKey(order.PersonId))
+                && Enum.IsDefined(order.Status)
                 && order.AgreedPriceMinor is >= 0 and <= 100_000_000 && order.CreatedAt >= 0 && order.CreatedAt <= Tick
                 && order.QueuedAt >= 0 && order.QueuedAt <= Tick && order.ServiceStartedAt >= 0 && order.ServiceStartedAt <= Tick
                 && order.CompletesAt >= 0 && order.CompletesAt <= Tick + 18000
@@ -161,11 +161,16 @@ public sealed partial class GameSession
             Require(terminal ? order.FinishedAt >= order.CreatedAt && order.FinishedAt <= Tick : order.FinishedAt == 0,
                 "Food order completion time disagrees with its status.");
             _people.TryGetValue(order.PersonId, out var person);
-            Require(person == null ? terminal : person.RoomId == order.RoomId && person.Role is "Customer" or "Tourist",
+            var attached = !order.MemberVisit || OutingFor(order.PersonId)?.OrderId == order.Id;
+            Require(!attached || person == null ? terminal : person.RoomId == order.RoomId &&
+                (order.MemberVisit ? person.Role is "Worker" or "Resident" or "Owner" or "Guest" or "Driver" : person.Role is "Customer" or "Tourist"),
                 "Food order references the wrong customer or has lost an active customer.");
             var saleCategory = "Sales." + Rules.For(Room(order.RoomId)!.DefinitionId)!.Model;
+            var receipt = order.Id <= _legacyRetailThroughOrderId || legacyRetail
+                ? BusinessSale(order.RoomId, order.PersonId, saleCategory)
+                : OrderReceipt(order, saleCategory);
             if (order.Status != FoodOrderStatus.Completed)
-                Require(BusinessSale(order.RoomId, order.PersonId, saleCategory) == null,
+                Require(receipt == null,
                     "An unpaid or abandoned food order already has a ledger receipt.");
             switch (order.Status)
             {
@@ -183,16 +188,17 @@ public sealed partial class GameSession
                 case FoodOrderStatus.Completed:
                     Require(order.FinishedAt >= order.ServiceStartedAt && order.FinishedAt >= order.CompletesAt,
                         "Food purchase finished before service.");
-                    RequireSale(order.RoomId, order.PersonId, saleCategory, order.AgreedPriceMinor, order.FinishedAt);
+                    Require(receipt == null ? order.AgreedPriceMinor == 0 : receipt.AmountMinor == order.AgreedPriceMinor
+                        && receipt.TimestampTicks == order.FinishedAt, "Order and payment do not reconcile.");
                     if (!legacyRetail && order.Id > _legacyRetailThroughOrderId)
                     {
-                        var receipt = BusinessSale(order.RoomId, order.PersonId, saleCategory);
                         Require(receipt != null && receipt.Description.StartsWith($"Order #{order.Id}, customer #{order.PersonId}: {order.ProductId} ", StringComparison.Ordinal),
                             "A completed purchase has lost its order and product receipt identity.");
                     }
                     break;
             }
-            _foodOrders.Add(order.Id, order); _foodByPerson.Add(order.PersonId, order.Id);
+            _foodOrders.Add(order.Id, order);
+            if (attached) Require(_foodByPerson.TryAdd(order.PersonId, order.Id), "Multiple active orders for a person.");
             if (!terminal) _activeFoodOrders.Add(order.Id);
         }
         var assignedHotels = new HashSet<long>();
@@ -201,14 +207,14 @@ public sealed partial class GameSession
             Require(booking != null && booking.Id > 0 && booking.Id < saved.NextBookingId && !_hotelBookings.ContainsKey(booking.Id)
                 && Room(booking.RoomId) is { } room && Rules.For(room.DefinitionId)?.Model == "Hotel"
                 && booking.PersonId > 0 && booking.PersonId < _nextPersonId && !_bookingByPerson.ContainsKey(booking.PersonId)
-                && !_tenantMembers.ContainsKey(booking.PersonId) && !_foodByPerson.ContainsKey(booking.PersonId)
+                && !_tenantMembers.ContainsKey(booking.PersonId) && FoodForPerson(booking.PersonId) is null or { MemberVisit: true }
                 && Enum.IsDefined(booking.Status) && booking.AgreedNightlyPriceMinor is >= 0 and <= 100_000_000
                 && booking.Nights is >= 1 and <= 30 && booking.ReservedAt >= 0 && booking.ReservedAt <= Tick
                 && booking.CheckInDeadline >= booking.ReservedAt && booking.CheckInDeadline <= Tick + Rules.Management.HotelArrivalTimeoutSeconds
                 && booking.EndReason != null && booking.EndReason.Length <= 500, "Invalid hotel booking identity, price, or reservation.");
             var active = booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn;
             _people.TryGetValue(booking.PersonId, out var guest);
-            Require(guest == null ? !active : guest.Role == "Guest" && guest.RoomId == booking.RoomId,
+            Require(guest == null ? !active : guest.Role == "Guest" && AssignmentRoom(guest) == booking.RoomId,
                 "Hotel booking has lost its active guest or references another room.");
             Require(active ? assignedHotels.Add(booking.RoomId) && booking.FinishedAt == 0 && booking.EndReason.Length == 0
                     && _operations[booking.RoomId].ReservationPersonId == booking.PersonId
@@ -229,7 +235,8 @@ public sealed partial class GameSession
                     && booking.ChargedMinor == checked(booking.AgreedNightlyPriceMinor * booking.Nights),
                     "Hotel stay dates or frozen charge do not reconcile.");
                 if (booking.Status == HotelBookingStatus.CheckedIn)
-                    Require(guest!.Activity is PersonActivity.Visiting or PersonActivity.Stranded
+                    Require(OutingFor(booking.PersonId) is { } visit ? visit.ResumeUntil == booking.CheckoutAt :
+                        guest!.Activity is PersonActivity.Visiting or PersonActivity.Stranded
                         && (guest.Activity != PersonActivity.Visiting || guest.ActionAt == booking.CheckoutAt),
                         "Checked-in guest and checkout schedule disagree.");
                 RequireSale(booking.RoomId, booking.PersonId, "Sales.Hotel", booking.ChargedMinor, booking.CheckedInAt);
@@ -243,6 +250,15 @@ public sealed partial class GameSession
             && _hotelBookings.Values.Count(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled && !_people.ContainsKey(b.PersonId)) <= Rules.Management.BusinessHistoryLimit,
             "Completed business history exceeds its configured limit.");
         _nextTenantId = saved.NextTenantId; _nextFoodOrderId = saved.NextFoodOrderId; _nextBookingId = saved.NextBookingId;
+    }
+
+    private LedgerEntry? OrderReceipt(FoodOrder order, string category)
+    {
+        var prefix = $"Order #{order.Id}, ";
+        var matches = World.Ledger.Where(entry => entry.EntityId == order.RoomId && entry.Category == category
+            && entry.Description.StartsWith(prefix, StringComparison.Ordinal)).Take(2).ToArray();
+        Require(matches.Length <= 1, "The same order was charged twice.");
+        return matches.SingleOrDefault();
     }
 
     private LedgerEntry? BusinessSale(long roomId, long personId, string category)
@@ -264,6 +280,19 @@ public sealed partial class GameSession
 
     private void MigrateLegacyBusinesses()
     {
+        // Older cash histories have no order counter. Preserve any numbered receipts
+        // before reconstructing active orders so subsequent sales cannot reuse an ID.
+        const string prefix = "Order #";
+        foreach (var receipt in World.Ledger)
+        {
+            if (receipt.Category is not ("Sales.Food" or "Sales.Shop") ||
+                !receipt.Description.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            var suffix = receipt.Description.AsSpan(prefix.Length);
+            int comma = suffix.IndexOf(',');
+            if (comma > 0 && long.TryParse(suffix[..comma], out long number) && number >= _nextFoodOrderId)
+                _nextFoodOrderId = checked(number + 1);
+        }
+
         var pendingHomes = _pendingBilling.SelectMany(batch => batch.Obligations).Where(o => o.Category == "Lease.Home")
             .Select(o => o.RoomId!.Value).ToHashSet();
         foreach (var room in World.Rooms.OrderBy(room => room.Id))

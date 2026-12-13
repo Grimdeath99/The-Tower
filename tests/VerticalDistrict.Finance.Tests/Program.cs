@@ -56,6 +56,7 @@ string LegacyRulesHash()
 }
 void LegacyTransportHeader(JsonObject save)
 {
+    save.Remove("population");
     var transport = save["transport"]!.AsObject(); transport["schemaVersion"] = 1;
     foreach (var bank in transport["banks"]!.AsArray())
     {

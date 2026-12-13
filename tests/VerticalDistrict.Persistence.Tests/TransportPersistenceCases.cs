@@ -59,7 +59,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
         var old = Node(Fixture(filename)); Equal(6, old["schemaVersion"]!.GetValue<int>());
         var game = Read(old.ToJsonString()); var current = Node(game.Serialize());
         CatalogueMigration.ExpectExpandedCatalogue(old, catalog);
-        Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
+        Equal(10, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var key in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(old[key], current[key]), "Migration changed existing session field " + key);
         Check(JsonNode.DeepEquals(old["transport"], LegacyTransportProjection(current["transport"]!)), "Migration changed a historical physical transport field.");

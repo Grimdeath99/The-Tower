@@ -129,8 +129,17 @@ public partial class Main
         // Branch from the placed shop. Check a real purchase across load, then use the
         // empty checkpoint for an immediate hammer click without advancing the clock.
         var empty = Session.Serialize();
+        var lobby = World.Rooms.Single(r => r.DefinitionId == "lobby" && r.Floor == 0);
+        for (int i = 0; i < 24000 && Session.RetailOrders.Count == 0; i++) Session.Step();
+        var first = Session.RetailOrders.First();
+        var inbound = Session.Transport.Journeys.Single(j => j.PersonId == first.PersonId);
+        Check(inbound.Floor == 0 && inbound.X == lobby.X && inbound.DestinationX == shop.X
+            && first.Status == FoodOrderStatus.Traveling && !World.Ledger.Any(e => e.Category == "Sales.Shop"),
+            "The customer must start at the actual entrance with an unpaid order.");
         for (int i = 0; i < 24000 && !Session.RetailOrders.Any(o => o.Status == FoodOrderStatus.Serving); i++) Session.Step();
         var order = Session.RetailOrders.First(o => o.Status == FoodOrderStatus.Serving);
+        Check(order.Id == first.Id && Session.Occupancy(shop.Id) == 1 && order.QueuedAt > first.CreatedAt
+            && !World.Ledger.Any(e => e.Category == "Sales.Shop"), "The visitor skipped the trip or paid before service.");
         var path = System.IO.Path.Combine(_saveDirectory, "shops.json");
         var saved = Session.Serialize();
         var previous = Session;
@@ -141,6 +150,14 @@ public partial class Main
         Check(Session.RetailOrders.Single(o => o.Id == order.Id).Status == FoodOrderStatus.Completed &&
             World.Ledger.Single(e => e.EntityId == shop.Id && e.Category == "Sales.Shop").AmountMinor == order.AgreedPriceMinor,
             "The restored order did not settle once at the original price.");
+        var exit = Session.Transport.Journeys.Single(j => j.PersonId == order.PersonId);
+        Check(exit.DestinationFloor == 0 && exit.DestinationX == lobby.X, "The shopper has no route out.");
+        for (int i = 0; i < 300 && Session.People.Any(p => p.Id == order.PersonId); i++) Session.Step();
+        Check(!Session.People.Any(p => p.Id == order.PersonId) &&
+            !Session.Transport.Journeys.Any(j => j.PersonId == order.PersonId) && Session.CompletedTrips >= 2,
+            "The shopper failed to leave through the lobby.");
+        GD.Print($"SHOP_ROUND_TRIP_PASS person {order.PersonId}, lobby bay {lobby.X + 1}, shop bay {shop.X + 1}, " +
+            $"order {order.Id} paid {order.AgreedPriceMinor} minor units at {order.CompletesAt}, exited at {Session.Tick}.");
 
         Session = GameSession.Deserialize(Catalog, _rules, _locations, empty);
         ResetSessionView();

@@ -20,6 +20,7 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public CivicCommutes? CivicCommutes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TowerName { get; init; }
+    public PopulationSnapshot? Population { get; init; }
 }
 
 public sealed partial class GameSession
@@ -32,10 +33,11 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name == "insulated")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
+                    && !(type.Type == typeof(FoodOrder) && p.Name == "memberVisit")
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "addedFloorMask" or "addedLobbyMask"
                         or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId")
@@ -56,14 +58,15 @@ public sealed partial class GameSession
         return previous.Deserialize<SimulationRules>(SimulationRules.JsonOptions)!;
     }
 
-    public SessionSnapshot CaptureSnapshot() => new(9, Fingerprint(Rules), Fingerprint(Locations.Locations),
+    public SessionSnapshot CaptureSnapshot() => new(10, Fingerprint(Rules), Fingerprint(Locations.Locations),
         World.CaptureSnapshot(), Transport.CaptureSnapshot(), LocationId, SiteId, Sandbox,
         Tick, _nextPersonId, _randomState, Reputation, CompletedTrips, PeakPopulation,
         _todayRevenue, _todayExpenses, _todayArrivals, _todayDepartures, _todayAbandoned,
         _operations.Values.ToArray(), _people.Values.ToArray(), _reports.ToArray(), _notices.ToArray(),
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
-        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName };
+        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName,
+            Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity) };
     public string Serialize() => JsonSerializer.Serialize(CaptureSnapshot(), SaveOptions);
     public static GameSession Deserialize(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations, string json)
     {
@@ -87,7 +90,7 @@ public sealed partial class GameSession
             }
             Require(document.RootElement.TryGetProperty("schemaVersion", out var schema)
                 && schema.ValueKind == JsonValueKind.Number && schema.TryGetInt32(out var version)
-                && version is >= 2 and <= 9, "Unsupported session save version.");
+                && version is >= 2 and <= 10, "Unsupported session save version.");
             var legacyClock = false;
             var legacyFinance = false;
             var legacyManagement = false;
@@ -167,7 +170,7 @@ public sealed partial class GameSession
                 if (legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
             }
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
-            Require(save.SchemaVersion == 9, "Unsupported session save version.");
+            Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             // Catalog additions may extend a saved tower. Its existing rules and room definitions must still match.
             var fingerprintRules = rules;
@@ -237,12 +240,13 @@ public sealed partial class GameSession
                 if (person.IsDisplaced) session.ValidateDisplacement(person);
                 session._people.Add(person.Id, person);
             }
+            session.RestoreOutings(save.Population);
             Require(transport.Journeys.All(j => session._people.ContainsKey(j.PersonId)), "Orphaned transport passenger.");
             foreach (var room in world.Rooms)
             {
                 var op = session._operations[room.Id]; var rule = rules.For(room.DefinitionId);
-                Require(rule != null && session.ReservedCapacity(room.Id) <= rule.Capacity, "Room reservations exceed capacity.");
-                Require(op.ReservationPersonId == null || session._people.TryGetValue(op.ReservationPersonId.Value, out var guest) && guest.RoomId == room.Id && guest.Role == "Guest", "Invalid hotel reservation.");
+                Require(rule != null && session.ReservedCapacity(room.Id) <= session.FacilityCapacity(room.Id), "Room reservations exceed capacity.");
+                Require(op.ReservationPersonId == null || session._people.TryGetValue(op.ReservationPersonId.Value, out var guest) && session.AssignmentRoom(guest) == room.Id && guest.Role == "Guest", "Invalid hotel reservation.");
                 if (room.DefinitionId == "dock") Require(locations.ValidateDock(save.LocationId, save.SiteId, world.Rank).Success && room.Floor == 0, "Invalid dock geography.");
                 // The new rank-four permit applies when buying a station. Previously built concourses
                 // remain on their original sites, including after a second save and reload.
@@ -266,6 +270,8 @@ public sealed partial class GameSession
             }
             session.RestoreFinances(save.Finance, legacyFinance);
             session.RestoreManagementSnapshot(save.Management, legacyManagement, legacyOwnership, legacyRetail);
+            session.RestoreWallets(save.Population?.Wallets);
+            session.ValidateOutings();
             if (save.CivicCommutes is { } history)
             {
                 bool Valid(CommuteSample? sample) => sample != null && sample.Day >= 1 && sample.Day <= session.Day

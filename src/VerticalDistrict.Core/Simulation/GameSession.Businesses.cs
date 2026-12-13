@@ -28,7 +28,7 @@ public sealed partial class GameSession
                     if (count < rule.Capacity && Tick - op.LastArrivalTick >= rule.ArrivalIntervalSeconds)
                     {
                         if (RandomValue() % 100 < DemandFor(room.Id).Score)
-                            Spawn(room, rule.Model == "Parking" ? "Driver" : "Customer", rule.VisitSeconds);
+                            Spawn(room, "Driver", rule.VisitSeconds);
                         else SetOp(op with { LastArrivalTick = Tick });
                     }
                     break;
@@ -51,7 +51,7 @@ public sealed partial class GameSession
                         SetOp(op with { LastArrivalTick = Tick });
                         // Each batch is bounded by terminal capacity; the arrivals still use normal transport.
                         for (var i = 0; i < Math.Min(4, rule.Capacity); i++)
-                            if (ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop" or "Cinema")) is { } target)
+                            if (ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop")) is { } target)
                                 Spawn(target, "Tourist", 1200, room.Floor, room.X);
                     }
                     break;
@@ -61,16 +61,19 @@ public sealed partial class GameSession
     private long? Spawn(RoomInstance room, string role, long duration, int? sourceFloor = null, int? sourceX = null, long? memberId = null)
     {
         var rule = Rules.For(room.DefinitionId)!; var op = _operations[room.Id]; var entrance = Entrance;
+        if (role != "Customer") CountCandidate();
         if (entrance == null || ReservedCapacity(room.Id) >= rule.Capacity || !Ready(room, op, rule)) return null;
         if ((!memberId.HasValue && _nextPersonId == long.MaxValue) || (rule.Model is "Food" or "Shop" && _nextFoodOrderId == long.MaxValue)
             || (rule.Model == "Hotel" && _nextBookingId == long.MaxValue)) return null;
         // Reservation, person creation, and route ownership happen only after a valid route is accepted.
         var id = memberId ?? _nextPersonId;
-        if (_people.ContainsKey(id)) return null;
+        if (_people.ContainsKey(id) || !CanAffordVisit(id, room)) return null;
         var result = Transport.RequestJourney(id, sourceFloor ?? entrance.Floor, sourceX ?? entrance.X, room.Floor, room.X, false, 600);
-        if (!result.Success) { Transport.CancelJourney(id); Transport.ForgetJourney(id); return null; }
+        if (!result.Success) { NoteBlock(room.Id, result.Message); Transport.CancelJourney(id); Transport.ForgetJourney(id); return null; }
         if (!memberId.HasValue) _nextPersonId = checked(id + 1);
         _people.Add(id, new PersonState(id, room.Id, role, PersonActivity.Arriving, duration, Tick, Reputation));
+        OpenWallet(id, room);
+        Activity = Activity with { Admitted = Activity.Admitted + 1 };
         _todayArrivals++;
         SetOp(op with { LastArrivalTick = Tick, ReservationPersonId = role == "Guest" ? id : op.ReservationPersonId });
         if (rule.Model is "Food" or "Shop") CreateFoodOrder(room, id);
@@ -88,6 +91,12 @@ public sealed partial class GameSession
                 continue;
             }
             if (person.Role == "Staff") continue;
+            if (_outings.TryGetValue(person.Id, out var outing))
+            {
+                ResolveOuting(person, outing, journeys[person.Id]);
+                continue;
+            }
+            if (person.Activity == PersonActivity.Stranded && Tick < person.ActionAt) continue;
             if (person.Activity != PersonActivity.Leaving && (BusinessActorMustLeave(person) || OwnershipActorMustLeave(person))) { BeginLeave(person); continue; }
             if (person.Activity is PersonActivity.WaitingForService or PersonActivity.BeingServed) continue;
             if (person.Activity is PersonActivity.Visiting or PersonActivity.Working)
@@ -107,7 +116,9 @@ public sealed partial class GameSession
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
             if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
             {
-                if (person.Activity == PersonActivity.Arriving && journey.Floor == (Entrance?.Floor ?? 0))
+                NoteBlock(person.RoomId, journey.State.ToString());
+                if (person.Activity == PersonActivity.Arriving && Entrance is { } door &&
+                    journey.Floor == door.Floor && IsRoomDoor(door, (int)journey.X))
                 { RemovePerson(person, true); continue; }
                 _people[person.Id] = person with { Activity = PersonActivity.Stranded, ActionAt = Tick + 120 };
                 continue;
@@ -116,6 +127,7 @@ public sealed partial class GameSession
             CompletedTrips++;
             if (person.Activity == PersonActivity.Leaving) { RemovePerson(person, false); continue; }
             if (person.Activity == PersonActivity.Returning) { Transport.CancelJourney(person.Id); Transport.ForgetJourney(person.Id); _people.Remove(person.Id); continue; }
+            Activity = Activity with { Reached = Activity.Reached + 1 };
             EnterRoom(person);
         }
     }
@@ -138,36 +150,35 @@ public sealed partial class GameSession
         if (rule.Model == "Hotel") { if (!CheckInHotel(person)) BeginLeave(person); return; }
         if (rule.Model == "Condo") { if (!EnterOwnedResidence(person)) BeginLeave(person); return; }
         var duration = person.ActionAt;
-        var charge = rule.Model switch { "Cinema" or "Event" => op.PriceMinor, _ => 0 };
-        if (charge > 0 && !Post(room.Id, charge, "Sales." + rule.Model, $"{person.Role} #{person.Id}: {rule.Model} admission/check-in.")) { BeginLeave(person); return; }
+        if (rule.Model is "Cinema" or "Event" && !PayAdmission(person, room.Id, "Sales." + rule.Model, $"{person.Role} #{person.Id}: {rule.Model} admission/check-in.")) { BeginLeave(person); return; }
         op = _operations[room.Id];
+        if (rule.Model is "Cinema" or "Event") CountService();
         if (rule.Model == "Cinema") duration = Math.Max(1800, rule.VisitSeconds - op.Film * 1800);
         SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - (rule.Model is "Food" or "Shop" ? 2 : 1)) });
         _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = officeDeparture ?? Tick + Math.Max(60, duration), Satisfaction = DemandFor(room.Id).Satisfaction };
     }
     private void BeginLeave(PersonState person)
     {
-        var room = Room(person.ServiceTargetId ?? person.RoomId);
-        var journey = Transport.Journeys.FirstOrDefault(j => j.PersonId == person.Id);
-        var floor = journey?.Floor ?? room?.Floor ?? 0;
-        var x = (int)(journey?.X ?? room?.X ?? 0);
+        var journey = Transport.JourneyFor(person.Id);
         if (journey?.State == JourneyState.Riding) return;
         if (FoodForPerson(person.Id) is { } order) AbandonFoodOrder(order);
         if (BookingForPerson(person.Id) is { Status: HotelBookingStatus.Reserved } reservation) CancelBooking(reservation, "The guest left before check-in. No charge was taken.");
         var entrance = Entrance;
-        if (entrance == null || !Transport.CanReach(floor, x, entrance.Floor, entrance.X, person.Role == "Staff"))
+        // A cancelled visit may be partway up a stair or between two bays.
+        // Preserve the occupied leg and calculate the onward path from its safe end.
+        var redirect = entrance == null ? null : Transport.PrepareDiversion(person.Id, entrance.Floor, entrance.X);
+        if (redirect == null)
         {
+            if (person.Activity != PersonActivity.Stranded) NoteBlock(person.RoomId, "No route back to the lobby.");
             _people[person.Id] = person with { Activity = PersonActivity.Stranded, ActionAt = Tick + 120 };
             return;
         }
-        if (!Transport.CancelJourney(person.Id).Success) return;
-        var result = Transport.RequestJourney(person.Id, floor, x, entrance.Floor, entrance.X, person.Role == "Staff", 1200);
-        if (!result.Success) { _people[person.Id] = person with { Activity = PersonActivity.Stranded, ActionAt = Tick + 120 }; return; }
+        redirect();
         if (_operations.TryGetValue(person.RoomId, out var op))
         {
             if (person.Role == "Guest") CheckOutHotel(person);
             if (person.Role == "Driver" && person.Activity == PersonActivity.Visiting)
-                Post(person.RoomId, op.PriceMinor, "Parking.Departure", $"Parking stay completed by vehicle #{person.Id}.");
+                PayAdmission(person, person.RoomId, "Parking.Departure", $"Parking stay completed by vehicle #{person.Id}.");
         }
         _people[person.Id] = person with { Activity = PersonActivity.Leaving, ActionAt = Tick };
     }
@@ -176,6 +187,8 @@ public sealed partial class GameSession
         Transport.CancelJourney(person.Id);
         Transport.ForgetJourney(person.Id);
         _people.Remove(person.Id);
+        CloseWallet(person.Id);
+        Activity = Activity with { Departures = Activity.Departures + 1 };
         _todayDepartures++;
         if (abandoned) _todayAbandoned++;
         OnBusinessActorRemoved(person, abandoned);

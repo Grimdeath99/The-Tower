@@ -39,7 +39,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
                 game.World.FloorMask(level) == ConstructionWorld.SpanMask(0, ConstructionWorld.LegacyWidth)),
             "The original occupied building gained unpaid slabs during expansion.");
         CatalogueMigration.ExpectExpandedCatalogue(original, catalog);
-        Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
+        Equal(10, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(original[property], current[property]), "Placement migration altered authoritative state: " + property);
         var projected = current["transport"]!.DeepClone().AsObject(); projected["schemaVersion"] = 3;

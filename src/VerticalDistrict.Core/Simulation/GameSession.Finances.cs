@@ -31,14 +31,15 @@ public static class FinanceClassification
             or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
             when amountMinor >= 0 => FinancialFlowKind.OperatingRevenue,
         "Operations.Upkeep" or "Operations.FacilityUpkeep" or "Operations.Wages" or "Maintenance.Repair" or "Maintenance.Cleaning"
-            or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
+            or "Operations.Goods" or "Operations.Ingredients" or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
         _ => FinancialFlowKind.Other
     };
 
     internal static bool IsBusinessPosting(string category) => category is "Condo.Buyback" or "Sales.Condo"
         or "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
         or "Sales.Event" or "Parking.Departure" or "Advertising.Contract" or "Operations.Upkeep"
-        or "Operations.FacilityUpkeep" or "Operations.Wages" or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
+        or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Goods" or "Operations.Ingredients"
+        or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
 }
 
 public sealed partial class GameSession
@@ -160,6 +161,7 @@ public sealed partial class GameSession
             {
                 var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId, posting.Description);
                 if (!result.Success) throw new InvalidOperationException("A prevalidated financial posting failed: " + result.Message);
+                if (posting.Amount > 0) Activity = Activity with { Payments = Activity.Payments + 1 };
             }
             _todayRevenue = revenue; _todayExpenses = expenses;
             foreach (var operation in changed.Values) SetOp(operation);

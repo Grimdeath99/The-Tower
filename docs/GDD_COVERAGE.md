@@ -19,7 +19,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `office` | Playable | Office leases set an agreed rent, a renewal date and worker identities. Workers commute to their desks. Occupation and access affect income. A finite external pool of employers remains planned. |
+| `office` | Playable | Office leases set an agreed rent, a renewal date and worker identities. Workers commute to their desks and can take routed lunch and restroom breaks. Occupation and access affect income. A finite external pool of employers remains planned. |
 | `apartment` | Playable | Studio Apartment households sign leases, leave and return. Local noise, amenities, price and access affect demand. Sensitive homes can buy insulation. |
 | `condominium` | Playable | Condominium purchases retain the original buyer, household and sale price. Owners return physically. The manager must buy back the home before demolition. |
 | `home_owned` | Partial | The Condominium supplies purchase and buyback accounting. A separate family-home profile is planned. |
@@ -38,7 +38,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `cafe` | Playable | Corner Cafe offers two menus. Price, opening hours, shared customer demand, queue patience, available seats and staff affect sales. The café charges when service completes. A usable nearby restroom can improve demand. Stock, individual spending budgets and office-worker lunch trips remain planned. |
+| `cafe` | Playable | Corner Cafe offers two menus. Price, opening hours, shared customer demand, queue patience, available seats and staff affect sales. The café charges when service completes. A usable nearby restroom can improve demand. Workers and guests use real spending budgets. Ingredient costs post on completion. Physical stock remains planned. |
 | `restaurant`, `sushi`, `french_dining`, `izakaya`, `fast_food`, `noodle_shop`, `chinese_restaurant`, `italian_restaurant` | Planned | These dining formats need distinct menus, guest behavior, stock and service requirements. |
 | `ice_cream`, `juice_bar`, `bakery`, `dessert_shop` | Planned | Concessions and snack shops each need their own offering, footprint and customer activity. |
 
@@ -46,7 +46,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `retail` | Playable | Corner Shop offers essentials or gifts. Customers share a finite stream across stores and reserve an offering and price before queuing. Completed service posts the sale. Physical stock, individual budgets and corridor conversion measurement remain planned. |
+| `retail` | Playable | Corner Shop offers essentials or gifts. Customers share a finite stream across stores and reserve an offering and price before queuing. Completed service posts the sale. Personal budgets and per-sale goods costs apply. Physical stock and corridor conversion measurement remain planned. |
 | `convenience`, `gift_shop` | Partial | The two Corner Shop assortments cover everyday goods and gifts. Dedicated storefronts and attraction-specific customer profiles remain planned. |
 | `hair_salon`, `arcade`, `travel_desk`, `sweets_retail` | Planned | These require separate appointments, attractions or confectionery stock. |
 | `bookshop`, `fashion`, `electronics`, `florist`, `sports_shop` | Planned | These specialist stores still need product catalogues and buying patterns. |
@@ -55,11 +55,11 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `restroom` | Partial | Public Restroom costs $3,000, occupies two bays and costs $12 per day. An open, clean, powered and reachable facility within six bays on the same floor adds up to 12 demand points to a café. Individual visits and stall capacity remain planned. |
+| `restroom` | Partial | Public Restroom costs $3,000, occupies two bays and costs $12 per day. An open, clean, powered and reachable facility within six bays on the same floor adds up to 12 demand points to a café. Workers and guests make free routed visits. Two people can use the facility at once. |
 | `maintenance` | Playable | Service Room hires and dispatches workers. Stairs and service elevators can carry maintenance and cleaning jobs. Staffing and access limit the work completed. |
 | `power` | Playable | A municipal connection supplies the first 16 rooms. Staffed, accessible Utility Plants extend supply. Rooms report insufficient utility capacity. Separate networks and plant equipment upgrades remain planned. |
 | `security` | Partial | A staffed Security Office provides abstract coverage used in satisfaction. Patrol assignments, incidents and active response remain planned. |
-| `parking_entry`, `parking_bay` | Partial | Parking Garage supports a basement footprint, routed drivers and departure fees. Vehicle entrance control, space allocation and persistent vehicles remain planned. |
+| `parking_entry`, `parking_bay` | Partial | Drivers retain their place and parking budget during a physical café or shop visit. Departure fees use the original quote. Vehicle entrance control, space allocation and persistent vehicles remain planned. |
 | `waste`, `medical`, `school`, `vending`, `public_phone`, `loading` | Planned | Waste and supply routing, clinical visits, enrolled pupils, vending stock and a public communication kiosk each need their own service loop. |
 
 ## Elevators and external access

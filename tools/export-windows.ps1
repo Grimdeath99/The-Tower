@@ -171,7 +171,8 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
+    foreach ($guide in @('FEATURES.md', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+        'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot ('docs/' + $guide)) -Destination $guideRoot

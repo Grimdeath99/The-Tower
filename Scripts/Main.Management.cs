@@ -33,6 +33,7 @@ public partial class Main
         _runner = new FixedStepRunner(_rules);
         _saveDirectory = ProjectSettings.GlobalizePath(OS.GetCmdlineUserArgs().Contains("--construction-smoke")
             ? "res://artifacts/smoke-saves/" + Guid.NewGuid().ToString("N")
+            : IsInGroup("inhabited_fixture") ? "user://inhabited-test-saves"
             : IsInGroup("transport_fixture") ? "user://placement-test-saves" : "user://saves");
     }
     private AcceptDialog Dialog(string title, Vector2I size, out VBoxContainer body)

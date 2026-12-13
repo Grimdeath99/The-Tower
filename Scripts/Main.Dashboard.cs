@@ -128,8 +128,10 @@ public partial class Main
         Divide();
         row.AddChild(Glyph("people",36,"93c4ff"));
         var people = Numbers();
-        people.AddChild(Text("POPULATION",14));
+        people.AddChild(Text("INSIDE / REGISTERED",14));
         _populationValue = Heading("",25);
+        _populationValue.MouseFilter = MouseFilterEnum.Pass;
+        DistrictHints.Set(_populationValue, "Inside counts people here now, including visitors and dispatched staff. Registered counts residents and office workers, including those away.");
         people.AddChild(_populationValue);
         Divide();
         row.AddChild(Glyph("smile",36,"72d9ed"));
@@ -363,8 +365,7 @@ public partial class Main
         _weather.Texture = Session.Hour is >= 6 and < 19 ? HudIcon("sun",34,"ffc45e") : HudIcon("moon",34,"c4ceff");
         _operatingValue.Text = (Session.TodayProfitMinor >= 0 ? "+" : "") + Money(Session.TodayProfitMinor) + " today";
         _operatingValue.AddThemeColorOverride("font_color", Session.TodayProfitMinor < 0 ? new Color("ffa289") : new Color("78e6a3"));
-        int capacity = World.Rooms.Sum(r => _rules.For(r.DefinitionId) is { Model: "Home" or "Office" or "Condo" or "Hotel" or "Shop" or "Food" or "Cinema" or "Event" } rule ? rule.Capacity : 0);
-        _populationValue.Text = $"{Session.PhysicalPopulation:N0} / {capacity:N0}";
+        _populationValue.Text = $"{Session.PhysicalPopulation:N0} / {Session.RegisteredPopulation:N0}";
         var score = Session.Satisfaction / 20d;
         _satisfactionValue.Text = score.ToString("0.0", CultureInfo.InvariantCulture);
         for (int i=0;i<5;i++)

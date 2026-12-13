@@ -58,8 +58,8 @@ public partial class Main
             ? "PUBLIC RESTROOM\nThis café has local coverage. Customer demand gains up to 12 points."
             : "PUBLIC RESTROOM\nAn open, clean restroom within six bays on this floor can attract more customers.");
         lines.Add($"CUSTOMER DEMAND\nOffering multiplier now ×{Session.ProductDemandMultiplier(roomId) / 100d:0.##}; asking-price value is measured against {FinanceMoney(Session.ProductSuggestedPrice(roomId))}.\n"
-            + $"One base customer attempt per {Session.CustomerArrivalInterval(product.Model)}s is shared by all {product.Model.ToLowerInvariant()} venues, weighted by demand and free capacity. Terminal visitor batches are additional. Each customer has one purchase.\n"
-            + "Missing staff, access, utilities or poor condition can prevent service. Closing cancels unpaid purchases; customers return through physical routes. No stock or delivery system.");
+            + $"All {product.Model.ToLowerInvariant()} venues share one street demand check every {Session.CustomerArrivalInterval(product.Model)}s. Demand and free space affect the choice. People already in the tower can also visit.\n"
+            + "Staff, access, utilities, condition and affordability affect visits. Closing cancels unpaid orders. Each completed sale posts its own cost of goods.");
     }
 
     private async System.Threading.Tasks.Task VerifyRetailInspection()
@@ -74,8 +74,24 @@ public partial class Main
         var accepted = Session.RetailOrders.FirstOrDefault(o => o.RoomId == shop && o.Status == FoodOrderStatus.Serving)
             ?? throw new Exception("Shop customer did not reach timed service.");
         _runner.Reset(); _runner.SetSpeed(0); ClearEntitySelection(); SelectedId = shop; Canvas.ResetView(); Refresh();
-        SetStatus("Preview an offering; accepted purchases keep their original terms.");
-        var before = Session.Serialize(); OpenSelectedFacility(); RefreshFacilityLiveState();
+        var before = Session.Serialize();
+        SelectPerson(accepted.PersonId);
+        OpenPeople();
+        _peopleFilter.Select(7);
+        RefreshPeopleBrowser();
+        if (!_listedPeople.Contains(accepted.PersonId) || !_personDetails.Text.Contains($"Order #{accepted.Id}")
+            || Session.WalletBalance(accepted.PersonId) is not long funds || !_personDetails.Text.Contains(ExactMoney(funds))
+            || !_personDetails.Text.Contains("Service ends in"))
+            throw new Exception("Person inspection lost the active service, wallet or purchase quote.");
+        await CaptureManagementView("management-shopper");
+        _peopleDialog.Hide();
+        ClearEntitySelection(); SelectedId = shop; Refresh();
+        ShowPropertyTab(1);
+        if (!_propertyAlternate.Text.Contains("serving") || !_propertyAlternate.Text.Contains($"#{accepted.PersonId}"))
+            throw new Exception("Shop people tab omitted a customer in service.");
+        ShowPropertyTab(0);
+        SetStatus("Preview an offering. Accepted orders keep their original terms.");
+        OpenSelectedFacility(); RefreshFacilityLiveState();
         if (!BlocksWorldInput || !_facilityLiveText.Text.Contains("PURCHASES") || !_facilityLiveText.Text.Contains("LIFETIME OPERATING LEDGER"))
             throw new Exception("Retail inspector is missing actual purchase and ledger state or input isolation.");
         var gifts = Array.FindIndex(_rules.ProductsFor("Shop").ToArray(), p => p.Id == "shop-gifts");

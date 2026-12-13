@@ -30,7 +30,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
         var old = JsonNode.Parse(json)!.AsObject();
         Equal(3, old["schemaVersion"]!.GetValue<int>());
         var migrated = Read(json);
-        Equal(9, migrated.CaptureSnapshot().SchemaVersion);
+        Equal(10, migrated.CaptureSnapshot().SchemaVersion);
         Equal(old["tick"]!.GetValue<long>(), migrated.Tick);
         Equal(old["randomState"]!.GetValue<uint>(), migrated.CaptureSnapshot().RandomState);
         Equal(old["world"]!["cashMinor"]!.GetValue<long>(), migrated.World.CashMinor);
@@ -175,7 +175,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
             var needsRepair = game.OperationFor(office.EntityId.Value)!.Condition < 85;
             Equal(hours == 16, needsRepair);
             var old = JsonNode.Parse(game.Serialize())!.AsObject();
-            old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management");
+            old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management"); old.Remove("population");
             old["transport"] = TransportPersistenceCases.LegacyTransportProjection(old["transport"]!);
             var migrated = Read(old.ToJsonString());
             var task = migrated.ServiceTasks.Single(job => job.WorkerPersonId == worker.Id);
@@ -210,7 +210,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
         foreach (var activity in new[] { PersonActivity.Stranded, PersonActivity.Leaving })
         {
             var old = JsonNode.Parse(game.Serialize())!.AsObject();
-            old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management");
+            old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management"); old.Remove("population");
             old["transport"] = TransportPersistenceCases.LegacyTransportProjection(old["transport"]!);
             var person = Find(old["people"]!, "id", booking.PersonId);
             person["activity"] = activity.ToString(); person["actionAt"] = game.Tick + 120;

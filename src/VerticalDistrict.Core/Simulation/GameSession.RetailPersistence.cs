@@ -67,7 +67,7 @@ public sealed partial class GameSession
         _legacyRetailThroughOrderId = saved.LegacyThroughOrderId;
         foreach (var order in _foodOrders.Values)
         {
-            Require(!_ownershipResidents.ContainsKey(order.PersonId), "A purchase customer reuses a condominium resident identity.");
+            Require(order.MemberVisit || !_ownershipResidents.ContainsKey(order.PersonId), "A purchase customer reuses a condominium resident identity.");
             ValidateOrderProduct(order, order.Id <= saved.LegacyThroughOrderId);
         }
     }

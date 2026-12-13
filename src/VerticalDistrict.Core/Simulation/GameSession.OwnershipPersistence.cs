@@ -73,11 +73,11 @@ public sealed partial class GameSession
             foreach (var resident in ownership.ResidentIds)
             {
                 Require(resident > 0 && resident < _nextPersonId && !_tenantMembers.ContainsKey(resident)
-                    && !_foodByPerson.ContainsKey(resident) && !_bookingByPerson.ContainsKey(resident)
+                    && (FoodForPerson(resident) is null or { MemberVisit: true }) && !_bookingByPerson.ContainsKey(resident)
                     && _ownershipResidents.TryAdd(resident, ownership.Id), "An ownership household reuses a person ID or exceeds its counter.");
                 if (_people.TryGetValue(resident, out var person))
-                    Require(person.Role == "Owner" && person.RoomId == ownership.RoomId
-                        && person.Activity is PersonActivity.Arriving or PersonActivity.Visiting or PersonActivity.Leaving or PersonActivity.Stranded,
+                    Require(person.Role == "Owner" && AssignmentRoom(person) == ownership.RoomId
+                        && (_outings.ContainsKey(person.Id) || person.Activity is PersonActivity.Arriving or PersonActivity.Visiting or PersonActivity.Leaving or PersonActivity.Stranded),
                         "An ownership resident has a different room, role, or activity.");
             }
             var live = ownership.ResidentIds.Any(_people.ContainsKey);

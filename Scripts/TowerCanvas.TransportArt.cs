@@ -80,6 +80,21 @@ public partial class TowerCanvas
         }
         else Rect(x + w * .5f, y + 6, 1, h - 10, "2c485b");
         Rect(x + 2, y + h - 4, w - 4, 2, disabled ? "ac8b80" : "bfdce2");
+        // A compact window view follows the actual passenger manifest. The
+        // count includes riders behind the first row in a crowded car.
+        int visible = Math.Min(car.PassengerIds.Count, Math.Max(1, (int)((w - 4) / 8)));
+        for (int i = 0; i < visible; i++)
+        {
+            long id = car.PassengerIds[i];
+            int variant = (int)(id % 8);
+            float px = Mathf.Round(x + w * .5f - visible * 4 + 8 * i);
+            float py = Mathf.Round(y + 11);
+            Rect(px + 1, py, 6, 6, HairTones[variant % HairTones.Length]);
+            Rect(px + 2, py + 2, 4, 5, SkinTones[variant % SkinTones.Length]);
+            Rect(px, py + 7, 8, 10, "1c344b");
+            Rect(px + 1, py + 7, 6, 9, CoatColors[variant % CoatColors.Length]);
+            Rect(px + 3, py + 7, 2, 3, "d7d0bc");
+        }
         if (w >= 14 && (car.PassengerCount > 0 || OwnerGame.SelectedBankId == car.BankId || OwnerGame.Overlay == "Traffic"))
         {
             Rect(x + 3, y + h - 16, 13, 10, "193448");

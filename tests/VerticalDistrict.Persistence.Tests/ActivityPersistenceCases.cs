@@ -35,7 +35,7 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
         var original = Fixture(name); var old = Node(original); Equal(7, old["schemaVersion"]!.GetValue<int>());
         var game = Read(original); var current = Node(game.Serialize());
         CatalogueMigration.ExpectExpandedCatalogue(old, catalog);
-        Equal(9, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
+        Equal(10, game.CaptureSnapshot().SchemaVersion); Equal(4, game.Transport.CaptureSnapshot().SchemaVersion);
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(old[property], current[property]), "Activity migration changed existing state " + property);
         var migratedTransport = current["transport"]!.DeepClone().AsObject(); migratedTransport["schemaVersion"] = 2;

@@ -16,6 +16,13 @@ public static partial class Program
     {
         var cases = new List<(string Name, Action Run)>();
         void Test(string name, Action run) => cases.Add((name, run));
+        Test("Routines: failed first move-in releases capacity without charging rent", MissedMoveIn);
+        Test("Routines: parking, an in-tower café trip and the original departure fee", ParkingVisit);
+        Test("Routines: free restroom capacity, closing, assignment integrity and return route", ServiceBreak);
+        Test("Routines: office demolition during lunch releases the contract, order and worker", BreakDisplacement);
+        WalletCases.Register(Test, Catalog, Rules, Locations);
+        Test("Inhabited: three district days with real arrivals, agreements, purchases, cleaning and ledger reconciliation", InhabitedDistrict);
+        Test("Inhabited: isolated upper businesses cannot admit visitors or charge a sale", InhabitedIsolation);
         Test("Tenancies: office lease survives the night and returning workers keep stable member identities", OfficeTenancy);
         Test("Tenancies: residents retain identity and agreed rent while absent during the day", HomeTenancy);
         Test("Tenancies: inaccessible leases suspend rent and leave after grace through real routes", InaccessibleTenancy);

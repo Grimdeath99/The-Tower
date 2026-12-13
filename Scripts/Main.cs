@@ -52,7 +52,7 @@ public partial class Main : Control
             var placementFixture = IsInGroup("transport_fixture");
             var lobbyFixture = IsInGroup("lobby_fixture");
             var demolitionFixture = IsInGroup("demolition_fixture");
-            Session = demolitionFixture ? DemolitionSite() : lobbyFixture ? LobbySite() : placementFixture ? PlacementFixture(splitRoof: true) : MorningDistrictScenario.Create(Catalog, _rules, _locations);
+            Session = IsInGroup("inhabited_fixture") ? InhabitedScenario.Create(Catalog, _rules, _locations) : demolitionFixture ? DemolitionSite() : lobbyFixture ? LobbySite() : placementFixture ? PlacementFixture(splitRoof: true) : MorningDistrictScenario.Create(Catalog, _rules, _locations);
             BuildInterface();
             BuildManagementDialogs();
             ResetSessionView();
@@ -390,7 +390,7 @@ public partial class Main : Control
         {
             var d = Catalog.Get(room.DefinitionId);
             var op = Session.OperationFor(room.Id);
-            _inspector.Text = $"{d.Name}\n{Session.OperatingWarning(room.Id)}\n\nFloor {FloorName(room.Floor)} · bay {room.X + 1}\nOccupancy {Session.Occupancy(room.Id)}/{_rules.For(d.Id)?.Capacity}\nStaff {op?.Staff} · condition {op?.Condition}%\nCleanliness {op?.Cleanliness}%\nBusiness cash receipts {Money(op?.GrossRevenueMinor ?? 0)}\nBusiness cash payments {Money(op?.CostsMinor ?? 0)}\n\nConstruction {ExactMoney(World.RoomConstructionCost(room))}\nSalvage {ExactMoney(World.RoomConstructionCost(room) / 2)}";
+            _inspector.Text = $"{d.Name}\n{Session.OperatingWarning(room.Id)}\n\nFloor {FloorName(room.Floor)} · bay {room.X + 1}\nOccupancy {Session.Occupancy(room.Id)}/{Session.FacilityCapacity(room.Id)}\nStaff {op?.Staff} · condition {op?.Condition}%\nCleanliness {op?.Cleanliness}%\nBusiness cash receipts {Money(op?.GrossRevenueMinor ?? 0)}\nBusiness cash payments {Money(op?.CostsMinor ?? 0)}\n\nConstruction {ExactMoney(World.RoomConstructionCost(room))}\nSalvage {ExactMoney(World.RoomConstructionCost(room) / 2)}";
         }
         else if (!inspectingEntity)
         {
@@ -435,6 +435,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--inhabited-smoke"))
+            {
+                await VerifyInhabited();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--placement-smoke"))
             {
                 await VerifyTransportPlacement();
@@ -474,6 +479,7 @@ public partial class Main : Control
             await VerifyLobbyDragging();
             await VerifyDemolition();
             await VerifyWideSite();
+            await VerifyInhabited();
             StartSite(false);
             if (!Session.BuildLobby(0, 0, 6, 1).Success) throw new Exception("Street entrance construction failed.");
             var initial = World.CashMinor;

@@ -283,7 +283,7 @@ public partial class Main
         _propertyOtherActions.Visible = _locateSelection.Visible || _demolishSelection.Visible;
         if (room == null)
         {
-            string title = SelectedBankId.HasValue ? "Elevator bank" : SelectedPersonId.HasValue ? "Passenger"
+            string title = SelectedBankId.HasValue ? "Elevator bank" : SelectedPersonId.HasValue ? "Person"
                 : SelectedConnection.HasValue ? "Connection" : Session.TowerName ?? (Session.IsCivicCenter ? "Civic Center" : "District overview");
             _propertyName.Text = title;
             _propertyAddress.Text = SelectedBankId is { } bank ? $"Bank {bank}" : SelectedPersonId is { } person ? $"#{person}"
@@ -339,9 +339,10 @@ public partial class Main
         if (_propertyTab == 0)
         {
             var occupants = Session.Occupancy(room.Id);
-            int pct = rule.Capacity == 0 ? 0 : Math.Min(100, occupants * 100 / rule.Capacity);
-            SetPropertyMetric(0, "Occupancy", rule.Capacity > 0 ? $"{occupants} / {rule.Capacity}" : $"{occupants}",
-                rule.Capacity > 0 ? pct : -1, rule.Capacity > 0 ? $"{pct}%" : "");
+            var capacity = Session.FacilityCapacity(room.Id);
+            int pct = capacity == 0 ? 0 : Math.Min(100, occupants * 100 / capacity);
+            SetPropertyMetric(0, "In room", capacity > 0 ? $"{occupants} / {capacity}" : $"{occupants}",
+                capacity > 0 ? pct : -1, capacity > 0 ? $"{pct}%" : "");
             if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Lease Revenue",
                 Money(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
             else SetPropertyMetric(1, "Revenue Today", Money(Session.FinanceTransactions(Session.Day)
@@ -356,29 +357,71 @@ public partial class Main
             SetPropertyMetric(4, "Status", shortStatus,
                 note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
                 color: status == "Operating" ? PropertyGreen : new Color("efbd83"));
-            DistrictHints.Set(_propertyMetrics[4].Value, status);
+            DistrictHints.Set(_propertyMetrics[4].Value, status + "\n" + Session.DemandExplanation(room.Id));
             _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, status == "Operating" ? "73d79d" : "efbd83");
         }
         else if (_propertyTab == 1)
         {
-            var members = Session.People.Where(p => p.RoomId == room.Id && p.Role != "Staff").ToArray();
-            var lines = new List<string>();
+            var people = Session.People;
+            var members = people.Where(p => !p.IsDisplaced && p.RoomId == room.Id && p.Role != "Staff").ToArray();
+            var lines = new List<string> { RoomActivitySummary(room.Id) };
+            string MemberStatus(long memberId)
+            {
+                var member = people.FirstOrDefault(p => p.Id == memberId);
+                if (member == null) return $"#{memberId}   Outside the district";
+                string destination = member.RoomId == room.Id ? "" : " · " + FinanceRoomName(member.RoomId);
+                return $"#{memberId}   {PersonPhase(member)}{destination}";
+            }
             if (tenant != null)
             {
                 lines.Add($"Lease {tenant.Id}  ·  {tenant.Status}\n{tenant.MemberIds.Length} assigned  ·  renewal Day {tenant.RenewalDay}");
-                lines.AddRange(tenant.MemberIds.Select(id =>
-                    $"#{id}   {members.FirstOrDefault(p => p.Id == id)?.Activity.ToString() ?? "Outside the district"}"));
+                lines.AddRange(tenant.MemberIds.Select(MemberStatus));
+                if (tenant.DepartureReason.Length > 0) lines.Add(tenant.DepartureReason);
             }
-            else if (members.Length > 0) lines.AddRange(members.Select(p => $"{p.Role} #{p.Id}   {p.Activity}"));
+            else if (Session.OwnershipFor(room.Id) is { } owner)
+            {
+                lines.Add($"Ownership {owner.Id}  ·  {owner.Status}");
+                lines.AddRange(owner.ResidentIds.Select(MemberStatus));
+            }
+            else if (Session.HotelBookingFor(room.Id) is { } booking)
+            {
+                lines.Add($"Stay {booking.Id}  ·  {booking.Status}");
+                lines.Add(MemberStatus(booking.PersonId));
+            }
+            else if (members.Length > 0) lines.AddRange(members.Select(p => $"{p.Role} #{p.Id}   {PersonPhase(p)}"));
             else lines.Add(leaseRoom ? "This facility is seeking a tenant." : "No visitors are assigned to this facility.");
+            if (rule.Model == "Service")
+                lines.AddRange(people.Where(p => p.Role == "Staff" && p.RoomId == room.Id)
+                    .Select(p => $"Staff #{p.Id}   {PersonPhase(p)}" + (p.ServiceTargetId is { } target ? " · " + FinanceRoomName(target) : "")));
             _propertyAlternate.Text = string.Join("\n", lines);
         }
         else if (_propertyTab == 2)
         {
-            _propertyAlternate.Text = $"Cash received     {Money(op.GrossRevenueMinor)}\nCash paid     {Money(op.CostsMinor)}\n"
-                + $"Daily upkeep     {Money(rule.UpkeepMinor)}\nDaily wages     {Money(rule.StaffSalaryMinor * op.Staff)}"
-                + (tenant == null ? "" : $"\nAgreed daily rent     {Money(tenant.AgreedRentMinor)}");
+            _propertyAlternate.Text = $"Cash received     {ExactMoney(op.GrossRevenueMinor)}\nCash paid     {ExactMoney(op.CostsMinor)}\n"
+                + $"Daily upkeep     {ExactMoney(rule.UpkeepMinor)}\nDaily wages     {ExactMoney(rule.StaffSalaryMinor * op.Staff)}"
+                + (tenant == null ? "" : $"\nAgreed daily rent     {ExactMoney(tenant.AgreedRentMinor)}");
         }
+        else if (_propertyTab == 3)
+            _inspector.Text += "\n\n" + RoomActivitySummary(room.Id);
+    }
+
+    private string RoomActivitySummary(long roomId)
+    {
+        var lines = new List<string>
+        {
+            Session.DemandExplanation(roomId),
+            Session.IsAccessible(roomId) ? "Connected to lobby" : Session.DiagnoseRoomAccess(roomId).Reason,
+            $"In room {Session.Occupancy(roomId)}  ·  reserved {Session.ReservedCapacity(roomId)} including occupants"
+        };
+        if (Session.RetailPerformanceFor(roomId) is { } sales)
+        {
+            lines.Add($"In line {sales.Queued}  ·  serving {sales.Serving} / {sales.ServiceSlots}");
+            lines.Add($"Recent orders  ·  {sales.Completed} served  ·  {sales.Abandoned} abandoned");
+            lines.Add($"Revenue {ExactMoney(sales.RevenueMinor)}  ·  expenses {ExactMoney(sales.ExpensesMinor)}");
+        }
+        if (Session.ServiceTaskForRoom(roomId) is { } task) lines.Add(ServiceTaskLine(task));
+        lines.AddRange(Session.ActiveComplaints.Where(c => c.RoomId == roomId).Take(2).Select(c => c.Message));
+        return string.Join("\n", lines);
     }
 
     private void EditPropertyPrice()

@@ -30,6 +30,8 @@ public sealed class SimulationRules
     public required BusinessRule[] Businesses { get; init; }
     public required PromotionRule[] Promotions { get; init; }
     public ManagementRules Management { get; init; } = new();
+    // Keep prior rules fingerprints stable. New sessions persist this tuning with their wallets.
+    [JsonIgnore] public WalletTuning Wallets { get; private set; } = new();
     [JsonRequired] public TransportRuleset Transport { get; init; } = new();
     [JsonRequired] public ProductRule[] Products { get; init; } = ProductRule.OriginalDefaults();
     public static SimulationRules Load(string json, ContentCatalog catalog)
@@ -39,6 +41,11 @@ public sealed class SimulationRules
         {
             rules = JsonSerializer.Deserialize<SimulationRules>(json, JsonOptions)
                 ?? throw new ContentValidationException("Missing simulation rules.");
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.TryGetProperty("wallets", out var wallets))
+                rules.Wallets = wallets.Deserialize<WalletTuning>(JsonOptions)
+                    ?? throw new ContentValidationException("Missing wallet settings.");
+            if (!rules.Wallets.IsValid()) throw new ContentValidationException("Invalid wallet, material cost or routine settings.");
         }
         catch (JsonException error)
         {

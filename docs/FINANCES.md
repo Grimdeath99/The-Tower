@@ -1,4 +1,6 @@
-# Management slice A: finances and recurring billing
+# Finances and recurring billing
+
+**2026-12-13 update.** [Personal spending and purchase policy](INHABITED_TOWER.md) records materials at completion as `Operations.Goods` or `Operations.Ingredients`. Reference price determines the cost, even if a sale is discounted. Household and employer affordability are separate from personal wallets. Private office payroll belongs to the employer. The historical finance milestone follows.
 
 Historical slice-A handoff (2026-09-30). Its 139-case results, captures, package size and remaining B–H table describe that build. The current [management continuation](MANAGEMENT_LOOP.md) extends tenancy, completed food service, hotel bookings, tasks and satisfaction; consult it and [PROJECT_STATUS.md](PROJECT_STATUS.md) for current acceptance. The financial classification and frozen-billing policy below remain the foundation.
 

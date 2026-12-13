@@ -11,15 +11,18 @@ public partial class Main
     private HBoxContainer _staffActions = null!;
     private RichTextLabel _managementText = null!, _facilityLiveText = null!;
     private Label _managementClock = null!;
+    private VBoxContainer _activityView = null!;
+    private readonly List<Label> _activityTotals = new();
+    private Label _activityNow = null!, _activityIssue = null!, _activityRooms = null!;
     private readonly List<long> _staffDepotIds = new();
     private long? _facilityRoomId;
 
     private void BuildManagementLoopDialog()
     {
         _managementDialog = Dialog("Tower management", new Vector2I(940, 730), out var body);
-        _managementClock = Text("", 15, Accent); body.AddChild(_managementClock);
+        _managementClock = Wrap("", 15, Accent); body.AddChild(_managementClock);
         _managementView = new OptionButton();
-        foreach (var name in new[] { "Staff and services", "Demand and satisfaction", "Progression" }) _managementView.AddItem(name);
+        foreach (var name in new[] { "Staff and services", "Demand and satisfaction", "Progression", "Activity diagnostics" }) _managementView.AddItem(name);
         _managementView.ItemSelected += _ => RefreshManagementLoop(); body.AddChild(_managementView);
         _staffActions = new HBoxContainer();
         _staffDepot = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -30,7 +33,91 @@ public partial class Main
         _managementText = new RichTextLabel { FitContent = true, BbcodeEnabled = false, SelectionEnabled = true,
             CustomMinimumSize = new Vector2(0, 470), MouseFilter = MouseFilterEnum.Stop };
         body.AddChild(_managementText);
+        BuildActivityView(body);
         body.AddChild(Button("Daily reports and notices", () => { _managementDialog.Hide(); OpenReports(); }));
+    }
+
+    private void BuildActivityView(VBoxContainer body)
+    {
+        _activityView = Column(10);
+        _activityView.Visible = false;
+        body.AddChild(_activityView);
+        _activityView.AddChild(Text("RECORDED ACTIVITY", 15, Accent));
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 8);
+        _activityView.AddChild(grid);
+        foreach (var (title, icon, tint) in new[] {
+            ("Demand candidates", "people", "99c9f8"), ("Admitted arrivals", "people", "99c9f8"),
+            ("Destinations reached", "office", "99c9f8"), ("Departures", "people", "99c9f8"),
+            ("Services completed", "service", "7cefa7"), ("Payments recorded", "dollar", "7cefa7"),
+            ("Trips completed", "lift", "72d9ed"), ("Blocked journeys", "bell", "ffbc88") })
+        {
+            var column = Column(4);
+            var number = Row(9);
+            number.AddChild(Glyph(icon, 22, tint));
+            var total = Heading("0", 28);
+            _activityTotals.Add(total);
+            number.AddChild(total);
+            column.AddChild(number);
+            column.AddChild(Wrap(title, 14, Muted));
+            var tile = Surface(column, "12253b", 12, 9);
+            tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(tile);
+        }
+        _activityView.AddChild(Wrap("One person can make several trips. A visit can end without a payment. Counts follow the simulation clock, even off screen.", 14, Muted));
+        _activityView.AddChild(Text("LIVE ACTIVITY", 15, Accent));
+        _activityNow = Wrap("", 15, Ink);
+        _activityView.AddChild(_activityNow);
+        _activityIssue = Wrap("", 14, new Color("ffcb9c"));
+        _activityView.AddChild(_activityIssue);
+        _activityView.AddChild(Text("FACILITY CHECK", 15, Accent));
+        _activityRooms = Wrap("", 15, Ink);
+        _activityView.AddChild(_activityRooms);
+        var links = Row(10);
+        links.AddChild(Button("Inspect people", () => { _managementDialog.Hide(); OpenPeople(); }));
+        links.AddChild(Button("View ledger", () => { _managementDialog.Hide(); OpenFinances(); }));
+        _activityView.AddChild(links);
+    }
+
+    private void RefreshActivityView()
+    {
+        var totals = Session.Activity;
+        long[] values = [totals.Candidates, totals.Admitted, totals.Reached, totals.Departures,
+            totals.Served, totals.Payments, Session.CompletedTrips, totals.Blocked];
+        for (int i = 0; i < values.Length; i++) _activityTotals[i].Text = values[i].ToString("N0");
+        var traffic = Session.Transport.Metrics;
+        var people = Session.People;
+        _activityNow.Text = $"{traffic.Waiting} waiting for lifts  ·  {traffic.Riding} onboard  ·  " +
+            $"{people.Count(p => p.Activity == PersonActivity.WaitingForService)} in line  ·  " +
+            $"{people.Count(p => p.Activity == PersonActivity.BeingServed)} being served  ·  " +
+            $"{people.Count(p => p.Activity == PersonActivity.Working)} on service jobs";
+        _activityIssue.Visible = !string.IsNullOrWhiteSpace(totals.LastBlock);
+        _activityIssue.Text = "Last blocked journey  ·  " + totals.LastBlock;
+        var rooms = World.Rooms.Where(r => _rules.For(r.DefinitionId)?.Model is
+            "Shop" or "Food" or "Home" or "Office" or "Condo" or "Hotel" or "Cinema" or "Event" or "Parking").ToArray();
+        if (rooms.Length == 0)
+        {
+            _activityRooms.Text = "Build a ground lobby and an accessible business or residence to attract people.";
+            return;
+        }
+        var states = rooms.Select(r =>
+        {
+            string status = Session.OperatingWarning(r.Id);
+            bool open = status == "Operating";
+            if (open && _rules.For(r.DefinitionId)?.Model is ("Shop" or "Food" or "Hotel" or "Cinema" or "Event" or "Parking")
+                && !Session.AffordableForVisitor(r.Id)) status = "Above the visitor budget";
+            return (r.Id, Status: status, Open: open);
+        }).ToArray();
+        var operating = states.Count(r => r.Open);
+        var lines = new List<string> { $"{operating} of {rooms.Length} businesses and residences operating now" };
+        foreach (var group in states.GroupBy(s => s.Status).OrderBy(g => g.Key == "Operating").ThenByDescending(g => g.Count()))
+        {
+            long id = group.First().Id;
+            string reason = Session.DemandExplanation(id);
+            lines.Add($"{group.Count()} × {group.Key}  ·  {FinanceRoomName(id)}" + (reason == group.Key ? "" : "  ·  " + reason));
+        }
+        _activityRooms.Text = string.Join("\n", lines);
     }
 
     private void OpenManagementLoop()
@@ -49,8 +136,11 @@ public partial class Main
     {
         RefreshFacilityLiveState();
         if (_managementDialog == null || !_managementDialog.Visible) return;
-        _managementClock.Text = Session.ClockText + $"  ·  {Session.PhysicalPopulation} physically inside  ·  {Session.ActiveComplaints.Count} active warnings";
+        _managementClock.Text = Session.ClockText + $"  ·  {Session.PhysicalPopulation} inside  ·  {Session.RegisteredPopulation} registered  ·  {Session.ActiveComplaints.Count} warnings";
         _staffActions.Visible = _managementView.Selected == 0;
+        _activityView.Visible = _managementView.Selected == 3;
+        _managementText.Visible = !_activityView.Visible;
+        if (_activityView.Visible) { RefreshActivityView(); return; }
         var lines = new List<string>();
         if (_managementView.Selected == 0)
         {
@@ -132,11 +222,15 @@ public partial class Main
         var assignment = rule.Model == "Condo" ? $"assigned residents {Session.CondoResidentCapacity(id)} · "
             : rule.Model is "Office" or "Home" ? $"contracted members {Session.ContractedOccupancy(id)} · " : "";
         var lines = new List<string> { Session.OperatingWarning(id),
-            $"Capacity {rule.Capacity} · {assignment}physically in room {Session.Occupancy(id)} · in room or arriving {Session.ReservedCapacity(id)}",
+            $"Capacity {Session.FacilityCapacity(id)} · {assignment}physically in room {Session.Occupancy(id)} · reserved including occupants {Session.ReservedCapacity(id)}",
             $"Cleanliness {op.Cleanliness}% · condition {op.Condition}% · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%",
             $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
         if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
+        lines.Add(Session.DemandExplanation(id));
+        if (Session.ServiceTaskForRoom(id) is { } task) lines.Add(ServiceTaskLine(task));
+        if (rule.Model != "Shop" && rule.Model != "Food")
+            lines.Add($"Cash received {FinanceMoney(op.GrossRevenueMinor)}  ·  cash paid {FinanceMoney(op.CostsMinor)}");
         if (Session.TenantFor(id) is { } tenant)
             lines.Add($"Tenant #{tenant.Id} · {tenant.Status} · {tenant.MemberIds.Length} members\nAgreed daily rent {FinanceMoney(tenant.AgreedRentMinor)} · renewal Day {tenant.RenewalDay}\nLast physical occupancy Day {tenant.LastOccupiedDay} · last paid Day {tenant.LastPaidDay}" + (tenant.DepartureReason.Length > 0 ? "\n" + tenant.DepartureReason : ""));
         if (rule.Model == "Condo") AppendOwnershipInspection(id, lines);
@@ -170,6 +264,7 @@ public partial class Main
         Session.Advance(40000);
         Refresh();
         var before = Session.Serialize(); _runner.SetSpeed(0);
+        _managementView.Select(0);
         OpenManagementLoop();
         if (!BlocksWorldInput || !_managementText.Text.Contains("TASK QUEUE")) throw new Exception("Service panel did not expose tasks or isolate input.");
         var depot = _staffDepotIds[_staffDepot.Selected];
@@ -185,6 +280,12 @@ public partial class Main
         _managementView.Select(2); RefreshManagementLoop();
         if (!_managementText.Text.Contains("RANK")) throw new Exception("Progression panel did not expose the objective.");
         await CaptureManagementView("management-progression");
+        _managementView.Select(3); RefreshManagementLoop();
+        if (!_activityView.IsVisibleInTree() || _activityTotals[1].Text != Session.Activity.Admitted.ToString("N0")
+            || _activityTotals[5].Text != Session.Activity.Payments.ToString("N0") || _activityRooms.Text.Length == 0)
+            throw new Exception("Activity diagnostics did not reflect the live session.");
+        await CaptureManagementView("management-activity");
+        _managementView.Select(0); RefreshManagementLoop();
         _managementDialog.Hide();
         SelectedId = World.Rooms.First(r => r.DefinitionId == "office").Id;
         OpenSelectedFacility(); RefreshFacilityLiveState();

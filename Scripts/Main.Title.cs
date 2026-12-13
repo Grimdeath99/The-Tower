@@ -93,7 +93,7 @@ public partial class Main
         Session = game;
         ResetSessionView();
         if (game.IsCivicCenter) _runner.SetSpeed(0);
-        if (start.Scenario == DistrictScenario.Morning) SelectOpeningOffice();
+        if (start.Scenario is DistrictScenario.Morning or DistrictScenario.Inhabited) SelectOpeningOffice();
         Refresh();
         SetStatus(start.Description);
     }

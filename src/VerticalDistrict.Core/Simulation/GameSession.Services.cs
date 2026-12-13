@@ -162,6 +162,7 @@ public sealed partial class GameSession
                 continue;
             }
             CompletedTrips++;
+            Activity = Activity with { Reached = Activity.Reached + 1 };
             if (Rules.For(target.DefinitionId)?.Model == "Hotel"
                 && (Occupancy(target.Id) > 0 || HotelBookingFor(target.Id) is { Status: HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn }))
             {
@@ -207,6 +208,7 @@ public sealed partial class GameSession
         }
         SetOp(_operations[task.RoomId] with { Cleanliness = clean ? 100 : op.Cleanliness,
             Dirty = clean ? false : op.Dirty, Condition = repair ? 100 : op.Condition });
+        CountService();
         FinishServiceTask(task, ServiceTaskStatus.Completed, "On-site work completed; worker is returning to the depot.");
         RecordManagementOutcome(task.RoomId, true);
         ReturnServiceWorker(worker);

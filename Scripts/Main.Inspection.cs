@@ -21,12 +21,12 @@ public partial class Main
     private void BuildPeopleBrowser()
     {
         _peopleDialog = Dialog("People & journeys", new Vector2I(820, 750), out var body);
-        body.AddChild(Wrap("Inspect a worker in a queue, inside a car, at work, or off screen. Selecting and locating people does not change their journey.", 14, Muted));
+        body.AddChild(Wrap("Select anyone inside the tower to inspect their activity, spending and route. Double-click to locate them in the cutaway.", 14, Muted));
         var filters = new HBoxContainer();
         _peopleSearch = new LineEdit { PlaceholderText = "Find ID or role…", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _peopleSearch.TextChanged += _ => RefreshPeopleBrowser(); filters.AddChild(_peopleSearch);
         _peopleFilter = new OptionButton();
-        foreach (var label in new[] { "All people", "Waiting", "Riding", "At a room", "Walking", "Needs a route" }) _peopleFilter.AddItem(label);
+        foreach (var label in new[] { "All people", "Waiting for lift", "Riding", "At a room", "Walking", "Needs a route", "In service queue", "Being served", "On duty" }) _peopleFilter.AddItem(label);
         _peopleFilter.ItemSelected += _ => RefreshPeopleBrowser(); filters.AddChild(_peopleFilter); body.AddChild(filters);
         _peopleSummary = Wrap("", 14, Accent); body.AddChild(_peopleSummary);
         _peopleList = new ItemList { CustomMinimumSize = new Vector2(0, 210), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -84,34 +84,88 @@ public partial class Main
         return $"Day {absolute / 86400 + 1} {absolute / 3600 % 24:00}:{absolute / 60 % 60:00}";
     }
 
+    private static bool InsideFacility(PersonState p) => p.Activity is PersonActivity.Visiting or PersonActivity.Working
+        or PersonActivity.WaitingForService or PersonActivity.BeingServed;
+
+    private string PersonPhase(PersonState person, JourneyView? journey = null)
+    {
+        if (person.Activity == PersonActivity.Stranded) return "Waiting for a route";
+        if (person.Activity == PersonActivity.WaitingForService) return "In service queue";
+        if (person.Activity == PersonActivity.BeingServed) return "Being served";
+        if (person.Activity == PersonActivity.Working) return "On service duty";
+        if (person.Activity == PersonActivity.Visiting)
+        {
+            var room = World.Rooms.FirstOrDefault(r => r.Id == person.RoomId);
+            return (room == null ? null : _rules.For(room.DefinitionId)?.Model) switch
+            {
+                "Home" or "Condo" => "At home", "Office" => "At work", "Food" => "Eating",
+                "Cinema" => "Watching a film", "Event" => "At event", "Hotel" => "Checked in", _ => "Visiting"
+            };
+        }
+        journey ??= Session.Transport.JourneyFor(person.Id);
+        return journey?.State switch
+        {
+            JourneyState.Waiting => "Waiting for lift", JourneyState.Riding => "Riding",
+            JourneyState.Walking => person.Activity == PersonActivity.Leaving ? "Walking to exit" : "Walking",
+            _ => person.Activity.ToString()
+        };
+    }
+
     private string PersonDetails(long id)
     {
         var view = Session.InspectPerson(id);
         if (view == null) return $"Person #{id}\nThis person is no longer in this district. They may have completed their departure. Choose another person in People.";
         var p = view.Person; var journey = view.Journey;
-        var phase = p.Activity == PersonActivity.Visiting ? "At destination" : p.Activity == PersonActivity.Working ? "Doing service work" : journey.State.ToString();
+        var target = p.ServiceTargetId ?? p.RoomId;
+        var location = InsideFacility(p) ? FinanceRoomName(target)
+            : journey.State is JourneyState.Waiting or JourneyState.Riding ? view.LocationLabel
+            : $"Floor {FloorName(journey.Floor)} · bay {journey.X + 1:0.0}";
         var lines = new List<string>
         {
-            $"{p.Role} #{id} · {phase}", $"Activity: {p.Activity}",
-            "Journey purpose: " + TransportRuleset.ActivityName(journey.Activity),
-            "Location: " + view.LocationLabel, "Destination: " + view.DestinationLabel,
-            $"Entered: {ClockAt(p.CreatedAt)}", $"Satisfaction: {p.Satisfaction}%"
+            $"{p.Role} #{id} · {PersonPhase(p, journey)}",
+            Session.PersonalRoutine(id),
+            $"Satisfaction {p.Satisfaction}%" + (Session.WalletBalance(id) is long funds ? $"  ·  Wallet {ExactMoney(funds)}" : ""),
+            $"Location  ·  {location}", $"Destination  ·  {view.DestinationLabel}"
         };
-        if (journey.BankId.HasValue) lines.Add($"Elevator bank: {journey.BankId}");
-        if (journey.CarId.HasValue) lines.Add($"Assigned car: {journey.CarId}");
-        lines.Add($"Completed transfers in this journey: {journey.TransferCount}");
-        if (journey.RemainingRoute is { Count: > 0 } route)
-            lines.Add("Remaining route (highlighted in the cutaway):\n" + string.Join("\n", route.Select(leg =>
-                leg.Kind == RouteKind.Elevator ? $"Bank {leg.BankId}: {FloorName(leg.FromFloor)} → {FloorName(leg.ToFloor)}"
-                : leg.Kind == RouteKind.Stair ? $"Stairs/escalator: {FloorName(leg.FromFloor)} → {FloorName(leg.ToFloor)}"
-                : $"Walk on {FloorName(leg.FromFloor)}: bay {leg.FromX} → {leg.ToX}")));
+        if (p.Role == "Staff" && Session.ServiceTaskForRoom(target) is { } task && task.WorkerPersonId == p.Id)
+            lines.Add(ServiceTaskLine(task));
+        if (Session.ProductForRoom(p.RoomId) is { } product)
+        {
+            var orders = product.Model == "Food" ? Session.FoodOrders : Session.RetailOrders;
+            if (orders.LastOrDefault(o => o.PersonId == p.Id && o.RoomId == p.RoomId) is { } order)
+            {
+                lines.Add($"Order #{order.Id}  ·  {_rules.ProductFor(order.ProductId)?.Name ?? order.ProductId}  ·  {ExactMoney(order.AgreedPriceMinor)}");
+                lines.Add(order.Status switch
+                {
+                    FoodOrderStatus.Queued => $"In line {Session.Tick - order.QueuedAt}s  ·  patience left {Math.Max(0, order.PatienceUntil - Session.Tick)}s",
+                    FoodOrderStatus.Serving => $"Service ends in {Math.Max(0, order.CompletesAt - Session.Tick)}s",
+                    FoodOrderStatus.Completed => $"Paid at {ClockAt(order.FinishedAt)}",
+                    FoodOrderStatus.Abandoned => "Cancelled without charge",
+                    _ => "Payment due on completion"
+                });
+            }
+        }
         if (journey.State == JourneyState.Waiting)
             lines.Add($"Current wait: {view.CurrentWaitTicks}s / {view.PatienceTicks}s patience");
-        lines.Add($"This journey's accumulated wait: {journey.TotalWaitTicks + view.CurrentWaitTicks}s");
-        if (view.NextActionTick.HasValue) lines.Add("Next scheduled action: " + ClockAt(view.NextActionTick.Value));
         if (journey.State is JourneyState.Unreachable or JourneyState.Abandoned || p.Activity == PersonActivity.Stranded)
             lines.Add(Session.Transport.DiagnoseRoute(journey.Floor, (int)journey.X, journey.DestinationFloor,
                 journey.DestinationX, journey.Activity).Reason + " This person retries from their last safe location.");
+        else if (journey.RemainingRoute is { Count: > 0 } route)
+        {
+            string Leg(RouteLeg leg) => leg.Kind switch
+            {
+                RouteKind.Elevator => $"Bank {leg.BankId} to {FloorName(leg.ToFloor)}",
+                RouteKind.Stair => $"Stairs/escalator to {FloorName(leg.ToFloor)}",
+                _ => $"Walk on {FloorName(leg.ToFloor)} to bay {leg.ToX + 1}"
+            };
+            lines.Add($"Remaining route\nNext step  ·  {Leg(route[0])}");
+            lines.AddRange(route.Skip(1).Select(Leg));
+        }
+        else if (view.NextActionTick.HasValue) lines.Add("Next activity  ·  " + ClockAt(view.NextActionTick.Value));
+        lines.Add("Journey purpose: " + TransportRuleset.ActivityName(journey.Activity));
+        lines.Add($"Total lift wait {journey.TotalWaitTicks + view.CurrentWaitTicks}s  ·  {journey.TransferCount} transfers");
+        lines.Add((p.Role == "Staff" ? "Dispatched" : "Entered") + $"  ·  {ClockAt(p.CreatedAt)}");
+        lines.AddRange(Session.ActiveComplaints.Where(c => c.RoomId == target).Take(2).Select(c => "Room warning  ·  " + c.Message));
         return string.Join("\n", lines);
     }
 
@@ -161,9 +215,12 @@ public partial class Main
             {
                 1 => journeys[p.Id].State == JourneyState.Waiting,
                 2 => journeys[p.Id].State == JourneyState.Riding,
-                3 => p.Activity is PersonActivity.Visiting or PersonActivity.Working,
+                3 => InsideFacility(p),
                 4 => journeys[p.Id].State == JourneyState.Walking,
                 5 => p.Activity == PersonActivity.Stranded || journeys[p.Id].State is JourneyState.Unreachable or JourneyState.Abandoned,
+                6 => p.Activity == PersonActivity.WaitingForService,
+                7 => p.Activity == PersonActivity.BeingServed,
+                8 => p.Role == "Staff",
                 _ => true
             });
             var matches = people.ToArray();
@@ -172,15 +229,17 @@ public partial class Main
             foreach (var p in matches.Take(500))
             {
                 var j = journeys[p.Id];
-                var activity = p.Activity is PersonActivity.Visiting or PersonActivity.Working ? p.Activity.ToString() : j.State.ToString();
-                _peopleList.AddItem($"#{p.Id}  {p.Role} · {activity} · floor {j.DrawFloor:0.0} → {FloorName(j.DestinationFloor)}");
+                var destination = p.Activity == PersonActivity.Leaving ? "Lobby exit" : FinanceRoomName(p.ServiceTargetId ?? p.RoomId);
+                _peopleList.AddItem($"#{p.Id}  {p.Role} · {PersonPhase(p, j)} · {destination}");
                 _listedPeople.Add(p.Id);
                 if (SelectedPersonId == p.Id) _peopleList.Select(_listedPeople.Count - 1);
             }
             _peopleList.GetVScrollBar().Value = oldScroll;
-            _peopleSummary.Text = matches.Length == 0 ? "No people match. Office workers arrive at 08:00 when their office has an accessible route."
-                : $"{matches.Length} matching people · {Session.Transport.Metrics.Waiting} waiting · {Session.Transport.Metrics.Riding} riding" +
-                    (matches.Length > 500 ? "\nFirst 500 shown; narrow the ID/role filter to locate others." : "");
+            _peopleSummary.Text = $"{Session.PhysicalPopulation} inside  ·  {Session.RegisteredPopulation} registered  ·  {Session.Transport.Metrics.Waiting} waiting for lifts  ·  {Session.Transport.Metrics.Riding} riding\n" +
+                (Session.PhysicalPopulation == 0 ? "Nobody inside yet. See District management → Activity diagnostics for opening hours and access."
+                    : matches.Length == 0 ? "No people match these filters."
+                    : matches.Length > 500 ? $"First 500 of {matches.Length} shown. Narrow your search to see others."
+                    : $"{matches.Length} matching people");
             _personDetails.Text = SelectedPersonId is { } id ? PersonDetails(id) : "Choose a person to inspect their current journey.";
             _locatePerson.Disabled = SelectedPersonId is not { } selected || Session.InspectPerson(selected) == null;
         }

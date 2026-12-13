@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using VerticalDistrict.Core.Simulation;
 
 public static partial class Program
@@ -6,12 +7,17 @@ public static partial class Program
     {
         test("Neighborhood: nearby open cafés can win an office lease and identical amenities do not stack", () =>
         {
-            var game = NewGame();
+            // Hold the original premium asking price at this company's exact budget limit.
+            // Both branches can afford the lease, leaving café access as the deciding factor.
+            var asking = Rules.For("office")!.PriceMinor * 9 / 4;
+            var content = JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "simulation.rules.json")))!;
+            content["wallets"]!["companyRentLimitMinor"] = asking;
+            var game = new GameSession(Catalog, SimulationRules.Load(content.ToJsonString(), Catalog), Locations);
             Build(game, "lobby", 0, 0);
             var first = Build(game, "cafe", 6, 0);
             var office = Build(game, "office", 10, 0);
             var second = Build(game, "cafe", 15, 0);
-            Succeed(game.SetPrice(office, Rules.For("office")!.PriceMinor * 9 / 4));
+            Succeed(game.SetPrice(office, asking));
             Check(game.DemandFor(office).Neighborhood == default, "Closed-hour cafés contributed before 08:00.");
             var without = Restore(game);
             Succeed(without.SetOpen(first, false));

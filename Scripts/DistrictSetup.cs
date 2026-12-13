@@ -5,7 +5,7 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-internal enum DistrictScenario { Empty, Compact, Tall, Commute, Transfer, Tutorial, Morning }
+internal enum DistrictScenario { Empty, Compact, Tall, Commute, Transfer, Tutorial, Morning, Inhabited }
 
 // Immutable choices can cross the loading boundary without reading any UI on the worker.
 internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenario.Empty, string? TowerName = null,
@@ -21,6 +21,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
             DistrictScenario.Commute => OfficeCommuteScenario.Create(catalog, rules, locations, Offices, Capacity, Location, Site),
             DistrictScenario.Transfer => TransferScenario.Create(catalog, rules, locations, Location, Site),
             DistrictScenario.Tutorial => new GameSession(catalog, rules, locations, LocationCatalog.CivicCenterId),
+            DistrictScenario.Inhabited => InhabitedScenario.Create(catalog, rules, locations),
             DistrictScenario.Morning => MorningDistrictScenario.Create(catalog, rules, locations),
             _ => throw new ArgumentOutOfRangeException(nameof(Scenario))
         };
@@ -35,6 +36,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
         DistrictScenario.Commute => "Workers arrive at 08:00 and share a single elevator. No stairs.",
         DistrictScenario.Transfer => "24 workers change elevators on floor 9 to reach the offices on floor 19.",
         DistrictScenario.Tutorial => "Civic Center starts paused at 06:00 with $250,000. Build through two morning commutes.",
+        DistrictScenario.Inhabited => "Tokyo sandbox at 07:55. Watch the office rush, lunch, hotel check-ins and evening move-ins.",
         DistrictScenario.Morning => "Tokyo Central during the morning rush. Inspect an office in a working 12-floor tower.",
         _ => ""
     };
@@ -49,7 +51,7 @@ internal static class DistrictSetup
             ClearButtonEnabled = true, CustomMinimumSize = new(0, 48) };
         var scenario = new OptionButton { Name = "Scenario" };
         foreach (var label in new[] { "Empty foundation", "Operating example · 4 floors", "Operating example · 20 floors",
-                     "Office commute", "Two-bank transfer", "Civic Center tutorial", "Tokyo Central · Morning rush" })
+                     "Office commute", "Two-bank transfer", "Civic Center tutorial", "Tokyo Central · Morning rush", "Inhabited tower · Tokyo" })
             scenario.AddItem(label);
         var city = new OptionButton { Name = "Location" };
         foreach (var location in locations.Locations) city.AddItem(location.Name);
@@ -95,7 +97,7 @@ internal static class DistrictSetup
         void Refresh()
         {
             var kind = (DistrictScenario)scenario.Selected;
-            cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning);
+            cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning or DistrictScenario.Inhabited);
             modeField.Visible = kind is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall;
             officeField.Visible = capacityField.Visible = kind == DistrictScenario.Commute;
             var choice = Choice();

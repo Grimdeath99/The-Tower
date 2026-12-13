@@ -44,6 +44,14 @@ public sealed partial class GameSession
             if (room == null || op == null) continue;
             var rule = Rules.For(room.DefinitionId)!;
             var current = tenant;
+            // The first appointment holds the entire unit. If nobody made it
+            // inside and the arrival window has closed, release an unused hold.
+            if (current.LastOccupiedDay == 0 && current.MemberIds.All(id => !_people.ContainsKey(id)) &&
+                (current.StartDay < Day || Hour > (current.Kind == "Office" ? 8 : 18)))
+            {
+                RequestTenantDeparture(current, "Nobody reached the room during the first move-in window.");
+                continue;
+            }
             if (current.LastReviewDay < Day)
             {
                 var healthy = Ready(room, op, rule, false) && DemandFor(room.Id).Satisfaction >= 35;
@@ -58,7 +66,8 @@ public sealed partial class GameSession
             // Renew at the normal arrival hour, after midnight has captured the final old-term home rent.
             if (Day >= current.RenewalDay && Hour == (current.Kind == "Office" ? 8 : 18))
             {
-                if (!Ready(room, op, rule, false) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand)
+                if (!Ready(room, op, rule, false) || !CanAffordContract(current.Kind, op.PriceMinor)
+                    || DemandFor(room.Id).Score < Rules.Management.MinContractDemand)
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
                 current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };
                 _tenants[current.Id] = current;
@@ -88,7 +97,7 @@ public sealed partial class GameSession
             var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
             if (rule?.Model is not ("Office" or "Home") || op == null || TenantFor(room.Id) != null
                 || Hour != (rule.Model == "Office" ? 8 : 18) || !Ready(room, op, rule, false)
-                || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
+                || !CanAffordContract(rule.Model, op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
             var nextMemberId = checked(_nextPersonId + rule.Capacity); var nextTenantId = checked(_nextTenantId + 1);
             var members = Enumerable.Range(0, rule.Capacity).Select(index => _nextPersonId + index).ToArray();
             var tenant = new TenantContract(_nextTenantId, room.Id, rule.Model, Day, Day + Rules.Management.LeaseDays,

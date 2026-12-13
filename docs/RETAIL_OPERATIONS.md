@@ -1,5 +1,7 @@
 # Food menus and completed retail purchases
 
+**2026-12-13 update.** [Inhabited tower](INHABITED_TOWER.md) adds budgeted external visits and purchases by employees, residents, motorists and hotel guests. The ledger records a full receipt and separate goods or ingredient expense on completion. Each order has its own receipt identity. The same person can return on another day. The earlier acceptance record below predates schema 10.
+
 Slice C extends the existing `cafe` and `shop` without adding facility IDs. Shops now accept a product quote, reserve capacity, receive a physical customer, queue, perform timed service and post one completed-purchase receipt. The café uses the same purchase engine and retains its dining interval after service. This follows [catalogue and ownership work](BUSINESS_OPERATIONS.md); persistent cinema screenings are the next dependency-ready model. The full business milestone remains open.
 
 No approved complete GDD, earlier exact 87-entry list or reference-game edition is available. The four offerings below are original provisional choices, not approved facility variants or reference-game facts. They live in the existing [simulation rules](../Data/simulation.rules.json), which retains every earlier rule value. Existing rank and independent site/network restrictions are unchanged.
