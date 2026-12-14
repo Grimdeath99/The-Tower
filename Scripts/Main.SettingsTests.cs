@@ -70,7 +70,8 @@ public partial class Main
             if (RestartProfile != Guid.Empty)
             {
                 Check(TitleMenu != null && !_initialized && _preferences.LoadWarning == ""
-                    && Preferences is { TextSize: 20, HighContrast: true, AutosaveHours: 5, AutosaveSlots: 2, MusicVolume: .23 }
+                    && Preferences is { TextSize: 20, HighContrast: true, AutosaveHours: 5, AutosaveSlots: 2, MusicVolume: .23,
+                        BackgroundQuality: 1, AmbientAnimation: false, BackgroundParallax: false, DecorativeWeather: false }
                     && Math.Abs(AudioServer.GetBusVolumeLinear(AudioServer.GetBusIndex("Music")) - .23) < .001
                     && Engine.MaxFps == Preferences.FrameLimit
                     && InputMap.ActionGetEvents("vd_pause").OfType<InputEventKey>().Any(e => e.Keycode == Key.Y),
@@ -125,9 +126,14 @@ public partial class Main
             await Click(entry);
             await Hit("TabAudio");
             Field<HSlider>("MasterVolume").Value = 0;
+            await Hit("TabBackgrounds");
+            await Hit("AmbientAnimation");
+            Check(!EnvironmentPreferences.AmbientAnimation && Preferences.AmbientAnimation && !_initialized,
+                "Preview opened a tower or changed the settings store");
             using (var locked = File.Open(config, FileMode.Open, System.IO.FileAccess.Read, FileShare.None))
                 await Hit("Apply");
-            Check(_settingsScreen!.Dirty && !AudioServer.IsBusMute(0) && Field<Label>("Status").Text.Contains("Could not write"),
+            Check(_settingsScreen!.Dirty && !AudioServer.IsBusMute(0) && Field<Label>("Status").Text.Contains("Could not write")
+                && EnvironmentPreferences == Preferences && !_settingsScreen.Draft.AmbientAnimation,
                 "Write failure did not preserve draft and roll back runtime");
             await Hit("Cancel");
             await Click(entry);
@@ -219,6 +225,45 @@ public partial class Main
                 choice.EmitSignal(OptionButton.SignalName.ItemSelected, index);
                 await Frames();
             }
+            await Hit("TabBackgrounds");
+            await Capture("backgrounds");
+            var beforeScenery = Preferences;
+            await Choose("BackgroundQuality", 0);
+            foreach (var name in new[] { "AmbientAnimation", "BackgroundParallax", "DecorativeWeather" })
+            {
+                Field<ScrollContainer>("Options").EnsureControlVisible(Field<CheckButton>(name));
+                await Frames();
+                await Hit(name);
+            }
+            Check(EnvironmentPreferences is { BackgroundQuality: 0, AmbientAnimation: false,
+                BackgroundParallax: false, DecorativeWeather: false } && Preferences == beforeScenery,
+                "Low quality or background toggles failed to preview");
+            await Hit("TabInterface");
+            Field<CheckButton>("ReducedMotion").ButtonPressed = true;
+            Check(EnvironmentPreferences.ReducedMotion && !Preferences.ReducedMotion, "Motion preference did not preview");
+            await Hit("TabBackgrounds");
+            await Hit("ResetCategory");
+            Check(EnvironmentPreferences == beforeScenery with { ReducedMotion = true }, "Background reset crossed categories");
+            await Hit("Cancel");
+            Check(EnvironmentPreferences == beforeScenery && DistrictSettings.Load(config).Current == beforeScenery,
+                "Cancelling a background preview changed the profile");
+            await Click(_pauseSettings);
+            await Hit("TabBackgrounds");
+            await Choose("BackgroundQuality", 1);
+            Field<CheckButton>("AmbientAnimation").ButtonPressed = false;
+            Field<CheckButton>("BackgroundParallax").ButtonPressed = false;
+            Field<CheckButton>("DecorativeWeather").ButtonPressed = false;
+            await Hit("Apply");
+            Check(!_settingsScreen!.Dirty && Preferences == beforeScenery with { BackgroundQuality = 1,
+                AmbientAnimation = false, BackgroundParallax = false, DecorativeWeather = false }
+                && EnvironmentPreferences == Preferences && DistrictSettings.Load(config).Current == Preferences,
+                "Background Apply or reload failed");
+            await Hit("ResetCategory");
+            await Hit("Cancel");
+            Check(EnvironmentPreferences == Preferences && Preferences.BackgroundQuality == 1
+                && Session.Serialize() == snapshot && _runner.Speed == 4, "Preview rollback changed the paused tower");
+            GD.Print("SETTINGS_BACKGROUND_PASS: low, medium, high, motion, weather, parallax, rollback and reload.");
+            await Click(_pauseSettings);
             if (DistrictDisplay.Available)
             {
                 var window = GetWindow();

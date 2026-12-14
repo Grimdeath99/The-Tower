@@ -199,6 +199,11 @@ public static partial class Program
             if (!reduced && game.FoodOrders.Count(o => o.Status == FoodOrderStatus.Serving) == 3)
             { Succeed(game.SetStaff(room, 2)); reduced = true; }
             game.Step(); queued |= game.FoodQueueCount(room) > 0;
+            var view = game.PresentationFor(room);
+            Check(view.Inside + view.OutsideQueue == game.Occupancy(room)
+                && view.WaitingOutside.Select(p => p.Id).SequenceEqual(game.FoodOrders
+                    .Where(o => o.Status == FoodOrderStatus.Queued).OrderBy(o => o.QueuedAt).ThenBy(o => o.Id).Select(o => o.PersonId)),
+                "The counter counted its outside queue as seated patrons or changed service order.");
             Check(game.ReservedCapacity(room) <= game.Rules.For("cafe")!.Capacity, "Food accepted more customers than physical capacity.");
             Check(game.FoodOrders.Count(o => o.Status == FoodOrderStatus.Serving) <= game.OperationFor(room)!.Staff, "Food exceeded actual parallel service slots.");
         }
@@ -208,6 +213,7 @@ public static partial class Program
     {
         var (game, room) = TenantTower("hotel-room");
         Until(game, () => game.HotelBookingFor(room)?.Status == HotelBookingStatus.Reserved, 16 * 3600, "Hotel never accepted a ready reservation");
+        Check(game.PresentationFor(room) is { State: RoomVisualState.Reserved, Inside: 0 }, "A reservation invented a guest inside.");
         var booking = game.HotelBookingFor(room)!; Succeed(game.SetPrice(room, booking.AgreedNightlyPriceMinor * 2));
         Until(game, () => game.HotelBookingFor(room)?.Status == HotelBookingStatus.CheckedIn, 1200, "Guest never physically checked into the assigned room");
         var checkedIn = game.HotelBookingFor(room)!;
@@ -220,6 +226,8 @@ public static partial class Program
         Check(game.HotelBookings.Single(b => b.Id == booking.Id).Status == HotelBookingStatus.CheckedOut && game.OperationFor(room)!.Dirty,
             "Checkout failed to create a dirty room.");
         Check(game.HotelStateFor(room) is HotelReadiness.Dirty or HotelReadiness.Cleaning, "Dirty checkout was resold as available inventory.");
+        Check(Restore(game).PresentationFor(room).State is RoomVisualState.Dirty or RoomVisualState.Cleaning,
+            "Checkout readiness changed on load.");
         Until(game, () => game.HotelStateFor(room) == HotelReadiness.Available, 7200, "Physical cleaning never returned the room to available inventory");
         Check(game.ServiceTasks.Any(t => t.RoomId == room && t.Status == ServiceTaskStatus.Completed), "Hotel became clean without a completed worker task.");
     }

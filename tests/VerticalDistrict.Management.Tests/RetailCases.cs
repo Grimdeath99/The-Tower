@@ -93,10 +93,19 @@ internal static class RetailCases
             Until(game, () => game.RetailOrders.Any(order => order.Status == FoodOrderStatus.Serving)
                 && game.RetailOrders.Any(order => order.Status == FoodOrderStatus.Queued), 4 * 3600, "No real busy queue formed");
             var people = game.People.Where(person => person.RoomId == room).Select(person => person.Id).ToArray();
+            var before = game.PresentationFor(room);
             Must(game.SetOpen(room, false));
+            var after = game.PresentationFor(room);
+            Check(before.Workload > 0 && before.OutsideQueue > 0 && after.State == RoomVisualState.Closed
+                && after.Workload == 0 && before.Occupants.SequenceEqual(after.Occupants)
+                && before.WaitingOutside.SequenceEqual(after.WaitingOutside), "Paused closure removed people or kept serving.");
             Check(people.All(id => game.People.Any(person => person.Id == id)) && !game.DemolishRoom(room).Success,
                 "Closing erased queued people or allowed occupied demolition.");
-            var resumed = Restore(game); game.Advance(1200); resumed.Advance(1200);
+            var resumed = Restore(game);
+            var loaded = resumed.PresentationFor(room);
+            Check(loaded.State == after.State && loaded.Occupants.SequenceEqual(after.Occupants)
+                && loaded.WaitingOutside.SequenceEqual(after.WaitingOutside), "Reload dropped the closing queue.");
+            game.Advance(1200); resumed.Advance(1200);
             Check(game.Serialize() == resumed.Serialize() && !Sales(game, room).Any(), "Closed unpaid orders charged or resumed differently.");
             Check(people.All(id => game.People.All(person => person.Id != id)), "Closed shoppers never exited physically.");
             Must(game.DemolishRoom(room)); Check(Restore(game).Serialize() == game.Serialize(), "Removed shop retained product selection or order references.");

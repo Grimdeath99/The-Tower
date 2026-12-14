@@ -221,13 +221,13 @@ public partial class Main
         var dutyAccess = Session.DiagnoseServiceAccess(id);
         var assignment = rule.Model == "Condo" ? $"assigned residents {Session.CondoResidentCapacity(id)} · "
             : rule.Model is "Office" or "Home" ? $"contracted members {Session.ContractedOccupancy(id)} · " : "";
-        var lines = new List<string> { Session.OperatingWarning(id),
-            $"Capacity {Session.FacilityCapacity(id)} · {assignment}physically in room {Session.Occupancy(id)} · reserved including occupants {Session.ReservedCapacity(id)}",
+        var lines = new List<string> { RoomNow(Session.PresentationFor(id)),
+            $"{assignment}Places reserved including occupants {Session.ReservedCapacity(id)}",
             $"Cleanliness {op.Cleanliness}% · condition {op.Condition}% · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%",
             $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
         if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
-        lines.Add(Session.DemandExplanation(id));
+        lines.Add(RoomDemandNote(id));
         if (Session.ServiceTaskForRoom(id) is { } task) lines.Add(ServiceTaskLine(task));
         if (rule.Model != "Shop" && rule.Model != "Food")
             lines.Add($"Cash received {FinanceMoney(op.GrossRevenueMinor)}  ·  cash paid {FinanceMoney(op.CostsMinor)}");

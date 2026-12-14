@@ -6,48 +6,228 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    private static readonly string[] HairTones = ["312a29", "574239", "766249", "3e3734", "61514b"];
+    // A prime number of outfits breaks up the repeated groups of eight office workers.
+    // The same person keeps their silhouette, complexion and clothes on every journey.
+    private readonly record struct Outfit(string Skin, string Hair, string Shine, string Coat, string Shade);
+    private static readonly Outfit[] Wardrobe =
+    [
+        new("ffca91", "272135", "554563", "f24059", "99284c"),
+        new("bc7144", "322034", "633843", "ffbd30", "b45b23"),
+        new("ffdfb4", "9c4636", "ec8251", "2484ed", "293e9c"),
+        new("d88759", "181c32", "444065", "35deaf", "147779"),
+        new("f9b37c", "46314a", "956453", "ca64ed", "783988"),
+        new("9b583d", "271c2f", "61334e", "f3f5ef", "799ccc"),
+        new("fbd7a6", "d38637", "ffcf67", "2e5abc", "222e76"),
+        new("c7804f", "1f2942", "5371a7", "fc6744", "aa3031"),
+        new("ffce99", "75303a", "bd534d", "1fcedd", "19719b"),
+        new("ad6648", "211933", "4d354c", "9ac840", "46804c"),
+        new("eaa279", "433653", "957184", "ee4d9d", "a12763"),
+        new("ffdeb5", "9c9398", "f1e4ce", "6458c5", "353472"),
+        new("945238", "282034", "52456c", "3ca9fd", "344aad"),
+        new("ffc18c", "65382c", "ab7049", "ff9829", "b34425"),
+        new("f0b484", "212238", "49577e", "19af74", "126764"),
+        new("ce8357", "322034", "90514a", "ffeb64", "d48238"),
+        new("ffd8b0", "b55237", "ff9e56", "d83042", "862440")
+    ];
 
-    private void DrawResident(PersonState person, JourneyView journey, Vector2 feet)
+    private readonly record struct PersonFrame(int Variant, bool Staff, PersonPose Pose, int Frame);
+    private readonly Dictionary<PersonFrame, ImageTexture> _personFrames = [];
+
+    private void DrawOccupiedMonitor(CanvasItem surface, PersonVisual visual)
     {
-        int variant = (int)(person.Id % 8);
-        bool walking = journey.State == JourneyState.Walking;
-        int pose = walking ? (int)((OwnerGame.Session.Tick / 4 + person.Id) % 4) : 0;
-        bool sitting = person.Activity == PersonActivity.Visiting &&
-            (person.Role is "Audience" or "Attendee" || (person.Role == "Worker" && OwnerGame.Session.OutingFor(person.Id)?.Purpose != "Restroom"));
-        string uniform = person.Role switch { "Staff" => "58768b", "Guest" => "8c788f", _ => CoatColors[variant % CoatColors.Length] };
-        var sprite = Art($"person-{variant}-{uniform}-{pose}-{sitting}", 16, 29, p =>
+        // A monitor sits 16 pixels to the left of its matching chair. The actual
+        // seat determines which monitor is lit even if a colleague leaves for lunch.
+        float x = visual.Position.X - 15, y = visual.Position.Y - 25;
+        Rect(surface, x, y, 11, 6, "87c8cb");
+        if (Zoom < .55f) return;
+        Rect(surface, x, y, 11, 1, "d2ede1");
+        Rect(surface, x + 1, y + 2, 6, 1, "4c858c");
+        Rect(surface, x + 1, y + 4, 3 + RoomPhase(visual.Person.Id, 11, 5), 1, "e0f6da");
+    }
+
+    private void DrawResident(CanvasItem surface, PersonVisual visual)
+    {
+        var (person, _, feet, pose, left) = visual;
+        int variant = (int)(person.Id % Wardrobe.Length);
+        int ticksPerFrame = pose switch
         {
-            string skin = SkinTones[variant % SkinTones.Length];
-            string hair = HairTones[variant % HairTones.Length];
-            int head = sitting ? 5 : 1;
-            p.R(5, head + 1, 5, 6, hair); p.R(6, head + 1, 3, 5, skin);
-            p.R(6, head, 3, 1, hair); p.R(8, head + 3, 2, 2, skin);
-            if (variant % 3 == 0) p.R(5, head + 1, 2, 7, hair);
-            p.R(7, head + 6, 2, 2, skin);
-            p.R(5, head + 8, 5, 8, uniform); p.R(4, head + 9, 7, 5, uniform);
-            p.R(6, head + 8, 2, 3, "d7d0bc"); p.R(9, head + 9, 1, 6, "5b6363");
-            p.R(4, head + 13, 2, 3, uniform); p.R(4, head + 16, 2, 2, skin);
-            p.R(6, head + 16, 4, 2, "3b4248");
-            if (sitting)
-            {
-                p.R(5, 22, 7, 2, "4c565d"); p.R(10, 23, 2, 4, "36454e"); p.R(10, 27, 4, 2, "232b30");
-                p.R(6, 24, 2, 4, "49555b"); p.R(6, 27, 3, 2, "272e32");
-            }
-            else
-            {
-                int stride = pose == 1 ? 2 : pose == 3 ? -2 : 0;
-                p.R(5, 18, 2, 5, "414c56"); p.R(5 - stride, 22, 2, 5, "414c56");
-                p.R(8, 18, 2, 5, "53606a"); p.R(8 + stride, 22, 2, 5, "53606a");
-                p.R(5 - stride, 27, 3, 2, "202b33"); p.R(8 + stride, 27, 4, 2, "273238");
-                if (variant % 4 == 2) { p.R(1, 18, 5, 4, "665447"); p.R(2, 17, 3, 1, "88735a"); }
-            }
-        });
+            PersonPose.Walk => 4,
+            PersonPose.Type or PersonPose.Wash => 9,
+            PersonPose.Sweep or PersonPose.Repair => 16,
+            PersonPose.Read or PersonPose.Wait or PersonPose.Watch => 50,
+            _ => 26
+        };
+        int frame = pose == PersonPose.Stand ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
+        var key = new PersonFrame(variant, person.Role == "Staff", pose, frame);
+        if (!_personFrames.TryGetValue(key, out var sprite))
+        {
+            using var pixels = new PixelArt(16, 29);
+            PaintResident(pixels, key);
+            _personFrames.Add(key, sprite = pixels.Finish());
+        }
         var at = (feet - new Vector2(8, 29)).Round();
-        Rect(at.X + 2, at.Y + 27, 12, 2, "10151e75");
-        bool left = walking && journey.RemainingRoute?.FirstOrDefault() is { } leg && leg.ToX < leg.FromX;
-        if (left) DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
-        else DrawTexture(sprite, at);
+        Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
+        if (person.Activity == PersonActivity.WaitingForService)
+            Rect(surface, at.X + 4, at.Y + 29, 8, 1, "edbc75");
+        if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
+        else surface.DrawTexture(sprite, at);
+    }
+
+    private const string PersonInk = "191b36";
+
+    private static void PaintProfile(PixelArt p, PersonFrame key, Outfit look, int y)
+    {
+        int style = key.Variant % 7;
+        // Stepped jaw, ear, nose and a single eye keep the profile legible when flipped.
+        p.R(4, y + 1, 8, 6, PersonInk); p.R(6, y + 7, 5, 1, PersonInk);
+        p.R(6, y + 2, 5, 5, look.Skin); p.R(11, y + 5, 1, 1, look.Skin);
+        p.R(10, y + 4, 1, 1, PersonInk); p.R(8, y + 5, 1, 1, "e8815b");
+        p.R(5, y, 6, 1, PersonInk); p.R(4, y + 1, 7, 2, look.Hair);
+        p.R(4, y + 3, 3, 4, look.Hair); p.R(6, y + 4, 1, 2, look.Skin);
+        p.R(6, y + 1, 3, 1, look.Shine);
+        if (key.Staff)
+        {
+            p.R(4, y + 1, 7, 2, "307cc9"); p.R(7, y + 2, 6, 1, "192f67");
+            p.R(9, y + 1, 2, 1, "fff4b1");
+            return;
+        }
+        switch (style)
+        {
+            case 0: // Bob
+                p.R(3, y + 2, 3, 7, look.Hair); p.R(4, y + 3, 1, 4, look.Shine);
+                p.R(7, y + 3, 2, 1, look.Hair);
+                break;
+            case 1: // Curls
+                p.R(3, y + 1, 3, 5, look.Hair); p.R(5, y, 4, 2, look.Hair);
+                p.R(4, y + 2, 2, 1, look.Shine); p.R(9, y + 1, 3, 3, look.Hair);
+                break;
+            case 2: // High ponytail
+                p.R(1, y + 2, 3, 3, look.Hair); p.R(1, y + 5, 2, 3, look.Hair);
+                p.R(2, y + 3, 1, 3, look.Shine); p.R(4, y + 2, 1, 2, look.Coat);
+                break;
+            case 3: // Swept forelock
+                p.R(7, y, 5, 2, look.Hair); p.R(8, y + 1, 3, 1, look.Shine);
+                p.R(7, y + 3, 1, 2, look.Hair);
+                break;
+            case 4: // Spectacles
+                p.R(7, y + 4, 5, 1, PersonInk); p.R(9, y + 3, 3, 3, PersonInk);
+                p.R(10, y + 4, 2, 1, "c4f6ff");
+                break;
+            case 5: // Topknot
+                p.R(2, y, 4, 4, look.Hair); p.R(3, y + 1, 2, 1, look.Shine);
+                p.R(4, y + 3, 2, 1, "f9be48");
+                break;
+            case 6: // Side part and short beard
+                p.R(7, y + 6, 1, 2, look.Hair); p.R(8, y + 7, 3, 1, look.Hair);
+                p.R(8, y + 2, 2, 1, look.Shine);
+                break;
+        }
+    }
+
+    private static void PaintResident(PixelArt p, PersonFrame key)
+    {
+        var (variant, staff, pose, frame) = key;
+        var look = Wardrobe[variant];
+        string skin = look.Skin, coat = staff ? "378bd4" : look.Coat, shade = staff ? "23407c" : look.Shade;
+        bool seated = pose is PersonPose.Type or PersonPose.Read or PersonPose.Dine or PersonPose.Watch;
+        int swing = frame == 1 ? 1 : frame == 3 ? -1 : 0;
+        int shoulder = (seated ? 14 : 10) + variant % 3;
+        int hip = seated ? 22 : 18;
+        int back = variant % 4 == 1 ? 3 : 4;
+        p.R(6, shoulder - 3, 4, 4, PersonInk); p.R(7, shoulder - 3, 2, 3, skin);
+        PaintProfile(p, key, look, shoulder - 10 + (pose == PersonPose.Watch && frame == 3 ? 1 : 0));
+        p.R(back - 1, shoulder, 13 - back, hip - shoulder, PersonInk);
+        p.R(back, shoulder - 1, 11 - back, hip - shoulder, shade);
+        p.R(back + 1, shoulder - 1, 10 - back, hip - shoulder - 2, coat);
+        p.R(back + 1, shoulder - 1, 3, 1, "fff3da");
+        if (staff)
+        {
+            p.R(8, shoulder, 2, hip - shoulder - 1, "ffb73a"); p.R(4, shoulder + 3, 7, 1, "ffeea9");
+        }
+        else if (variant % 3 == 0)
+        {
+            p.R(8, shoulder - 1, 2, 4, "ffefcc"); p.R(9, shoulder + 1, 1, 4, "2e3453");
+        }
+        else if (variant % 3 == 1)
+            p.R(back, shoulder + 2, 11 - back, 1, "fff2d6");
+        else
+            p.R(8, shoulder - 1, 3, 2, "ffe697");
+        if (seated)
+        {
+            p.R(4, 21, 9, 3, PersonInk); p.R(10, 23, 3, 4, "364373"); p.R(10, 27, 5, 2, PersonInk);
+            p.R(5, 22, 7, 1, "58669c"); p.R(6, 24, 3, 4, "303554"); p.R(6, 27, 4, 2, PersonInk);
+            p.R(11, 24, 1, 3, "7283aa"); p.R(13, 27, 2, 1, "e7d5b8");
+        }
+        else
+        {
+            int stride = pose == PersonPose.Walk ? swing * 2 : 0;
+            p.R(4, 18, 7, 4, PersonInk); p.R(4 - stride, 22, 3, 5, "282d4b");
+            p.R(8, 18, 3, 5, "44547f"); p.R(8 + stride, 22, 3, 5, "44547f");
+            p.R(4 - stride, 27, 4, 2, PersonInk); p.R(8 + stride, 27, 5, 2, PersonInk);
+            p.R(11 + stride, 27, 2, 1, "f6dfc4");
+            if (!staff && variant % 4 == 0)
+            { p.R(3, 17, 9, 4, shade); p.R(3, 20, 9, 1, coat); }
+            if (variant % 4 == 2 && pose == PersonPose.Walk)
+            { p.R(0, 18, 6, 5, PersonInk); p.R(1, 19, 4, 3, "ac5735"); p.R(2, 19, 2, 1, "ffd569"); }
+        }
+        void Reach(int x, int y)
+        {
+            p.Line(6, shoulder + 5, x, y + 2, shade);
+            p.R(5, shoulder, 2, 5, coat);
+            p.Line(6, shoulder + 3, x, y, coat);
+            p.Line(6, shoulder + 4, x, y + 1, coat);
+            p.R(x, y, 2, 2, skin);
+        }
+        switch (pose)
+        {
+            case PersonPose.Type:
+                p.R(10, 15, 6, 1, "404753");
+                Reach(12 + swing, 13 - frame % 2);
+                break;
+            case PersonPose.Read:
+            case PersonPose.File:
+                p.R(9, shoulder, 7, 5, pose == PersonPose.Read ? "964e3f" : "aa8458");
+                p.R(9, shoulder, 3, 4, "f1dcb1"); p.R(13, shoulder, 3, 4, "fff4dd");
+                p.R(10, shoulder + 1, 2, 1, "a69079");
+                if (frame == 2) p.R(12, shoulder - 2, 2, 5, "fff1cf");
+                Reach(10 + Math.Max(0, swing), shoulder + 3);
+                break;
+            case PersonPose.Dine:
+            case PersonPose.Cup:
+                int lift = frame == 2 ? 5 : frame == 0 ? 0 : 2;
+                int cupY = shoulder + 1 - lift;
+                p.R(11, cupY, 4, 4, "f9eed1"); p.R(12, cupY, 2, 1, "754631");
+                Reach(10, cupY + 2);
+                break;
+            case PersonPose.Checkout:
+            case PersonPose.Browse:
+                p.R(2, 17, 4, 4, "593f3d"); p.R(1, 19, 6, 5, "d87d54");
+                p.R(1, 19, 6, 1, "ffd897"); p.R(3, 21, 2, 2, "ffbb79");
+                Reach(11 + swing, 12 + swing);
+                break;
+            case PersonPose.Order:
+            case PersonPose.Wash:
+                Reach(11 + swing, 13 + swing);
+                if (pose == PersonPose.Wash) p.R(13, 16 + swing, 1, 2, "90cee0");
+                break;
+            case PersonPose.Sweep:
+                int mop = 12 + swing * 2;
+                p.Line(10, 8, mop, 26, "795638"); p.R(mop - 3, 25, 5, 3, "84a3ad");
+                p.R(mop - 3, 25, 5, 1, "e8e5c4"); Reach(10 + swing, 14);
+                break;
+            case PersonPose.Repair:
+                p.R(1, 23, 7, 5, "8c5142"); p.R(1, 24, 7, 1, "e3b374");
+                p.Line(10, 14, 13 + swing, 10, "aabec3");
+                p.R(12 + swing, 9, 3, 2, "dce2d9"); Reach(10, 13);
+                break;
+            case PersonPose.Wait:
+                Reach(9, frame == 2 ? 11 : 14);
+                p.R(8, frame == 2 ? 11 : 14, 1, 2, "ffd886");
+                break;
+            default:
+                Reach(pose == PersonPose.Walk ? 5 - 2 * swing : seated ? 9 : 5, shoulder + 6);
+                break;
+        }
     }
 
     // At room scale a small pixel glyph distinguishes queueing, timed work

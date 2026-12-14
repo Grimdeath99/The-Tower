@@ -86,13 +86,13 @@ public partial class TowerCanvas
         for (int i = 0; i < visible; i++)
         {
             long id = car.PassengerIds[i];
-            int variant = (int)(id % 8);
+            var outfit = Wardrobe[(int)(id % Wardrobe.Length)];
             float px = Mathf.Round(x + w * .5f - visible * 4 + 8 * i);
             float py = Mathf.Round(y + 11);
-            Rect(px + 1, py, 6, 6, HairTones[variant % HairTones.Length]);
-            Rect(px + 2, py + 2, 4, 5, SkinTones[variant % SkinTones.Length]);
+            Rect(px + 1, py, 6, 6, outfit.Hair);
+            Rect(px + 2, py + 2, 4, 5, outfit.Skin);
             Rect(px, py + 7, 8, 10, "1c344b");
-            Rect(px + 1, py + 7, 6, 9, CoatColors[variant % CoatColors.Length]);
+            Rect(px + 1, py + 7, 6, 9, outfit.Coat);
             Rect(px + 3, py + 7, 2, 3, "d7d0bc");
         }
         if (w >= 14 && (car.PassengerCount > 0 || OwnerGame.SelectedBankId == car.BankId || OwnerGame.Overlay == "Traffic"))

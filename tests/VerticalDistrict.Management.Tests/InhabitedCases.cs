@@ -100,6 +100,10 @@ public static partial class Program
         Resume();
         VerifyOwnerDiversion(game, owner, condo, shop);
         At(1, 23);
+        Check(game.PresentationFor(office) is { State: RoomVisualState.Closed, Assignment: "Leased",
+            ClosureReason: "Outside opening hours" }, "Overnight office lost its lease or remained open.");
+        Check(hotels.All(id => game.PresentationFor(id) is { State: RoomVisualState.SomePeople,
+            Hotel: HotelReadiness.Occupied, Inside: 1 }), "Closing check-in hid a guest.");
         CheckOrders(1);
         Check(game.RetailOrders.Any(o => household.MemberIds.Contains(o.PersonId) && o.Status == FoodOrderStatus.Completed)
             && household.MemberIds.All(id => Inside(id, home)), "Residents did not shop and return to the same home.");
@@ -119,6 +123,9 @@ public static partial class Program
             && bookings.All(b => Inside(b.PersonId, b.RoomId) && game.HotelBookingFor(b.RoomId)?.Id == b.Id),
             "Guest breakfast changed a booking or the diners failed to return.");
         At(2, 15);
+        Check(game.PresentationFor(home) is { State: RoomVisualState.Quiet, Assignment: "Household assigned" }
+            && game.PresentationFor(condo) is { State: RoomVisualState.Quiet, Assignment: "Owned" },
+            "An absent household became available to a new tenant or buyer.");
         Check(game.People.All(p => !household.MemberIds.Contains(p.Id) && !offer.ResidentIds.Contains(p.Id))
             && game.ContractedOccupancy(home) == 2 && game.OwnershipFor(condo)!.Id == offer.Id,
             "Daytime absence lost a resident assignment.");
@@ -136,11 +143,16 @@ public static partial class Program
         Until(game, () => hotels.Any(id => game.ServiceTaskForRoom(id)?.Status == ServiceTaskStatus.InProgress), 1800,
             "Housekeeping did not start a room turnover.");
         var task = game.ServiceTasks.First(t => hotels.Contains(t.RoomId) && t.Status == ServiceTaskStatus.InProgress);
+        Check(game.PresentationFor(task.RoomId) is { State: RoomVisualState.Cleaning, StaffInside: 1, VisitorsInside: 0 }
+            && game.RoomForPerson(task.WorkerPersonId!.Value)?.Room.Id == task.RoomId,
+            "Cleaning staff counted in the wrong room.");
         Check(task.WorkerPersonId is { } worker && game.Transport.JourneyFor(worker)?.State == JourneyState.Arrived
             && game.HotelStateFor(task.RoomId) == HotelReadiness.Cleaning, "Cleaning started without the worker in the room.");
         Resume();
         Until(game, () => hotels.All(id => game.HotelStateFor(id) == HotelReadiness.Available), 3600,
             "Inventory did not recover after cleaning.");
+        Check(hotels.All(id => game.PresentationFor(id) is { State: RoomVisualState.Vacant, Assignment: "Ready" }),
+            "Clean inventory did not become available.");
         Check(hotels.All(id => game.ServiceTasks.Any(t => t.RoomId == id && t.Status == ServiceTaskStatus.Completed
             && t.FinishedTick >= bookings.Single(b => b.RoomId == id).CheckoutAt)), "A dirty room reopened without a completed job.");
         At(4, 0);

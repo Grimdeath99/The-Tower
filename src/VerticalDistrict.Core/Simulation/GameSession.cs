@@ -100,23 +100,29 @@ public sealed partial class GameSession
         var rule = Rules.For(room.DefinitionId)!;
         if (!op.Open) return "Closed by manager";
         if (!IsAccessible(id)) return "No route from a ground lobby";
-        if (!HasUtilities(id)) return "Utility capacity exceeded";
+        return OperationIssue(op, rule, HasUtilities(id), checkHours: true) ?? "Operating";
+    }
+    private string? OperationIssue(RoomOperation op, BusinessRule rule, bool supplied, bool checkHours)
+    {
+        if (!supplied) return "Utility capacity exceeded";
         if (op.Staff < rule.Staff) return "Understaffed";
         if (op.Condition < 30) return "Maintenance required";
         if (op.Cleanliness < 35 || op.Dirty) return "Cleaning required";
-        if (Hour < rule.OpenHour || Hour >= rule.CloseHour) return "Outside opening hours";
-        return "Operating";
+        if (checkHours && (Hour < rule.OpenHour || Hour >= rule.CloseHour)) return "Outside opening hours";
+        return null;
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
         => op.Open && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
            && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < rule.CloseHour);
     public void SynchronizeConstruction()
     {
+        int previousCount = _operations.Count;
         foreach (var room in World.Rooms)
             if (!_operations.ContainsKey(room.Id) && Rules.For(room.DefinitionId) is { } rule)
                 _operations.Add(room.Id, new RoomOperation(room.Id, rule.PriceMinor, true, rule.Staff, 100, 100,
                     false, null, false, -1, -86400, false, 0, 0, 0, false, 0, 0));
         foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) _operations.Remove(id);
+        if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);
         SynchronizeSatisfaction();
     }
     public void Step()
@@ -156,5 +162,9 @@ public sealed partial class GameSession
     }
     private bool Post(long roomId, long amount, string category, string description)
         => PostBatch([new FinancialPosting(roomId, amount, category, description)]);
-    private void SetOp(RoomOperation operation) => _operations[operation.RoomId] = operation;
+    private void SetOp(RoomOperation operation)
+    {
+        _presentations?.OperationChanged(operation);
+        _operations[operation.RoomId] = operation;
+    }
 }

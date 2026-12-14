@@ -35,6 +35,8 @@ public static partial class Program
         var order = game.FoodOrders.Single(o => o.PersonId == person.Id);
         long start = game.WalletBalance(person.Id)!.Value;
         Check(game.ReservedCapacity(lot) > game.Occupancy(lot), "A driver's temporary absence released the parking space.");
+        Check(game.PresentationFor(lot) is { } view && view.Workload > view.VisitorsInside
+            && view.Occupants.All(p => p.Id != person.Id), "Shopping driver duplicated or parked vehicle disappeared.");
         game = Restore(game);
         Until(game, () => game.OutingFor(person.Id) == null, 3000, "The driver did not return to the car.");
         Check(game.WalletBalance(person.Id) == start - order.AgreedPriceMinor &&
@@ -56,6 +58,9 @@ public static partial class Program
         var worker = game.People.First(p => p.Role == "Worker" && p.Activity == PersonActivity.Visiting &&
             game.OutingFor(p.Id) is { Purpose: "Restroom", Returning: false });
         var origin = game.OutingFor(worker.Id)!.OriginRoomId;
+        Check(game.PresentationFor(worker.RoomId).Capacity == Rules.Wallets.RestroomCapacity
+            && game.RoomForPerson(worker.Id)?.Room.Id == worker.RoomId
+            && game.PresentationFor(origin).Occupants.All(p => p.Id != worker.Id), "Worker counted in two rooms.");
         Check(game.FacilityCapacity(worker.RoomId) == Rules.Wallets.RestroomCapacity &&
             game.Occupancy(worker.RoomId) <= game.FacilityCapacity(worker.RoomId)
             && game.ReservedCapacity(origin) == 8 && game.Occupancy(origin) < 8, "Absence or capacity counted twice.");

@@ -121,10 +121,18 @@ public partial class Main
         await Choose(shop.Id); Fits();
         await CaptureManagementView("manage-shop");
         Check(_manageControls.ContainsKey("edit-Staff") && _manageControls.ContainsKey("edit-Offering"),"Missing shop controls.");
+        long pausedAt = Session.Tick;
+        var shopPoint = Canvas.CellCenter(shop.X, shop.Floor);
         await Press("edit-Open"); _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
         Check(!Session.OperationFor(shop.Id)!.Open,"Closing a business failed.");
+        Check(Session.Tick == pausedAt && _propertyMetrics[4].Value.Text == "Closed" &&
+            _propertySignals.Text.Contains("Closed by manager") && RoomHint(shopPoint).Contains("Closed by manager") &&
+            _manageBody.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text.Contains("Closed by manager")),
+            "The paused inspector, room hint and Manage details did not reflect the closure.");
         await Press("edit-Open"); _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
         Check(Session.OperationFor(shop.Id)!.Open,"Reopening a business failed.");
+        Check(!RoomHint(shopPoint).Contains("Closed by manager") && !_propertySignals.Text.Contains("Closed by manager"),
+            "The room inspection retained a stale closure reason.");
         await Press("edit-Staff");
         _editValue.Text = "0";
         _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);

@@ -103,6 +103,10 @@ public sealed partial class DistrictSettings
                 WindowHeight = resetWindow ? d.WindowHeight : height,
                 VSync = Read("display", "vsync", d.VSync),
                 FrameLimit = Read("display", "fps", d.FrameLimit),
+                BackgroundQuality = Read("background", "quality", d.BackgroundQuality),
+                AmbientAnimation = Read("background", "ambient_animation", d.AmbientAnimation),
+                BackgroundParallax = Read("background", "parallax", d.BackgroundParallax),
+                DecorativeWeather = Read("background", "weather", d.DecorativeWeather),
                 TextSize = Read("ui", "text_size", d.TextSize),
                 HighContrast = Read("ui", "high_contrast", d.HighContrast),
                 ReducedMotion = Read("ui", "reduced_motion", d.ReducedMotion),
@@ -145,6 +149,10 @@ public sealed partial class DistrictSettings
         cfg.SetValue("display", "height", p.WindowHeight);
         cfg.SetValue("display", "vsync", p.VSync);
         cfg.SetValue("display", "fps", p.FrameLimit);
+        cfg.SetValue("background", "quality", p.BackgroundQuality);
+        cfg.SetValue("background", "ambient_animation", p.AmbientAnimation);
+        cfg.SetValue("background", "parallax", p.BackgroundParallax);
+        cfg.SetValue("background", "weather", p.DecorativeWeather);
         cfg.SetValue("ui", "text_size", p.TextSize);
         cfg.SetValue("ui", "high_contrast", p.HighContrast);
         cfg.SetValue("ui", "reduced_motion", p.ReducedMotion);

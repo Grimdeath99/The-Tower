@@ -279,6 +279,10 @@ public partial class Main
                 control.SetAnchorsPreset(LayoutPreset.TopWide);
                 control.OffsetLeft = 0; control.OffsetRight = -2;
             }
+            // A lease or operation row can remain unchanged as people come and go.
+            if (Session.OperationFor(row.RoomId) != null)
+                DistrictHints.Set(control!, $"{row.Name} · {row.Facility} #{row.RoomId} · {row.State}\n"
+                    + RoomNow(Session.PresentationFor(row.RoomId)) + (row.Issue.Length == 0 ? "" : "\n" + row.Issue));
             control!.OffsetTop = i * stride; control.OffsetBottom = (i+1) * stride - 2;
             if (hadFocus && !control.HasFocus() && control.IsVisibleInTree()) control.GrabFocus();
         }
@@ -292,7 +296,7 @@ public partial class Main
 
     private Button DirectoryButton(DirectoryRow row,bool active)
     {
-        var b = ManageButton("","",() => SelectDirectoryRow(row),$"{row.Name} · {row.Facility} #{row.RoomId} · {row.State}\n{row.Issue}");
+        var b = ManageButton("","",() => SelectDirectoryRow(row));
         b.CustomMinimumSize = Vector2.Zero;
         var style = SidebarStyle(active ? "153a59" : "0a1a2e",active ? "64dbff" : "243e59",2);
         if (active) style.SetBorderWidthAll(2);

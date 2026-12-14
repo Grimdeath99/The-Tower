@@ -1,84 +1,131 @@
+using Godot;
+
 namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    private enum Terrain { Plain, Ridge, Dunes, Island, Hills }
-    private sealed record DistrictScenery(int Seed, string Sky, string Haze, string Ridge,
-        float Height, int Crown, Terrain Terrain, bool Palms = false);
+    internal const string SceneryRoot = "res://Assets/Scenery/";
+    internal SceneryCatalog Backgrounds { get; private set; } = null!;
+    internal SceneryProfile? ActiveProfile { get; private set; }
+    internal SceneryFrame CurrentSky { get; private set; }
+    internal bool SceneryEffectsDisabled, SceneryHidden;
+    internal ColorRect Backdrop { get; private set; } = null!;
+    internal float SceneryGround => Origin.Y;
+    internal bool SceneryReady => _environment != null && _platesReady;
+    private ShaderMaterial? _environment;
+    private bool _platesReady;
+    private (string Location, string Site, long Time, Vector2 Size, Vector2 Pan, float Zoom,
+        PlayerPrefs Prefs, bool Static, bool Hidden)? _projection;
 
-    // Fictional parcels share an original set of architectural modules. Stable parameters keep
-    // a saved site's terrain, skyline silhouette, masonry colour and street planting consistent.
-    private static readonly Dictionary<string, DistrictScenery> SceneryByDistrict = new()
+    internal void CreateScenery(Control stage)
     {
-        ["civic-center"] = new(7, "93b8bb", "e2cfad", "b6c0a9", .76f, 0, Terrain.Plain),
-        ["tokyo"] = new(11, "7eb8c9", "e4ddbb", "abbeb7", 1f, 0, Terrain.Ridge),
-        ["osaka"] = new(23, "89b6bf", "e5cbaa", "b4bcb0", .85f, 1, Terrain.Plain),
-        ["seoul"] = new(31, "82b0c1", "d5dac4", "91aaa0", .91f, 2, Terrain.Ridge),
-        ["dubai"] = new(43, "92bbca", "efd1a1", "cfb691", 1.15f, 1, Terrain.Dunes, true),
-        ["abu-dhabi"] = new(53, "9ac6c5", "f0d7b6", "d2be9f", .82f, 2, Terrain.Dunes, true),
-        ["new-york"] = new(67, "79aabc", "d7c6b1", "9eaeb0", 1.13f, 0, Terrain.Plain),
-        ["shanghai"] = new(79, "94b8bf", "ddc7ba", "afbab7", 1.11f, 1, Terrain.Plain),
-        ["hong-kong"] = new(89, "89b7bc", "d3cdc0", "85a29a", 1.08f, 2, Terrain.Island),
-        ["beijing"] = new(97, "98b4bf", "e1cfb4", "a6af9d", .79f, 2, Terrain.Ridge),
-        ["las-vegas"] = new(107, "91b5cc", "eed0b5", "c6a594", .83f, 1, Terrain.Dunes, true),
-        ["san-francisco"] = new(127, "99b5bf", "d5d9c9", "99aaa0", .81f, 1, Terrain.Hills),
-        ["chicago"] = new(137, "7eacbf", "d3d5bb", "a4b8af", 1.1f, 0, Terrain.Plain),
-        ["hawaii"] = new(149, "79bebc", "e7d4af", "839e8a", .62f, 2, Terrain.Island, true)
-    };
-
-    private DistrictScenery Scenery => SceneryByDistrict[OwnerGame.Session.LocationId];
-
-    private static void PaintTerrain(PixelArt p, DistrictScenery site)
-    {
-        var noise = new Random(site.Seed);
-        int spacing = site.Terrain == Terrain.Hills ? 37 : 68;
-        int peak = site.Terrain switch { Terrain.Island => 83, Terrain.Ridge => 71, Terrain.Hills => 39, _ => 22 };
-        int start = peak / 2, from = start;
-        for (int x = 0; x < p.Width; x += spacing)
+        Backgrounds = SceneryCatalog.Load();
+        Backdrop = new ColorRect
         {
-            int to = x + spacing >= p.Width ? start : noise.Next(5, peak);
-            int span = Math.Min(spacing, p.Width - x);
-            for (int dx = 0; dx < span; dx++)
-            {
-                double f = (double)dx / span;
-                if (site.Terrain is Terrain.Dunes or Terrain.Hills) f = f * f * (3 - 2 * f);
-                int height = (int)Math.Round(from + (to - from) * f);
-                p.R(x + dx, p.Height - height, 1, height, site.Ridge);
-            }
-            from = to;
+            Name = "DistrictScenery", Color = new Color("81aac7"),
+            MouseFilter = MouseFilterEnum.Ignore, FocusMode = FocusModeEnum.None,
+            TextureFilter = TextureFilterEnum.Nearest
+        };
+        stage.AddChild(Backdrop);
+        Backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        if (GD.Load<Shader>(SceneryRoot + "district.gdshader") is { } shader &&
+            Plate("ambient",1024,256) is { } sprites)
+        {
+            _environment = new ShaderMaterial { Shader = shader };
+            _environment.SetShaderParameter("sprites",sprites);
         }
     }
 
-    private void DrawLandform(DistrictScenery site, float ground, float scale, float daylight)
+    private static Texture2D? Plate(string name,int w = 2560,int h = 1032)
     {
-        if (site.Terrain == Terrain.Plain) return;
-        var land = Art("terrain-" + site.Seed, 576, 88, p => PaintTerrain(p, site));
-        float stride = land.GetWidth() * scale;
-        float start = Godot.Mathf.PosMod(_pan.X * .035f, stride) - stride;
-        var tint = C("526a83").Lerp(Godot.Colors.White, .2f + daylight * .8f);
-        for (float x = start; x < Size.X; x += stride)
-            DrawTextureRect(land, new Godot.Rect2(MathF.Floor(x), MathF.Floor(ground - 88 * scale), stride + .8f, 88 * scale), false, tint);
-        if (ground < Size.Y)
-            DrawRect(new Godot.Rect2(0, MathF.Floor(ground) - 1, Size.X, Size.Y - ground + 1), C(site.Ridge) * tint);
+        string path = SceneryRoot + name + ".png";
+        if (!ResourceLoader.Exists(path)) return null;
+        var texture = GD.Load<Texture2D>(path);
+        return texture?.GetWidth() == w && texture.GetHeight() == h ? texture : null;
     }
 
-    private void DrawWater(float horizon, float day)
+    // Only the active pair is referenced by the material. The tutorial uses the inland city palette.
+    private void SelectScenery(SceneryProfile profile)
     {
-        var site = OwnerGame.Session.Locations.Get(OwnerGame.Session.LocationId).GetSite(OwnerGame.Session.SiteId);
-        if (!site.Waterfront) return;
-        float waterline = horizon - Math.Min(50, Size.Y * .075f);
-        var stripe = Art("water", 160, 42, p =>
-        {
-            p.R(0, 0, p.Width, p.Height, "86a7a4"); p.R(0, 0, p.Width, 2, "c1c6aa");
-            var random = new Random(2251);
-            for (int i = 0; i < 72; i++)
-                p.R(random.Next(160), random.Next(3, 42), random.Next(2, 20), 1, i % 3 == 0 ? "bed0ba" : "739899");
-        });
-        var tint = C("45617b").Lerp(Godot.Colors.White, .15f + day * .85f);
-        if (waterline < Size.Y)
-            DrawRect(new Godot.Rect2(0, waterline, Size.X, Size.Y - waterline), C("86a7a4") * tint);
-        for (float x = Godot.Mathf.PosMod(_pan.X * .2f, 240) - 240; x < Size.X; x += 240)
-            DrawTextureRect(stripe, new Godot.Rect2(MathF.Floor(x), MathF.Floor(waterline), 241, 63), false, tint);
+        ActiveProfile = profile;
+        _platesReady = false;
+        if (_environment == null) return;
+        var art = Plate(profile.Id);
+        var mask = Plate(profile.Id + "-lights");
+        _environment.SetShaderParameter("golden_gate",profile.Id=="san-francisco");
+        _environment.SetShaderParameter("plates",art == null ? default(Variant) : art);
+        _environment.SetShaderParameter("emission_map",mask == null ? default(Variant) : mask);
+        _platesReady = art != null && mask != null;
+        Backdrop.Material = _platesReady ? _environment : null;
+        if (!_platesReady) GD.PushWarning("Using sky colour only. Missing district artwork for " + profile.Id);
+    }
+
+    // Lightime changes one band every 15 minutes. Its last display, red at
+    // 06:00, stays on for one minute before the spire goes dark for the day.
+    internal static float PlazaQuarter(long seconds)
+    {
+        long local = seconds % 86400;
+        return local is >= 21660 and < 64800 ? 24 : local / 900 % 24;
+    }
+
+    internal void SynchronizeScenery()
+    {
+        var game = OwnerGame.Session;
+        if (game == null || Backdrop == null) return;
+        var prefs = OwnerGame.EnvironmentPreferences;
+        var state = (game.LocationId,game.SiteId,game.Tick,Size,_pan,Zoom,prefs,SceneryEffectsDisabled,SceneryHidden);
+        if (_projection == state) return;
+        _projection = state;
+        var id = game.LocationId == "civic-center" ? "beijing" : game.LocationId;
+        if (ActiveProfile?.Id != id)
+            SelectScenery(Backgrounds.Profiles.FirstOrDefault(x => x.Id == id) ?? Backgrounds.Profiles[0]);
+        var p = ActiveProfile!;
+        int seed = SceneryCatalog.Seed(p,game.SiteId);
+        bool movement = prefs.AmbientAnimation && !prefs.ReducedMotion && !SceneryEffectsDisabled;
+        bool parallax = prefs.BackgroundParallax && !prefs.ReducedMotion && !SceneryEffectsDisabled;
+        var sky = Backgrounds.Sample(p,seed,game.Tick + game.ClockOriginSeconds,
+            movement,prefs.DecorativeWeather && !SceneryEffectsDisabled);
+        CurrentSky = sky;
+        Backdrop.Visible = Origin.Y > 0 && !SceneryHidden;
+        Backdrop.Color = SceneryReady ? Colors.White : sky.Horizon;
+        if (!SceneryReady || !Backdrop.Visible) return;
+        // Project independent planes from the real world ground. Keep a single art aspect
+        // ratio at every zoom and convert the pan to authoring pixels before parallax.
+        float scale = Math.Clamp(2 * Mathf.Sqrt(Zoom / .82f),1.4f,2.4f);
+        // Keep tall antennas and bridge towers inside the normal street view. A tighter
+        // zoom can crop the skyline, and panning up still moves it out of the frame.
+        float fit = Size.Y * .755f / p.FramingHeight;
+        scale = Math.Min(scale,fit * Mathf.Max(1,Mathf.Sqrt(Zoom / 1.15f)));
+        float focus = Mathf.Clamp(Size.X * .28f / scale - 235,-18,88);
+        // Center the full Golden Gate crossing between its two anchorages.
+        // The tower and HUD keep their normal camera positions.
+        if (p.Id == "san-francisco" && p.Bridge is [var north,var south,_])
+            focus = (north + south) * .5f - 1280;
+        float dx = parallax ? _pan.X / Zoom * .49f : 0;
+        float dy = parallax ? Mathf.Clamp(_pan.Y / scale,-45,72) : 0;
+        Vector4 Layer(float[] v) => new(v[0],v[1],v[2],v[3]);
+        var material = _environment!;
+        material.SetShaderParameter("layout_px",new Vector4(Size.X,Size.Y,Origin.Y,scale));
+        material.SetShaderParameter("shift_x",Layer(p.DepthX)*dx - Vector4.One*focus);
+        material.SetShaderParameter("shift_y",(Vector4.One-Layer(p.DepthY))*dy);
+        material.SetShaderParameter("sky_top",sky.Top);
+        material.SetShaderParameter("sky_bottom",sky.Horizon);
+        material.SetShaderParameter("cloud_tint",sky.Clouds);
+        material.SetShaderParameter("water_tint",sky.Water);
+        material.SetShaderParameter("lighting",sky.Light);
+        material.SetShaderParameter("celestial",sky.Celestial);
+        material.SetShaderParameter("atmosphere",sky.Atmosphere);
+        material.SetShaderParameter("weather",sky.Climate);
+        material.SetShaderParameter("travel",sky.Drift);
+        material.SetShaderParameter("phase",sky.Phase);
+        material.SetShaderParameter("region",new Vector4(p.Water,p.Clouds,p.Lights,p.Traffic));
+        material.SetShaderParameter("flora",new Vector4(p.Trees,p.Palms ? 1 : 0,p.Birds ? 1 : 0,p.Heat ? 1 : 0));
+        material.SetShaderParameter("quality",SceneryEffectsDisabled ? 0 : prefs.BackgroundQuality);
+        material.SetShaderParameter("moving",movement);
+        material.SetShaderParameter("bridge",p.Bridge is [var first, var end, var y] ? new Vector3(first,end,y) : Vector3.Zero);
+        material.SetShaderParameter("fleet",new Vector3(p.Fleet,p.KeepLeft ? 1 : 0,p.Crossing));
+        material.SetShaderParameter("plaza_quarter",p.Id=="hong-kong" ? PlazaQuarter(game.Tick+game.ClockOriginSeconds) : -1f);
+        material.SetShaderParameter("noise_key",(float)(seed % 541));
     }
 
     private static void PaintPalm(PixelArt p)

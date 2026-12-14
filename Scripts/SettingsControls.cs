@@ -5,7 +5,7 @@ namespace VerticalDistrict.Game;
 /// <summary>One draft and one modal stack for both ways into the settings screen.</summary>
 public partial class SettingsControls : Control
 {
-    internal enum Section { Display, Audio, Controls, Interface, Saving }
+    internal enum Section { Display, Audio, Controls, Interface, Saving, Backgrounds }
     private enum Overlay { None, Listening, Conflict, Trial }
     private Overlay _overlay;
     private Section _category;
@@ -24,6 +24,7 @@ public partial class SettingsControls : Control
     private string _replacement = "";
     private int _seconds;
     internal PlayerPrefs Draft { get; private set; } = null!;
+    internal PlayerPrefs? EnvironmentPreview { get; private set; }
     internal bool Dirty => Draft != _store.Current;
     internal bool Listening => _overlay == Overlay.Listening;
 
@@ -58,6 +59,7 @@ public partial class SettingsControls : Control
 
     private void Preview(PlayerPrefs values)
     {
+        EnvironmentPreview = values;
         DistrictSettings.ApplyAudio(values);
         _motion(values.ReducedMotion);
     }
@@ -82,6 +84,8 @@ public partial class SettingsControls : Control
                 ReducedMotion = d.ReducedMotion, HighContrast = d.HighContrast },
             Section.Saving => Draft with { AutosaveHours = d.AutosaveHours, AutosaveEnabled = d.AutosaveEnabled,
                 AutosaveSlots = d.AutosaveSlots },
+            Section.Backgrounds => Draft with { BackgroundQuality = d.BackgroundQuality, AmbientAnimation = d.AmbientAnimation,
+                BackgroundParallax = d.BackgroundParallax, DecorativeWeather = d.DecorativeWeather },
             _ => Draft
         };
         Edit(next, true);
@@ -115,6 +119,7 @@ public partial class SettingsControls : Control
         catch (Exception ex) { Failed("Could not apply preferences. " + ex.Message); return; }
         Dismiss();
         Draft = _store.Current;
+        EnvironmentPreview = null;
         StyleScreen();
         Populate();
         _tabs[(int)_category].GrabFocus();
@@ -126,6 +131,7 @@ public partial class SettingsControls : Control
         _display.Revert();
         Dismiss();
         _display.ApplyTiming(_store.Current, out var rollbackError);
+        EnvironmentPreview = null;
         _runtime(_store.Current);
         _audio.StopTest();
         UpdateActions();

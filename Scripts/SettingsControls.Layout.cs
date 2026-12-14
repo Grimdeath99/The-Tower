@@ -4,7 +4,7 @@ namespace VerticalDistrict.Game;
 
 public partial class SettingsControls
 {
-    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface & Accessibility", "Saving & General"];
+    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface & Accessibility", "Saving & General", "Backgrounds"];
     private static readonly Color Mint = new("77e1d1"), Ink = new("f3f8ff"), Amber = new("ffce88");
     private readonly Button[] _tabs = new Button[Titles.Length];
     private readonly Dictionary<(string Id, int Slot), Button> _keys = new();
@@ -126,7 +126,7 @@ public partial class SettingsControls
         _panel.Name = "SettingsPanel";
         var root = Stack(_panel, new VBoxContainer());
         var header = Stack(Panel(root, new("122942"), 30, 13), new HBoxContainer(), 19);
-        Add(header, new TextureRect { Texture = Symbol(5), Modulate = Mint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        Add(header, new TextureRect { Texture = Symbol(-1), Modulate = Mint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         TextLine(header, "SETTINGS", 56, Ink, true).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _dirty = TextLine(header, "Unapplied changes", 21, Amber);
         _dirty.Name = "Changes";
@@ -141,7 +141,7 @@ public partial class SettingsControls
             var tab = _tabs[i] = ActionButton(nav, "Tab" + section, Titles[i], () => Select(section));
             tab.Icon = Symbol(i);
             tab.Alignment = HorizontalAlignment.Left;
-            tab.CustomMinimumSize = new(ScaleText(344), ScaleText(60));
+            tab.CustomMinimumSize = new(ScaleText(344), ScaleText(54));
             tab.AddThemeConstantOverride("h_separation", 14);
             tab.AddThemeFontSizeOverride("font_size", ScaleText(20));
         }
@@ -231,6 +231,7 @@ public partial class SettingsControls
             case Section.Controls: ControlsPage(); break;
             case Section.Interface: InterfacePage(); break;
             case Section.Saving: SavingPage(); break;
+            case Section.Backgrounds: BackgroundsPage(); break;
         }
         UpdateActions();
     }
@@ -312,7 +313,7 @@ public partial class SettingsControls
     // One-bit category pictograms on a 14 x 14 grid.
     private static ImageTexture Symbol(int id)
     {
-        int p = id == 5 ? 3 : 2;
+        int p = id == -1 ? 3 : 2;
         using var bitmap = Image.CreateEmpty(14*p, 14*p, false, Image.Format.Rgba8);
         void R(int x, int y, int w, int h, bool cut = false) =>
             bitmap.FillRect(new Rect2I(x*p,y*p,w*p,h*p), cut ? Colors.Transparent : Colors.White);
@@ -333,6 +334,14 @@ public partial class SettingsControls
             case 4:
                 R(1,1,10,12); R(11,3,2,10); R(4,1,6,4,true); R(7,1,2,3); R(3,8,8,4,true); break;
             case 5:
+                R(0,1,14,12); R(1,2,12,10,true); R(9,3,2,2);
+                for (int x = 1; x < 13; x++)
+                {
+                    int h = Math.Max(6 - Math.Abs(5 - x), 4 - Math.Abs(10 - x));
+                    R(x,12-h,1,h);
+                }
+                break;
+            case -1:
                 for (int i = 0; i < 3; i++)
                 {
                     int x = i == 1 ? 8 : 2 + i;

@@ -92,7 +92,7 @@ public partial class Main
     private string PersonPhase(PersonState person, JourneyView? journey = null)
     {
         if (person.Activity == PersonActivity.Stranded) return "Waiting for a route";
-        if (person.Activity == PersonActivity.WaitingForService) return "In service queue";
+        if (person.Activity == PersonActivity.WaitingForService) return "Waiting outside";
         if (person.Activity == PersonActivity.BeingServed) return "Being served";
         if (person.Activity == PersonActivity.Working) return "On service duty";
         if (person.Activity == PersonActivity.Visiting)
@@ -119,7 +119,8 @@ public partial class Main
         if (view == null) return $"Person #{id}\nThis person is no longer in this district. They may have completed their departure. Choose another person in People.";
         var p = view.Person; var journey = view.Journey;
         var target = p.ServiceTargetId ?? p.RoomId;
-        var location = InsideFacility(p) ? FinanceRoomName(target)
+        var location = p.Activity == PersonActivity.WaitingForService ? "Outside " + FinanceRoomName(target)
+            : InsideFacility(p) ? FinanceRoomName(target)
             : journey.State is JourneyState.Waiting or JourneyState.Riding ? view.LocationLabel
             : $"Floor {FloorName(journey.Floor)} · bay {journey.X + 1:0.0}";
         var lines = new List<string>

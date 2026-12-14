@@ -47,6 +47,7 @@ public sealed partial class GameSession
     /// <summary>Discovery/dispatch cadence is logical time. A failed route leaves a visible unclaimed job.</summary>
     private void AssignServiceWork(long? requestedRoom = null)
     {
+        _presentations?.Invalidate();
         foreach (var room in World.Rooms.OrderBy(room => room.Id))
         {
             if (requestedRoom.HasValue && requestedRoom.Value != room.Id) continue;

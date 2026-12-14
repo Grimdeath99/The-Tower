@@ -150,6 +150,8 @@ public static partial class Program
             var (game, office, _) = ServiceFixture();
             Succeed(game.RepairRoom(office));
             Until(game, () => game.ServiceTaskForRoom(office)?.Status == ServiceTaskStatus.InProgress, 1200, "Worker did not reach task");
+            Check(game.PresentationFor(office) is { State: RoomVisualState.Vacant, StaffInside: 1, VisitorsInside: 0,
+                ClosureReason: "Closed by manager" }, "A real job created a tenancy, hid its worker or erased the closure reason.");
             var task = game.ServiceTaskForRoom(office)!;
             Succeed(game.World.ApplyOperatingTransaction(-game.World.CashMinor, game.Tick, "Fixture.Cash", null, "Fixture removes available cash."));
             var op = game.OperationFor(office)!;

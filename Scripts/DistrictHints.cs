@@ -38,7 +38,7 @@ public partial class DistrictHints : CanvasLayer
         if (main.HintDialog is { } modal)
             view = modal;
         var item = view.GuiGetHoveredControl();
-        while (item != null && !item.HasMeta(HintKey)) item = item.GetParent() as Control;
+        while (item != null && item is not TowerCanvas && !item.HasMeta(HintKey)) item = item.GetParent() as Control;
         if (item != null && (!item.IsVisibleInTree() || Input.GetMouseButtonMask() != 0 ||
             (main.SettingsActive && item.FindParent("SettingsScreen") == null))) item = null;
         var pointer = view.GetMousePosition();
@@ -51,7 +51,10 @@ public partial class DistrictHints : CanvasLayer
         }
         if (item == null || Time.GetTicksMsec() - _since < main.Preferences.TooltipDelay * 1000) return;
         if (_hint.GetViewport() != view) _hint.Reparent(view == GetViewport() ? this : view, false);
-        var message = item.GetMeta(HintKey).AsString();
+        // Resolve the cell after the delay so a moving camera, a paused edit or
+        // a demolition under a stationary pointer cannot leave a stale label.
+        var message = item is TowerCanvas canvas ? main.RoomHint(canvas.GetLocalMousePosition()) : item.GetMeta(HintKey).AsString();
+        if (message.Length == 0) { _hint.Hide(); return; }
         if (_hint.Visible && _hint.Text == message) return;
         _hint.Theme = main.Theme;
         _hint.AddThemeFontSizeOverride("font_size", main.Preferences.TextSize);

@@ -139,8 +139,8 @@ public partial class Main
         RoomFact(body, "New order price", FinanceMoney(op.PriceMinor));
         RoomFact(body, "Service time", $"{Session.ProductServiceSeconds(id):N0} s");
         RoomFact(body, "Incoming customers", sales.Traveling.ToString("N0"));
-        RoomFact(body, "Waiting in line", sales.Queued.ToString("N0"));
-        RoomFact(body, "Service slots used", $"{sales.Serving} / {sales.ServiceSlots}");
+        RoomFact(body, "Waiting outside", Session.PresentationFor(id).OutsideQueue.ToString("N0"));
+        RoomFact(body, "Service slots used", WithCapacity(sales.Serving, sales.ServiceSlots));
         if (item.Model == "Food") RoomFact(body, "Restroom service", Session.HasRestroomService(id) ? "Covered" : "Unavailable");
         PropertyLine(body);
         body.AddChild(Heading($"Retained orders  ·  {sales.RetainedOrders:N0}", 22));
@@ -197,7 +197,7 @@ public partial class Main
                 RoomFact(body, "Peak tower population", $"{Session.PeakPopulation:N0}");
                 break;
             case "Parking":
-                RoomFact(body, "Active visits", $"{Session.Occupancy(id)} / {rule.Capacity} spaces");
+                RoomFact(body, "Vehicles parked", $"{WithCapacity(Session.PresentationFor(id).Workload, rule.Capacity)} spaces");
                 RoomFact(body, "Fee for new visits", FinanceMoney(op.PriceMinor));
                 RoomNote(body, "Each driver pays the accepted fee on departure.");
                 break;

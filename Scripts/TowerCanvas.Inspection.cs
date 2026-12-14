@@ -6,11 +6,16 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    private sealed record PersonVisual(PersonState Person, JourneyView Journey, Vector2 Position);
+    private readonly record struct PersonVisual(PersonState Person, JourneyView Journey, Vector2 Position,
+        PersonPose Pose, bool FacingLeft);
+    private readonly List<PersonVisual> _visiblePeople = [];
 
-    private IEnumerable<PersonVisual> PersonVisuals(Dictionary<long, JourneyView>? snapshot = null)
+    private List<PersonVisual> PersonVisuals(Dictionary<long, JourneyView>? snapshot = null, long? focus = null)
     {
         var journeys = snapshot ?? OwnerGame.Session.Transport.Journeys.ToDictionary(j => j.PersonId);
+        _visiblePeople.Clear();
+        BeginOccupantPass();
+        var viewport = new Rect2(-Origin / Zoom, Size / Zoom).Grow(44);
         // Queue spacing is cosmetic. Physical positions, capacity and dispatch remain in the core.
         var queueOffsets = new Dictionary<long, Vector2>();
         foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => (j.Floor, j.BankId, Bay: (int)j.X)))
@@ -30,11 +35,15 @@ public partial class TowerCanvas
                 index++;
             }
         }
-        var roomSlots = new Dictionary<long, int>();
         foreach (var person in OwnerGame.Session.People)
         {
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
+            if (journey.State == JourneyState.Riding && focus != person.Id) continue;
             var position = new Vector2((float)((journey.X + .5) * Bay), (float)(-journey.DrawFloor * Story - 7));
+            if (focus != person.Id && (position.Y < viewport.Position.Y || position.Y > viewport.End.Y)) continue;
+            bool left = journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { } next && next.ToX < next.FromX;
+            var pose = journey.State == JourneyState.Walking ? PersonPose.Walk :
+                journey.State == JourneyState.Waiting ? PersonPose.Wait : PersonPose.Stand;
             if (journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { Kind: RouteKind.Stair } leg)
             {
                 var lower = Math.Min(leg.FromFloor, leg.ToFloor);
@@ -47,28 +56,28 @@ public partial class TowerCanvas
                         : (float)(area.Position.X + area.Size.X * (.09 + .82 * (journey.DrawFloor - lower)));
                 }
             }
-            if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working)
+            // Walking, riding and changing floors always belong to transport. A contract,
+            // a reservation or an assigned service destination cannot move somebody inside.
+            if (journey.State == JourneyState.Arrived &&
+                person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working &&
+                OwnerGame.Session.RoomForPerson(person.Id) is { } room)
             {
-                var room = OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == (person.ServiceTargetId ?? person.RoomId));
-                if (room != null)
-                {
-                    int slot = roomSlots.GetValueOrDefault(room.Id);
-                    roomSlots[room.Id] = slot + 1;
-                    int interior = OwnerGame.World.RoomWidth(room) * Bay - 18;
-                    int across = Math.Max(1, interior / 14 + 1);
-                    position.X = room.X * Bay + 9 + (slot % across) * 14 + (slot / across % 2) * 3;
-                    position.Y -= 4 * (slot / across % 3);
-                }
+                int start = room.Room.X * Bay;
+                int end = start + OwnerGame.Session.World.RoomWidth(room.Room) * Bay;
+                if (person.Id != focus && (start > viewport.End.X || end < viewport.Position.X)) continue;
+                if (!TryOccupantPost(room, person, focus ?? OwnerGame.SelectedPersonId, out position, out pose, out left)) continue;
             }
             if (queueOffsets.TryGetValue(person.Id, out var offset)) position += offset;
-            yield return new PersonVisual(person, journey, position);
+            if (focus == person.Id || viewport.HasPoint(position))
+                _visiblePeople.Add(new PersonVisual(person, journey, position, pose, left));
         }
+        return _visiblePeople;
     }
 
     public Vector2? PersonScreenPosition(long id)
     {
-        var visual = PersonVisuals().FirstOrDefault(p => p.Person.Id == id);
-        return visual == null ? null : Origin + visual.Position * Zoom;
+        var visual = PersonVisuals(focus: id).Find(p => p.Person.Id == id);
+        return visual.Person == null ? null : Origin + visual.Position * Zoom;
     }
 
     public Vector2? BankScreenPosition(int id, int carId = 1)

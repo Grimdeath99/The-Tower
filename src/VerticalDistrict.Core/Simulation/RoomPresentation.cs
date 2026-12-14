@@ -1,0 +1,79 @@
+namespace VerticalDistrict.Core.Simulation;
+
+// Only the primary cutaway treatment. None of these values is a simulation command.
+// ConstructionWorld commits a finished room in one transaction, with no build job.
+public enum RoomVisualState { Quiet, SomePeople, Busy, Active, Vacant, Closed, Reserved, Dirty, Cleaning, Maintenance }
+public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly }
+public enum RoomVacancyPolicy { None, Lease, Ownership, HotelInventory }
+
+/// <summary>Presentation tuning only. Capacity and hours always come from live simulation rules.</summary>
+public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
+    RoomVacancyPolicy Vacancy = RoomVacancyPolicy.None, int BusyPercent = 70, int RetainPercent = 55,
+    int BusyFlow = 5, int RetainFlow = 3)
+{
+    public static RoomVisualProfile For(string definitionId) => definitionId switch
+    {
+        "office" => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease),
+        "studio" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Lease),
+        "condo" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Ownership),
+        "hotel-room" => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
+        "shop" or "cafe" => new(RoomActivityPolicy.Counter),
+        "cinema" or "event-hall" => new(RoomActivityPolicy.Audience, BusyPercent: 60, RetainPercent: 45),
+        "parking" => new(RoomActivityPolicy.Parking, BusyPercent: 80, RetainPercent: 65),
+        "atrium" or "lobby" => new(RoomActivityPolicy.Circulation),
+        // A terminal admits up to four travellers per batch.
+        "subway" or "dock" => new(RoomActivityPolicy.Circulation, BusyFlow: 3, RetainFlow: 2),
+        "service-room" => new(RoomActivityPolicy.Dispatch),
+        "utility-room" => new(RoomActivityPolicy.Plant, BusyPercent: 80, RetainPercent: 65),
+        "public-restroom" => new(RoomActivityPolicy.Restroom),
+        // A security coverage limit or a billboard billing threshold is not a live head count.
+        "billboard" or "security-room" => new(RoomActivityPolicy.ServiceOnly),
+        _ => throw new ArgumentOutOfRangeException(nameof(definitionId), definitionId, "Missing room visual profile.")
+    };
+
+    public RoomVisualState ResolveActivity(int visitors, int staff, int capacity, int waiting,
+        int workload, int workCapacity, bool wasBusy)
+    {
+        int threshold = wasBusy ? RetainPercent : BusyPercent;
+        static bool AtThreshold(int count, int limit, int percent)
+            => limit > 0 && count > 0 && count * 100L >= limit * (long)percent;
+        bool busy = Activity switch
+        {
+            RoomActivityPolicy.Hotel or RoomActivityPolicy.ServiceOnly => false,
+            RoomActivityPolicy.Household or RoomActivityPolicy.Restroom => capacity > 1 && visitors >= capacity,
+            RoomActivityPolicy.Circulation => visitors + staff >= (wasBusy ? RetainFlow : BusyFlow),
+            RoomActivityPolicy.Plant or RoomActivityPolicy.Dispatch or RoomActivityPolicy.Parking =>
+                AtThreshold(workload, workCapacity, threshold),
+            RoomActivityPolicy.Counter => waiting >= (wasBusy ? 1 : 2)
+                || capacity > 1 && AtThreshold(visitors, capacity, threshold),
+            _ => capacity > 1 && AtThreshold(visitors, capacity, threshold)
+        };
+        if (busy) return RoomVisualState.Busy;
+        if (visitors + staff > 0) return RoomVisualState.SomePeople;
+        return workload > 0 || waiting > 0 ? RoomVisualState.Active : RoomVisualState.Quiet;
+    }
+}
+
+/// <summary>
+/// Immutable view of one room. Capacity counts visitors, never abstract staff allocations.
+/// A zero capacity means no supported ratio. Physical workers belong to their current job site.
+/// </summary>
+public sealed record RoomPresentation(RoomInstance Room, RoomVisualProfile Profile, RoomVisualState State,
+    string Assignment, string ClosureReason, bool Powered, int Capacity, int StaffInside,
+    IReadOnlyList<PersonState> Occupants, IReadOnlyList<PersonState> WaitingOutside,
+    int Workload, int WorkCapacity, ServiceTask? Service, HotelReadiness? Hotel)
+{
+    public int Inside => Occupants.Count;
+    public int VisitorsInside => Inside - StaffInside;
+    public int OutsideQueue => WaitingOutside.Count;
+    public string Label => State switch
+    {
+        RoomVisualState.SomePeople => "Some people",
+        RoomVisualState.Vacant when Profile.Vacancy == RoomVacancyPolicy.Ownership => "For sale",
+        RoomVisualState.Dirty => "Awaiting cleaning",
+        RoomVisualState.Cleaning when Service?.Status != ServiceTaskStatus.InProgress => "Cleaning assigned",
+        RoomVisualState.Maintenance when Service?.Status != ServiceTaskStatus.InProgress => "Repair assigned",
+        RoomVisualState.Active when OutsideQueue > 0 => "Queue",
+        _ => State.ToString()
+    };
+}

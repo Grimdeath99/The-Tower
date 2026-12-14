@@ -1,0 +1,285 @@
+using System.Collections.ObjectModel;
+using VerticalDistrict.Core.Transport;
+
+namespace VerticalDistrict.Core.Simulation;
+
+public sealed partial class GameSession
+{
+    private PresentationIndex? _presentations;
+    private PresentationIndex Presentations
+    {
+        get
+        {
+            var index = _presentations ??= new PresentationIndex(this);
+            index.Refresh();
+            return index;
+        }
+    }
+
+    /// <summary>Resolve a visible room. Repeated reads in the same frame share an immutable view.</summary>
+    public RoomPresentation PresentationFor(long roomId) => Presentations.Resolve(roomId);
+
+    public RoomPresentation? RoomForPerson(long personId) => Presentations.ForPerson(personId);
+
+    /// <summary>Materialize the full catalogue of built rooms only for a caller needing the entire tower.</summary>
+    public IReadOnlyDictionary<long, RoomPresentation> RoomPresentations => Presentations.All;
+
+    // On the simulation thread. No processing nodes, callbacks, RNG draws, or writes to saved state.
+    // Structure and access survive ordinary ticks. People and agreements are indexed once per observed
+    // tick, then only visible or inspected rooms need a resolved presentation.
+    private sealed class PresentationIndex(GameSession game)
+    {
+        private readonly Dictionary<long, RoomInstance> _rooms = [];
+        private readonly Dictionary<(int Floor, int Bay), long> _walkable = [];
+        private readonly HashSet<long> _connected = [], _powered = [];
+        private int _plantSlots;
+        private (int Structure, int Network) _topology = (-1, -1);
+        private long _tick = -1;
+
+        private readonly Dictionary<long, TenantContract> _leases = [];
+        private readonly Dictionary<long, CondoOwnership> _owners = [];
+        private readonly Dictionary<long, HotelBooking> _bookings = [];
+        private readonly Dictionary<long, ServiceTask> _jobs = [];
+        private readonly HashSet<long> _guests = [];
+        private readonly Dictionary<long, int> _dispatched = [], _parked = [];
+        private readonly Dictionary<long, long> _atRoom = [];
+        private readonly Dictionary<long, List<PersonState>> _inside = [], _waiting = [];
+        private readonly Dictionary<long, RoomPresentation> _resolved = [];
+        private readonly Dictionary<long, (long Tick, long Assignment)> _busy = [];
+        private ReadOnlyDictionary<long, RoomPresentation>? _all;
+
+        public RoomPresentation? ForPerson(long id) => _atRoom.TryGetValue(id, out long room) ? Resolve(room) : null;
+        public IReadOnlyDictionary<long, RoomPresentation> All =>
+            _all ??= new(_rooms.Keys.ToDictionary(id => id, Resolve));
+
+        public void Invalidate(bool network = false)
+        {
+            _tick = -1;
+            if (network) _topology = (-1, -1);
+        }
+
+        public void OperationChanged(RoomOperation operation)
+        {
+            var old = game.OperationFor(operation.RoomId);
+            bool availabilityChanged = old?.Open != operation.Open || old.Staff != operation.Staff;
+            if (availabilityChanged) _busy.Remove(operation.RoomId);
+            Invalidate(availabilityChanged && _rooms.GetValueOrDefault(operation.RoomId)?.DefinitionId is "lobby" or "utility-room");
+        }
+
+        public void Refresh()
+        {
+            var topology = (game.World.TopologyVersion, game.Transport.TopologyVersion);
+            if (_tick == game.Tick && topology == _topology) return;
+            if (topology != _topology)
+            {
+                IndexStructure();
+                _topology = topology;
+            }
+            _tick = game.Tick;
+            _all = null;
+            _resolved.Clear();
+            _leases.Clear();
+            _owners.Clear();
+            _bookings.Clear();
+            _jobs.Clear();
+            foreach (var lease in game._tenants.Values)
+                if (lease.Status != TenancyStatus.Ended) _leases[lease.RoomId] = lease;
+            foreach (var owner in game._ownerships.Values)
+                if (owner.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating or CondoOwnershipStatus.PendingSale
+                    || owner.Status == CondoOwnershipStatus.Cancelled && owner.ResidentIds.Any(game._people.ContainsKey))
+                    _owners[owner.RoomId] = owner;
+            foreach (var stay in game._hotelBookings.Values)
+                if (stay.Status is HotelBookingStatus.CheckedIn or HotelBookingStatus.Reserved) _bookings[stay.RoomId] = stay;
+            foreach (var task in game._serviceTasks.Values)
+                if (!ServiceTaskIsTerminal(task)) _jobs[task.RoomId] = task;
+            IndexPeople();
+        }
+
+        private void IndexStructure()
+        {
+            _rooms.Clear();
+            _walkable.Clear();
+            _connected.Clear();
+            _powered.Clear();
+            _inside.Clear();
+            _waiting.Clear();
+            var entrance = game.Entrance;
+            _plantSlots = 0;
+            foreach (var room in game.World.Rooms)
+            {
+                _rooms.Add(room.Id, room);
+                // A gallery/atrium void does not create another entrance or a walkable surface.
+                if (RoomVisualProfile.For(room.DefinitionId).Activity == RoomActivityPolicy.Circulation)
+                    for (int bay = room.X; bay < room.X + game.World.RoomWidth(room); bay++)
+                        _walkable.Add((room.Floor, bay), room.Id);
+                if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
+                    room.X, [room.Floor], TransportActivity.Public)) continue;
+                _connected.Add(room.Id);
+                if (room.DefinitionId == "utility-room" && game.OperationFor(room.Id) is { Open: true, Staff: > 0 })
+                    _plantSlots += game.Rules.For(room.DefinitionId)!.Capacity;
+            }
+            // Same increasing-ID supply allocation as HasUtilities. Plants contribute to a common pool.
+            _powered.UnionWith(_rooms.Keys.Order().Take(MunicipalUtilityCapacity + _plantSlots));
+            foreach (var id in _busy.Keys.Where(id => !_rooms.ContainsKey(id)).ToArray()) _busy.Remove(id);
+        }
+
+        private void IndexPeople()
+        {
+            _atRoom.Clear();
+            _guests.Clear();
+            _dispatched.Clear();
+            _parked.Clear();
+            foreach (var list in _inside.Values) list.Clear();
+            foreach (var list in _waiting.Values) list.Clear();
+            foreach (var p in game._people.Values)
+            {
+                if (p.Role == "Guest" && p.Activity != PersonActivity.Leaving) _guests.Add(p.RoomId);
+                if (p.Role == "Staff" && !p.IsDisplaced)
+                    _dispatched[p.RoomId] = _dispatched.GetValueOrDefault(p.RoomId) + 1;
+                // A shopping driver can be at the counter while their car stays in the garage.
+                if (p.Role == "Driver" && (p.Activity == PersonActivity.Visiting || game._outings.ContainsKey(p.Id)))
+                {
+                    long garage = game.AssignmentRoom(p);
+                    _parked[garage] = _parked.GetValueOrDefault(garage) + 1;
+                }
+                bool outside = p.Activity == PersonActivity.WaitingForService;
+                long id = p.RoomId;
+                if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
+                    id = jobSite;
+                else if (p.Activity is not (PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService))
+                {
+                    // Travellers contribute only on actual public walking surfaces. Never use a
+                    // destination, a passing lift or the in-between height of a stair as presence.
+                    if (!game.Transport.TryGetCorridorBay(p.Id, out var bay) || !_walkable.TryGetValue(bay, out id)) continue;
+                }
+                if (!_rooms.ContainsKey(id)) continue;
+                _atRoom.Add(p.Id, id);
+                var target = outside ? _waiting : _inside;
+                if (!target.TryGetValue(id, out var people)) target[id] = people = [];
+                people.Add(p);
+            }
+            foreach (var list in _waiting.Values)
+                if (list.Count > 1) list.Sort(CompareQueue);
+        }
+
+        private int CompareQueue(PersonState first, PersonState second)
+        {
+            var a = game.FoodForPerson(first.Id);
+            var b = game.FoodForPerson(second.Id);
+            return (a?.QueuedAt, a?.Id, first.Id).CompareTo((b?.QueuedAt, b?.Id, second.Id));
+        }
+
+        private static IReadOnlyList<PersonState> Freeze(List<PersonState>? people) =>
+            people is { Count: > 0 } ? Array.AsReadOnly(people.ToArray()) : Array.Empty<PersonState>();
+
+        public RoomPresentation Resolve(long id)
+        {
+            if (_resolved.TryGetValue(id, out var result)) return result;
+            var room = _rooms[id];
+            var profile = RoomVisualProfile.For(room.DefinitionId);
+            var rule = game.Rules.For(room.DefinitionId)!;
+            var op = game.OperationFor(id);
+            var task = _jobs.GetValueOrDefault(id);
+            bool powered = _powered.Contains(id);
+            bool connected = _connected.Contains(id);
+            // Hotel hours constrain new bookings. A checked-in guest still has a room overnight.
+            string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
+                !connected ? "No route from a ground lobby" :
+                game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
+
+            var occupants = Freeze(_inside.GetValueOrDefault(id));
+            var waiting = Freeze(_waiting.GetValueOrDefault(id));
+            int staff = 0, serving = 0;
+            foreach (var person in occupants)
+            {
+                if (person.Role == "Staff") staff++;
+                if (person.Activity == PersonActivity.BeingServed && game.FoodForPerson(person.Id)?.Status == FoodOrderStatus.Serving)
+                    serving++;
+            }
+            int capacity = profile.Activity switch
+            {
+                RoomActivityPolicy.Restroom => game.CurrentTuning.RestroomCapacity,
+                RoomActivityPolicy.Circulation or RoomActivityPolicy.Plant or RoomActivityPolicy.Dispatch
+                    or RoomActivityPolicy.ServiceOnly => 0,
+                _ => rule.Capacity
+            };
+            (int work, int limit) = profile.Activity switch
+            {
+                RoomActivityPolicy.Parking => (_parked.GetValueOrDefault(id), capacity),
+                RoomActivityPolicy.Counter => (serving, op?.Staff ?? 0),
+                RoomActivityPolicy.Dispatch => (_dispatched.GetValueOrDefault(id), op?.Staff ?? 0),
+                RoomActivityPolicy.Plant when connected && op is { Open: true, Staff: > 0 } =>
+                    (Math.Max(0, _powered.Count - MunicipalUtilityCapacity), _plantSlots),
+                _ => (0, 0)
+            };
+
+            string assignment = "";
+            long agreement = 0;
+            RoomVisualState? primary = null;
+            HotelReadiness? hotel = null;
+            switch (profile.Vacancy)
+            {
+                case RoomVacancyPolicy.Lease:
+                    var lease = _leases.GetValueOrDefault(id);
+                    agreement = lease?.Id ?? 0;
+                    assignment = lease?.Status switch
+                    {
+                        null => "Unassigned",
+                        TenancyStatus.Departing => "Moving out",
+                        TenancyStatus.Notice => "Lease on notice",
+                        _ => lease.Kind == "Home" ? "Household assigned" : "Leased"
+                    };
+                    if (lease == null && op != null) primary = RoomVisualState.Vacant;
+                    break;
+                case RoomVacancyPolicy.Ownership:
+                    var owner = _owners.GetValueOrDefault(id);
+                    agreement = owner?.Id ?? 0;
+                    assignment = owner?.Status switch
+                    {
+                        CondoOwnershipStatus.PendingSale => "Pending sale",
+                        CondoOwnershipStatus.Owned => "Owned",
+                        null => "Unsold",
+                        _ => "Moving out"
+                    };
+                    if (owner == null && reason.Length == 0) primary = RoomVisualState.Vacant;
+                    break;
+                case RoomVacancyPolicy.HotelInventory:
+                    var booking = _bookings.GetValueOrDefault(id);
+                    agreement = booking?.Id ?? 0;
+                    hotel = op is not { Open: true, Condition: >= 30 } || !connected || !powered
+                        ? HotelReadiness.Unavailable : HotelReadinessFor(op, booking, _guests.Contains(id),
+                            task != null && ServiceTaskIsClaimed(task) ? task : null);
+                    assignment = booking?.Status switch
+                    {
+                        HotelBookingStatus.CheckedIn => "Checked in",
+                        HotelBookingStatus.Reserved => "Reserved",
+                        _ when hotel == HotelReadiness.Available => "Ready",
+                        _ => ""
+                    };
+                    primary = hotel switch
+                    {
+                        HotelReadiness.Reserved => RoomVisualState.Reserved,
+                        HotelReadiness.Dirty => RoomVisualState.Dirty,
+                        HotelReadiness.Cleaning => RoomVisualState.Cleaning,
+                        HotelReadiness.Maintenance => RoomVisualState.Maintenance,
+                        HotelReadiness.Available => RoomVisualState.Vacant,
+                        _ => null
+                    };
+                    break;
+            }
+
+            // Short visual hold near a boundary, never override assignment or a hard state.
+            // A cold read (including a load or returning after an absence) uses the entry threshold.
+            RoomVisualState Activity(bool retain) =>
+                profile.ResolveActivity(occupants.Count - staff, staff, capacity, waiting.Count, work, limit, retain);
+            var state = primary ?? (reason.Length > 0 ? RoomVisualState.Closed : Activity(false));
+            if (state == RoomVisualState.Busy) _busy[id] = (game.Tick, agreement);
+            else if (primary == null && reason.Length == 0 && _busy.TryGetValue(id, out var prior)
+                && prior.Assignment == agreement && game.Tick - prior.Tick <= 30 && Activity(true) == RoomVisualState.Busy)
+                state = RoomVisualState.Busy;
+            else _busy.Remove(id);
+            return _resolved[id] = new RoomPresentation(room, profile, state, assignment, reason, powered,
+                capacity, staff, occupants, waiting, work, limit, task, hotel);
+        }
+    }
+}

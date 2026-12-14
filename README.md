@@ -4,13 +4,17 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Manage-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-HongKong-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
 For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
 ## Follow a working day
+
+[Watch the morning shift](docs/rooms-shift.png) · [Compare room states](docs/rooms-gallery.png) · [Room activity, coverage and verification](docs/ROOM_COVERAGE.md)
+
+Vacant offices and homes display a lease or sale board. Furnished rooms stay assigned while their occupants are away. Hover or inspect a room to see who is inside, who is waiting outside and why a facility is closed. **Reduced motion** keeps these cues and freezes decorative loops.
 
 Choose **New Game → Inhabited tower · Tokyo** for the mixed-use sandbox at 07:55. Watch eight workers board a four-seat car at 08:00, inspect the café during lunch and follow a household home after 18:00. **Manage → District → People and journeys** shows live travel and spending. **Manage → District → District management → Activity diagnostics** explains demand and blocked journeys. [Simulation guide, tests and file list](docs/INHABITED_TOWER.md)
 
@@ -28,7 +32,7 @@ All locations offer **256 buildable bays**. Pan with the middle mouse button or 
 - **Demolish a room** with the hammer at the bottom of the sidebar or **X**. Hover to check the full outline and cash change. Click once to remove the room and keep its floor. **Escape** exits. [Room removal and special cases](docs/DEMOLITION.md)
 - **Navigate** with the arrow keys or middle drag. Zoom with the wheel or **+ / −**, use **Home** to return to the street, and preview fullscreen with **F11** and choose **Keep**. Pause with **Space** and choose 1×, 2× or 4× in the footer.
 
-The original pixel artwork includes Tokyo’s skyline, furnished cutaways and illustrated patrons. Moving passenger sprites represent the simulated people you can select. The interface uses **Jersey 10** by the Soft Type Project Authors and **Pixelify Sans** by the Pixelify Sans Project Authors. Both fonts use the SIL Open Font License 1.1. The Windows package includes `Jersey10-OFL.txt` and `PixelifySans-OFL.txt` in its `Guide` folder. [Source font files and licenses](Assets/Type)
+The original pixel artwork includes all 13 animated skylines, furnished cutaways and illustrated patrons. Moving passenger sprites represent the simulated people you can select. The interface uses **Jersey 10** by the Soft Type Project Authors and **Pixelify Sans** by the Pixelify Sans Project Authors. Both fonts use the SIL Open Font License 1.1. The Windows package includes `Jersey10-OFL.txt` and `PixelifySans-OFL.txt` in its `Guide` folder. [Source font files and licenses](Assets/Type)
 
 The original specification describes 87 facilities, upgrades and structural elements. The coverage guide maps those entries to the current game and identifies the remaining systems and assets. [GDD coverage](docs/GDD_COVERAGE.md) · [Original v0.8 design document](docs/Vertical_District_GDD_v0.8.md)
 

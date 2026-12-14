@@ -1,5 +1,54 @@
 # Vertical District project status
 
+## 2026-12-14 · Hong Kong and Victoria Harbour
+
+[Midday and night](scenery-hong-kong.png) · [Elevation comparison](scenery-hong-kong-scale.png) · [Guide and references](BACKGROUNDS.md#hong-kong-and-victoria-harbour)
+
+Hong Kong now spans Wan Chai, Central and West Kowloon in a compressed harbour panorama. Central Plaza, Bank of China Tower, Two IFC and International Commerce Centre share a ground line and measure 224, 220, 247 and 290 pixels respectively. The four Lightime bands on Central Plaza update with the game clock.
+
+`node tools/scenery/hong-kong-guide.cjs` checked the heights, projected widths at 150 metres and visibility of the upper facades and lighting on the finished skyline. Godot rendered all 52 frames, including a white, white, red, red display at 18:42 and all pink at 22:00. The offline gallery matched the captures and passed city selection, keyboard navigation and wraparound checks.
+
+The [Windows x64 ZIP](../artifacts/VerticalDistrict-HongKong-Windows-x64.zip) passed construction, Analytics, Manage, scenery, title and settings checks. All 247 files matched the tested export. The 136,707,753-byte archive has SHA-256 `B3F366779C201857F57DB450A6BB5017D2B30CBB71802617961C65E4E5AA8F29`.
+
+## 2026-12-14 · Golden Gate Bridge and San Francisco Bay
+
+[Day and night comparison](scenery-bay.png) · [Bridge elevation](scenery-golden-gate.png) · [Guide and references](BACKGROUNDS.md#golden-gate-bridge-and-san-francisco-bay)
+
+San Francisco now looks east from the Pacific, across the suspension bridge toward Angel Island, Alcatraz, the East Bay and the downtown waterfront. The bridge drawing uses a 546-pixel main span, two 146-pixel side spans and 97-pixel towers. Its artwork and traffic follow the same roadway profile. Ripples, reflected lights and small sails distinguish the inner bay from the ferry route in front of the bridge. Distances beyond the bridge are compressed. Dock permissions and the simulation are unchanged.
+
+`node tools/scenery/golden-gate-guide.cjs` checked the four tower legs, cable heights, deck continuity and all 839 road columns. The Windows build uses the scenery revision from before the concurrent room and occupant changes. A separate build of that revision rendered all 52 frames identically to the original Godot check. The bundled interactive gallery passed image and navigation checks.
+
+The [Windows x64 ZIP](../artifacts/VerticalDistrict-GoldenGate-Windows-x64.zip) passed construction, Analytics, Manage, scenery, title and settings checks. All 245 archived files matched the tested export. The 135,974,378-byte archive has SHA-256 `688D116DB4AFFB7B043841D59DCF7F9222B2050FA3D343AC3D1F1A018D1F36AF`.
+
+## 2026-12-14 · Midtown from Queens
+
+[Shared scale diagram](scenery-midtown.png) · [Day and night comparison](scenery-new-york.png) · [Landmark guide and references](BACKGROUNDS.md#midtown-from-queens) · [Offline gallery](../artifacts/VerticalDistrict-Skylines.html)
+
+The New York skyline now has separate pixel drawings for the Empire State Building, Chrysler Building and Billionaires’ Row. The 57th Street group includes 432 Park Avenue, 111 West 57th Street, One57 and Central Park Tower. Nearby 53 West 53rd, 220 Central Park South and Citicorp Center complete the view. Surrounding roof heights and the New York framing height leave the crowns visible. This update changes the scenery and its capture tools. Existing saves and construction rules are unchanged.
+
+`midtown-scale.cjs` uses the same scale for both Art Deco towers and the 57th Street group. `node tools/scenery/midtown-guide.cjs` measures the finished silhouettes. Empire State reaches 280 source pixels with a 26-pixel shaft. Chrysler reaches 201 with a 21-pixel shaft. Its tip falls one pixel below the Empire State observation deck. Distances along the skyline and a few small ornaments are stylized.
+
+Godot 4.7.2 rendered all 13 locations at four times of day. The 52 images in the offline gallery matched the source captures byte for byte. Repeated New York renders from the same seed produced identical building and lighting layers. The Windows executable passed construction, Analytics, Manage, scenery, title and settings checks.
+
+All 243 files in the [Windows x64 ZIP](../artifacts/VerticalDistrict-Midtown-Windows-x64.zip) matched the tested export. The 135,176,371-byte archive has SHA-256 `69467FD15E41E135C81C4E3FE8F3FDAFB1CF19227A32B08C4776C7D094BC58DA`.
+
+## 2026-12-14 · Animated location backgrounds
+
+[Player and editing guide](BACKGROUNDS.md) · [13 locations in four phases](scenery-gallery.png) · [Tokyo and Shanghai](scenery-towers.png) · [Seoul](scenery-seoul.png) · [Shanghai](scenery-shanghai.png)
+
+- All 13 playable locations use original layered pixel art. The second pass added viewpoint-specific architecture across the whole panorama, including the two decks of Rainbow Bridge, the shops along Dōtonbori, Dubai Creek and the south shore of Waikīkī. The new landmark elevations include Tokyo Tower, the Oriental Pearl, N Seoul Tower, Lotte World Tower, the 63 Building, Shanghai Tower, the Shanghai World Financial Center and Jin Mao Tower. Their proportions and lighting are based on architectural references listed in the guide. The views compress distances so the silhouettes fit beside the playable tower. No artwork is provisional or missing. Civic Center uses the Beijing landscape.
+- The active city and matching light map share a single background shader with the ambient sprite atlas. The viewport determines cost. The scene uses the construction camera and the saved clock, with no new simulation state or gameplay RNG. The street stays anchored to the ground, the skyline drops away above it, and the original underground and room layers remain in front. Functional boat arrivals are still confined to eligible Hawaii sites.
+- **Settings → Backgrounds** adds Low, Medium and High, ambient animation, parallax and decorative weather. Reduced motion takes precedence. The options share preview, rollback, persistence and reset with the existing preferences.
+- Edit `Data/backgrounds.json` for the clock, palette, weather and motion settings. Art sources live under `tools/scenery`. The draw sources, 27 PNGs, Godot imports and shader are included. Run `node tools/scenery/build.cjs` after art edits and `tools/check-scenery.ps1 -ImportAssets` for a desktop capture pass.
+
+### Checks and limits
+
+- The seven automated suites passed all 427 cases. The separate construction, title, settings, Analytics, Manage and scenery scene checks passed. The local headless Godot process warned about the Windows root certificate store. These checks use offline resources.
+- The offline gallery matches all 52 original Godot frames byte for byte. The rendered scenery test covered all 13 profiles, 52 phase captures, lighting and weather transitions, save/load, pause, active speeds, wide and narrow windows, camera limits, room selection, view overlays, placement and transport eligibility. The 256-bay width and 250 above-ground levels are unchanged. Godot MCP was used to inspect and run the live project. Repeated profiles shared a single material and background control.
+- On a laptop RTX 4060 at 1080p the populated Tokyo replay measured 3.592 ms mean and 5.230 ms p95 on High. All six replays ended with identical saved game data. The [method and memory comparison](BACKGROUNDS.md#results-on-14-december-2026) describe the effect of normal measurement variation. No benchmark was run on a fully occupied 250-floor building or a second GPU.
+
+The standalone Windows executable passed its construction, Analytics, Manage, scenery, title and settings checks. The [Windows x64 ZIP](../artifacts/VerticalDistrict-Scenery-Windows-x64.zip) includes the offline [interactive skyline gallery](../artifacts/VerticalDistrict-Skylines.html) in its Guide folder. All 241 archived files matched their exported SHA-256 hashes. The 134,629,236-byte archive has SHA-256 `89B2A6F4A6CDC839F8497FD951374644C3F42359D20217EDEB600BD9688109ED`.
+
 ## 2026-12-14 · Manage rooms and tenants
 
 Open **Manage → Tenants & rooms** in a running tower. [The illustrated Manage guide](MANAGE.md) covers search, rent, services and the supported actions. The navy rail collapses to icons. In wide windows a searchable list and a contextual inspector flank the cutaway. Cyan marks a selected record, its actual footprint and its floor. Narrow windows switch between the list and details. Selecting a record leaves the camera in place. **Locate** moves it. **District** keeps the existing save, load, guide, scenario and title commands together.

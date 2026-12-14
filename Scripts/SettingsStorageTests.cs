@@ -15,6 +15,8 @@ internal static class SettingsStorageTests
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "settings.cfg");
         var defaults = new PlayerPrefs();
+        Check(defaults is { BackgroundQuality: 2, AmbientAnimation: true, BackgroundParallax: true, DecorativeWeather: true },
+            "Expected high quality and all background effects on first launch.");
         var missing = DistrictSettings.Load(path);
         Check(missing.Current == defaults && !File.Exists(path) && missing.LoadWarning == "", "First run wrote a file or lost defaults.");
 
@@ -30,6 +32,7 @@ internal static class SettingsStorageTests
         var next = migrated.Current with
         {
             MusicVolume = .8, InterfaceVolume = 0, MasterVolume = .1, Volume = .95, VSync = false, FrameLimit = 144,
+            BackgroundQuality = 0, AmbientAnimation = false, BackgroundParallax = false, DecorativeWeather = false,
             TextSize = 20, HighContrast = true, ReducedMotion = true, TooltipDelay = 1.4,
             PanSpeed = 780, DragSensitivity = .5, ZoomSensitivity = 2.5, EdgeSpeed = 760, EdgeScroll = true,
             AutosaveEnabled = true, AutosaveHours = 9, AutosaveSlots = 2,
@@ -44,6 +47,8 @@ internal static class SettingsStorageTests
         Check(reopened.LoadWarning == "" && reopened.Current == next, "Restart did not restore the accepted preferences.");
         Check(!migrated.TryCommit(next with { TooltipDelay = double.NaN }, out error) && !string.IsNullOrWhiteSpace(error) &&
             !migrated.TryCommit(next with { FrameLimit = -7 }, out _) &&
+            !migrated.TryCommit(next with { BackgroundQuality = -1 }, out _) &&
+            !migrated.TryCommit(next with { BackgroundQuality = 3 }, out _) &&
             !migrated.TryCommit(next with { Bindings = "obsolete_action=C,None" }, out _) &&
             !migrated.TryCommit(next with { MasterVolume = 1.1 }, out _) &&
             migrated.Current == next && notifications == 1 && File.ReadAllText(path) == first, "Invalid draft reached persistence.");
@@ -68,6 +73,10 @@ internal static class SettingsStorageTests
         var repaired = DistrictSettings.Load(damaged);
         Check(repaired.Current == defaults with { MasterVolume = .2 } && repaired.LoadWarning.Length > 0,
             "Unusable monitor, frame cap, typed fields, old action or invalid ranges were not recovered independently.");
+        File.WriteAllText(damaged, "[meta]\nschema=2\n[background]\nquality=9\nambient_animation=false\nweather=1\n[ui]\nreduced_motion=true\n");
+        var partial = DistrictSettings.Load(damaged);
+        Check(partial.Current == defaults with { AmbientAnimation = false, ReducedMotion = true } && partial.LoadWarning.Length > 0,
+            "Invalid background values should recover independently of motion preferences.");
         var target = Path.Combine(directory, "blocked.cfg");
         Directory.CreateDirectory(target);
         var unwritable = DistrictSettings.Load(target);

@@ -621,19 +621,37 @@ public sealed partial class TransportSystem
         return previous;
     }
 
-    private JourneyView View(Journey journey)
+    // The room index needs only a physical walking surface, never a cloned remaining route.
+    internal bool TryGetCorridorBay(long personId, out (int Floor, int Bay) bay)
+    {
+        bay = default;
+        if (!_journeys.TryGetValue(personId, out var journey)
+            || journey.State is not (JourneyState.Walking or JourneyState.Waiting)) return false;
+        var (floor, x) = FootPosition(journey);
+        if (floor != journey.Floor) return false;
+        bay = (journey.Floor, (int)(x + .5));
+        return true;
+    }
+
+    private static (double Floor, double X) FootPosition(Journey journey)
     {
         double floor = journey.Floor, x = journey.X;
-        int? bankId = null;
-        if (journey.State == JourneyState.Riding && journey.CurrentLeg is { } ride && _banks.TryGetValue(ride.BankId, out var bank)
-            && journey.AssignedCarId is { } carId && bank.Cars.TryGetValue(carId, out var car))
-        { floor = DrawFloor(car); x = car.X; bankId = ride.BankId; }
-        else if (journey.State == JourneyState.Walking && journey.CurrentLeg is { } walk)
+        if (journey.State == JourneyState.Walking && journey.CurrentLeg is { } walk)
         {
             var progress = 1d - (double)journey.RemainingTicks / Math.Max(1, journey.LegDuration);
             floor += (walk.ToFloor - walk.FromFloor) * progress;
             x += (walk.ToX - walk.FromX) * progress;
         }
+        return (floor, x);
+    }
+
+    private JourneyView View(Journey journey)
+    {
+        var (floor, x) = FootPosition(journey);
+        int? bankId = null;
+        if (journey.State == JourneyState.Riding && journey.CurrentLeg is { } ride && _banks.TryGetValue(ride.BankId, out var bank)
+            && journey.AssignedCarId is { } carId && bank.Cars.TryGetValue(carId, out var car))
+        { floor = DrawFloor(car); x = car.X; bankId = ride.BankId; }
         if (journey.State == JourneyState.Waiting || journey.AssignedCarId != null && journey.State == JourneyState.Walking) bankId = HallJourneyLeg(journey)?.BankId;
         var queuedOrRiding = journey.State is JourneyState.Waiting or JourneyState.Riding;
         return new JourneyView(journey.PersonId, journey.State, journey.Floor, floor, x,

@@ -206,10 +206,26 @@ public partial class SettingsControls
         var delay = RangeRow("TooltipDelay", "Tooltip delay", "Hover over the slider after Apply.", .1, 2, .1,
             Draft.TooltipDelay, v => $"{v:0.0} s", v => Edit(Draft with { TooltipDelay = v }));
         DistrictHints.Set(delay, "Tooltips use your applied delay.");
-        Toggle("ReducedMotion", "Reduced motion", "Still title backdrop and fewer fades.", Draft.ReducedMotion,
+        Toggle("ReducedMotion", "Reduced motion", "Limit scenery motion, still the title and reduce fades.", Draft.ReducedMotion,
             v => Edit(Draft with { ReducedMotion = v }, true));
         Toggle("HighContrast", "Enhanced contrast", "Brighter labels, borders and focus outlines.", Draft.HighContrast,
             v => Edit(Draft with { HighContrast = v }));
+    }
+
+    private void BackgroundsPage()
+    {
+        Picker("BackgroundQuality", "Background quality", "Lower settings draw fewer effects.",
+            ["Low", "Medium", "High"], Draft.BackgroundQuality,
+            v => Edit(Draft with { BackgroundQuality = v }, true));
+        Toggle("AmbientAnimation", "Ambient animation", "Move clouds, water and distant traffic.",
+            Draft.AmbientAnimation, v => Edit(Draft with { AmbientAnimation = v }, true));
+        Toggle("BackgroundParallax", "Background parallax", "Shift distant layers as you pan the camera.",
+            Draft.BackgroundParallax, v => Edit(Draft with { BackgroundParallax = v }, true));
+        Toggle("DecorativeWeather", "Decorative weather", "Show local changes in cloud cover, mist and rain.",
+            Draft.DecorativeWeather, v => Edit(Draft with { DecorativeWeather = v }, true));
+        Note(Draft.ReducedMotion
+            ? "Reduced motion limits animation. Change it in Interface & Accessibility. Daylight still follows tower time."
+            : "Daylight follows the tower clock. Choose Reduced motion in Interface & Accessibility to limit movement throughout the game.");
     }
 
     private void SavingPage()

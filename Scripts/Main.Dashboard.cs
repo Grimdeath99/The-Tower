@@ -342,7 +342,7 @@ public partial class Main
         var saved = Session.Serialize();
         var openingOffice = SelectedId;
         string company = TenantDisplayName(openingOffice ?? -1);
-        if (World.Floors.Count != 15 || company.Length == 0 || _propertyTenant.Text != company || _propertyPhoto.Texture == null
+        if (World.Floors.Count != 15 || company.Length == 0 || _propertyTenant.Text != company || _propertyView == null
             || !ResourceLoader.Exists("res://Assets/Cutaway/skyline.png") || !ResourceLoader.Exists("res://Assets/Cutaway/interiors.png"))
             throw new InvalidOperationException("The pixel-art Tokyo opening is incomplete.");
         await Click(_propertyTabs[2]);
@@ -367,7 +367,9 @@ public partial class Main
         _roomFinder.EmitSignal(LineEdit.SignalName.TextChanged, _roomFinder.Text);
         _roomFinder.EmitSignal(LineEdit.SignalName.TextSubmitted, _roomFinder.Text);
         await Layout();
-        if (SelectedId != openingOffice || TenantDisplayName(SelectedId ?? -1) != company || _propertyTab != 0 || !(_propertyPhoto.Texture is CompressedTexture2D))
+        if (SelectedId != openingOffice || TenantDisplayName(SelectedId ?? -1) != company || _propertyTab != 0 ||
+            _propertyView.Room.Id != openingOffice || _propertyView.Room.DefinitionId != "office" ||
+            _propertyView != Session.PresentationFor(openingOffice!.Value))
             throw new InvalidOperationException("Searching by tenant did not open the correct office.");
         if (saved != Session.Serialize()) throw new InvalidOperationException("Inspecting the paused tower changed the simulation.");
         SelectedId = openingOffice;

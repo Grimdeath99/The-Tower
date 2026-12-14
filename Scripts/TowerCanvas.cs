@@ -37,7 +37,6 @@ public partial class TowerCanvas : Control
         MouseExited += () => { _hovering = false; QueueRedraw(); };
         Resized += () => { if (!_viewInitialized && Size.X > 100 && Size.Y > 100) ResetView(); QueueRedraw(); };
         MouseDefaultCursorShape = CursorShape.Cross;
-        LoadCutawayArtwork();
     }
     public void ResetView()
     {
@@ -160,7 +159,7 @@ public partial class TowerCanvas : Control
     public override void _Draw()
     {
         if (OwnerGame?.Session == null) return;
-        DrawBackdrop();
+        SynchronizeScenery();
         DrawSetTransform(Origin, 0, new Vector2(Zoom, Zoom));
         var left = -Origin.X / Zoom;
         var right = (Size.X - Origin.X) / Zoom;
@@ -183,19 +182,19 @@ public partial class TowerCanvas : Control
             if (!OwnerGame.ManageListVisible && (built || f == 0 || OwnerGame.ActiveTool != "select"))
                 DrawFloorMarker(y, f, built || f == 0);
         }
+        BeginRoomFrame();
         foreach (var room in OwnerGame.World.Rooms)
         {
             if (room.X >= _visibleEnd || room.X + world.RoomWidth(room) <= _visibleFirst) continue;
             var def = OwnerGame.Catalog.Get(room.DefinitionId);
             var y = -(room.Floor + OwnerGame.World.RoomHeight(room)) * Story;
             if (-room.Floor * Story * Zoom + Origin.Y < 0 || (y - 36) * Zoom + Origin.Y > Size.Y) continue;
-            DrawRoom(room, def);
+            DrawRoom(room, def, OwnerGame.Session.PresentationFor(room.Id));
             DrawOverlay(room, def);
         }
         if (OwnerGame.ActiveTool != "inspect-room") DrawTransport();
         DrawSelectedRoute();
         DrawPeople();
-        DrawStreet(width);
         if (OwnerGame.AnalyticsLevel is int inspected)
         {
             foreach (var (first,end) in ConstructionWorld.Runs(world.FloorMask(inspected) & visible))
@@ -442,15 +441,22 @@ public partial class TowerCanvas : Control
     private void DrawPeople()
     {
         var journeys = OwnerGame.Session.Transport.Journeys.ToDictionary(j => j.PersonId);
-        foreach (var visual in PersonVisuals(journeys))
+        var people = PersonVisuals(journeys);
+        foreach (var visual in people)
+            if (visual.Pose == PersonPose.Type) DrawOccupiedMonitor(this, visual);
+        // The corridor runs in front of the room. Keep queue markers and the
+        // selected person readable even when the counter or the aisles are full.
+        foreach (var visual in people)
+            if (visual.Pose != PersonPose.Wait && OwnerGame.SelectedPersonId != visual.Person.Id) DrawResident(this, visual);
+        foreach (var visual in people)
+            if (visual.Pose == PersonPose.Wait && OwnerGame.SelectedPersonId != visual.Person.Id) DrawResident(this, visual);
+        foreach (var visual in people)
         {
             var person = visual.Person; var journey = visual.Journey;
-            if (journey.State == JourneyState.Riding) continue;
             var x = visual.Position.X; var y = visual.Position.Y;
-            if (y * Zoom + Origin.Y < 0 || y * Zoom + Origin.Y > Size.Y || x * Zoom + Origin.X < 0 || x * Zoom + Origin.X > Size.X) continue;
-            DrawResident(person, journey, visual.Position);
             if (OwnerGame.SelectedPersonId == person.Id)
             {
+                DrawResident(this, visual);
                 DrawRect(new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
                 Caption(new Vector2(x - 8, y - 34), "#" + person.Id, 10, C("b1f0cc"));
             }

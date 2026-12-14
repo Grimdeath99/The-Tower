@@ -10,6 +10,7 @@ public partial class Main
     private SettingsControls? _settingsScreen;
     private Button _pauseSettings = null!;
     internal PlayerPrefs Preferences => _preferences.Current;
+    internal PlayerPrefs EnvironmentPreferences => _settingsScreen?.EnvironmentPreview ?? Preferences;
     internal Window? HintDialog => _managementWindows.FirstOrDefault(w => w.Visible && w.HasFocus());
     internal bool SettingsActive => _settingsScreen != null;
     private TitleScreen? TitleMenu => GetNodeOrNull<TitleScreen>("TitleScreen");
@@ -40,7 +41,14 @@ public partial class Main
         _settingsScreen = screen;
         AddChild(screen);
         screen.Open(origin, _preferences, _display, _audio, ApplyRuntime,
-            reduced => TitleMenu?.PreviewMotion(reduced), () => CloseSettings(origin), toggleScreen);
+            PreviewMotion, () => CloseSettings(origin), toggleScreen);
+    }
+
+    private void PreviewMotion(bool reduced)
+    {
+        TitleMenu?.PreviewMotion(reduced);
+        // Settings holds the simulation and its normal per-frame canvas redraws.
+        if (_initialized && IsInstanceValid(Canvas)) Canvas.QueueRedraw();
     }
 
     private void CloseSettings(SettingsOrigin origin)
@@ -74,6 +82,7 @@ public partial class Main
         if (_initialized && _interfaceTextSize != values.TextSize)
             ApplyInterfaceTextSize(values.TextSize);
         TitleMenu?.UpdateSettings(values);
+        if (_initialized && IsInstanceValid(Canvas)) Canvas.QueueRedraw();
     }
 
     private void PreferencesCommitted(PlayerPrefs values)

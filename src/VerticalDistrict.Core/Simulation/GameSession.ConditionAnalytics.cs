@@ -18,7 +18,8 @@ public sealed record AlertClock(string Id, long FirstTick);
 public sealed partial class GameSession
 {
     // One slot per commissioned room. Allocation follows increasing room ID in HasUtilities.
-    public int UtilityCapacity => 16 + World.Rooms.Where(r => r.DefinitionId == "utility-room" && IsAccessible(r.Id)
+    private const int MunicipalUtilityCapacity = 16;
+    public int UtilityCapacity => MunicipalUtilityCapacity + World.Rooms.Where(r => r.DefinitionId == "utility-room" && IsAccessible(r.Id)
         && _operations.TryGetValue(r.Id, out var op) && op.Open && op.Staff > 0).Sum(r => Rules.For(r.DefinitionId)!.Capacity);
     // An hourly bucket describes a single boundary observation. Daily sums fold
     // observed rooms, never averages of varying floor populations. Yesterday stays

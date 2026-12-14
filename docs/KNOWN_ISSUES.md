@@ -2,6 +2,12 @@
 
 Updated 2026-12-14. See [Manage](MANAGE.md) for directory and action rules, [Analytics](ANALYTICS.md) for reporting and [the inhabited tower](INHABITED_TOWER.md) for the operating scenario.
 
+## Location art
+
+- The [13 environments](BACKGROUNDS.md) combine recognizable landmarks into side-on views. Distances, directions and sunrise times are artistic approximations. The Hawaii scene depicts the Waikīkī coast. Civic Center uses the Beijing landscape during the tutorial.
+- Sites in the same city share the skyline. Local traffic, ferries and weather are visual effects. The ferry service you can build remains exclusive to eligible Hawaii sites.
+- The 1080p measurement covers one populated scenario on a laptop RTX 4060. Camera tests visit the maximum floor with an open sky. Performance with 250 occupied floors or on other GPUs is unmeasured.
+
 ## Manage
 
 - Each rental agreement currently identifies one room. Company labels and industries follow the existing contract-ID order in `Data/office-companies.json`. The simulation has no independent corporate accounts, multi-room rental groups or commercial subleases. Hotel bookings and condo titles have their own records.

@@ -1,5 +1,6 @@
 using Godot;
 using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -19,7 +20,7 @@ public partial class TowerCanvas
             p => PaintLobby(p, bays, style, entrance));
     }
 
-    private void DrawLobby(RoomInstance room)
+    private void DrawLobby(RoomInstance room, RoomPresentation view)
     {
         var world = OwnerGame.World;
         int top = room.Floor + world.RoomHeight(room), y = -top * Story;
@@ -43,7 +44,8 @@ public partial class TowerCanvas
         for (; section < Math.Min(end, _visibleEnd); section += LobbySection)
         {
             var texture = LobbyArtwork(room, Math.Min(LobbySection, end - section), section == first);
-            DrawTexture(texture, new Vector2(section * Bay, y));
+            DrawTexture(texture, new Vector2(section * Bay, y), RoomLight(view));
+            if (section == first) DrawRoomDetails(this, x, y, w, texture.GetHeight(), view);
         }
         if (OwnerGame.SelectedId == room.Id)
             DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);

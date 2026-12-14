@@ -15,6 +15,10 @@ public sealed record PlayerPrefs
     public int WindowHeight { get; init; }
     public bool VSync { get; init; } = true;
     public int FrameLimit { get; init; }
+    public int BackgroundQuality { get; init; } = 2;
+    public bool AmbientAnimation { get; init; } = true;
+    public bool BackgroundParallax { get; init; } = true;
+    public bool DecorativeWeather { get; init; } = true;
     public int TextSize { get; init; } = 15;
     public double TooltipDelay { get; init; } = .5;
     public bool HighContrast { get; init; }
@@ -78,6 +82,8 @@ public sealed partial class DistrictSettings
             WindowWidth = Use(size, p.WindowWidth, 0, "The window size is unavailable on this display."),
             WindowHeight = size ? p.WindowHeight : 0,
             FrameLimit = Use(DistrictDisplay.ValidFrameLimit(p.FrameLimit), p.FrameLimit, d.FrameLimit, "Select a supported frame limit."),
+            BackgroundQuality = Use(p.BackgroundQuality is >= 0 and <= 2, p.BackgroundQuality, d.BackgroundQuality,
+                "Choose Low, Medium or High background quality."),
             MasterVolume = Gain(p.MasterVolume, d.MasterVolume),
             MusicVolume = Gain(p.MusicVolume, d.MusicVolume),
             Volume = Gain(p.Volume, d.Volume),

@@ -21,10 +21,18 @@ public sealed partial class GameSession
         var room = Room(roomId); var op = OperationFor(roomId);
         if (room == null || Rules.For(room.DefinitionId)?.Model != "Hotel" || op == null || !op.Open
             || op.Condition < 30 || !IsAccessible(roomId) || !HasUtilities(roomId)) return HotelReadiness.Unavailable;
-        if (HotelBookingFor(roomId) is { } booking)
+        var booking = HotelBookingFor(roomId);
+        bool guest = booking == null &&
+            _people.Values.Any(p => p.RoomId == roomId && p.Role == "Guest" && p.Activity != PersonActivity.Leaving);
+        return HotelReadinessFor(op, booking, guest, booking == null && !guest ? HotelClaimedWork(roomId) : null);
+    }
+
+    private static HotelReadiness HotelReadinessFor(RoomOperation op, HotelBooking? booking, bool guest, ServiceTask? work)
+    {
+        if (booking != null)
             return booking.Status == HotelBookingStatus.Reserved ? HotelReadiness.Reserved : HotelReadiness.Occupied;
-        if (_people.Values.Any(p => p.RoomId == roomId && p.Role == "Guest" && p.Activity != PersonActivity.Leaving)) return HotelReadiness.Occupied;
-        if (HotelClaimedWork(roomId) is { } work) return work.Kind == ServiceTaskKind.Maintenance ? HotelReadiness.Maintenance : HotelReadiness.Cleaning;
+        if (guest) return HotelReadiness.Occupied;
+        if (work != null) return work.Kind == ServiceTaskKind.Maintenance ? HotelReadiness.Maintenance : HotelReadiness.Cleaning;
         if (op.Dirty || op.Cleanliness < 35) return HotelReadiness.Dirty;
         return HotelReadiness.Available;
     }

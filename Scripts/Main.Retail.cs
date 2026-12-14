@@ -43,9 +43,10 @@ public partial class Main
         var product = Session.ProductForRoom(roomId)!;
         var performance = Session.RetailPerformanceFor(roomId)!;
         var orders = (product.Model == "Food" ? Session.FoodOrders : Session.RetailOrders).Where(o => o.RoomId == roomId).ToArray();
+        var utilization = performance.ServiceSlots > 0 ? $" ({performance.StaffUtilization:P0})" : "";
         lines.Add($"PURCHASES · {product.Name}\n"
-            + $"Arriving {performance.Traveling} · queued {performance.Queued} · serving {performance.Serving}/{performance.ServiceSlots} slots ({performance.StaffUtilization:P0})\n"
-            + $"Reserved capacity {Session.ReservedCapacity(roomId)}/{_rules.For(World.Rooms.Single(r => r.Id == roomId).DefinitionId)!.Capacity}\n"
+            + $"Arriving {performance.Traveling} · waiting outside {performance.Queued} · serving {WithCapacity(performance.Serving, performance.ServiceSlots)}{utilization}\n"
+            + $"Reserved capacity {WithCapacity(Session.ReservedCapacity(roomId), Session.PresentationFor(roomId).Capacity)}\n"
             + $"Retained history: {performance.RetainedOrders} accepted · {performance.Visits} arrived · {performance.Completed} completed · {performance.Abandoned} abandoned\n"
             + "Counts cover active purchases and the retained recent history. Older departed purchases are trimmed across food venues and shops.");
         lines.Add($"LIFETIME OPERATING LEDGER\nRevenue {FinanceMoney(performance.RevenueMinor)} · expenses {FinanceMoney(performance.ExpensesMinor)} · result {FinanceMoney(performance.OperatingProfitMinor)}\n"
@@ -86,6 +87,11 @@ public partial class Main
         await CaptureManagementView("management-shopper");
         _peopleDialog.Hide();
         ClearEntitySelection(); SelectedId = shop; Refresh();
+        var view = Session.PresentationFor(shop);
+        if (view.Inside != Session.People.Count(p => p.RoomId == shop && p.Activity == PersonActivity.BeingServed)
+            || _propertyMetrics[0].Value.Text != $"{view.Inside} / {view.Capacity}"
+            || !_propertySignals.Text.Contains($"{Session.RetailQueueCount(shop)} waiting outside"))
+            throw new Exception("Shop inspection mixed the service line with the people inside.");
         ShowPropertyTab(1);
         if (!_propertyAlternate.Text.Contains("serving") || !_propertyAlternate.Text.Contains($"#{accepted.PersonId}"))
             throw new Exception("Shop people tab omitted a customer in service.");

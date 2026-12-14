@@ -72,7 +72,7 @@ public partial class Main
             "Shop" => "storefront", "Utility" => "bolt", "Terminal" or "Parking" => "bus",
             "Service" or "Security" => "wrench", "Public" => "district", _ => "service"
         };
-        string operating = Session.OperatingWarning(id);
+        var view = Session.PresentationFor(id);
         string status = row.Model switch
         {
             "Home" or "Office" => tenant?.Status switch
@@ -90,9 +90,9 @@ public partial class Main
                 HotelBookingStatus.Reserved => "Reserved", HotelBookingStatus.CheckedIn => "Occupied",
                 _ => Session.HotelStateFor(id).ToString()
             },
-            _ => operating switch
+            _ => view.ClosureReason switch
             {
-                "Operating" => "Open", "Outside opening hours" => "Off hours",
+                "" => "Open", "Outside opening hours" => "Off hours",
                 "Closed by manager" => "Closed", _ => "Blocked"
             }
         };
@@ -120,7 +120,7 @@ public partial class Main
 
         var address = Row(7);
         address.AddChild(PropertyFrame(Text(row.Address, 14, Accent), "15334c", "315878", 2, 6, 3));
-        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}  ·  {operating}", 14, Ink);
+        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}\n" + RoomNow(view), 14, Ink);
         information.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         information.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         address.AddChild(information);
@@ -200,15 +200,16 @@ public partial class Main
         RoomOperation op, TenantContract? tenant)
     {
         var id = room.Id;
-        int present = Session.Occupancy(id), capacity = Session.FacilityCapacity(id);
+        var view = Session.PresentationFor(id);
+        int present = view.VisitorsInside, capacity = view.Capacity;
         var metrics = Column(4);
         void Fact(string caption, string value, string icon) => RoomFact(metrics, caption, value, icon);
         switch (rule.Model)
         {
             case "Office": case "Home":
                 Fact(rule.Model == "Office" ? "Assigned workers" : "Assigned residents",
-                    $"{tenant?.MemberIds.Length ?? 0} / {capacity} places", "people");
-                Fact("People in room now", present.ToString("N0"), "home");
+                    $"{WithCapacity(tenant?.MemberIds.Length ?? 0, capacity)} places", "people");
+                Fact(rule.Model == "Office" ? "Workers here" : "Residents here", present.ToString("N0"), "home");
                 Fact(tenant == null ? "Daily asking rent" : "Daily agreed rent",
                     FinanceMoney(tenant?.AgreedRentMinor ?? op.PriceMinor), "dollar");
                 if (tenant is { Status: TenancyStatus.Active or TenancyStatus.Notice })
@@ -216,33 +217,32 @@ public partial class Main
                 break;
             case "Condo":
                 var owner = Session.OwnershipFor(id);
-                Fact("Assigned residents", $"{owner?.ResidentIds.Length ?? 0} / {capacity} places", "people");
-                Fact("People at home", present.ToString("N0"), "home");
+                Fact("Assigned residents", $"{WithCapacity(owner?.ResidentIds.Length ?? 0, capacity)} places", "people");
+                Fact("Residents at home", present.ToString("N0"), "home");
                 Fact(owner == null ? "Asking price" : "Agreed sale price", FinanceMoney(owner?.AgreedPriceMinor ?? op.PriceMinor), "dollar");
                 break;
             case "Hotel":
-                Fact("Guest in room", $"{present} / {capacity}", "people");
+                Fact("Guest in room", WithCapacity(present, capacity), "people");
                 Fact("Nightly asking rate", FinanceMoney(op.PriceMinor), "dollar");
                 if (Session.HotelBookingFor(id) is { } booking)
                     Fact("Agreed nightly rate", FinanceMoney(booking.AgreedNightlyPriceMinor), "status");
                 Fact("Housekeeping", op.Dirty ? "Due" : $"{op.Cleanliness}% clean", "wrench");
                 break;
             case "Food": case "Shop":
-                Fact("Customers here", $"{present} / {capacity}", "people");
-                Fact("Waiting in line", (rule.Model == "Food" ? Session.FoodQueueCount(id) : Session.RetailQueueCount(id)).ToString("N0"), "status");
+                Fact("Customers here", WithCapacity(present, capacity), "people");
                 Fact("New order price", FinanceMoney(op.PriceMinor), "dollar");
                 Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "service");
                 break;
             case "Service":
                 if (Session.StaffSummaries.FirstOrDefault(s => s.DepotRoomId == id) is { } crew)
                 {
-                    Fact("Crew available", $"{crew.Available} / {crew.Hired} hired", "people");
+                    Fact("Crew available", WithCapacity(crew.Available, crew.Hired), "people");
                     Fact("Workers dispatched", crew.Dispatched.ToString("N0"), "service");
                     Fact("Daily wages", FinanceMoney(crew.DailyWagesMinor), "dollar");
                 }
                 break;
             case "Parking":
-                Fact("Vehicles parked", $"{present} / {capacity} spaces", "bus");
+                Fact("Vehicles parked", $"{WithCapacity(view.Workload, view.WorkCapacity)} spaces", "bus");
                 Fact("Fee for new visits", FinanceMoney(op.PriceMinor), "dollar");
                 Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "people");
                 break;
@@ -252,7 +252,7 @@ public partial class Main
                 if (rule.Model is "Security" or "Utility")
                     Fact("Installed capacity", $"{rule.Capacity} " + (rule.Model == "Utility" ? "slots" : "people"), "service");
                 if (rule.Model is "Cinema" or "Event" || room.DefinitionId == "public-restroom")
-                    Fact("People in room", $"{present} / {capacity} places", "people");
+                    Fact("Visitors here", $"{WithCapacity(present, capacity)} places", "people");
                 if (rule.Staff > 0) Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "people");
                 if (rule.Model is "Cinema" or "Event") Fact("Admission", FinanceMoney(op.PriceMinor), "dollar");
                 if (rule.Model == "Advertising") Fact("Daily contract rate", FinanceMoney(op.PriceMinor), "dollar");
@@ -271,7 +271,7 @@ public partial class Main
         var secondary = Row(10);
         var preview = new TextureRect
         {
-            Texture = room.LobbyHeight.HasValue ? Canvas.LobbyArtwork(room) : PropertyPhoto(room.DefinitionId),
+            Texture = Canvas.RoomArtwork(view),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore

@@ -24,8 +24,9 @@ public partial class Main
     private readonly List<PropertyMetric> _propertyMetrics = new();
     private sealed record PropertyMetric(Label Name, Label Value, ProgressBar Bar, Label Note, TextureRect Icon);
     private Label _propertyName = null!, _propertyAddress = null!, _propertyTenant = null!,
-        _propertyIndustry = null!, _propertyAlternate = null!;
-    private TextureRect _propertyEmblem = null!, _propertyPhoto = null!;
+        _propertyIndustry = null!, _propertyAlternate = null!, _propertySignals = null!;
+    private TextureRect _propertyEmblem = null!;
+    private Control _propertyPhoto = null!;
     private VBoxContainer _propertySummary = null!, _propertyRoom = null!, _propertyDefault = null!;
     private HBoxContainer _propertyTabStrip = null!, _propertyOtherActions = null!;
     private Button _propertyService = null!, _propertyPrice = null!, _propertyEvict = null!,
@@ -34,7 +35,7 @@ public partial class Main
     private ScrollContainer _propertyScroll = null!;
     private long? _propertyLastRoom;
     private int _propertyTab;
-    private string _propertyPhotoId = "";
+    private RoomPresentation? _propertyView;
 
     private static StyleBoxFlat PropertyStyle(string fill, string stroke, int radius, int x = 0, int y = 0)
     {
@@ -117,9 +118,12 @@ public partial class Main
         layout.AddChild(_propertyScroll);
         BuildCivicGuide(content);
 
-        _propertyPhoto = new TextureRect { CustomMinimumSize = new Vector2(0, 128),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+        _propertyPhoto = new Control { CustomMinimumSize = new Vector2(0, 128),
             ClipContents = true, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Nearest };
+        _propertyPhoto.Draw += () =>
+        {
+            if (_propertyView != null) Canvas.DrawRoomPortrait(_propertyPhoto, _propertyView);
+        };
         content.AddChild(_propertyPhoto);
         var identity = new HBoxContainer { CustomMinimumSize = new Vector2(0, 55) };
         _propertyTenantRow = identity;
@@ -160,6 +164,8 @@ public partial class Main
         _propertyRoom.AddChild(_propertySummary);
         foreach (var icon in new[] { "people", "dollar", "smile", "wrench", "status" })
             AddPropertyMetric(icon);
+        _propertySignals = Wrap("", 14, PropertyMuted);
+        _propertySummary.AddChild(_propertySignals);
         _propertyAlternate = Wrap("", 15, PropertyInk);
         _propertyRoom.AddChild(_propertyAlternate);
         _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
@@ -267,6 +273,8 @@ public partial class Main
             StylePropertyTabs();
         }
         _propertyRoom.Visible = _propertyPhoto.Visible = _propertyTabStrip.Visible = room != null;
+        _propertyView = room != null ? Session.PresentationFor(room.Id) : null;
+        if (_propertyView != null) _propertyPhoto.QueueRedraw();
         _propertyTenantRow.Visible = room != null || SelectedBankId.HasValue;
         _propertyDefault.Visible = !inspecting;
         _tutorialEntry.Visible = !Session.IsCivicCenter;
@@ -298,13 +306,6 @@ public partial class Main
             "Food" => "cup", "Shop" => "cube", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
         _propertyEmblem.Texture = HudIcon(icon, 36, "e6f4ff");
         bool customLobby = room.LobbyHeight.HasValue;
-        var photoId = customLobby ? $"lobby-{room.LobbyHeight}-{room.LobbyWidth}" : room.DefinitionId + (UsesOfficeArt(room.Id) ? "-company" : "");
-        if (_propertyPhotoId != photoId)
-        {
-            _propertyPhotoId = photoId;
-            _propertyPhoto.StretchMode = customLobby ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered;
-            _propertyPhoto.Texture = customLobby ? Canvas.LobbyArtwork(room) : PropertyPhoto(room.DefinitionId);
-        }
         if (tenant != null && rule.Model == "Office")
         {
             var company = OfficeTenantIdentity(tenant);
@@ -334,11 +335,9 @@ public partial class Main
         _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
         if (_propertyTab == 0)
         {
-            var occupants = Session.Occupancy(room.Id);
-            var capacity = Session.FacilityCapacity(room.Id);
-            int pct = capacity == 0 ? 0 : Math.Min(100, occupants * 100 / capacity);
-            SetPropertyMetric(0, "In room", capacity > 0 ? $"{occupants} / {capacity}" : $"{occupants}",
-                capacity > 0 ? pct : -1, capacity > 0 ? $"{pct}%" : "");
+            var view = Session.PresentationFor(room.Id);
+            int pct = view.Capacity > 0 && view.StaffInside == 0 ? view.Inside * 100 / view.Capacity : -1;
+            SetPropertyMetric(0, "In room", InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
             if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Agreed rent",
                 Money(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
             else SetPropertyMetric(1, "Revenue Today", Money(Session.FinanceTransactions(Session.Day)
@@ -347,20 +346,21 @@ public partial class Main
             int satisfaction = Session.DemandFor(room.Id).Satisfaction;
             SetPropertyMetric(2, "Satisfaction", $"{satisfaction} / 100", satisfaction);
             SetPropertyMetric(3, "Maintenance", $"{op.Condition}%", op.Condition);
-            string status = Session.OperatingWarning(room.Id);
-            var shortStatus = status switch { "Outside opening hours" => "After hours", "Closed by manager" => "Closed",
-                "Operating" => "Operating", _ => "Needs attention" };
-            SetPropertyMetric(4, "Status", shortStatus,
+            bool attention = view.ClosureReason.Length > 0 || view.State is RoomVisualState.Dirty or RoomVisualState.Maintenance;
+            SetPropertyMetric(4, "Status", view.Label,
                 note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
-                color: status == "Operating" ? PropertyGreen : new Color("efbd83"));
-            DistrictHints.Set(_propertyMetrics[4].Value, status + "\n" + Session.DemandExplanation(room.Id));
-            _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, status == "Operating" ? "73d79d" : "efbd83");
+                color: attention ? new Color("efbd83") : PropertyGreen);
+            _propertySignals.Text = RoomSignals(view);
+            _propertySignals.Visible = _propertySignals.Text.Length > 0;
+            DistrictHints.Set(_propertyMetrics[4].Value, RoomNow(view) + "\n" + RoomDemandNote(room.Id));
+            _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, attention ? "efbd83" : "73d79d");
         }
         else if (_propertyTab == 1)
         {
             var people = Session.People;
             var members = people.Where(p => !p.IsDisplaced && p.RoomId == room.Id && p.Role != "Staff").ToArray();
-            var lines = new List<string> { RoomActivitySummary(room.Id) };
+            var view = Session.PresentationFor(room.Id);
+            var lines = new List<string> { RoomNow(view), RoomActivitySummary(room.Id) };
             string MemberStatus(long memberId)
             {
                 var member = people.FirstOrDefault(p => p.Id == memberId);
@@ -384,8 +384,13 @@ public partial class Main
                 lines.Add($"Stay {booking.Id}  ·  {booking.Status}");
                 lines.Add(MemberStatus(booking.PersonId));
             }
+            else if (view.Profile.Activity == RoomActivityPolicy.Circulation)
+                lines.AddRange(view.Occupants.Select(p => $"{p.Role} #{p.Id}   {PersonPhase(p)}"));
             else if (members.Length > 0) lines.AddRange(members.Select(p => $"{p.Role} #{p.Id}   {PersonPhase(p)}"));
             else lines.Add(leaseRoom ? "This facility is seeking a tenant." : "No visitors are assigned to this facility.");
+            if (view.Profile.Activity != RoomActivityPolicy.Circulation)
+                lines.AddRange(view.Occupants.Where(p => p.Role == "Staff" && p.RoomId != room.Id)
+                    .Select(p => $"Staff #{p.Id}   {PersonPhase(p)}"));
             if (rule.Model == "Service")
                 lines.AddRange(people.Where(p => p.Role == "Staff" && p.RoomId == room.Id)
                     .Select(p => $"Staff #{p.Id}   {PersonPhase(p)}" + (p.ServiceTargetId is { } target ? " · " + FinanceRoomName(target) : "")));
@@ -405,13 +410,14 @@ public partial class Main
     {
         var lines = new List<string>
         {
-            Session.DemandExplanation(roomId),
-            Session.IsAccessible(roomId) ? "Connected to lobby" : Session.DiagnoseRoomAccess(roomId).Reason,
-            $"In room {Session.Occupancy(roomId)}  ·  reserved {Session.ReservedCapacity(roomId)} including occupants"
+            RoomDemandNote(roomId),
+            Session.IsAccessible(roomId) ? "Connected to lobby" : Session.DiagnoseRoomAccess(roomId).Reason
         };
+        int reserved = Session.ReservedCapacity(roomId);
+        if (reserved > 0) lines.Add($"Places reserved including occupants  ·  {reserved}");
         if (Session.RetailPerformanceFor(roomId) is { } sales)
         {
-            lines.Add($"In line {sales.Queued}  ·  serving {sales.Serving} / {sales.ServiceSlots}");
+            lines.Add($"Currently serving {WithCapacity(sales.Serving, sales.ServiceSlots)}");
             lines.Add($"Recent orders  ·  {sales.Completed} served  ·  {sales.Abandoned} abandoned");
             lines.Add($"Revenue {ExactMoney(sales.RevenueMinor)}  ·  expenses {ExactMoney(sales.ExpensesMinor)}");
         }

@@ -613,6 +613,7 @@ cases.Add(("Office commute late-arrival fixture departs physically after the shi
     Check(late.World.Ledger.All(e => e.Category != "Lease.Office"), "A closed-shift late arrival earned office rent.");
 }));
 
+RoomPresentationCases.Register(cases, catalog, rules, locations);
 RoomDisplacementCases.Register(cases, catalog, rules, locations);
 TransferCases.Register(cases, catalog, rules, locations);
 LiftMaintenanceCases.Register(cases, catalog, rules, locations);

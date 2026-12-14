@@ -8,7 +8,7 @@ Open **Settings** on the title screen, or press **P** in a tower and choose **Se
 
 Use **Up/Down** on the category list to switch pages. Press **Right** to enter a page, **Tab** or **Shift+Tab** to move focus and **Enter** to activate a control. Use **Left/Right** to adjust a focused slider. Long pages scroll with focus.
 
-- Switch categories without losing edits. **Unapplied changes** means at least one value differs from your last successful Apply. Audio and title motion preview immediately. Check the text sample before changing the interface size.
+- Switch categories without losing edits. **Unapplied changes** means at least one value differs from your last successful Apply. Audio, title motion and background options preview immediately. Check the text sample before changing the interface size.
 - **Apply** saves all categories together and keeps Settings open. It stays disabled until something changes. If a change fails, read the message and correct or retry the draft. The game restores the previously applied runtime values.
 - **Reset Category** puts just the selected category's defaults into the draft. Use **Apply** to keep them.
 - **Cancel** closes Settings, restores previews and discards edits made since the last successful Apply. **Esc** first cancels key capture, dismisses a conflict or reverts a display trial. Press it again to leave Settings. Focus returns to the original Settings button.
@@ -59,10 +59,23 @@ Keyboard pan and edge scrolling each start at **460** camera pixels per second, 
 |---|---|---|
 | UI scale | 100%, range 93%–133% (base text size 15, range 14–20) | Check the sample, then Apply to resize interface text and supported dialogs. Tower zoom stays independent. |
 | Tooltip delay | 0.5 seconds, range 0.1–2 | After Apply, hold the pointer still over the delay slider or speed picker. |
-| Reduced motion | Off | Stops the decorative title backdrop and skips menu transitions. Elevators and people keep their simulation timing. |
+| Reduced motion | Off | Stops title motion, background motion and parallax, and skips menu transitions. Daylight still follows the clock. Elevators and people keep their simulation timing. |
 | Enhanced contrast | Off | Look for brighter type, stronger outlines and changed focus styles on supported menu and gameplay controls. |
 
 The interface is in English. A language selector requires additional complete translations.
+
+## Backgrounds
+
+Open this page in a tower to preview the current location. **Cancel** restores the applied view. **Reset Category** restores High and all three switches in the draft. Reduced motion is a separate preference under **Interface & Accessibility**.
+
+| Option | Default | Effect |
+|---|---|---|
+| Background quality | High | Medium reduces traffic, reflections, heat and storm detail. Low keeps one cloud layer, static foliage, fewer vehicles and simpler water. |
+| Ambient animation | On | Controls clouds, ripples, vegetation, sign pulses, rain streaks, birds and traffic. Changing light and sky colours still show the time of day. |
+| Background parallax | On | Controls the difference in movement between distant layers as you move the camera. The street stays at ground level. |
+| Decorative weather | On | Allows local cloud cover, overcast skies, rain and mist. Off keeps a consistent sky condition throughout the day. |
+
+See the [location gallery and background guide](BACKGROUNDS.md) for examples. Preferences apply across towers and do not change simulation rules.
 
 ## Saving & General
 

@@ -9,8 +9,6 @@ public partial class TowerCanvas
     // Paint each static motif once at its native pixel resolution. The canvas only transforms
     // textures when the camera moves, and all hit testing continues to use the construction grid.
     private readonly Dictionary<string, ImageTexture> _art = new();
-    private static readonly string[] SkinTones = ["f2c99e", "c49068", "946447", "e4ab85", "b67d57"];
-    private static readonly string[] CoatColors = ["e3a060", "709d8a", "7c9fba", "bc7985", "a7a772"];
 
     internal sealed class PixelArt(int width, int height) : IDisposable
     {
@@ -66,171 +64,6 @@ public partial class TowerCanvas
         using var pixels = new PixelArt(width, height);
         paint(pixels);
         return _art[name] = pixels.Finish();
-    }
-
-    private void DrawBackdrop()
-    {
-        float time = OwnerGame.Session.Hour + OwnerGame.Session.Minute / 60f;
-        float day = Mathf.SmoothStep(4.5f, 7.5f, time) * (1 - Mathf.SmoothStep(17.5f, 20.5f, time));
-        if (DrawIllustratedSky(day)) return;
-        float dawn = Mathf.Max(0, 1 - Mathf.Min(Mathf.Abs(time - 7), Mathf.Abs(time - 18)) / 3.8f);
-        var site = Scenery;
-        Color top = C("182b43").Lerp(C(site.Sky), day).Lerp(C("a2bdc7"), dawn * day * .68f);
-        Color lower = C("53617b").Lerp(C(site.Haze), day).Lerp(C("f5c59f"), dawn * .71f);
-        float horizon = Size.Y * .76f + _pan.Y * .45f;
-        const int strips = 58;
-        float stripHeight = Math.Max(1, Size.Y) / strips;
-        for (int i = 0; i < strips; i++)
-        {
-            float t = Mathf.Clamp((i * stripHeight + 1) / Math.Max(1, horizon), 0, 1);
-            DrawRect(new Rect2(0, (float)Math.Floor(i * stripHeight), Size.X, MathF.Ceiling(stripHeight) + 1), top.Lerp(lower, t));
-        }
-        if (day < .85f)
-            for (int i = 0; i < 36; i++)
-            {
-                float x = Mathf.PosMod(i * 83 + i * i * 7, Math.Max(1, (int)Size.X));
-                float y = Mathf.PosMod(i * 41, Math.Max(1, (int)(Size.Y * .52)));
-                DrawRect(new Rect2(x, y, i % 7 == 0 ? 2 : 1, 1), new Color(C("ffeac1"), .85f - day));
-            }
-
-        float phase = day > .15f ? Mathf.Clamp((time - 5) / 15f, 0, 1) : Mathf.PosMod(time - 19, 24) / 12;
-        float sunX = Size.X * (.77f - phase * .52f);
-        float sunY = Math.Max(35, horizon * (.40f - .26f * Mathf.Sin(phase * Mathf.Pi)));
-        int radius = Math.Clamp((int)(Size.X * .037f), 18, 38);
-        var disc = Art("solar-disc", 73, 73, p => p.Oval(36, 36, 35, 35, "ffffff"));
-        Color sunlight = day > .15f ? C("fff2cb") : C("dedfcf");
-        DrawTextureRect(disc, new Rect2(sunX - radius * 1.28f, sunY - radius * 1.28f, radius * 2.56f, radius * 2.56f), false, new Color(sunlight, .13f));
-        DrawTextureRect(disc, new Rect2(sunX - radius, sunY - radius, radius * 2, radius * 2), false, sunlight);
-
-        var clouds = Art("clouds", 560, 92, PaintClouds);
-        float cloudScale = 1.35f;
-        float cloudX = Mathf.PosMod(_pan.X * .055f + time * .9f, clouds.GetWidth() * cloudScale);
-        Color cloudTint = C("817c91").Lerp(C("fff0d4"), day);
-        for (float x = cloudX - clouds.GetWidth() * cloudScale; x < Size.X; x += clouds.GetWidth() * cloudScale)
-            DrawTextureRect(clouds, new Rect2(Mathf.Floor(x), Size.Y * .09f, clouds.GetWidth() * cloudScale + .5f, clouds.GetHeight() * cloudScale), false, new Color(cloudTint, .78f));
-
-        float scale = Mathf.Clamp(Size.X / 620, 1.2f, 1.95f);
-        DrawLandform(site, horizon - 145 * scale, scale, day);
-        for (int layer = 0; layer < 3; layer++)
-        {
-            float ground = horizon + layer * 9;
-            bool evening = day < .5f;
-            var city = Art($"skyline-{site.Seed}-{layer}-{evening}", 576, 268, p => PaintSkyline(p, layer, site, evening));
-            float stride = city.GetWidth() * scale;
-            float start = Mathf.PosMod(_pan.X * (.08f + layer * .07f), stride) - stride;
-            Color tint = C("4c6682").Lerp(Colors.White, .12f + day * .88f);
-            for (float x = start; x < Size.X; x += stride)
-                DrawTextureRect(city, new Rect2(Mathf.Floor(x), Mathf.Floor(ground - city.GetHeight() * scale), stride + .8f, city.GetHeight() * scale), false, tint);
-            if (ground < Size.Y)
-                DrawRect(new Rect2(0, ground - 1, Size.X, Size.Y - ground + 1), C(SkylineColors[layer][0]) * tint);
-        }
-        DrawWater(horizon, day);
-    }
-
-    private static readonly string[][] SkylineColors =
-    [
-        ["adc2be", "bccbc3", "c6d0c3", "a3b8b5"],
-        ["87a5a8", "96b0ad", "b1bdaf", "7c9ca1"],
-        ["597f85", "6e9092", "a1ada0", "527981"]
-    ];
-
-    private static void PaintClouds(PixelArt p)
-    {
-        foreach (var (x, y, width) in new[] { (12, 14, 88), (147, 63, 135), (322, 20, 92), (450, 49, 79) })
-        {
-            p.R(x, y + 6, width, 2, "f8eddb");
-            p.R(x + 11, y + 3, width - 18, 3, "fffae9");
-            p.R(x + 23, y, width / 2, 4, "fffae9");
-            p.R(x + 28, y - 2, width / 5, 3, "fffae9");
-            p.R(x + width - 8, y + 7, 18, 1, "e3dfd7");
-            p.R(x + 18, y + 10, width / 2, 1, "dce0db");
-            p.R(x + width + 15, y + 5, 9, 1, "fff6df");
-        }
-    }
-
-    private static void PaintSkyline(PixelArt p, int layer, DistrictScenery site, bool evening)
-    {
-        var random = new Random(7921 + layer * 317 + site.Seed);
-        var palette = SkylineColors[layer];
-        int x = -6;
-        int i = 0;
-        while (x < p.Width)
-        {
-            int w = random.Next(12 + layer * 4, 33 + layer * 7);
-            int h = random.Next(23 - layer * 4, 87 - layer * 17);
-            if (layer == 0) h += random.Next(15, 80);
-            if (layer == 1 && i % 8 == 3) h += 78;
-            h = (int)Math.Round(h * site.Height);
-            int y = p.Height - h;
-            p.R(x, y, w, h, palette[0]);
-            p.R(x, y, w / 3, h, palette[1]);
-            p.R(x - 1, y - 1, w + 2, 2, palette[2]);
-            int roof = random.Next(5);
-            if (roof == 0)
-            {
-                p.R(x + 4, y - 8, w - 8, 8, palette[0]);
-                p.R(x + 8, y - 14, w - 16, 7, palette[1]);
-                p.R(x + w / 2, y - 21, 1, 8, palette[0]);
-            }
-            if (roof == 1)
-            {
-                p.R(x + 5, y - 8, w / 3, 5, palette[0]);
-                p.R(x + 4, y - 9, w / 3 + 2, 2, palette[1]);
-                p.R(x + 6, y - 4, 1, 4, palette[3]);
-                p.R(x + w / 3 + 2, y - 4, 1, 4, palette[3]);
-            }
-            if (roof == 2 || roof == 3) p.R(x + w / 2, y - 5, w / 3, 5, palette[1]);
-            if (layer != 0)
-            {
-                int pitch = i % 3 == 0 ? 4 : 7;
-                for (int wy = y + 5; wy < p.Height - 3; wy += 6)
-                    for (int wx = x + 3; wx < x + w - 3; wx += pitch)
-                        p.R(wx, wy, pitch - 2, 2, random.Next(6) == 0 ? (evening ? "ffcf89" : palette[2]) : palette[3]);
-                if (w > 35) p.R(x + w - 6, y + 1, 2, h, palette[1]);
-            }
-            x += w + random.Next(1, 7);
-            i++;
-        }
-        if (layer == 1)
-        {
-            foreach (var (towerX, towerW, height, crown) in new[] { (32, 38, 210, 0), (91, 28, 174, 2),
-                         (306, 35, 185, 1), (400, 39, 222, 2), (462, 23, 164, 0) })
-                PaintHighRise(p, towerX + random.Next(-18, 19), towerW + random.Next(-3, 7),
-                    (int)((height + random.Next(-18, 14)) * site.Height), (crown + site.Crown) % 3, palette, evening);
-            // A working crane and its suspended hook break the skyline's stepped silhouette.
-            int cx = 463, cy = p.Height - (int)(178 * site.Height);
-            p.R(cx, cy, 2, p.Height - cy, palette[3]); p.R(cx - 16, cy, 70, 2, palette[3]);
-            p.Line(cx - 14, cy, cx + 1, cy - 11, palette[3]); p.Line(cx + 1, cy - 11, cx + 50, cy, palette[3]);
-            p.R(cx + 40, cy, 1, 16, palette[3]); p.R(cx + 39, cy + 16, 3, 1, palette[3]);
-        }
-    }
-
-    private static void PaintHighRise(PixelArt p, int x, int w, int height, int crown, string[] palette, bool evening)
-    {
-        int y = p.Height - height;
-        p.R(x, y, w, height, palette[0]); p.R(x, y, w / 3, height, palette[1]);
-        for (int wy = y + 4; wy < p.Height; wy += 5)
-        {
-            p.R(x + 2, wy, w / 3 - 3, 1, palette[2]);
-            p.R(x + w / 3 + 1, wy, w - w / 3 - 2, 1, palette[3]);
-            if (evening && (wy / 5 + x) % 4 == 0) p.R(x + 2 + wy % (w - 12), wy, 7, 1, "f5cf95");
-        }
-        for (int wx = x + 3; wx < x + w - 2; wx += 6) p.R(wx, y, 1, height, palette[1]);
-        if (crown == 0)
-        {
-            p.R(x + 3, y - 11, w - 6, 12, palette[0]); p.R(x + 6, y - 18, w - 12, 8, palette[1]);
-            p.R(x + 10, y - 23, w - 20, 6, palette[0]); p.R(x + w / 2, y - 36, 1, 14, palette[3]);
-        }
-        else if (crown == 1)
-        {
-            for (int dx = 0; dx < w; dx++) p.R(x + dx, y - dx / 3, 1, dx / 3 + 1, palette[0]);
-            p.R(x + w - 2, y - 20, 1, 18, palette[3]);
-        }
-        else
-        {
-            p.R(x, y - 2, w, 2, palette[2]); p.R(x + 4, y - 6, w - 10, 4, palette[1]);
-            p.R(x + 8, y - 13, w - 17, 7, palette[0]); p.R(x + 8, y - 15, 2, 3, palette[3]);
-        }
     }
 
     private ConstructionWorld? _frontageWorld;
@@ -347,7 +180,7 @@ public partial class TowerCanvas
             DrawTexture(plant, new Vector2(Math.Max(left, right - 154), y - 36));
         if (OwnerGame.World.Floors.Max() >= 5)
         {
-            var tree = Scenery.Palms ? Art("street-palm", 44, 60, PaintPalm) : Art("street-tree", 44, 60, PaintTree);
+            var tree = ActiveProfile?.Palms == true ? Art("street-palm", 44, 60, PaintPalm) : Art("street-tree", 44, 60, PaintTree);
             int skip = Math.Max(0, _visibleFirst * Bay - left - 10) / 74;
             int visibleRight = Math.Min(right, _visibleEnd * Bay);
             for (int x = left + 10 + skip * 74; x < Math.Min(right - 190, visibleRight); x += 74)
@@ -487,27 +320,5 @@ public partial class TowerCanvas
         p.Oval(12, 15, 7, 8, "84a982"); p.Oval(29, 14, 7, 6, "719572");
         p.Oval(20, 25, 6, 5, "6b9474"); p.R(9, 12, 4, 2, "9bb48c"); p.R(23, 7, 4, 2, "9bb48c");
         p.R(5, 56, 32, 2, "788471"); p.R(4, 58, 34, 2, "b5af91");
-    }
-
-    private void DrawStreet(int width)
-    {
-        if (_skyline != null && OwnerGame.Session.LocationId == "tokyo" && OwnerGame.Session.SiteId == "central") return;
-        var tree = Scenery.Palms ? Art("street-palm", 44, 60, PaintPalm) : Art("street-tree", 44, 60, PaintTree);
-        var block = Art("street-furniture", 80, 57, p =>
-        {
-            p.R(9, 22, 2, 35, "4e625d"); p.R(9, 14, 14, 2, "526963"); p.R(9, 15, 2, 9, "526963");
-            p.R(17, 16, 9, 3, "e7d6a5"); p.R(17, 15, 10, 1, "60736b");
-            p.R(27, 43, 26, 3, "846e57"); p.R(27, 47, 26, 2, "a58d69"); p.R(25, 50, 29, 3, "8a775f");
-            p.R(29, 52, 2, 5, "4f5c55"); p.R(49, 52, 2, 5, "4f5c55");
-            p.R(63, 43, 10, 14, "647d71"); p.R(62, 42, 12, 2, "839486"); p.R(65, 45, 6, 2, "344d4c");
-        });
-        foreach (int side in new[] { -1, 1 })
-            for (int i = 0; i < 9; i++)
-            {
-                int x = side < 0 ? -81 - i * 140 : width + 24 + i * 140;
-                if ((x + 120) * Zoom + Origin.X < 0 || x * Zoom + Origin.X > Size.X) continue;
-                DrawTexture(tree, new Vector2(x, -60));
-                DrawTexture(block, new Vector2(side < 0 ? x - 78 : x + 44, -57));
-            }
     }
 }

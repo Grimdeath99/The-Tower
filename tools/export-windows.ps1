@@ -171,11 +171,15 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+    foreach ($guide in @('FEATURES.md', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot ('docs/' + $guide)) -Destination $guideRoot
+    }
+    $skylineGallery = Join-Path $artifactsRoot 'VerticalDistrict-Skylines.html'
+    if (Test-Path -LiteralPath $skylineGallery -PathType Leaf) {
+        Copy-Item -LiteralPath $skylineGallery -Destination $guideRoot
     }
     foreach ($license in @('PixelifySans-OFL.txt', 'Jersey10-OFL.txt')) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot ('Assets/Type/' + $license)) -Destination $guideRoot
@@ -204,6 +208,13 @@ try {
     if ($manage.ExitCode -ne 0) { throw "Exported Manage check failed. See artifacts/export-manage-process.log." }
     Assert-NoEngineErrors -Text $manageOutput -Context 'Exported Manage smoke'
     if ($manageOutput -notmatch '(?m)^MANAGE_SMOKE_PASS:') { throw 'Missing exported Manage success marker.' }
+    Write-Host 'Checking the exported location profiles and camera...'
+    $sceneryLog = Join-Path $artifactsRoot 'export-scenery.log'
+    $scenery = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $sceneryLog, '--', '--construction-smoke', '--scenery-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $sceneryOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-scenery-process.log') -Result $scenery
+    if ($scenery.ExitCode -ne 0) { throw "Exported Scenery check failed. See artifacts/export-scenery-process.log." }
+    Assert-NoEngineErrors -Text $sceneryOutput -Context 'Exported Scenery smoke'
+    if ($sceneryOutput -notmatch '(?m)^SCENERY_SMOKE_PASS:') { throw 'Missing exported Scenery success marker.' }
     Write-Host 'Checking the exported title, credits resources and saved session handoff...'
     $titleLog = Join-Path $artifactsRoot 'export-title.log'
     $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60

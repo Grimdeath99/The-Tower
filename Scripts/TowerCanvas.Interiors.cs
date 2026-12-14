@@ -1,25 +1,39 @@
 using Godot;
 using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    public Texture2D HandDrawnRoom(FacilityDefinition definition) => Art("room-" + definition.Id,
-        definition.Width * Bay - 3, definition.Height * Story - 8, p => PaintInterior(p, definition));
+    public Texture2D HandDrawnRoom(FacilityDefinition definition) => Interior(definition, false, 0);
 
-    private void DrawRoom(RoomInstance room, FacilityDefinition definition)
+    internal Texture2D RoomArtwork(RoomPresentation view)
+    {
+        var room = view.Room;
+        if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
+        int style = room.DefinitionId is "studio" or "hotel-room" or "condo" or "shop" or "office"
+            ? (int)((room.Id + room.Floor * 7 + 300) % 3) : 0;
+        bool bare = view.State == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
+        return Interior(OwnerGame.Catalog.Get(room.DefinitionId), bare, style);
+    }
+
+    private Texture2D Interior(FacilityDefinition definition, bool bare, int style) =>
+        Art($"room-{definition.Id}-{bare}-{style}", definition.Width * Bay - 3, definition.Height * Story - 8,
+            p => PaintInterior(p, definition, bare, style));
+
+    private void DrawRoom(RoomInstance room, FacilityDefinition definition, RoomPresentation view)
     {
         if (room.LobbyHeight.HasValue)
         {
-            DrawLobby(room);
+            DrawLobby(room, view);
             return;
         }
         int x = room.X * Bay + 2, y = -(room.Floor + definition.Height) * Story + 3;
         int w = definition.Width * Bay - 3, h = definition.Height * Story - 8;
         var frame = new Rect2(x, y, w, h);
-        if (!DrawIllustratedInterior(room, frame))
-            DrawTexture(HandDrawnRoom(definition), frame.Position);
+        DrawTexture(RoomArtwork(view), frame.Position, RoomLight(view));
+        DrawRoomDetails(this, x, y, w, h, view);
         DrawRect(new Rect2(x, y, w, 2), new Color("12171b90"));
         DrawRect(new Rect2(x + w - 1, y + 1, 1, h - 1), C("17191b"));
         DrawRect(new Rect2(x, y + h - 2, w, 2), new Color("231f1aa6"));
@@ -30,7 +44,7 @@ public partial class TowerCanvas
             Rect(x + 7, y + 4, 79, 16, "242529"); Rect(x + 7, y + 19, 79, 1, "b69c67");
             Caption(new Vector2(x + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
         }
-        else if (Zoom > 1.35f || OwnerGame.SelectedId == room.Id)
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant)
         {
             string name = definition.Id switch
             {
@@ -53,18 +67,34 @@ public partial class TowerCanvas
     {
         int w = p.Width, h = p.Height;
         p.R(0, 0, w, h, wall);
-        p.R(0, 0, w, 3, "696e60");
+        p.R(0, 0, w, 3, "463e42");
+        for (int i = 3; i < w; i += 14)
+        {
+            p.R(i, 3, 1, h - 12, "917668");
+            p.R(i + 1, 3, 1, h - 12, "dec796");
+        }
         if (windows)
             for (int x = 7; x < w - 20; x += 32) Window(p, x, 12, 24, Math.Min(25, h - 24));
-        p.R(0, h - 9, w, 2, "817866"); p.R(0, h - 7, w, 7, floor);
-        for (int x = 3; x < w; x += 16) p.R(x, h - 3, 1, 2, "938773");
+        p.R(0, h - 9, w, 2, "513937"); p.R(0, h - 7, w, 7, floor);
+        for (int x = 3; x < w; x += 16) p.Line(x, h - 7, x - 3, h - 2, "795745");
     }
 
     private static void Window(PixelArt p, int x, int y, int w, int h)
     {
-        p.R(x, y, w, h, "586e6b"); p.R(x + 1, y + 1, w - 2, h - 3, "a9c1b4");
-        p.R(x + 2, y + 2, w / 3, h - 5, "c4d2bb"); p.R(x + w / 2, y, 1, h - 1, "7a8f80");
-        p.R(x, y + h - 2, w, 2, "dbd1b3");
+        p.R(x - 1, y - 1, w + 2, h + 2, "3c3742");
+        p.R(x + 1, y + 1, w - 2, h - 3, "719cc5");
+        p.R(x + 1, y + h / 4, w - 2, h / 2, "9ed0e0");
+        p.R(x + 1, y + h / 2, w - 2, h / 2 - 1, "f4cba3");
+        for (int i = 1; i < w - 4; i += 4)
+        {
+            int height = 3 + (x * 7 + i * 5) % (h / 2);
+            p.R(x + i, y + h - height - 2, 4, height, i % 3 == 0 ? "4a6083" : "647f9b");
+            for (int j = 0; j < height - 2; j += 3)
+                p.R(x + i + 1, y + h - j - 4, 2, 1, j % 2 == 0 ? "ffda94" : "9db7c5");
+        }
+        p.R(x + 2, y + 2, 1, h - 5, "dceae8");
+        p.R(x + w / 2, y, 2, h - 1, "353948"); p.R(x, y + 5, w, 1, "43546b");
+        p.R(x - 1, y + h - 2, w + 2, 2, "f5d399"); p.R(x, y + h, w, 1, "885640");
     }
 
     private static void Plant(PixelArt p, int x, int bottom, int scale = 1)
@@ -79,16 +109,19 @@ public partial class TowerCanvas
 
     private static void Pendant(PixelArt p, int x, int y, int length)
     {
-        p.R(x, y, 1, length, "6d6758"); p.R(x - 3, y + length, 7, 2, "ad8256");
-        p.R(x - 5, y + length + 2, 11, 2, "d3a66f"); p.R(x - 4, y + length + 4, 9, 1, "fff2c0");
+        p.Glow(x, y + length + 5, 15, 15, "ffb851");
+        p.R(x, y, 1, length, "473440"); p.R(x - 3, y + length, 7, 2, "7c422c");
+        p.R(x - 5, y + length + 2, 11, 2, "d17b37"); p.R(x - 4, y + length + 4, 9, 2, "fff2a1");
+        p.R(x - 2, y + length + 5, 5, 2, "fffde4");
     }
 
     private static void Desk(PixelArt p, int x, int b, int width, bool chair = true)
     {
         p.R(x, b - 14, width, 3, "d8ae7e"); p.R(x + 1, b - 11, width - 2, 2, "927458");
         p.R(x + 2, b - 10, 2, 10, "625e54"); p.R(x + width - 4, b - 10, 2, 10, "625e54");
-        p.R(x + 5, b - 26, 13, 9, "354d4f"); p.R(x + 6, b - 25, 11, 6, "83aeb0");
-        p.R(x + 7, b - 24, 6, 1, "bfcec0"); p.R(x + 10, b - 17, 3, 3, "536363");
+        p.R(x + 5, b - 26, 13, 9, "1b2334"); p.R(x + 6, b - 25, 11, 6, "354861");
+        p.R(x + 7, b - 24, 6, 1, "536d82"); p.R(x + 10, b - 17, 3, 3, "313043");
+        p.R(x, b - 14, width, 1, "ffe2ae"); p.R(x, b - 11, width, 1, "5e4039");
         if (chair)
         {
             p.R(x + width - 11, b - 15, 7, 8, "456b6e"); p.R(x + width - 13, b - 7, 9, 3, "507e7f");
@@ -121,7 +154,7 @@ public partial class TowerCanvas
             p.R(x + i, y + h - 4 - (i * 3 / w), 1, (i * 3 / w) + 1, "6f9184");
     }
 
-    private static void PaintInterior(PixelArt p, FacilityDefinition definition)
+    private static void PaintInterior(PixelArt p, FacilityDefinition definition, bool bare, int style)
     {
         int w = p.Width, h = p.Height, b = h - 3;
         switch (definition.Id)
@@ -138,30 +171,26 @@ public partial class TowerCanvas
                 Pendant(p, 63, 2, 12); Pendant(p, 75, 2, 9);
                 break;
             case "office":
-                Wallpaper(p, "b3c5b5", "a49d88");
-                for (int x = 5; x < w - 30; x += 32) Desk(p, x, b, 29);
-                p.R(w - 14, b - 23, 11, 22, "828f83");
-                for (int i = 0; i < 3; i++) p.R(w - 11, b - 20 + i * 7, 5, 1, "bfc1a6");
-                p.R(44, 5, 28, 2, "e6e2b9"); p.R(45, 7, 26, 1, "fff1be");
+                Wallpaper(p, style switch { 1 => "79938e", 2 => "afa29a", _ => "8c9aaa" }, "687387");
+                if (bare)
+                {
+                    p.R(2, b - 13, w - 4, 9, "c4c7bb"); p.R(2, b - 5, w - 4, 2, "6e777e");
+                    for (int i = 9; i < w; i += 32) p.R(i, b - 10, 4, 2, "807774");
+                    break;
+                }
+                for (int x = 5; x + 29 <= w; x += 32)
+                {
+                    Desk(p, x, b, 29);
+                    p.R(x + 2, b - 10, 9, 9, "454055"); p.R(x + 3, b - 10, 7, 7, "8d8992");
+                    p.R(x + 5, b - 8, 3, 1, "dfc5ae");
+                    p.R(x + 1, b - 18, 3, 4, "f1b666"); p.R(x + 2, b - 20, 1, 3, "47242a");
+                }
                 break;
-            case "studio":
-            case "hotel-room":
-            case "condo":
-                bool hotel = definition.Id == "hotel-room";
-                bool condo = definition.Id == "condo";
-                Wallpaper(p, hotel ? "c3aba0" : condo ? "cfb99f" : "c4b5a4", "b19a7b", false);
-                Window(p, 8, 10, 29, 22);
-                p.R(6, 8, 4, 26, hotel ? "998388" : "a48c7e"); p.R(36, 8, 4, 26, hotel ? "998388" : "a48c7e");
-                Bed(p, 5, b, hotel ? 34 : 33, hotel ? "9e94a8" : "829d8b", hotel ? "bdb1be" : "a5bba0");
-                if (condo) Sofa(p, 49, b, 29, "af887e", "cc9d89");
-                int tableX = hotel ? w - 19 : w - 24;
-                ArtPrint(p, tableX - 2, 13, 14, 14); p.R(tableX, b - 12, 17, 11, "a48165");
-                p.R(tableX - 1, b - 13, 19, 2, "e4c59b"); p.R(tableX + 7, b - 20, 2, 7, "8c785f");
-                p.R(tableX + 4, b - 24, 8, 5, "f2d394"); p.R(tableX + 3, b - 20, 10, 1, "fff0bc");
-                if (!hotel && !condo) Plant(p, 53, b);
+            case "studio" or "hotel-room" or "condo":
+                PaintDomestic(p, definition.Id, bare, style);
                 break;
             case "cafe":
-                Wallpaper(p, "d6af87", "b19777", false);
+                Wallpaper(p, "ba744b", "935234", false);
                 p.R(3, 16, w - 6, 2, "b78e70");
                 p.R(6, 12, 23, 17, "b2916c"); p.R(8, 14, 19, 13, "50645b");
                 for (int i = 0; i < 3; i++) p.R(10, 16 + i * 3, 11 - i, 1, "d7d2ab");
@@ -177,23 +206,7 @@ public partial class TowerCanvas
                 }
                 break;
             case "shop":
-                Wallpaper(p, "b2b69a", "a99c81", false);
-                for (int xx = 5; xx < w - 32; xx += 23)
-                {
-                    p.R(xx, b - 30, 21, 30, "8a8167");
-                    for (int row = 0; row < 3; row++)
-                    {
-                        int yy = b - 28 + row * 9;
-                        for (int item = 0; item < 3; item++)
-                        {
-                            string color = ((row + item) % 3) switch { 0 => "c48162", 1 => "cfb470", _ => "87a59a" };
-                            p.R(xx + 2 + item * 6, yy + (item % 2), 4, 6, color);
-                            p.R(xx + 3 + item * 6, yy + 3, 3, 1, "dfcfaa");
-                        }
-                        p.R(xx, yy + 7, 21, 2, "cab797");
-                    }
-                }
-                Desk(p, w - 29, b, 25, false);
+                PaintShop(p, style);
                 break;
             case "service-room":
             case "utility-room":
@@ -232,8 +245,7 @@ public partial class TowerCanvas
                 break;
             case "cinema":
                 Wallpaper(p, "6b666c", "726a66", false);
-                p.R(8, 12, 49, 27, "4c5556"); p.R(10, 14, 45, 22, "b9c9b9"); p.R(12, 29, 41, 6, "8da9a7");
-                p.Oval(32, 21, 4, 4, "eddbad");
+                p.R(8, 12, 49, 27, "181529"); p.R(10, 14, 45, 22, "353454");
                 for (int x = 65; x < w - 12; x += 19)
                 {
                     p.R(x, b - 14, 12, 13, "9e6d6c"); p.R(x + 1, b - 14, 10, 3, "bd8a7c");
@@ -263,14 +275,7 @@ public partial class TowerCanvas
                 p.R(15, 40, 3, b - 40, "596e66"); p.R(w - 18, 40, 3, b - 40, "596e66");
                 break;
             case "parking":
-                Wallpaper(p, "8c9d97", "89938a", false);
-                for (int x = 7; x < w - 33; x += 46)
-                {
-                    p.R(x + 4, 12, 24, 2, "e9dab1"); p.R(x, b - 12, 34, 9, x % 2 == 0 ? "ab796b" : "6a8790");
-                    p.R(x + 7, b - 18, 19, 7, "698589"); p.R(x + 9, b - 17, 7, 5, "b0beb0");
-                    p.R(x + 18, b - 17, 6, 5, "b0beb0"); p.Oval(x + 6, b - 4, 3, 3, "455358");
-                    p.Oval(x + 27, b - 4, 3, 3, "455358"); p.R(x + 31, b - 10, 3, 2, "efdbad");
-                }
+                Garage(p);
                 break;
             case "subway":
                 Wallpaper(p, "97a9a0", "949e8d", false);
@@ -288,7 +293,6 @@ public partial class TowerCanvas
                 Wallpaper(p, "b6bba4", "a99f83"); Plant(p, w / 2, b);
                 break;
         }
-        p.R(0, 0, 2, h, "8b8b76"); p.R(w - 2, 0, 2, h, "9a9680");
-        p.R(1, h - 1, w - 2, 1, "e2cfa9");
+        FinishInterior(p, definition.Id);
     }
 }

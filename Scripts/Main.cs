@@ -11,6 +11,7 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
+    internal bool SimulationPaused => _runner.Speed == 0;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
     public string ActiveTool { get; private set; } = "select";
@@ -181,6 +182,7 @@ public partial class Main : Control
         var stage = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
         page.AddChild(stage);
         Canvas = new TowerCanvas { Name = "TowerCanvas", OwnerGame = this, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
+        Canvas.CreateScenery(stage);
         stage.AddChild(Canvas);
         Canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var sidebar = BuildSidebar();
@@ -396,12 +398,7 @@ public partial class Main : Control
         _manageSelection.Disabled = room == null;
         _manageSelection.Text = "Manage selected facility";
         var inspectingEntity = RefreshEntityInspector();
-        if (!inspectingEntity && room != null)
-        {
-            var d = Catalog.Get(room.DefinitionId);
-            var op = Session.OperationFor(room.Id);
-            _inspector.Text = $"{d.Name}\n{Session.OperatingWarning(room.Id)}\n\nFloor {FloorName(room.Floor)} · bay {room.X + 1}\nOccupancy {Session.Occupancy(room.Id)}/{Session.FacilityCapacity(room.Id)}\nStaff {op?.Staff} · condition {op?.Condition}%\nCleanliness {op?.Cleanliness}%\nBusiness cash receipts {Money(op?.GrossRevenueMinor ?? 0)}\nBusiness cash payments {Money(op?.CostsMinor ?? 0)}\n\nConstruction {ExactMoney(World.RoomConstructionCost(room))}\nSalvage {ExactMoney(World.RoomConstructionCost(room) / 2)}";
-        }
+        if (!inspectingEntity && room != null) _inspector.Text = RoomInspectorText(room);
         else if (!inspectingEntity)
         {
             SelectedId = null;
@@ -447,6 +444,21 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--rooms-smoke"))
+            {
+                await VerifyRoomPresentations();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--scenery-performance"))
+            {
+                await MeasureSceneryPerformance();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--scenery-smoke"))
+            {
+                await VerifyScenery();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--manage-smoke"))
             {
                 await VerifyManage();
