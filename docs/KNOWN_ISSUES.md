@@ -1,6 +1,15 @@
 # Known issues and limits
 
-Updated 2026-12-13. See [Analytics](ANALYTICS.md) for reporting definitions and [the inhabited tower](INHABITED_TOWER.md) for the operations scenario.
+Updated 2026-12-14. See [Manage](MANAGE.md) for directory and action rules, [Analytics](ANALYTICS.md) for reporting and [the inhabited tower](INHABITED_TOWER.md) for the operating scenario.
+
+## Manage
+
+- Each rental agreement currently identifies one room. Company labels and industries follow the existing contract-ID order in `Data/office-companies.json`. The simulation has no independent corporate accounts, multi-room rental groups or commercial subleases. Hotel bookings and condo titles have their own records.
+- There is no tenant relocation workflow or general renovation job. Use a separate lease termination, service request, insulation purchase or demolition where eligible. Finishing a lease keeps the room. A sold condo requires a buyback and physical departure before removal.
+- Staff counts are controlled by workplace. Only the service workforce has individual dispatch assignments. The simulation dispatches those workers. The player cannot assign an arbitrary person to a particular job or hire an office tenant’s employees.
+- **View reports** selects the room’s posted transactions, including earlier occupants in the selected period. Other Analytics tabs use its floor. Cash belongs to the whole tower. The simulation does not record physical area, tenant business earnings, reviews or independent electricity and water meters.
+- An actionable issue can coexist with a lease. An open switch alone does not ensure service. Check the schedule, route, staffing, utilities and condition. The menu may take about one second to reflect a change during play. An edit whose terms have changed must be reopened.
+- Filters and panel sizes belong to the current session. A save holds gameplay results and pending work. The directory was tested from B10 to 249F. Peak performance on a completely developed 256-bay site and every combination of resolution, language and text size remain unmeasured.
 
 ## Analytics
 

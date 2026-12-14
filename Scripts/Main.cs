@@ -22,6 +22,7 @@ public partial class Main : Control
     {
         _search.ReleaseFocus();
         _roomFinder.ReleaseFocus();
+        _manageSearch?.ReleaseFocus();
     }
     private Label _funds = null!, _summary = null!, _inspector = null!, _status = null!, _toolLabel = null!;
     private Button _demolishSelection = null!;
@@ -40,6 +41,7 @@ public partial class Main : Control
             FitDesktopWindow();
             Catalog = ContentCatalog.Load(Godot.FileAccess.GetFileAsString("res://Data/construction.catalog.json"));
             LoadSessionDefinitions();
+            LoadOfficeCompanies();
             InitializeServices();
             CreateTheme();
             ApplyContrast(Preferences.HighContrast);
@@ -207,6 +209,7 @@ public partial class Main : Control
         floating.AddChild(_statusPanel);
         Canvas.SetHudBounds(sidebar, property, floating);
         BuildAnalytics(stage, sidebar, property, floating);
+        BuildManageDock(stage);
         page.AddChild(BuildOperationsBar(floating));
         stage.AddChild(_finderPanel);
         _finderPanel.SetAnchorsPreset(LayoutPreset.BottomRight);
@@ -274,7 +277,11 @@ public partial class Main : Control
             SetStatus("Blueprints accept floor slabs and facilities. Build or discard this plan to edit transport or salvage.");
             return;
         }
-        if (tool != "select") CloseAnalytics();
+        if (tool != "select")
+        {
+            if (Managing) ShowSidebarHome(false);
+            CloseAnalytics();
+        }
         ReleaseSearchFocus();
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
@@ -342,6 +349,7 @@ public partial class Main : Control
         {
             ClearEntitySelection();
             SelectedId = RoomAt(x, floor)?.Id;
+            if (Managing) ManageWorldRoom(SelectedId);
             Refresh();
             if (SelectedId == null) SetStatus(World.HasFloor(floor, x) ? $"Floor {FloorName(floor)} · bay {x + 1} · {ConstructionWorld.BayCount(World.FloorMask(floor))} of {World.SiteWidth} bays built. Choose a room to build here." : $"Unbuilt space. Choose Floor or press {BoundKey("floor")} to extend your tower.");
             return;
@@ -423,6 +431,7 @@ public partial class Main : Control
             RefreshRoomList();
         }
         else if (AnalyticsOpen) CloseAnalytics();
+        else if (Managing) BackFromManage();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -438,6 +447,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--manage-smoke"))
+            {
+                await VerifyManage();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--analytics-smoke"))
             {
                 await VerifyAnalytics();

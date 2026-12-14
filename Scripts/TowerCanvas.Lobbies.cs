@@ -46,7 +46,7 @@ public partial class TowerCanvas
             DrawTexture(texture, new Vector2(section * Bay, y));
         }
         if (OwnerGame.SelectedId == room.Id)
-            DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C("ffcd77"), false, 2);
+            DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);
     }
 
     internal static void PaintLobby(PixelArt p, int bays, string style, bool entrance = true)

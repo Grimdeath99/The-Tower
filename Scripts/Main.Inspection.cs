@@ -53,6 +53,7 @@ public partial class Main
     {
         SelectedConnection = null;
         SelectedId = null; SelectedBankId = null; SelectedCarId = null; SelectedPersonId = id;
+        if (Managing) { _manageInspector = true; LayoutManage(); }
         SetTool("select"); Refresh();
     }
 
@@ -60,6 +61,7 @@ public partial class Main
     {
         SelectedConnection = null;
         SelectedId = null; SelectedPersonId = null; SelectedBankId = id; SelectedCarId = carId;
+        if (Managing) { _manageInspector = true; LayoutManage(); }
         SetTool("select"); Refresh();
     }
 

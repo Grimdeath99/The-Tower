@@ -18,7 +18,7 @@ public sealed partial class GameSession
     /// subsequent player commands can have identical timestamps on different days.
     /// No reports or projections are persisted separately from the account books.
     /// </summary>
-    public FinanceReport FinancialAnalytics(AnalyticsScope scope)
+    public FinanceReport FinancialAnalytics(AnalyticsScope scope, long? roomId = null)
     {
         if (scope.Days is not (0 or 1 or 7 or 30)) throw new ArgumentOutOfRangeException(nameof(scope));
         var lastDay = scope.LastDay(Day);
@@ -41,6 +41,7 @@ public sealed partial class GameSession
         var places = FinancialPlaces(prior.FirstOrDefault()?.FirstSequence ?? selected[0].FirstSequence, selected[^1].LastSequence);
         FinancePlace? Place(LedgerEntry e) => FinanceRoomId(e) is long id ? places.GetValueOrDefault(id) : null;
         bool Includes(LedgerEntry e, FinancePlace? place) =>
+            (roomId == null || FinanceRoomId(e) == roomId) &&
             (scope.Floor == null || scope.Floor == (place?.Floor ?? e.Floor))
             && (scope.Model == null || scope.Model == place?.Model);
 
@@ -114,7 +115,7 @@ public sealed partial class GameSession
             long income = categories.Where(c => c.Kind == FinancialFlowKind.OperatingRevenue).Sum(c => c.AmountMinor);
             long expense = checked(-categories.Where(c => c.Kind == FinancialFlowKind.OperatingExpense).Sum(c => c.AmountMinor));
             long change = checked((long)categories.Sum(c => (decimal)c.AmountMinor));
-            bool tower = scope.Floor == null && scope.Model == null;
+            bool tower = roomId == null && scope.Floor == null && scope.Model == null;
             long Balance(long sequence) => sequence == 0 ? World.StartingCashMinor : World.Ledger[checked((int)sequence - 1)].BalanceAfterMinor;
             rows.Reverse();
             return new(true, coverage, income, expense, checked(income - expense), change,

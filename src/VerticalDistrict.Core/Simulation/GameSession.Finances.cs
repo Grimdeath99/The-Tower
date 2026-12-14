@@ -52,6 +52,8 @@ public sealed partial class GameSession
     private readonly List<PendingBillingBatch> _pendingBilling = new();
     public BillingSchedule Billing => _billing;
     public int PendingBillingPeriods => _pendingBilling.Count;
+    public IReadOnlyList<PendingBillingBatch> PendingBills => _pendingBilling
+        .Select(batch => batch with { Obligations = batch.Obligations.ToArray() }).ToArray();
     public FinancialSummary CurrentFinances => Summarize(_billing.LastSettledDay + 1,
         _currentPeriodFirstSequence, World.Ledger.Count);
     public FinancialSummary LifetimeFinances => Summarize(null, 1, World.Ledger.Count);

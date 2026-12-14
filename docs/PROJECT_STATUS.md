@@ -1,5 +1,62 @@
 # Vertical District project status
 
+## 2026-12-14 · Manage rooms and tenants
+
+Open **Manage → Tenants & rooms** in a running tower. [The illustrated Manage guide](MANAGE.md) covers search, rent, services and the supported actions. The navy rail collapses to icons. In wide windows a searchable list and a contextual inspector flank the cutaway. Cyan marks a selected record, its actual footprint and its floor. Narrow windows switch between the list and details. Selecting a record leaves the camera in place. **Locate** moves it. **District** keeps the existing save, load, guide, scenario and title commands together.
+
+### Data and commands
+
+- Rooms counts built spaces including vacant units. Tenants counts current household or office agreements once, regardless of headcount. The existing model has one room per agreement. Owners, guests, parking and tower businesses stay in their respective room or operational views. The company catalogue preserves the existing contract-ID mapping. Display names have no financial or selection role.
+- The example image lists 83 categorized entries under a total of 85. The image alone cannot identify the two missing records. The game applies search, floor and status first and assigns each remaining record one category. **All** is the sum of those counts. The category picker narrows the displayed rows. A separate issue marker can coexist with a lease, opening state or booking.
+- Manage reads simulation snapshots and dispatches validated changes by ID. The commands cover asking rent and renewal offers, prices and fees, menu or product selection, staffing, opening, closure, cinema programs, event preparation, ending a lease, condo buyback, insulation and service requests. The existing elevator panel owns per-bank access changes. Drafts recheck the selected room, agreement, ownership and relevant terms on submission. Confirmed operations use the existing persistence model.
+- **View reports** reuses Analytics. Finance isolates room postings. The other tabs retain floor context. Settings returns to Manage without changing the chosen speed. The list retains search, sorting and position per mode. It creates controls for the visible range with a small buffer. During play the dock checks for changed snapshots once per second and refreshes on user actions.
+- The [known limitations](KNOWN_ISSUES.md#manage) include unsupported relocation, general renovation, multi-room leases and tenant company accounts. The game supplies no review feed. Room previews use existing pixel art. Building rules, Shops, the 256-bay parcel and the first lobby requirement remain in place.
+
+### Changed files
+
+| Area | Files |
+| --- | --- |
+| New Godot panels and scene checks | `Scripts/Main.Manage.cs`, `Main.ManageDirectory.cs`, `Main.ManageDetails.cs`, `Main.ManageRoomTabs.cs`, `Main.ManageActions.cs`, `Main.ManageOperations.cs`, `Main.ManageTests.cs` and their Godot UIDs |
+| Navigation, inspectors, calendar and title tests | `Scripts/Main.cs`, `Main.BuildSidebar.cs`, `Main.Dashboard.cs`, `Main.Demolition.cs`, `Main.Inspection.cs`, `Main.Management.cs`, `Main.PropertyPanel.cs`, `Main.Settings.cs`, `TitleTests.cs`, `Data/office-companies.json` |
+| Reports and tower drawing | `Scripts/Main.Analytics.cs`, `Main.AnalyticsDetails.cs`, `Main.AnalyticsOverview.cs`, `TowerCanvas.cs`, `TowerCanvas.Interiors.cs`, `TowerCanvas.Lobbies.cs` |
+| Simulation | `src/VerticalDistrict.Core/Simulation/GameSession.ManagementDirectory.cs`, `GameSession.ManagementEdits.cs`, `GameSession.Finances.cs`, `GameSession.Analytics.cs`, `GameSession.FinancialAnalytics.cs` |
+| Tests and tools | `tests/VerticalDistrict.Management.Tests/Program.cs`, `DirectoryCases.cs`, `ManageEditCases.cs`, `tools/capture-manage.ps1`, `tools/verify.ps1`, `tools/export-windows.ps1` |
+| Guides | `README.md`, `docs/MANAGE.md`, `FEATURES.md`, `ANALYTICS.md`, `KNOWN_ISSUES.md`, `PROJECT_STATUS.md`, [rooms](manage-rooms.png), [shop](manage-shop.png), [job](manage-job.png) and [compact layout](manage-compact.png) |
+
+### Reproduce the checks
+
+From the repository root in PowerShell with Godot 4.7.2 .NET, SDK 10.0.301 and the matching local Windows export template, run the following commands. The verification script builds the full solution, runs seven Release suites and executes the Godot scene checks. The capture script builds the game and launches the main scenario with `--construction-smoke --manage-smoke`. Its rendered mode adds `--management-captures`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/verify.ps1
+dotnet run --project tests/VerticalDistrict.Management.Tests -c Release --no-build -- "Manage "
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/capture-manage.ps1 -Headless
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/capture-manage.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/export-windows.ps1
+dotnet build VerticalDistrict.Game.csproj --nologo
+git diff --check
+```
+
+### Verification evidence
+
+| Requested checks | Evidence |
+| --- | --- |
+| A–D | Core tests count exclusive categories and distinct contracts, filter by address and ID, and order 260 levels from B10 to 249F. The Godot test selects an office from the directory and a shop through the cutaway. It also finds a vacant office and sets a daily asking price of $799.99. |
+| E–F | Simulation tests check one rent payment per office, renewal timing, historical payments and intervening occupancy. The scene test changes a daily renewal offer and checks the current agreement stays fixed. |
+| G–I | Godot checks shop closing, reopening and staffing, investigates understaffing, opens hotel, parking, service and ownership tabs, rejects a stale price, and submits the same repair and buyback twice. Each produces one result. A blocked job points to its actual destination and missing depot. Core tests cover subsequent dispatch and completion. |
+| J–K | Relocation and general renovation have no gameplay implementation. The inspector explains the limitation. No relocation was executed. |
+| L–N | The test removes a selected room, checks cleared IDs, opens room-specific Finance and returns to the filtered tenant list. A saved price and a pending service job survive reload. Existing persistence checks cover bookings, purchases, billing and historical references. |
+| O–P | Keyboard Home, End and Up, search, empty results, panel widths, rail collapse, drawer transitions and return paths were exercised. Tests selected Manage with demolition active and compared serialized gameplay across paused inspection. The default 1672×940 view and enlarged text at 960×540, 1280×720, 1920×1080 and 2560×1080 were checked. |
+
+Godot MCP ran `res://Scenes/Main.tscn`, opened Manage, switched to Tenants and selected Meridian Studio. Live captures showed the selected office, its workforce and the running clock. Rendered captures were also inspected for the shop, a room report, the empty job list, a blocked job and both narrow views. The title test was updated to follow **Manage → District → Return to title** after its old shortcut failed.
+
+The seven Release suites passed **427 of 427** cases, including all 17 Manage cases. The source project and exported Windows executable both passed the construction, Analytics, Manage, title and Settings checks. The ZIP contains the runtime, game data and illustrated player guides. SHA-256 comparison matched all 234 archived files against the exported directory. The offline source checks logged a Windows root certificate store warning. They require no network services.
+
+- [Windows x64 ZIP](../artifacts/VerticalDistrict-Manage-Windows-x64.zip) · 112,745,932 bytes
+- SHA-256 `C763AFE9599968B39E7B729A0F02C18DD23304219E88F1726923BAF3EE8C4307`
+
+No clean-machine installation, fully populated 256-by-250 performance benchmark or exhaustive controller, language and display matrix was run. See the [limitations](KNOWN_ISSUES.md#manage) for unavailable actions.
+
 ## 2026-12-13 · Tower analytics
 
 The [Analytics dock](ANALYTICS.md) opens from the chart icon, the Manage list or the alert badge. The chart button previously opened Daily reports. The older reports, room inspectors and bank controls remain accessible. The dock uses the existing pixel fonts, room artwork and overlay selection. The construction menu, Shops category, first-floor lobby rule, 256-bay width and progression are unchanged.

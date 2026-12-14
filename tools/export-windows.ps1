@@ -171,7 +171,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+    foreach ($guide in @('FEATURES.md', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
@@ -197,6 +197,13 @@ try {
     if ($analytics.ExitCode -ne 0) { throw "Exported Analytics check failed. See artifacts/export-analytics-process.log." }
     Assert-NoEngineErrors -Text $analyticsOutput -Context 'Exported Analytics smoke'
     if ($analyticsOutput -notmatch '(?m)^ANALYTICS_SMOKE_PASS:') { throw 'Missing exported Analytics success marker.' }
+    Write-Host 'Checking the exported Manage menu and tower navigation...'
+    $manageLog = Join-Path $artifactsRoot 'export-manage.log'
+    $manage = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $manageLog, '--', '--construction-smoke', '--manage-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $manageOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-manage-process.log') -Result $manage
+    if ($manage.ExitCode -ne 0) { throw "Exported Manage check failed. See artifacts/export-manage-process.log." }
+    Assert-NoEngineErrors -Text $manageOutput -Context 'Exported Manage smoke'
+    if ($manageOutput -notmatch '(?m)^MANAGE_SMOKE_PASS:') { throw 'Missing exported Manage success marker.' }
     Write-Host 'Checking the exported title, credits resources and saved session handoff...'
     $titleLog = Join-Path $artifactsRoot 'export-title.log'
     $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60

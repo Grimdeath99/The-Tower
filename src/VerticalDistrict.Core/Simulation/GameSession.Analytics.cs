@@ -24,12 +24,12 @@ public sealed partial class GameSession
     public int TodayDepartures => _todayDepartures;
     public int TodayAbandoned => _todayAbandoned;
 
-    public TowerReport ReadAnalytics(AnalyticsScope scope)
+    public TowerReport ReadAnalytics(AnalyticsScope scope, long? financeRoomId = null)
     {
         if (scope.Days is not (0 or 1 or 7 or 30)) throw new ArgumentOutOfRangeException(nameof(scope));
         var conditions = ConditionAnalytics(scope);
         var traffic = TrafficAnalytics(scope);
-        var finance = FinancialAnalytics(scope);
+        var finance = FinancialAnalytics(scope, financeRoomId);
         var leased = _tenants.Values.Where(t => t.Status is TenancyStatus.Active or TenancyStatus.Notice)
             .Select(t => t.RoomId).ToHashSet();
         var roomsById = World.Rooms.ToDictionary(r => r.Id);

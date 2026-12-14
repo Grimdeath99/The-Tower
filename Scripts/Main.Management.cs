@@ -56,6 +56,7 @@ public partial class Main
         _transportPanel.Changed += message => { SetStatus(message); Refresh(); };
         _transportPanel.ConstructionRequested += tool => { SetTool(tool); if (SelectedBankId is { } bank) Canvas.FocusBank(bank); };
         BuildDemolitionDialog();
+        BuildManageEdits();
         BuildPeopleBrowser();
         BuildFinancesDialog();
         BuildManagementLoopDialog();
@@ -90,6 +91,8 @@ public partial class Main
     {
         if (SelectedBankId is { } bankId) { _transportPanel.OpenFor(Session, bankId, SelectedCarId ?? 1); return; }
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
+        if (Managing) { ManageWorldRoom(id); return; }
+        var allowed = Session.RoomEdits(id);
         Clear(_facilityBody); var room = World.Rooms.Single(r => r.Id == id); var definition = Catalog.Get(room.DefinitionId);
         _facilityRoomId = id;
         _facility.Title = definition.Name + " — operations";
@@ -98,6 +101,9 @@ public partial class Main
         var controls = new HBoxContainer(); controls.AddThemeConstantOverride("separation", 18);
         var priceControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var staffControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        priceControls.Visible = allowed.Contains(RoomEdit.Price);
+        staffControls.Visible = allowed.Contains(RoomEdit.Staff);
+        controls.Visible = priceControls.Visible || staffControls.Visible;
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
         var price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
         priceControls.AddChild(Wrap(room.DefinitionId == "condo" ? "Asking sale price (accepted offers keep their price)" : "Price / rent / contract amount", 14)); priceControls.AddChild(price);
@@ -106,6 +112,7 @@ public partial class Main
         staffControls.AddChild(Wrap("Assigned staff (salaries charged daily)", 14)); staffControls.AddChild(staff);
         staffControls.AddChild(Button("Apply staffing", () => ApplyOperation(Session.SetStaff(id, (int)staff.Value))));
         var open = new CheckButton { Text = "Open for business", ButtonPressed = op.Open };
+        open.Visible = allowed.Contains(RoomEdit.Open);
         _facilityOpen = open;
         open.Toggled += value => { var result = Session.SetOpen(id, value); if (!result.Success) open.SetPressedNoSignal(!value); ApplyOperation(result); };
         _facilityBody.AddChild(open);
@@ -138,9 +145,10 @@ public partial class Main
             _facilityBody.AddChild(_condoBuyback);
             _facilityBody.MoveChild(_condoBuyback, 0);
         }
-        _facilityBody.AddChild(Button("Request routed maintenance", () => ApplyOperation(Session.RepairRoom(id))));
-        if (_rules.For(room.DefinitionId)?.Model is "Office" or "Home")
-            _facilityBody.AddChild(Button("End tenancy and release room", () => ApplyOperation(Session.EndTenancy(id))));
+        if (allowed.Contains(RoomEdit.Maintenance))
+            _facilityBody.AddChild(Button("Request routed maintenance", () => { _facility.Hide(); OpenRoomEdit(id,RoomEdit.Maintenance); }));
+        if (allowed.Contains(RoomEdit.EndLease))
+            _facilityBody.AddChild(Button("End tenancy and release room", () => { _facility.Hide(); OpenRoomEdit(id,RoomEdit.EndLease); }));
         _facilityBody.AddChild(Button("View facility transactions", () => { _facility.Hide(); OpenFinances(id); }));
         _facility.Size = _rules.For(room.DefinitionId)?.Model is "Food" or "Shop" ? new Vector2I(800, 760) : new Vector2I(650, 650);
         _facility.PopupCentered();
@@ -216,6 +224,7 @@ public partial class Main
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);
         TickAnalytics(delta);
+        TickManage(delta);
         _hudTime += delta;
         if (_hudTime >= .25)
         {

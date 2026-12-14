@@ -1,0 +1,289 @@
+using Godot;
+using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private string _roomDetailTab = "Overview";
+    private long? _roomDetailSelection;
+
+    private void RenderManageDetails(VBoxContainer body, DirectoryRow row)
+    {
+        long id = row.RoomId;
+        var room = World.Rooms.FirstOrDefault(r => r.Id == id);
+        if (room == null || Session.OperationFor(id) is not { } op || Session.Rules.For(room.DefinitionId) is not { } rule)
+        {
+            body.AddChild(Wrap("This room is no longer available. Select another room.", 15, Muted));
+            return;
+        }
+        var tenant = Session.TenantFor(id);
+        var task = Session.ServiceTaskForRoom(id);
+        string context = rule.Model switch
+        {
+            "Office" or "Home" => tenant == null ? "Terms" : "Lease",
+            "Condo" => "Owners", "Hotel" => "Booking", "Food" or "Shop" => "Orders",
+            "Service" => "Crew", _ => "Activity"
+        };
+        string[] tabs = ["Overview", context, "Money", "Service"];
+        if (_roomDetailSelection != id || !tabs.Contains(_roomDetailTab))
+        {
+            _roomDetailSelection = id;
+            _roomDetailTab = "Overview";
+        }
+        RoomDetailIdentity(body, row, tenant);
+        RoomDetailIssues(body, row, task);
+
+        var navigation = Row(3);
+        foreach (var tab in tabs)
+        {
+            var button = ManageButton("detail-tab-" + tab, tab == "Money" ? "Finances" : tab, () =>
+            {
+                _roomDetailTab = tab;
+                RefreshManage();
+                _manageDetailScroll.ScrollVertical = 0;
+            }, selected: _roomDetailTab == tab);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.CustomMinimumSize = new(0, ScaledTextSize(34));
+            navigation.AddChild(button);
+        }
+        body.AddChild(navigation);
+        switch (_roomDetailTab)
+        {
+            case "Overview": RoomOverview(body, row, room, rule, op, tenant); break;
+            case "Lease": case "Terms": RoomAgreement(body, room, op, tenant); break;
+            case "Owners": RoomDeed(body, id, op); break;
+            case "Booking": RoomBooking(body, id, op); break;
+            case "Orders": RoomOrders(body, id, op); break;
+            case "Crew": RoomCrew(body, id); break;
+            case "Activity": RoomOperations(body, room, rule, op); break;
+            case "Money": RoomPayments(body, id, rule, op); break;
+            case "Service": RoomService(body, row, op, task); break;
+        }
+    }
+
+    private void RoomDetailIdentity(VBoxContainer body, DirectoryRow row, TenantContract? tenant)
+    {
+        var id = row.RoomId;
+        string icon = row.Model switch
+        {
+            "Office" => "office", "Home" or "Condo" => "home", "Food" => "cup",
+            "Shop" => "storefront", "Utility" => "bolt", "Terminal" or "Parking" => "bus",
+            "Service" or "Security" => "wrench", "Public" => "district", _ => "service"
+        };
+        string operating = Session.OperatingWarning(id);
+        string status = row.Model switch
+        {
+            "Home" or "Office" => tenant?.Status switch
+            {
+                TenancyStatus.Active => "Leased", TenancyStatus.Notice => "On notice",
+                TenancyStatus.Departing => "Leaving", _ => "Vacant"
+            },
+            "Condo" => Session.CondoStateFor(id) switch
+            {
+                CondoAvailability.Available => "For sale", CondoAvailability.PendingSale => "Offer held",
+                CondoAvailability.Owned => "Owned", CondoAvailability.Evacuating => "Leaving", _ => "Unavailable"
+            },
+            "Hotel" => Session.HotelBookingFor(id)?.Status switch
+            {
+                HotelBookingStatus.Reserved => "Reserved", HotelBookingStatus.CheckedIn => "Occupied",
+                _ => Session.HotelStateFor(id).ToString()
+            },
+            _ => operating switch
+            {
+                "Operating" => "Open", "Outside opening hours" => "Off hours",
+                "Closed by manager" => "Closed", _ => "Blocked"
+            }
+        };
+        var identity = Row(10);
+        var emblem = PropertyFrame(PropertyIcon(icon, ScaledTextSize(39), "87daff"), "133759", "386f98", 2, 9, 8);
+        emblem.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        identity.AddChild(emblem);
+        var text = Column(1);
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var title = Heading(row.Name, 28);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.AddChild(title);
+        var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
+        text.AddChild(Wrap(subtitle == row.Name ? row.Category : subtitle, 15, Muted));
+        identity.AddChild(text);
+        var badge = Row(6);
+        string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
+            status is "On notice" or "Leaving" or "Dirty" or "Blocked" ? Gold : Blue;
+        badge.AddChild(Glyph("status", 14, tint));
+        badge.AddChild(Text(status, 14, new Color(tint)));
+        var state = PropertyFrame(badge, "112b3f", "36546e", 2, 8, 4);
+        state.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        identity.AddChild(state);
+        body.AddChild(identity);
+
+        var address = Row(7);
+        address.AddChild(PropertyFrame(Text(row.Address, 14, Accent), "15334c", "315878", 2, 6, 3));
+        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}  ·  {operating}", 14, Ink);
+        information.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        information.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        address.AddChild(information);
+        body.AddChild(address);
+        var links = Row(5);
+        void Link(string key, string symbol, string label, Action action, string hint)
+        {
+            var button = ManageButton("detail-" + key, label, action, hint);
+            button.Icon = HudIcon(symbol, ScaledTextSize(16), Blue);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            links.AddChild(button);
+        }
+        Link("locate", "search", "Locate", () => LocateManagedRoom(id), "Focus this room in the cutaway");
+        Link("inspect", "cube", "Inspect", () => ShowManageInspector(id), "Open the room inspector");
+        Link("reports", "chart", "View reports", () => ShowRoomReport(id), "Review this location in Analytics");
+        body.AddChild(links);
+    }
+
+    private void RoomDetailIssues(VBoxContainer body, DirectoryRow row, ServiceTask? task)
+    {
+        if (row.Severity == 0 && task == null) return;
+        var content = Column(5);
+        if (row.Severity != 0)
+        {
+            var issue = Row(7);
+            var reason = Wrap((row.Severity == 2 ? "Urgent · " : "Attention · ") + row.Issue, 15, IssueColor(row.Severity));
+            reason.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            issue.AddChild(reason);
+            issue.AddChild(ManageButton("detail-issues", "Inspect issue", () => ManageIssues(row.RoomId)));
+            content.AddChild(issue);
+        }
+        if (task != null)
+        {
+            var job = Row(7);
+            string assignee = task.WorkerPersonId is long person ? $"Worker #{person}" : "Awaiting assignment";
+            var title = Wrap($"Job #{task.Id}  ·  {assignee}", 15, Accent);
+            title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            job.AddChild(title);
+            job.AddChild(ManageButton("detail-task", "View task", () => ManageTask(task.Id)));
+            content.AddChild(job);
+        }
+        body.AddChild(PropertyFrame(content, row.Severity == 0 ? "0d263b" : "29252c",
+            row.Severity == 0 ? "315878" : "755247", 2, 9, 6));
+    }
+
+    private static void RoomFact(VBoxContainer group, string label, string value, string icon = "", int? score = null)
+    {
+        var line = Row(8);
+        line.CustomMinimumSize = new(0, 27);
+        if (icon.Length != 0) line.AddChild(Glyph(icon, 19, "aed2fa"));
+        var name = Wrap(label, 15, Muted);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(name);
+        if (score.HasValue)
+        {
+            var bar = new ProgressBar
+            {
+                Value = score.Value, ShowPercentage = false, CustomMinimumSize = new(74, 6),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore
+            };
+            bar.AddThemeStyleboxOverride("background", SidebarStyle("28405a", "28405a"));
+            var color = icon == "smile" ? Green : Blue;
+            bar.AddThemeStyleboxOverride("fill", SidebarStyle(color, color));
+            line.AddChild(bar);
+        }
+        var result = Text(value, 15, Ink);
+        result.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(result);
+        group.AddChild(line);
+    }
+
+    private static string RoomHours(BusinessRule rule) =>
+        rule.OpenHour == 0 && rule.CloseHour == 24 ? "All day" : $"{rule.OpenHour:00}:00–{rule.CloseHour:00}:00";
+
+    private void RoomOverview(VBoxContainer body, DirectoryRow row, RoomInstance room, BusinessRule rule,
+        RoomOperation op, TenantContract? tenant)
+    {
+        var id = room.Id;
+        int present = Session.Occupancy(id), capacity = Session.FacilityCapacity(id);
+        var metrics = Column(4);
+        void Fact(string caption, string value, string icon) => RoomFact(metrics, caption, value, icon);
+        switch (rule.Model)
+        {
+            case "Office": case "Home":
+                Fact(rule.Model == "Office" ? "Assigned workers" : "Assigned residents",
+                    $"{tenant?.MemberIds.Length ?? 0} / {capacity} places", "people");
+                Fact("People in room now", present.ToString("N0"), "home");
+                Fact(tenant == null ? "Daily asking rent" : "Daily agreed rent",
+                    FinanceMoney(tenant?.AgreedRentMinor ?? op.PriceMinor), "dollar");
+                if (tenant is { Status: TenancyStatus.Active or TenancyStatus.Notice })
+                    Fact("Renewal review", DistrictDate(tenant.RenewalDay), "status");
+                break;
+            case "Condo":
+                var owner = Session.OwnershipFor(id);
+                Fact("Assigned residents", $"{owner?.ResidentIds.Length ?? 0} / {capacity} places", "people");
+                Fact("People at home", present.ToString("N0"), "home");
+                Fact(owner == null ? "Asking price" : "Agreed sale price", FinanceMoney(owner?.AgreedPriceMinor ?? op.PriceMinor), "dollar");
+                break;
+            case "Hotel":
+                Fact("Guest in room", $"{present} / {capacity}", "people");
+                Fact("Nightly asking rate", FinanceMoney(op.PriceMinor), "dollar");
+                if (Session.HotelBookingFor(id) is { } booking)
+                    Fact("Agreed nightly rate", FinanceMoney(booking.AgreedNightlyPriceMinor), "status");
+                Fact("Housekeeping", op.Dirty ? "Due" : $"{op.Cleanliness}% clean", "wrench");
+                break;
+            case "Food": case "Shop":
+                Fact("Customers here", $"{present} / {capacity}", "people");
+                Fact("Waiting in line", (rule.Model == "Food" ? Session.FoodQueueCount(id) : Session.RetailQueueCount(id)).ToString("N0"), "status");
+                Fact("New order price", FinanceMoney(op.PriceMinor), "dollar");
+                Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "service");
+                break;
+            case "Service":
+                if (Session.StaffSummaries.FirstOrDefault(s => s.DepotRoomId == id) is { } crew)
+                {
+                    Fact("Crew available", $"{crew.Available} / {crew.Hired} hired", "people");
+                    Fact("Workers dispatched", crew.Dispatched.ToString("N0"), "service");
+                    Fact("Daily wages", FinanceMoney(crew.DailyWagesMinor), "dollar");
+                }
+                break;
+            case "Parking":
+                Fact("Vehicles parked", $"{present} / {capacity} spaces", "bus");
+                Fact("Fee for new visits", FinanceMoney(op.PriceMinor), "dollar");
+                Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "people");
+                break;
+            default:
+                if (rule.Model == "Utility")
+                    Fact("Tower utility demand", $"{World.Rooms.Count} / {Session.UtilityCapacity} slots", "bolt");
+                if (rule.Model is "Security" or "Utility")
+                    Fact("Installed capacity", $"{rule.Capacity} " + (rule.Model == "Utility" ? "slots" : "people"), "service");
+                if (rule.Model is "Cinema" or "Event" || room.DefinitionId == "public-restroom")
+                    Fact("People in room", $"{present} / {capacity} places", "people");
+                if (rule.Staff > 0) Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "people");
+                if (rule.Model is "Cinema" or "Event") Fact("Admission", FinanceMoney(op.PriceMinor), "dollar");
+                if (rule.Model == "Advertising") Fact("Daily contract rate", FinanceMoney(op.PriceMinor), "dollar");
+                Fact("Access from lobby", Session.IsAccessible(id) ? "Connected" : "No route", "layers");
+                break;
+        }
+        if (rule.Model is "Food" or "Shop" or "Parking" or "Hotel" or "Cinema" or "Event" or "Terminal")
+            Fact(rule.Model == "Hotel" ? "Booking hours" : "Opening hours", RoomHours(rule), "sun");
+        PropertyLine(metrics);
+        RoomFact(metrics, "Room satisfaction", $"{row.Satisfaction} / 100", "smile", row.Satisfaction);
+        RoomFact(metrics, "Condition", $"{op.Condition}%", "wrench", op.Condition);
+        body.AddChild(Surface(metrics, "0e2238", 11, 8));
+
+        body.AddChild(Heading("Quick actions", 22));
+        AddManageActions(body, id);
+        var secondary = Row(10);
+        var preview = new TextureRect
+        {
+            Texture = room.LobbyHeight.HasValue ? Canvas.LobbyArtwork(room) : PropertyPhoto(room.DefinitionId),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore
+        };
+        secondary.AddChild(preview);
+        var info = Column(1);
+        info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        info.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        info.AddChild(Text("Room footprint", 15, Accent));
+        int width = World.RoomWidth(room), height = World.RoomHeight(room);
+        info.AddChild(Wrap($"Bay {room.X + 1}  ·  {width} {(width == 1 ? "bay" : "bays")} wide  ·  {height}F high", 14, Muted));
+        secondary.AddChild(info);
+        body.AddChild(Surface(secondary, "10243a", 9, 6));
+    }
+}

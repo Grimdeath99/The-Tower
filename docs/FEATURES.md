@@ -11,12 +11,12 @@ The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to mov
 ![Fresh launch with New Game selected and a three-floor entrance at street level.](title-screen.png)
 
 - **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. Choose **Start Game** to enter construction or **Back** to cancel.
-- **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → New district** reopens the same choices during play.
-- **Manage → Return to title** asks whether to save. **Save and return** writes the committed tower. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
+- **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → District → New district** reopens the same choices during play.
+- **Manage → District → Return to title** asks whether to save. **Save and return** writes the committed tower. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
 - **Continue** opens the last slot you successfully saved or loaded. The menu shows its tower name when available, location and local save time. If that slot is unavailable, the menu warns you and offers the newest usable save. **Load Game** lets you choose a manual save, rotating autosave or backup. Selecting a backup redirects later manual saves to `recovered.json`. Both loading paths pause the clock.
 - **[Settings](SETTINGS.md)** lets you preview audio, text size and title motion. **Apply** saves every category and keeps the screen open. **Cancel** discards edits since the last Apply. **Reset Category** changes only the draft. **Quit** exits the game. Escape at the title stays on the menu.
 
-Tokyo’s skyline and furnished interiors use original pixel artwork. Illustrated patrons appear in the room artwork. The moving passenger sprites have individual simulated journeys. Click a moving passenger to inspect them, or select a traveler in **Manage → People** to find them inside a room or car. Regional sites use their own skyline and terrain presets. Daylight, dusk and lit windows follow the simulation clock.
+Tokyo’s skyline and furnished interiors use original pixel artwork. Illustrated patrons appear in the room artwork. The moving passenger sprites have individual simulated journeys. Click a moving passenger to inspect them, or select a traveler in **Manage → District → People and journeys** to find them inside a room or car. Regional sites use their own skyline and terrain presets. Daylight, dusk and lit windows follow the simulation clock.
 
 ![Tokyo Central with construction categories to the left of the cutaway and the selected property on the right.](district-overview.png)
 
@@ -24,17 +24,17 @@ Tokyo’s skyline and furnished interiors use original pixel artwork. Illustrate
 
 Choose **New Game → Inhabited tower · Tokyo → Start Game**. This four-level sandbox starts at 07:55. The first eight workers need two elevator loads. Their company pays one lease. At noon, follow one worker from a desk to the café and back. Check the wallet before and after the meal. Watch hotel check-ins after 14:00, move-ins after 18:00 and evening shopping after 19:00. [Scenario guide and annotated schedule](INHABITED_TOWER.md)
 
-Open **Manage → People** and filter for **Being served**. The inspector shows the destination, order, waiting time and remaining budget. A gold ellipsis marks a queue, a green hourglass marks a timed purchase and a blue hourglass marks a staff job. A red exclamation point indicates trouble with a journey.
+Open **Manage → District → People and journeys** and filter for **Being served**. The inspector shows the destination, order, waiting time and remaining budget. A gold ellipsis marks a queue, a green hourglass marks a timed purchase and a blue hourglass marks a staff job. A red exclamation point indicates trouble with a journey.
 
 ![A shopper with a quoted order, visit clock and wallet](management-shopper.png)
 
-Use **Manage → District management → Activity diagnostics** to check candidates, admissions, destinations reached, completed services, payments, departures, trips and the last access problem. Compare the room’s available places with its actual opening hours, staff, utilities and routes.
+Use **Manage → District → District management → Activity diagnostics** to check candidates, admissions, destinations reached, completed services, payments, departures, trips and the last access problem. Compare the room’s available places with its actual opening hours, staff, utilities and routes.
 
 ## Read the tower
 
-The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Permit progress appears under **Manage → District management → Progression**.
+The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Permit progress appears under **Manage → District → District management → Progression**.
 
-Click a room to open its inspector. The **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
+Click a room with the selection tool to open its inspector. In Manage, select **Inspect** in the room details. The inspector’s **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
 
 | Inspector tab | What to look for |
 |---|---|
@@ -42,22 +42,26 @@ Click a room to open its inspector. The **Overview** tab shows current occupants
 | Finances | Review the room’s receipts, payments, daily upkeep and wages. **View transactions** opens its ledger. |
 | Details | Check the room’s floor and bay, staffing, cleanliness, construction cost and salvage value. |
 
-The left sidebar has two tabs. **Build** opens seven construction categories. Select a category to see its tools, then choose **All building tools** to return. **Manage** opens operations, Analytics, finances, daily reports and saved districts. The clock keeps running while you browse the sidebar. Press **Space** to plan while paused.
+The left sidebar has two tabs. **Build** opens seven construction categories, including **Shops**. Select a category to see its tools, then choose **All building tools** to return. **Manage** opens the [management directory](MANAGE.md). Both tabs keep your chosen clock speed.
 
 Use **Search rooms, tenants…** in the bottom toolbar to find an existing room by facility name, tenant or floor label. Click a result or press **Enter** to select the first match. The camera centers on that room and opens its inspector. Press **Escape** to dismiss the finder. The search inside **Build → Rooms** finds facilities available for construction.
 
 The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** and the **Analytics** chart button. **View** switches the cutaway between **All**, **Transport**, **Tenants**, **Utilities**, **Satisfaction** and **Traffic**. Choose **All** to return to the architectural view.
 
-## Read the tower
+## Manage rooms and services
 
-Open the [Analytics guide](ANALYTICS.md) for the controls, chart definitions, room inventory rules and history limits. Try **Traffic → Show on tower** to compare current queues with completed elevator waits. Choose **Overview → All floors** to inspect a floor without moving the camera. **Locate** moves to the selected floor, room or bank.
+Open [Manage](MANAGE.md) and choose **Tenants & rooms**. **Rooms** lists built spaces, including vacancies. **Tenants** counts one lease per company or household. Select a row or click a room in the cutaway. **Locate** centers the camera. **Overview** shows available actions, including asking rent for a vacant rental or a renewal offer for an active lease.
+
+Choose **Operations** to review businesses, products and staffing. **Building health → Active jobs** shows work in progress and blocked assignments. **Policies** controls elevator bank access. **District** contains saved games, guides and journey tools.
+
+**View reports** opens [Analytics](ANALYTICS.md) with the room’s financial transactions. Try **Traffic → Show on tower** to compare current queues with completed elevator waits. Choose **Overview → All floors** to inspect a floor without moving the camera. Use **‹ Manage** to return to the directory.
 
 ## Your first two mornings
 
 1. **Start Civic Center while paused.** You have $250,000 at 06:00. The objective card selects the tool you need. Drag a one-floor lobby on G, drag across bays 1–26 on floor 01 and drag a local elevator from G to a covered bay on 01.
 2. **Give the tower a working population.** Four offices fit on one floor. Put the utility plant and service room where staff can reach them. Place the café and a public restroom on the same floor. Leave no more than six intervening bays between their frontages.
-3. **Watch the rush.** Run the clock through 08:00. Use **People** or **Transport** to inspect a worker or a waiting queue. After the first arrivals, connect the two floors with stairs near the busy approach. Stairs also give maintenance workers a route upstairs.
-4. **Read the accounts.** Office rent and completed café orders appear separately in **Manage → Finances**. Wages and upkeep settle at midnight. **Manage → District management** lists the conditions for the next permit.
+3. **Watch the rush.** Run the clock through 08:00. Under **Manage → District**, use **People and journeys** or **Transport** to inspect a worker or a waiting queue. After the first arrivals, connect the two floors with stairs near the busy approach. Stairs also give maintenance workers a route upstairs.
+4. **Read the accounts.** Find office rent and completed café orders in **Manage → Finances → Transactions and upcoming bills**. Wages and upkeep settle at midnight. **Manage → District → District management** lists the conditions for the next permit.
 5. **Compare the second commute.** The guide shows actual worker counts and mean entrance-to-desk times for the first and latest mornings. Your layout determines the result. After the objectives and first promotion, you can continue expanding the same tower.
 
 One tested layout puts the lobby at bay 1, the elevator at bay 26 and four offices starting at bays 1, 6, 11 and 16 on floor 01. Adding stairs at bay 3 after the first rush reduced the average commute for 32 workers from 1.29 to 0.28 game minutes. That tower earned a $1,954 operating surplus on day one.
@@ -111,7 +115,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | Build a shop | Choose **Build → Shops → Corner Shop**. The store opens at rank 1 and costs $17,000 for four bays on one level. Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
 | Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
-| Find an unlock or cost | Open **Manage → Facility guide**, or expand **Catalogue filters** inside a build category. The guide shows dimensions, staff, price, upkeep, opening hours and site requirements. |
+| Find an unlock or cost | Open **Manage → District → Facility guide**, or expand **Catalogue filters** inside a build category. The guide shows dimensions, staff, price, upkeep, opening hours and site requirements. |
 | Inspect overlapping objects | Use **Inspect room** or **Inspect transport** in the transport tool list. Rooms, shafts and stair landings retain separate selections. |
 | [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
 | Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
@@ -128,7 +132,7 @@ Open **Build → Transport**. Click the lower landing for stairs or a directed e
 
 Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens car management. **Remove transport** leaves the room intact.
 
-The **Traffic** overlay shows traffic in the cutaway. The bank inspector shows calls, people aboard, destinations and waits. **People** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
+The **Traffic** overlay shows traffic in the cutaway. The bank inspector shows calls, people aboard, destinations and waits. **Manage → District → People and journeys** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
 
 Travel wears elevator equipment. The bank panel shows condition, remaining work and whether a crew can reach the shaft base. **Order preventive service** lets you act early. A preventive work order opens at 40% condition. If equipment reaches zero after the warning period, the bank goes out of service and discharges its riders safely. Provide a free depot worker, a maintenance route to the lowest landing and money for parts. Preventive work takes 10 worker-minutes and a fault repair takes 30. A repaired bank resumes service.
 
@@ -152,7 +156,7 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 
 ### Finances and permits
 
-Under **Manage**, **Finances** separates recurring operations, capital expenditure and cash flow. Filter the ledger by billing day or facility to find the source of a change. **Daily reports** shows closed-day results and traffic. **District management** shows complaints, crews, demand and the next promotion requirements. The seven standard ranks allow up to 250 above-ground levels, including G. A sandbox site starts at Rank 7 with $25 million. Geographic construction requirements still apply.
+**Manage → Finances** separates posted income and expenses, outstanding obligations and estimates for the next settlement. Open **Transactions and upcoming bills** to filter the ledger by billing day or facility. **Daily reports** shows closed-day results and traffic. **Manage → District → District management** shows complaints, crews, demand and the next promotion requirements. The seven standard ranks allow up to 250 above-ground levels, including G. A sandbox site starts at Rank 7 with $25 million. Geographic construction requirements still apply.
 
 ## Controls and saves
 
@@ -165,7 +169,7 @@ Under **Manage**, **Finances** separates recurring operations, capital expenditu
 | F11 or the fullscreen button | Preview a display change in a standalone game. Choose Keep within 15 seconds or the window returns to its previous state. |
 | F, V, X | Select Floor, inspect or demolish a single room. Escape or right click cancels the active tool. |
 | F6, F9 | Save the district or open the load menu. |
-| P → Settings, the gear or Manage → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Cancel returns to the pause menu at your chosen speed. |
+| P → Settings, the gear or Manage → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Closing Settings from Manage returns to Manage. Opening it from the pause menu returns there. |
 
 These are default keys. [Settings and keyboard reference](SETTINGS.md) lists all 30 rebindable actions, their defaults and the controls that stay fixed.
 

@@ -138,8 +138,9 @@ public partial class TowerCanvas : Control
                 }
                 if (Main.IsElevatorBuildTool(OwnerGame.ActiveTool) || OwnerGame.ActiveTool == "extend-elevator")
                 { BeginTransportDraft(button.Position); break; }
-                if (OwnerGame.ActiveTool == "select" && TryInspectAt(button.Position)) break;
                 var cell = Cell(button.Position);
+                if (OwnerGame.ActiveTool == "select" && !(OwnerGame.Managing && OwnerGame.RoomAt(cell.X, cell.Floor) != null)
+                    && TryInspectAt(button.Position)) break;
                 OwnerGame.ClickAt(cell.X, cell.Floor);
                 break;
         }
@@ -149,7 +150,7 @@ public partial class TowerCanvas : Control
     public override void _Process(double delta)
     {
         if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); CancelFloorDrag(); return; }
-        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || OwnerGame.AnalyticsFocused) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || OwnerGame.AnalyticsFocused || OwnerGame.ManageFocused) return;
         bool useEdge = OwnerGame.Preferences.EdgeScroll && _hovering && GetWindow().HasFocus()
             && !Input.IsMouseButtonPressed(MouseButton.Middle);
         AdvanceCamera(delta, useEdge ? GetLocalMousePosition() : null);
@@ -179,7 +180,8 @@ public partial class TowerCanvas : Control
             bool built = coverage != 0;
             if (OwnerGame.ActiveTool != "select" && (coverage & visible) != visible) DrawPlanningGrid(y, width);
             if ((coverage & visible) != 0) DrawShell(y, width, f, coverage);
-            if (built || f == 0 || OwnerGame.ActiveTool != "select") DrawFloorMarker(y, f, built || f == 0);
+            if (!OwnerGame.ManageListVisible && (built || f == 0 || OwnerGame.ActiveTool != "select"))
+                DrawFloorMarker(y, f, built || f == 0);
         }
         foreach (var room in OwnerGame.World.Rooms)
         {
@@ -210,6 +212,7 @@ public partial class TowerCanvas : Control
         else if (OwnerGame.ActiveTool == "floor") DrawFloorPreview();
         else DrawPreview();
         DrawSetTransform(Vector2.Zero);
+        if (OwnerGame.ManageListVisible && _buildSidebar != null) DrawManageFloors(_buildSidebar.GetRect().End.X);
         if (Zoom < .35f && OwnerGame.ActiveTool == "select") DrawBayRuler();
         if ((_hovering || HasFloorDrag) && OwnerGame.ActiveTool != "select")
         {
@@ -227,6 +230,27 @@ public partial class TowerCanvas : Control
             Caption(panel.Position + new Vector2(12, 40), $"Floor {Main.FloorName(cell.Floor)}  ·  bay {cell.X + 1}" + (price > 0 ? "  ·  " + Main.Money(price) : "  ·  right click to cancel"), 12, C("93b2ba"));
         }
     }
+    // The directory covers the normal world labels. Pin compact floor numbers to its edge.
+    private void DrawManageFloors(float x)
+    {
+        float height = Story * Zoom;
+        int skip = Math.Max(1,Mathf.CeilToInt(21 / height));
+        var selected = OwnerGame.SelectedId is long id ? OwnerGame.World.Rooms.FirstOrDefault(r => r.Id == id) : null;
+        foreach (int floor in OwnerGame.World.Floors)
+        {
+            float y = Mathf.Round(Origin.Y - (floor + 1) * height);
+            if (y + height < 0 || y > Size.Y || floor % skip != 0) continue;
+            bool active = selected != null && floor >= selected.Floor && floor < selected.Floor + OwnerGame.World.RoomHeight(selected);
+            float h = Mathf.Min(height * skip,60);
+            y += (height - h) / 2;
+            Rect(x,y,36,h,active ? "1d4e72" : "0b1c2fed");
+            Rect(x,y,36,1,active ? "68dcff" : "36506a");
+            if (active) Rect(x+33,y,3,h,"64dfff");
+            DrawString(Main.PixelHeading,new Vector2(x, y+h*.5f+6),floor == 0 ? "G" : floor < 0 ? "B"+(-floor) : floor.ToString(),
+                HorizontalAlignment.Center,36,21,C(active ? "70e6ff" : "d1e4f6"));
+        }
+    }
+
     // Screen-sized ticks stay legible when the whole parcel fits between the panels.
     private void DrawBayRuler()
     {

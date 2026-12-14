@@ -40,7 +40,7 @@ public partial class Main
 
     private Texture2D PropertyPhoto(string id)
     {
-        if (id == "office" && TenantDisplayName(SelectedId ?? -1) == "Nexus Tech")
+        if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
         var atlas = GD.Load<Texture2D>("res://Assets/Cutaway/interiors.png");
@@ -260,6 +260,7 @@ public partial class Main
 
     private void ResetDashboard()
     {
+        ResetManage();
         ResetAnalytics();
         _roomFinder.Clear();
         _finderPanel.Hide();
@@ -318,7 +319,8 @@ public partial class Main
         ClearEntitySelection();
         SelectedId = id;
         SetTool("select");
-        Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
+        if (Managing) { ManageWorldRoom(id); LocateManagedRoom(id); }
+        else Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
         Refresh();
     }
 
@@ -339,7 +341,8 @@ public partial class Main
         await Layout();
         var saved = Session.Serialize();
         var openingOffice = SelectedId;
-        if (World.Floors.Count != 15 || _propertyTenant.Text != "Nexus Tech" || _propertyPhoto.Texture == null
+        string company = TenantDisplayName(openingOffice ?? -1);
+        if (World.Floors.Count != 15 || company.Length == 0 || _propertyTenant.Text != company || _propertyPhoto.Texture == null
             || !ResourceLoader.Exists("res://Assets/Cutaway/skyline.png") || !ResourceLoader.Exists("res://Assets/Cutaway/interiors.png"))
             throw new InvalidOperationException("The pixel-art Tokyo opening is incomplete.");
         await Click(_propertyTabs[2]);
@@ -360,11 +363,11 @@ public partial class Main
         if (_finderPanel.Visible || _roomFinder.HasFocus() || World.Rooms.FirstOrDefault(r => r.Id == SelectedId)?.DefinitionId != "parking")
             throw new InvalidOperationException("Clicking a search result did not select a garage.");
         await Click(_roomFinder);
-        _roomFinder.Text = "nexus";
+        _roomFinder.Text = company.ToLowerInvariant();
         _roomFinder.EmitSignal(LineEdit.SignalName.TextChanged, _roomFinder.Text);
         _roomFinder.EmitSignal(LineEdit.SignalName.TextSubmitted, _roomFinder.Text);
         await Layout();
-        if (TenantDisplayName(SelectedId ?? -1) != "Nexus Tech" || _propertyTab != 0 || !(_propertyPhoto.Texture is CompressedTexture2D))
+        if (SelectedId != openingOffice || TenantDisplayName(SelectedId ?? -1) != company || _propertyTab != 0 || !(_propertyPhoto.Texture is CompressedTexture2D))
             throw new InvalidOperationException("Searching by tenant did not open the correct office.");
         if (saved != Session.Serialize()) throw new InvalidOperationException("Inspecting the paused tower changed the simulation.");
         SelectedId = openingOffice;
@@ -374,9 +377,12 @@ public partial class Main
         GD.Print("DASHBOARD_PASS: Tokyo art, sidebar, category, inspector tabs, overlay, room click and tenant search with paused-state invariance.");
     }
 
+    private static DateTime CalendarDate(long day) => new DateTime(2025,4,14).AddDays((day-1) % 146097);
+    private static string DistrictDate(long day) => CalendarDate(day).ToString("MMM d",CultureInfo.InvariantCulture) + $" · Y{(day-1)/365+1}";
+
     private void RefreshOperationsHud()
     {
-        var date = new DateTime(2025,4,14).AddDays((Session.Day-1) % 146097);
+        var date = CalendarDate(Session.Day);
         _calendar.Text = $"YEAR {(Session.Day-1)/365+1}   " + date.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
         _clockLabel.Text = date.AddHours(Session.Hour).AddMinutes(Session.Minute).ToString("ddd hh:mm tt", CultureInfo.InvariantCulture).ToUpperInvariant();
         _weather.Texture = Session.Hour is >= 6 and < 19 ? HudIcon("sun",34,"ffc45e") : HudIcon("moon",34,"c4ceff");

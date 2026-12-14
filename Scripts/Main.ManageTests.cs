@@ -1,0 +1,266 @@
+using Godot;
+using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
+using System.Globalization;
+using VerticalDistrict.Core.Transport;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private async Task VerifyManage()
+    {
+        static void Check(bool success, string message)
+        {
+            if (!success) throw new InvalidOperationException("Manage: " + message);
+        }
+        async Task Layout()
+        {
+            for (int i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        void Hit(Vector2 point)
+        {
+            foreach (var down in new[] { true,false })
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
+        }
+        async Task Click(Control target)
+        {
+            if (_manageBody.IsAncestorOf(target)) _manageDetailScroll.EnsureControlVisible(target);
+            if (_sidebarManage.IsAncestorOf(target)) _sidebarScroll.EnsureControlVisible(target);
+            await Layout();
+            Check(target.IsVisibleInTree(),"Hidden control " + target.Name);
+            Hit(target.GetGlobalRect().GetCenter()); await Layout();
+        }
+        Task Press(string key) => Click(_manageControls[key]);
+        void KeyPress(Key key)
+        {
+            foreach (var down in new[] {true,false})
+                GetViewport().PushInput(new InputEventKey { Keycode = key, Pressed = down },true);
+        }
+        void Term(string search)
+        {
+            _manageSearch.Text = search;
+            _manageSearch.EmitSignal(LineEdit.SignalName.TextChanged,search);
+        }
+        async Task Choose(long id)
+        {
+            var entry = _directoryReport.Rows.First(row => row.RoomId == id);
+            int i = Array.IndexOf(_directoryReport.Rows,entry);
+            _directoryScroll.ScrollVertical = Math.Max(0,DirectoryStride * i - DirectoryStride);
+            await Layout();
+            await Click(_directoryVisible[entry.Key].Control);
+            Check(SelectedId == id && _manageRoom == id && _manageKey == entry.Key,"Row selection is inconsistent.");
+        }
+        void Fits()
+        {
+            var limit = GetViewportRect().End;
+            if (_manageDirectory.Visible)
+                Check(_manageDirectory.GetGlobalRect().End.X < limit.X && _manageDirectory.GetGlobalRect().End.Y <= limit.Y
+                    && _directoryScroll.Size.Y >= 100,"Directory overflow " + _manageDirectory.GetGlobalRect() + "  " + limit);
+            if (_manageDetails.Visible)
+                Check(_manageDetails.GetGlobalRect().End.X <= limit.X + 1 &&
+                    _manageBody.GetCombinedMinimumSize().X <= _manageDetailScroll.Size.X + 1,
+                    $"Details overflow {_manageMode} {_managePage} {_roomDetailTab} {_manageDetails.GetGlobalRect()}, {_manageBody.GetCombinedMinimumSize()}, {_manageDetailScroll.Size}, viewport {limit}");
+        }
+        var window = GetWindow();
+        if (DisplayServer.GetName() == "headless") window.Size = new(1672,940);
+        await Layout();
+        _runner.SetSpeed(0);
+        Session.Advance(620); Refresh();
+        var office = World.Rooms.First(r => r.Id == SelectedId);
+        var lease = Session.TenantFor(office.Id)!;
+        var snapshot = Session.Serialize();
+        var camera = Canvas.CellCenter(3,3);
+        SetTool("demolish"); await Click(_sidebarManageTab);
+        Check(Managing && ActiveTool == "select" && _runner.Speed == 0,"Entering Manage disturbed the clock or construction tool.");
+        Check(_directoryReport.Rows.Length == World.Rooms.Count && _directoryReport.AllCount == _directoryReport.Categories.Values.Sum(),"Room counts disagree.");
+        Fits();
+        await CaptureManagementView("manage-rooms");
+        await Press("secondary");
+        Check(_directoryReport.Rows.Length == Session.Tenants.Count(t => t.Status != TenancyStatus.Ended),"Tenant count differs from leases.");
+        await Choose(office.Id); Fits();
+        await CaptureManagementView("manage-tenants");
+        await Press("detail-tab-Lease"); Fits();
+        await CaptureManagementView("manage-lease");
+        Check(_roomDetailTab == "Lease" && !_manageControls.ContainsKey("edit-Staff"),"Wrong lease controls.");
+        await Press("detail-tab-Overview");
+        Term(DirectoryTenantName(lease)); await Layout();
+        Check(_directoryReport.Rows.Length == 1 && _directoryReport.Rows[0].TenantId == lease.Id,"Company search failed.");
+        await Press("detail-reports");
+        Check(AnalyticsOpen && _analyticsTab == "Finance" && _scope.Floor == office.Floor && _analyticsFinanceRoom == office.Id &&
+            _report.Finance.Transactions.Count > 0 && _report.Finance.Transactions.All(r => r.RoomId == office.Id),"Reports leaked a neighboring room.");
+        await CaptureManagementView("manage-reports");
+        await Click(_analyticsControls["close"]);
+        Check(Managing && _manageSearch.Text == DirectoryTenantName(lease) && SelectedId == office.Id,"Lost search after Analytics.");
+        await Press("detail-inspect"); await Press("inspector-back");
+        Check(_directoryReport.Rows.Single().TenantId == lease.Id,"Inspector lost directory state.");
+        await Press("nav-Settings");
+        Check(SettingsActive,"Shared Settings did not open.");
+        KeyPress(Key.Escape); await Layout();
+        Check(!SettingsActive && !_menu.Visible && Managing && _runner.Speed == 0 && _manageSearch.Text.Length > 0,"Settings lost return context.");
+        await Press("clear-search"); await Press("primary");
+        await Press("rail"); await Press("list-larger"); await Press("pane-larger"); Fits();
+        Check(_analyticsSidebar.Size.X < 110 && _manageCompact,"Rail did not collapse.");
+        await CaptureManagementView("manage-rail");
+        await Press("list-smaller"); await Press("pane-smaller"); await Press("rail");
+        Check(Canvas.CellCenter(3,3) == camera && Session.Serialize() == snapshot,"Inspection moved the camera or changed gameplay.");
+        var shop = World.Rooms.First(r => r.DefinitionId == "shop" && r.X == 15 && r.Floor == 1);
+        Hit(Canvas.GlobalPosition + Canvas.CellCenter(shop.X+1,shop.Floor)); await Layout();
+        Check(_manageRoom == shop.Id && SelectedId == shop.Id,"World room did not update selected record.");
+        await Choose(office.Id);
+        Check(!_demolitionConfirm.Visible && snapshot == Session.Serialize(), "Directory click entered construction.");
+        await Press("edit-Price");
+        Check(_editDialog.Visible && _editTerms.Text.Contains(DistrictDate(lease.RenewalDay)),"Missing renewal date.");
+        _editValue.Text = "810.25";
+        _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);
+        await Layout(); await CaptureManagementView("manage-renewal");
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(!_editDialog.Visible && Session.TenantFor(office.Id)!.AgreedRentMinor == lease.AgreedRentMinor &&
+            Session.OperationFor(office.Id)!.PriceMinor == 81025,"Renewal edited current agreement.");
+        await Press("nav-Operations");
+        await Choose(shop.Id); Fits();
+        await CaptureManagementView("manage-shop");
+        Check(_manageControls.ContainsKey("edit-Staff") && _manageControls.ContainsKey("edit-Offering"),"Missing shop controls.");
+        await Press("edit-Open"); _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(!Session.OperationFor(shop.Id)!.Open,"Closing a business failed.");
+        await Press("edit-Open"); _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(Session.OperationFor(shop.Id)!.Open,"Reopening a business failed.");
+        await Press("edit-Staff");
+        _editValue.Text = "0";
+        _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        await Press("detail-issues"); await Press("back");
+        await Press("secondary");
+        Check(_manageMode == "Staff","Missing workplace directory.");
+        await Press("nav-Finance"); Fits();
+        await Press("nav-Policies"); Fits();
+        Check(_manageControls.ContainsKey("bank-policy-1"),"Access profile missing.");
+        await Press("nav-Health"); Fits();
+        await Press("secondary");
+        await CaptureManagementView("manage-jobs-empty");
+        await Press("nav-Directory"); await Press("primary");
+        Term("no match anywhere"); await Layout();
+        Check(_directoryEmpty.IsVisibleInTree(),"No empty state.");
+        await Press("clear-search");
+        await Choose(office.Id);
+        // Exercise keyboard travel beyond the virtualized viewport before changing the scale.
+        _directoryVisible[_manageKey!].Control.GrabFocus();
+        KeyPress(Key.End); await Layout();
+        Check(_directoryScroll.ScrollVertical > 0 && _directoryVisible.Count < _directoryReport.Rows.Length &&
+            _directoryVisible[_directoryReport.Rows[^1].Key].Control.HasFocus(),"End did not reach the last virtual row.");
+        KeyPress(Key.Up); await Layout();
+        Check(_directoryVisible[_directoryReport.Rows[^2].Key].Control.HasFocus(),"Up lost the keyboard cursor.");
+        KeyPress(Key.Home); await Layout();
+        Check(_directoryScroll.ScrollVertical == 0,"Home did not return to the first row.");
+        await Choose(office.Id);
+        foreach (var (facility,tab) in new[] { ("hotel-room","Booking"),("service-room","Crew"),
+            ("parking","Activity"),("condo","Owners") })
+        {
+            var room = World.Rooms.First(r => r.DefinitionId == facility);
+            await Choose(room.Id);
+            Check(!_manageControls.ContainsKey("detail-tab-Lease"),facility + " has an unrelated lease.");
+            if (facility == "service-room")
+                Check(_manageControls.ContainsKey("edit-Staff") && !_manageControls.ContainsKey("edit-Price"),"Depot controls.");
+            if (facility == "hotel-room" || facility == "parking")
+                Check(_manageControls.ContainsKey("edit-Price"),"Missing rate controls.");
+            await Press("detail-tab-" + tab); Fits();
+            Check(_roomDetailTab == tab,"Wrong facility tab " + facility);
+        }
+        await Choose(office.Id);
+        var originalSize = window.Size;
+        ApplyInterfaceTextSize(20);
+        foreach (var size in new Vector2I[] { new(960,540),new(1280,720),new(1920,1080),new(2560,1080) })
+        {
+            window.Size = size;
+            await Layout(); RefreshManage(); await Layout(); Fits();
+            GD.Print($"MANAGE_LAYOUT: requested {size}, window {window.Size}, canvas {GetViewportRect().Size}");
+            if (size.X <= 1280)
+            {
+                Check(_manageDrawer && _manageDetails.Visible && !_manageDirectory.Visible,"Narrow details missing.");
+                if (size.X == 960) await CaptureManagementView("manage-compact");
+                await Press("back"); Fits();
+                Check(_manageDirectory.Visible && !_manageDetails.Visible,"Narrow list missing.");
+                if (size.X == 960) await CaptureManagementView("manage-list");
+                await Press("go-detail");
+                Check(_manageRoom == office.Id && _manageDetails.Visible,"Narrow selection lost.");
+            }
+        }
+        ApplyInterfaceTextSize(15);
+        window.Size = originalSize;
+        Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
+        Session.World.BuildFloor(1);
+        Session.BuildRoom("lobby",0,0);
+        long empty = Session.BuildRoom("office",0,1).EntityId!.Value;
+        ResetSessionView(); await Layout();
+        await Click(_sidebarManageTab);
+        _statePicker.EmitSignal(OptionButton.SignalName.ItemSelected,Array.IndexOf(_directoryStatuses,"Vacant"));
+        await Layout();
+        Check(_directoryReport.Rows.Single().RoomId == empty,"Vacancy filter missed the office.");
+        await Choose(empty);
+        await Press("edit-Price");
+        _editValue.Text = "799.99";
+        _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(Session.OperationFor(empty)!.PriceMinor == 79999 && Session.TenantFor(empty) == null,"Asking price was not committed.");
+        await Press("edit-Price");
+        Session.SetPrice(empty,80300);
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(_editDialog.Visible && _editSubmit.Disabled && Session.OperationFor(empty)!.PriceMinor == 80300,"A stale quote was accepted.");
+        _editDialog.Hide();
+        Session.SetOpen(empty,false);
+        while (!Session.RoomEdits(empty).Contains(RoomEdit.Maintenance) && Session.Tick < 17*3600) Session.Step();
+        RefreshManage(); await Layout();
+        await Press("edit-Maintenance");
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        var job = Session.ServiceTaskForRoom(empty)!;
+        Check(job != null && Session.ServiceTasks.Count(t => t.RoomId == empty && t.FinishedTick == null) == 1,
+            "Repeated confirmation queued multiple jobs.");
+        await Press("detail-task"); Fits();
+        Check(_viewTask == job!.Id && _manageSub == "Task","Service drill-down lost job identity.");
+        var originalPoint = Canvas.CellCenter(0,1);
+        await Press("job-locate");
+        Check(Canvas.CellCenter(0,1) != originalPoint,"Locate failed to move to the job.");
+        await CaptureManagementView("manage-job");
+        await Press("back");
+        await Press("nav-Health"); await Press("secondary");
+        await Choose(empty);
+        Check(_viewTask == job.Id && _manageControls.ContainsKey("job-locate"),"Active jobs did not lead to the same task.");
+        var loaded = GameSession.Deserialize(Catalog,_rules,_locations,Session.Serialize());
+        Check(loaded.OperationFor(empty)!.PriceMinor == 80300 && loaded.ServiceTaskForRoom(empty)?.Id == job.Id,
+            "Saved price or pending work was lost.");
+        await Press("nav-Directory"); await Press("clear-search");
+        var removable = Session.BuildRoom("office",6,1).EntityId!.Value;
+        RefreshManage(); await Layout(); await Choose(removable);
+        Check(Session.DemolishRoom(removable).Success,"Demolition fixture failed.");
+        RefreshManage(); await Layout();
+        Check(_manageRoom == null && SelectedId == null && _manageReason.Contains("removed"),"Removed room still selected.");
+        Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
+        World.BuildFloor(1);
+        Session.BuildRoom("lobby",0,0);
+        Session.BuildRoom("service-room",6,0);
+        long owned = Session.BuildRoom("condo",0,1).EntityId!.Value;
+        Session.Transport.InstallBank(new BankDefinition(1,27,0,1,[0,1],12),_rules.ElevatorCostMinor);
+        for (int tick = 0; tick < 45000 && Session.OwnershipFor(owned)?.Status != CondoOwnershipStatus.Owned; tick++) Session.Step();
+        ResetSessionView(); await Layout();
+        _runner.SetSpeed(2);
+        await Click(_sidebarManageTab);
+        Check(_runner.Speed == 2 && Managing,"Manage changed the running speed.");
+        _runner.SetSpeed(0);
+        await Choose(owned);
+        Check(_manageControls.ContainsKey("edit-Repurchase") && !_manageControls.ContainsKey("edit-Price")
+            && !_manageControls.ContainsKey("edit-EndLease") && !_manageControls.ContainsKey("edit-Staff"),
+            "Owned condo has inappropriate terms.");
+        await Press("detail-inspect");
+        Check(!_propertyPrice.Visible && !_propertyEvict.Visible,"Inspector bypassed owner restrictions.");
+        await Press("inspector-back");
+        await Press("edit-Repurchase");
+        var cash = World.CashMinor;
+        var purchase = Session.OwnershipFor(owned)!.AgreedPriceMinor;
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        Check(World.CashMinor == cash - purchase && Session.OwnershipFor(owned)?.Status == CondoOwnershipStatus.Evacuating,
+            "Buyback did not settle once.");
+        GD.Print("MANAGE_SMOKE_PASS: directory, navigation, room selection, financial scope, service and validated edits.");
+    }
+}

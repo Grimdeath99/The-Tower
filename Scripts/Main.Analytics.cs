@@ -30,8 +30,10 @@ public partial class Main
     private bool AnalyticsOpen => _analyticsPanel?.Visible == true;
     public bool AnalyticsFocused => AnalyticsOpen && GetViewport().GuiGetFocusOwner() is { } focus && _analyticsPanel.IsAncestorOf(focus);
     private string PeriodLabel => PeriodLabels[Array.IndexOf(PeriodDays, _scope.Days)];
+    private long? _analyticsFinanceRoom;
     private string ScopeName => (_scope.Floor is int f ? "Floor " + FloorName(f) : "Tower")
-        + (_scope.Model is string model ? " · " + UseName(model) : "");
+        + (_scope.Model is string model ? " · " + UseName(model) : "")
+        + (_analyticsTab == "Finance" && _analyticsFinanceRoom is long id ? " · #" + id : "");
     private static string UseName(string? model) => model switch
     {
         null => "Structure", "Home" => "Rental", "Terminal" => "Transit", "Advertising" => "Ads", _ => model
@@ -85,12 +87,14 @@ public partial class Main
     private void OpenAnalytics(bool alerts = false)
     {
         SetTool("select");
+        if (Managing) SuspendManageForReport();
         _finderPanel.Hide();
         _analyticsProperty.Hide();
         _analyticsPanel.Show();
         Canvas.SetHudBounds(_analyticsSidebar, _analyticsPanel, _analyticsFloat);
         if (alerts)
         {
+            _analyticsFinanceRoom = null;
             _analyticsTab = "Overview"; _scope = new(Days: _scope.Days); _returnScope = null;
             _alertSeverity = _alertTopic = 0; _investigating = null;
         }
@@ -109,6 +113,8 @@ public partial class Main
         _analyticsControls.Clear();
         Clear(_analyticsBody); Clear(_analyticsHeader);
         _report = null!;
+        _analyticsFinanceRoom = null;
+        if (Managing) ResumeManageAfterReport();
     }
 
     private int AnalyticsStamp()
@@ -136,6 +142,7 @@ public partial class Main
         if (alert != null)
         {
             _returnScope = _scope;
+            _analyticsFinanceRoom = null;
             _scope = _scope with { Floor = alert.Floor, Model = alert.Model };
         }
         else if (tab == "Overview" && _returnScope != null)
@@ -154,6 +161,7 @@ public partial class Main
     {
         if (scope.Floor != _scope.Floor || scope.Model != _scope.Model)
         {
+            _analyticsFinanceRoom = null;
             _expandedFloor = null;
             _returnScope = null; _investigating = null;
         }
@@ -171,7 +179,7 @@ public partial class Main
         _analyticsControls.Clear();
         Clear(_analyticsHeader); Clear(_analyticsBody);
         _analyticsElapsed = 0; _analyticsStamp = AnalyticsStamp();
-        _report = Session.ReadAnalytics(_scope);
+        _report = Session.ReadAnalytics(_scope,_analyticsTab == "Finance" ? _analyticsFinanceRoom : null);
         RefreshOperationsHud();
         float width = Math.Min(Canvas.Size.X - 20, _analyticsExpanded || Canvas.Size.X < 1250
             ? 1030 : 606 + Math.Max(0, _interfaceTextSize - 15) * 40);
@@ -242,7 +250,7 @@ public partial class Main
             }, "Choose summary cards for this play session",_editCards));
         title.AddChild(AnalyticsAction("expand", _analyticsExpanded ? "Dock" : "Expand",
             () => { _analyticsExpanded = !_analyticsExpanded; RenderAnalytics(); }, "Toggle expanded view"));
-        title.AddChild(AnalyticsAction("close", " × ", CloseAnalytics, "Close Analytics  ·  Esc"));
+        title.AddChild(AnalyticsAction("close", Managing ? "‹ Manage" : " × ", CloseAnalytics, "Close Analytics  ·  Esc"));
         _analyticsHeader.AddChild(title);
         var filters = Row(5);
         var floors = World.Floors.Cast<int?>().Append(_scope.Floor).Distinct().OrderByDescending(x => x)

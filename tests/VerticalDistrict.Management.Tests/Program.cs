@@ -19,6 +19,8 @@ public static partial class Program
         RegisterTrafficAnalytics(Test);
         RegisterConditionAnalytics(Test);
         RegisterFinanceAnalytics(Test);
+        RegisterDirectoryCases(Test);
+        RegisterManageEditCases(Test);
         RegisterDashboardAnalytics(Test);
         Test("Routines: failed first move-in releases capacity without charging rent", MissedMoveIn);
         Test("Routines: parking, an in-tower café trip and the original departure fee", ParkingVisit);

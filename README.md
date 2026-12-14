@@ -4,15 +4,15 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Analytics-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Manage-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
-**Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
+**Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
-For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
+For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
 ## Follow a working day
 
-Choose **New Game → Inhabited tower · Tokyo** for the mixed-use sandbox at 07:55. Watch eight workers board a four-seat car at 08:00, inspect the café during lunch and follow a household home after 18:00. **Manage → People** shows live travel and spending. **Manage → District management → Activity diagnostics** explains demand and blocked journeys. [Simulation guide, tests and file list](docs/INHABITED_TOWER.md)
+Choose **New Game → Inhabited tower · Tokyo** for the mixed-use sandbox at 07:55. Watch eight workers board a four-seat car at 08:00, inspect the café during lunch and follow a household home after 18:00. **Manage → District → People and journeys** shows live travel and spending. **Manage → District → District management → Activity diagnostics** explains demand and blocked journeys. [Simulation guide, tests and file list](docs/INHABITED_TOWER.md)
 
 ## At the controls
 

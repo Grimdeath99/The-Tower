@@ -2,7 +2,7 @@ using Godot;
 
 namespace VerticalDistrict.Game;
 
-internal enum SettingsOrigin { Title, Pause }
+internal enum SettingsOrigin { Title, Pause, Manage }
 
 public partial class Main
 {
@@ -27,7 +27,8 @@ public partial class Main
     internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false)
     {
         if (SettingsActive) return;
-        if (origin == SettingsOrigin.Pause)
+        if (origin == SettingsOrigin.Pause && Managing && !_menu.Visible) origin = SettingsOrigin.Manage;
+        if (origin != SettingsOrigin.Title)
         {
             if (!_initialized || _reset.Visible || _managementWindows.Any(w => w != _menu && w.Visible)) return;
             ReleaseSearchFocus();
@@ -49,6 +50,11 @@ public partial class Main
         _settingsScreen.QueueFree();
         _settingsScreen = null;
         if (origin == SettingsOrigin.Title) TitleMenu?.CloseSettings();
+        else if (origin == SettingsOrigin.Manage)
+        {
+            RefreshManage();
+            _manageNav["Settings"].GrabFocus();
+        }
         else
         {
             // The pause window owns the clock again on the same input tick.

@@ -311,7 +311,9 @@ public partial class Main
         actions.AddChild(AnalyticsAction("inspect-" + key,"Inspect",() =>
         {
             if (!World.Rooms.Any(r => r.Id == id)) return;
-            CloseAnalytics(); ClearEntitySelection(); SelectedId = id; SetTool("select"); Refresh();
+            CloseAnalytics(); ClearEntitySelection(); SelectedId = id; SetTool("select");
+            if (Managing) ManageWorldRoom(id);
+            Refresh();
         }));
         actions.AddChild(AnalyticsAction("locate-" + key,"Locate",() =>
         {

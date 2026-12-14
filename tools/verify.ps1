@@ -28,7 +28,7 @@ try {
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
         $flags = @("--$Scenario-smoke")
-        if ($Scenario -eq 'analytics') { $flags += '--construction-smoke' }
+        if ($Scenario -in @('analytics','manage')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -54,7 +54,8 @@ try {
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'settings' -LogName 'settings-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'analytics' -LogName 'analytics-smoke.log'
-    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings and analytics scenes.'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'manage' -LogName 'manage-smoke.log'
+    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings, Analytics and Manage scenes.'
 }
 finally {
     Pop-Location

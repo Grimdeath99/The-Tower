@@ -171,6 +171,7 @@ public partial class Main
         HighlightSidebarTab(_sidebarManageTab, manage);
         RefreshSidebarSelection();
         _sidebarScroll.ScrollVertical = 0;
+        if (manage) OpenManage(); else CloseManage();
     }
 
     private void BuildSidebarPalette()
@@ -221,6 +222,7 @@ public partial class Main
 
     private void ShowBuildCategory(string category)
     {
+        CloseManage();
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = category == "Shops" ? "SHOPS" : category;
         _search.PlaceholderText = category == "Shops" ? "Search shops…" : "Search facilities…";
@@ -254,34 +256,5 @@ public partial class Main
     {
         ShowRoomsPalette();
         if (!_planStart.Disabled) BeginBlueprint();
-    }
-
-    private void BuildSidebarManagement()
-    {
-        void Section(string title) => _sidebarManage.AddChild(Text(title, 12, new Color("8baac1")));
-        void Entry(string title, Action open)
-        {
-            var action = Button(title, open);
-            action.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _sidebarManage.AddChild(action);
-        }
-        Section("DISTRICT OPERATIONS");
-        Entry("People", OpenPeople);
-        Entry("Transport", () => _transportPanel.OpenFor(Session));
-        Entry("Finances", () => OpenFinances());
-        Entry("District management", OpenManagementLoop);
-        Entry("Analytics", ToggleAnalytics);
-        Entry("Daily reports", OpenReports);
-        Entry("Facility guide", () => OpenCatalogueEntry(ActiveDefinition));
-        Section("PLANNING");
-        Entry("Blueprint", OpenSidebarBlueprint);
-        Entry("New district", OpenNewGame);
-        Entry("Play Civic Center tutorial", RequestCivicCenter);
-        Section("GAME");
-        Entry("Save district", SaveManual);
-        Entry("Load district", OpenSaveMenu);
-        Entry("Settings", () => OpenSettings(SettingsOrigin.Pause));
-        Entry("Return to title", PromptForTitle);
-        Entry("Pause menu", OpenPauseMenu);
     }
 }

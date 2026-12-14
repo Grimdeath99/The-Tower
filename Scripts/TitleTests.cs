@@ -234,11 +234,19 @@ internal partial class TitleTests : Node
     private async Task ReturnToTitle(bool save)
     {
         await Click(Find<Button>("ManageTab"));
-        var entry = Game.FindChildren("*", "Button", true, false).OfType<Button>()
-            .First(b => b.Text == "Return to title" && b.IsVisibleInTree());
-        Find<ScrollContainer>("SidebarScroll").EnsureControlVisible(entry);
+        var district = Find<Button>("ManageDistrict");
+        Find<ScrollContainer>("SidebarScroll").EnsureControlVisible(district);
         await Frames();
-        await Click(entry);
+        await Click(district);
+        async Task ClickReturn()
+        {
+            var entry = Game.FindChildren("*", "Button", true, false).OfType<Button>()
+                .First(b => b.Text == "Return to title" && b.IsVisibleInTree());
+            Find<ScrollContainer>("ManageDetailScroll").EnsureControlVisible(entry);
+            await Frames();
+            await Click(entry);
+        }
+        await ClickReturn();
         var prompt = Find<ConfirmationDialog>("ReturnPrompt");
         Check(prompt.Visible && Game.BlocksWorldInput, "No return confirmation");
         if (save)
@@ -246,7 +254,7 @@ internal partial class TitleTests : Node
             Press(Key.Escape);
             await Frames();
             Check(!prompt.Visible && Game.Session != null && !File.Exists(Manual), "Cancel return");
-            await Click(entry);
+            await ClickReturn();
             await Capture("return");
             prompt.GetOkButton().GrabFocus();
             Press(Key.Enter);

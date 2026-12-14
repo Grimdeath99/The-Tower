@@ -1,6 +1,6 @@
 # Analytics
 
-Open the chart icon beside the room finder or choose **Manage → Analytics**. The dock uses the inspector’s space and follows the game clock. Opening it cancels the active placement tool and leaves your chosen speed and cutaway view in place. Use **Expand** for more room, **Dock** to return and **×** or **Esc** to close.
+Open the chart icon beside the room finder or choose **Manage → Analytics**. The dock uses the inspector’s space and follows the game clock. Opening it cancels the active placement tool and leaves your chosen speed and cutaway view in place. Use **Expand** for more room, **Dock** to return and **×** or **Esc** to close. When opened from [Manage](MANAGE.md), the close button reads **‹ Manage** and returns to your working view.
 
 ![Analytics beside the Tokyo tower](analytics-overview.png)
 
@@ -18,7 +18,7 @@ Open the chart icon beside the room finder or choose **Manage → Analytics**. T
 - Select **Cards** to show or hide individual summaries for this play session. Choose **Done** to return. Selecting a card opens its detail tab with the same scope and period.
 - **All floors** opens the full list. Sort by height, severity, occupancy, average wait or satisfaction. Expand a row to outline that floor, see rooms by use and read the full status reason. **Filter** narrows the dashboard to that level. Choose **Whole tower** to clear the floor filter.
 - **Tab** moves between controls. Point at a chart or focus it and use **← / →**, **Home** and **End** to read individual observations below the plot. A single square is one sample. Blank intervals have no observations. Miniatures span the available samples in the selected period.
-- **Finance** shows posted transactions, with separate totals for capital and operating entries. Select **Open finances and bills** to review upcoming obligations. **Manage → Daily reports** still opens the original reports.
+- **Finance** shows posted transactions, with separate totals for capital and operating entries. Select **Open finances and bills** to review upcoming obligations. **Manage → Finances → Daily reports** opens the closed-day reports.
 - **Traffic** shows waits, boardings, completed rides, abandonments and available bank seats. **Satisfaction** includes leases and room counts, complaint groups and the weakest demand inputs by room. **Utilities** lists blocked work, room service and noise sources.
 
 
@@ -52,6 +52,10 @@ Vacant offices and homes must meet the existing readiness checks for access, uti
 **Inside** counts all people physically present across the tower, including staff. **Registered** counts active and notice-period tenant members plus residents of owned condos. A worker can leave for the night while the office stays leased. A guest can be inside without being registered. Neither total comes from the number of people visible in the cutaway.
 
 ## Finance
+
+Choose **View reports** on a room, tenant or service job in [Manage](MANAGE.md) to review that room’s transactions. The heading identifies the room by ID. Changing the period keeps the same room. A tenant’s report can include postings from earlier occupants of the room. The other tabs cover its floor.
+
+Choose **Show all postings on this floor** to compare the room with its neighbors. Changing the floor or facility filter also clears the room restriction. For a tower-wide report, open **Manage → Finances → Finance in Analytics**.
 
 The ledger classifications determine which postings count toward operations. Operating result equals posted operating income minus expenses. Rents, completed purchases and hotel receipts contribute income. Wages, upkeep, goods, cleaning and repairs contribute expenses. Construction, buybacks, demolition proceeds and one-time condo sales affect cash separately. Scheduled bills and forecasts do not count as payments.
 

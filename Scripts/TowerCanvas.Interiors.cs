@@ -46,7 +46,7 @@ public partial class TowerCanvas
             Caption(new Vector2(x + 5, y + 11), name, font, C("f2ead4"), w - 10);
         }
         if (OwnerGame.SelectedId == room.Id)
-            DrawRect(new Rect2(x - 1, y - 1, w + 2, h + 2), C("ffcd77"), false, 2);
+            DrawRect(new Rect2(x - 1, y - 1, w + 2, h + 2), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);
     }
 
     private static void Wallpaper(PixelArt p, string wall, string floor, bool windows = true)

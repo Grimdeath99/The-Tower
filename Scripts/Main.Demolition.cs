@@ -95,7 +95,7 @@ public partial class Main
         {
             if (SelectedId == offer.RoomId) ClearEntitySelection();
             if (_facilityRoomId == offer.RoomId) _facilityRoomId = null;
-            _propertyPendingLease = null;
+            if (Managing) RefreshManage();
             _finderPanel.Hide();
             Clear(_matches);
             PlayCue(330);

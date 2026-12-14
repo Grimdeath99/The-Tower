@@ -99,6 +99,11 @@ public partial class Main
 
     private void FinanceDetails()
     {
+        if (_analyticsFinanceRoom != null)
+            _analyticsBody.AddChild(AnalyticsAction("clear-room", "Room #" + _analyticsFinanceRoom + "  ·  Show all postings on this floor", () =>
+            {
+                _analyticsFinanceRoom = null; _transactionPage = 0; RenderAnalytics(0);
+            }, "Room detail applies to Finance. Other tabs show the selected floor."));
         var f = _report.Finance;
         Graph("Operating result  ·  $","$",Green,f.Trend,f.Coverage);
         if (!f.Available) { Note("Recorded totals unavailable for this period. " + f.Coverage); return; }

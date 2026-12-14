@@ -8,15 +8,18 @@ public partial class Main
 {
     private static readonly Color PropertyInk = new("ebf2ff"), PropertyMuted = new("a6b8cf"),
         PropertyGreen = new("8bda8b");
-    private static readonly (string Name, string Industry)[] OfficeTenants =
-    [
-        ("Nexus Tech", "Technology Company"), ("Meridian Studio", "Design Studio"),
-        ("Northline Engineering", "Engineering Firm"), ("Aster & Co.", "Consulting Firm"),
-        ("Atlas Publishing", "Publishing Company"), ("Kite Systems", "Technology Company"),
-        ("Oro Finance", "Finance Company"), ("Acorn Design", "Design Studio"),
-        ("Signal Works", "Engineering Firm"), ("Portico Media", "Publishing Company"),
-        ("Sumida Group", "Consulting Firm"), ("Banyan Apps", "Technology Company")
-    ];
+    // Preserve the established contract-ID sequence across saves and all views.
+    private sealed record OfficeCompany(string Name, string Industry, bool OfficeArtwork = false);
+    private OfficeCompany[] _officeCompanies = [];
+    private void LoadOfficeCompanies()
+    {
+        var file = Godot.FileAccess.GetFileAsString("res://Data/office-companies.json");
+        var companies = System.Text.Json.JsonSerializer.Deserialize<OfficeCompany[]>(file);
+        if (companies == null || companies.Length == 0 || companies.Any(c =>
+            string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrWhiteSpace(c.Industry)))
+            throw new InvalidOperationException("Office companies require a name and industry.");
+        _officeCompanies = companies;
+    }
     private readonly Button[] _propertyTabs = new Button[4];
     private readonly List<PropertyMetric> _propertyMetrics = new();
     private sealed record PropertyMetric(Label Name, Label Value, ProgressBar Bar, Label Note, TextureRect Icon);
@@ -29,8 +32,7 @@ public partial class Main
         _propertyPeople = null!, _propertyLedger = null!;
     private Control _propertyTenantRow = null!;
     private ScrollContainer _propertyScroll = null!;
-    private ConfirmationDialog _propertyConfirm = null!;
-    private long? _propertyPendingLease, _propertyLastRoom;
+    private long? _propertyLastRoom;
     private int _propertyTab;
     private string _propertyPhotoId = "";
 
@@ -130,7 +132,7 @@ public partial class Main
         nameStack.AddChild(_propertyTenant);
         nameStack.AddChild(_propertyIndustry);
         identity.AddChild(nameStack);
-        _manageSelection = PropertyButton("Edit Tenant", "edit", OpenSelectedFacility);
+        _manageSelection = PropertyButton("Manage", "edit", ManageInspectedRoom);
         _manageSelection.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _manageSelection.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(_manageSelection);
@@ -188,15 +190,6 @@ public partial class Main
         _tutorialEntry = PropertyButton("Play Civic Center tutorial", "office", RequestCivicCenter);
         _propertyDefault.AddChild(_tutorialEntry);
         content.AddChild(_propertyDefault);
-        _propertyConfirm = new ConfirmationDialog { Title = "End tenancy", OkButtonText = "End tenancy" };
-        _propertyConfirm.Confirmed += () =>
-        {
-            if (_propertyPendingLease is { } lease && SelectedId is { } id && Session.TenantFor(id)?.Id == lease)
-                ApplyOperation(Session.EndTenancy(id));
-            _propertyPendingLease = null;
-        };
-        AddChild(_propertyConfirm);
-        _managementWindows.Add(_propertyConfirm);
         var panel = PropertyFrame(layout, "0b1728", "476684", 3, 1, 1);
         panel.CustomMinimumSize = new Vector2(350, 0);
         panel.Size = new Vector2(410, 720);
@@ -305,7 +298,7 @@ public partial class Main
             "Food" => "cup", "Shop" => "cube", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
         _propertyEmblem.Texture = HudIcon(icon, 36, "e6f4ff");
         bool customLobby = room.LobbyHeight.HasValue;
-        var photoId = customLobby ? $"lobby-{room.LobbyHeight}-{room.LobbyWidth}" : room.DefinitionId + (TenantDisplayName(room.Id) == "Nexus Tech" ? "-nexus" : "");
+        var photoId = customLobby ? $"lobby-{room.LobbyHeight}-{room.LobbyWidth}" : room.DefinitionId + (UsesOfficeArt(room.Id) ? "-company" : "");
         if (_propertyPhotoId != photoId)
         {
             _propertyPhotoId = photoId;
@@ -325,16 +318,19 @@ public partial class Main
                 : rule.Model == "Home" ? "Rental apartment" : definition.Category;
         }
         _manageSelection.Visible = true;
-        _manageSelection.Text = tenant != null ? "Edit Tenant" : "Manage";
+        _manageSelection.Text = Managing ? "Room actions" : "Manage";
         _propertyTabs[1].Text = leaseRoom ? "Tenants" : "People";
         _propertySummary.Visible = _propertyTab == 0;
         _propertyAlternate.Visible = _propertyTab is 1 or 2;
         _propertyLedger.Visible = _propertyTab == 2;
         _propertyPeople.Text = leaseRoom ? "View Tenants" : "View People";
-        _propertyPrice.Text = leaseRoom ? "Set Rent" : "Edit Terms";
+        var choices = Session.RoomEdits(room.Id);
+        _propertyPrice.Visible = choices.Contains(RoomEdit.Price);
+        _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer" : "Set price";
+        _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
         _propertyService.Text = GameSession.CanInsulateModel(rule.Model) && !op.Insulated
             ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
-        _propertyEvict.Text = tenant != null ? "Evict Tenant" : op.Open ? "Close Facility" : "Open Facility";
+        _propertyEvict.Text = tenant != null ? "End lease" : op.Open ? "Close Facility" : "Open Facility";
         _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
         if (_propertyTab == 0)
         {
@@ -343,13 +339,13 @@ public partial class Main
             int pct = capacity == 0 ? 0 : Math.Min(100, occupants * 100 / capacity);
             SetPropertyMetric(0, "In room", capacity > 0 ? $"{occupants} / {capacity}" : $"{occupants}",
                 capacity > 0 ? pct : -1, capacity > 0 ? $"{pct}%" : "");
-            if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Lease Revenue",
+            if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Agreed rent",
                 Money(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
             else SetPropertyMetric(1, "Revenue Today", Money(Session.FinanceTransactions(Session.Day)
                 .Where(e => e.EntityId == room.Id && FinanceClassification.Classify(e.Category, e.AmountMinor) == FinancialFlowKind.OperatingRevenue)
                 .Sum(e => e.AmountMinor)));
             int satisfaction = Session.DemandFor(room.Id).Satisfaction;
-            SetPropertyMetric(2, leaseRoom && _interfaceTextSize <= 17 ? "Tenant Satisfaction" : "Satisfaction", $"{satisfaction}%", satisfaction);
+            SetPropertyMetric(2, "Satisfaction", $"{satisfaction} / 100", satisfaction);
             SetPropertyMetric(3, "Maintenance", $"{op.Condition}%", op.Condition);
             string status = Session.OperatingWarning(room.Id);
             var shortStatus = status switch { "Outside opening hours" => "After hours", "Closed by manager" => "Closed",
@@ -424,21 +420,27 @@ public partial class Main
         return string.Join("\n", lines);
     }
 
-    private void EditPropertyPrice()
+    private void ManageInspectedRoom()
     {
-        OpenSelectedFacility();
-        if (_facilityBody.FindChildren("*", "SpinBox", true, false).FirstOrDefault() is not SpinBox price) return;
-        var amount = price.GetLineEdit();
-        amount.GrabFocus();
-        amount.SelectAll();
+        if (SelectedId is not long id) { OpenSelectedFacility(); return; }
+        if (!Managing) ShowSidebarHome(true);
+        ManageWorldRoom(id);
     }
 
-    private static (string Name, string Industry) OfficeTenantIdentity(TenantContract tenant)
+    private void EditPropertyPrice()
     {
-        var identity = OfficeTenants[(int)((tenant.Id - 1) % OfficeTenants.Length)];
-        long branch = (tenant.Id - 1) / OfficeTenants.Length;
-        return branch == 0 ? identity : ($"{identity.Name} {branch + 1}", identity.Industry);
+        if (SelectedId is long id) OpenRoomEdit(id, RoomEdit.Price);
     }
+
+    private OfficeCompany OfficeTenantIdentity(TenantContract tenant)
+    {
+        var identity = _officeCompanies[(int)((tenant.Id - 1) % _officeCompanies.Length)];
+        long branch = (tenant.Id - 1) / _officeCompanies.Length;
+        return branch == 0 ? identity : identity with { Name = $"{identity.Name} {branch + 1}", OfficeArtwork = false };
+    }
+
+    private bool UsesOfficeArt(long roomId) => Session.TenantFor(roomId) is { Kind:"Office" } tenant &&
+        OfficeTenantIdentity(tenant).OfficeArtwork;
 
     private string TenantDisplayName(long roomId)
     {
@@ -452,20 +454,13 @@ public partial class Main
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
         var room = World.Rooms.First(r => r.Id == id);
         if (GameSession.CanInsulateModel(_rules.For(room.DefinitionId)!.Model) && !op.Insulated)
-            ApplyOperation(Session.InstallInsulation(id));
+            OpenRoomEdit(id, RoomEdit.Insulation);
         else { _managementView.Select(0); OpenManagementLoop(); }
     }
 
     private void PropertyCloseOrEvict()
     {
-        if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
-        if (Session.TenantFor(id) is not { } tenant)
-        {
-            ApplyOperation(Session.SetOpen(id, !op.Open));
-            return;
-        }
-        _propertyPendingLease = tenant.Id;
-        _propertyConfirm.DialogText = $"End the lease for {_propertyTenant.Text}? The current tenants will leave and their rent will end.";
-        _propertyConfirm.PopupCentered();
+        if (SelectedId is long id)
+            OpenRoomEdit(id, Session.TenantFor(id) == null ? RoomEdit.Open : RoomEdit.EndLease);
     }
 }
