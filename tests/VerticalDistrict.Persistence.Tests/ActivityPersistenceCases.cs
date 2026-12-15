@@ -149,6 +149,7 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
     {
         var old = Fixture("schema7-housekeeping-public-rider"); var current = Read(old).Serialize();
         var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject(); projected.Remove("transport");
+        CatalogueMigration.BeforeShops(projected);
         var businesses = projected["businesses"]!.AsArray();
         businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var oldHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(projected, SimulationRules.JsonOptions)));

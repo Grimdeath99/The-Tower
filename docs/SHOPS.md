@@ -1,0 +1,141 @@
+# Vertical District · Shops
+
+Open **Build → Shops**. Search by name or merchandise, pick a group, or use **Catalogue filters** to sort by rank, construction cost, width or name. Search for **convenience** to find Corner Shop, **pens** for Stationery Shop or **luggage** for travel goods. Select a locked card to see what it requires.
+
+![A shopper browsing the Bookshop, with the construction group and inspector visible](shops-books.png)
+
+## Your first shop
+
+1. Place a street lobby on G. Choose **Corner Shop** for an immediate checkout line or **Stationery Shop** for a short browse. Both need four bays. Check the footprint, price, minimum staff and upkeep on the build card.
+2. Place the preview on clear, supported bays. Upper floors work if customers can reach them. Run the clock through opening time. Check the room’s status if you have no customers. Access, staff, available utility connections, condition and cleanliness all affect service.
+3. Click the shop and open **Manage → Orders**. Compare arrivals, people browsing, the line and active service. A person inside can leave without buying. Try changing the price or staffing and watch the next orders. Corner Shop can switch between essentials and gifts. Specialist assortments are fixed.
+4. To stay open later, choose **Extend today** before normal closing. The shift adds up to two hours, ending by midnight. It costs 1.5 times the hourly cost of minimum staffing, rounded up to cents. You pay once when booking it. Closing early does not refund it. The next day uses normal hours.
+5. Check **Finances** and the [shop report](shops-report.png). Compare completed sales with goods and all posted room expenses. Daily upkeep and payroll settle at midnight. A positive contribution at lunchtime can disappear when the bills arrive.
+
+![Live orders, service slots and late shift](shops-orders.png)
+
+**Worked example.** The Bookshop charges $35 and spends $15.05 on goods. The prepaid late shift costs $10.29. The room has contributed $9.66 so far, before payroll, upkeep or later service visits.
+
+![Bookshop revenue, supplies and current contribution](shops-finances.png)
+
+## How shopping works
+
+**Demand and travel.** One shared street opportunity occurs every 15 game minutes while retail exists. It can expire without a visit. More shops split that opportunity. Terminals bring bounded groups under their existing access rules. Office workers have a 16:00 shopping window after lunch. Residents, owners and guests may shop in the 19:00 window. Parked drivers can take an outing while keeping their departure fee reserved. These are opportunities, subject to time, preferences, funds and real routes. Maintenance workers stay on their service assignments.
+
+**Choice.** A stable preference for a need filters the available shops. The destination score considers local demand, condition, price, remaining capacity, queue pressure and distance. Household goods favour residents, work supplies favour employees and travel goods favour visitors. Bakery demand peaks at commuter and meal hours. Luxury stores need a condition and cleanliness score of at least 80 to attract new customers. They compete for a small pool of well-funded guests.
+
+**Payment.** A trip reserves a place and freezes the price, assortment and service duration. After arrival, specialists allow time to browse. An expensive basket or a long wait can put someone off. One staff slot handles one order at a time once minimum staffing is met. Customers who wait too long, lose access or find the shop closed can abandon an unpaid order. No deposit needs refunding. Dropping staff can interrupt service and return customers to the line. Demolition cancels unfinished work and redirects the actual people.
+
+**Budgets.** Street visitors start with $120. Workers get $30 per day, residents $75, and hotel guests $1,200 for their stay before room charges. Home and condo members share a $75 daily retail ceiling in addition to their personal wallet limits. Outstanding household orders reserve their price and need. Completing one purchase starts a cooldown for that need across competing stores. Luxury purchases also share a cooldown. Reopening or replacing a store cannot renew a household’s funds. A customer who buys furniture or plants takes them home. The game places no construction items.
+
+**Finances.** Each completed order posts one sales receipt and a separate goods expense together. The goods percentage applies to the standard basket price, rounded up to cents, so markdowns reduce margin. There is no separate inventory charge or stock simulation. Orders show bounded recent history. Room finances use the ledger for the displayed period. The current retail model is player-operated. Office and home leases still pay contracted rent separately. There is no leased retail unit or retail revenue-sharing contract.
+
+## Coverage and artwork
+
+The previous catalogue contained one retail definition, **Corner Shop** (`shop`). It has the same role as the proposed **Convenience Store**. It keeps its identifier, name, four-bay footprint, prices and both assortments. The new search alias, merchandise tags, artwork, shared household limits and extended hours apply to existing instances. This is the one enhanced definition and the one merged candidate.
+
+**31 new definitions** complete the 32 roles below. The café retains its dining interval. Bakery Shop and Gourmet Gift Shop sell takeaway or packaged goods. No service room or decoration changed category. All suggested rank gates were retained. No promotion requires a specific new shop. The tower still has seven ranks, 250 above-ground levels and 256 bays across a site. Every shop is available in all 13 locations subject to rank and placement. Transport and waterfront permits are unchanged.
+
+![All 32 pixel-art interiors and a Bookshop opening shift in Godot](shops-gallery.png)
+
+**Visual variants.** Souvenir Shop changes its postcards and signage with the location. The same definition covers all locations. These are cosmetic variations with no additional arrivals or earnings. All 32 shops have original modular pixel interiors and icons. At night a closed shop uses its shutter and sign. An open, unoccupied shop is quiet. Real browsers, service activity and queues drive occupancy and busy states.
+
+**Limits and dependencies.** Construction completes in one transaction. Preview and blueprint show the fit-out before purchase. There is no timed construction job to animate or save. Shops have no vacancy state because they have no lease. Counter staffing uses paid capacity slots. Staff are not independently routed clerks, so the renderer does not invent clerks, restocking trips or wrapping jobs. No missing shop artwork, external art packs or new runtime dependencies are required. The English catalogue carries stable localization keys. Additional translations and bespoke shop sounds are outside this release.
+
+## Catalogue and provisional prices
+
+Each row is a single-floor shop. The columns give rank, width in bays, construction cost, minimum staff / customer capacity, normal hours, default price, supply cost as a percentage of the default price, browsing / service in game seconds and the need cooldown in hours. The last column gives upkeep plus minimum payroll per day, before repairs and cleaning. Corner Shop’s row uses its essentials offering. Its gift assortment costs $72 and requires 216 seconds of service.
+
+### Everyday
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Corner Shop `shop` | 1 | 4 | $17,000 | 1 / 6 | 10–22 | Value $45 | 40% | 0 / 120 | essentials 12h | $70 |
+| Supermarket `supermarket` | 2 | 12 | $53,000 | 3 / 18 | 7–23 | Value $72 | 55% | 200 / 130 | essentials 20h | $224 |
+| Household Essentials Store `household-essentials` | 1 | 6 | $22,500 | 1 / 8 | 9–21 | Value $29 | 44% | 70 / 95 | essentials 24h | $73 |
+| Discount Variety Store `discount-variety` | 2 | 8 | $30,000 | 2 / 12 | 9–22 | Value $25 | 52% | 105 / 82 | essentials 16h | $125 |
+| Bakery Shop `bakery-shop` | 2 | 4 | $19,500 | 1 / 6 | 6–20 | Standard $19 | 34% | 25 / 65 | takeaway 6h | $70 |
+
+### Fashion & Accessories
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Clothing Store `clothing-store` | 2 | 6 | $27,000 | 1 / 8 | 10–21 | Standard $49 | 39% | 130 / 105 | apparel 36h | $77 |
+| Shoe Store `shoe-store` | 3 | 6 | $31,000 | 1 / 7 | 10–21 | Standard $64 | 43% | 200 / 165 | apparel 48h | $86 |
+| Children's Clothing Store `childrens-clothing` | 3 | 6 | $29,500 | 1 / 8 | 9–20 | Standard $41 | 38% | 115 / 112 | apparel 42h | $76 |
+| Bags & Luggage Shop `bags-luggage` | 3 | 6 | $39,000 | 1 / 6 | 8–22 | Premium $99 | 47% | 175 / 145 | travel 96h | $89 |
+
+### Personal Care & Home
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Cosmetics Store `cosmetics` | 3 | 4 | $25,000 | 1 / 5 | 10–22 | Standard $42 | 34% | 135 / 122 | care 30h | $82 |
+| Bath & Body Store `bath-body` | 2 | 4 | $21,000 | 1 / 6 | 9–21 | Standard $26 | 40% | 65 / 95 | care 20h | $71 |
+| Home Textiles Store `home-textiles` | 3 | 6 | $31,000 | 1 / 7 | 9–20 | Standard $55 | 43% | 175 / 118 | home 54h | $78 |
+| Kitchenware Shop `kitchenware` | 3 | 6 | $33,000 | 1 / 7 | 9–21 | Standard $61 | 45% | 152 / 125 | home 72h | $83 |
+| Furniture Showroom `furniture-showroom` | 4 | 12 | $71,000 | 2 / 10 | 10–20 | Premium $74 | 52% | 355 / 210 | home 120h | $206 |
+| Plant Shop `plant-shop` | 3 | 6 | $27,000 | 1 / 7 | 9–20 | Standard $36 | 38% | 110 / 108 | home 38h | $77 |
+
+### Books, Creativity & Toys
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Bookshop `bookshop` | 2 | 6 | $24,500 | 1 / 9 | 8–22 | Standard $35 | 43% | 255 / 90 | reading 22h | $71 |
+| Stationery Shop `stationery` | 1 | 4 | $15,000 | 1 / 5 | 7–20 | Value $18 | 38% | 38 / 54 | work 10h | $58 |
+| Art & Craft Store `art-craft` | 3 | 6 | $28,000 | 1 / 7 | 10–20 | Standard $34 | 38% | 162 / 100 | recreation 36h | $73 |
+| Toy Shop `toy-shop` | 3 | 6 | $30,000 | 1 / 8 | 10–21 | Standard $38 | 43% | 135 / 120 | recreation 38h | $77 |
+
+### Technology & Specialist
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Electronics Store `electronics` | 4 | 8 | $56,000 | 2 / 10 | 9–22 | Premium $94 | 56% | 195 / 170 | technology 60h | $170 |
+| Mobile Accessories Shop `mobile-accessories` | 2 | 4 | $20,000 | 1 / 6 | 8–22 | Value $22 | 39% | 40 / 63 | technology 20h | $67 |
+| Video Game Store `video-games` | 3 | 6 | $35,000 | 1 / 8 | 10–23 | Standard $52 | 49% | 165 / 125 | recreation 42h | $87 |
+| Sporting Goods Store `sporting-goods` | 3 | 8 | $38,000 | 1 / 9 | 9–21 | Standard $62 | 47% | 185 / 143 | recreation 54h | $89 |
+| Computer Store `computer-store` | 4 | 8 | $61,000 | 2 / 8 | 10–21 | Premium $109 | 55% | 265 / 215 | technology 96h | $184 |
+
+### Gifts & Lifestyle
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Souvenir Shop `souvenir-shop` | 2 | 4 | $20,000 | 1 / 6 | 8–23 | Standard $25 | 34% | 70 / 88 | gifts 24h | $67 |
+| Florist `florist` | 2 | 4 | $22,500 | 1 / 5 | 8–20 | Standard $32 | 44% | 75 / 137 | gifts 28h | $75 |
+| Pet Supplies Shop `pet-supplies` | 3 | 6 | $27,500 | 1 / 7 | 9–21 | Standard $37 | 46% | 83 / 98 | home 25h | $75 |
+| Music & Record Shop `music-records` | 3 | 4 | $24,000 | 1 / 5 | 11–23 | Standard $29 | 42% | 210 / 86 | recreation 40h | $71 |
+
+### Premium & Luxury
+
+| Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
+|---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
+| Jewelry Store `jewelry-store` | 5 | 6 | $87,000 | 2 / 5 | 11–21 | Luxury $240 | 50% | 220 / 192 | luxury 96h | $220 |
+| Watch Boutique `watch-boutique` | 6 | 4 | $98,000 | 1 / 3 | 11–20 | Luxury $345 | 56% | 285 / 240 | luxury 144h | $147 |
+| Designer Fashion Boutique `designer-fashion` | 6 | 6 | $91,000 | 2 / 5 | 11–21 | Luxury $275 | 48% | 245 / 206 | apparel 100h | $229 |
+| Gourmet Gift Shop `gourmet-gifts` | 4 | 6 | $43,000 | 1 / 6 | 9–22 | Premium $82 | 46% | 102 / 148 | gifts 48h | $95 |
+
+## Validation and balance
+
+**Save compatibility.** The game keeps the existing session format and the original retail identities. A saved browsing deadline or paid late shift belongs to its own order or room. Missing fields mean no active browse and no prepaid overtime. Existing saves match the earlier catalogue and balance fingerprints before migration. Cooldowns are reconstructed from completed receipts, including purchases from a shop that has since been demolished. An older schema 10 fixture retained its Corner Shop, a neighbouring office lease, cash, people, custom gift price and outstanding purchase through checkout.
+
+**Game checks.** The Godot shop test selected, built, inspected, closed, reopened, repriced, saved, restored and demolished all 32 stores. A separate simulation test completed a real transaction in each store, including the three luxury shops with actual hotel guests. Tests covered interrupted shopping, delayed payment, changing staff during checkout, upstairs access, price limits, closing time, paid overtime, the shared household allowance, rebuilding during a cooldown and placement at all 13 locations.
+
+### One simulated day
+
+These provisional results cover 24 game hours starting at 07:55 in Tokyo Central, using the default seed. The first four cases used Stationery Shop, Supermarket, Bookshop and Watch Boutique with a service depot. The last two used stationery only. All had 96 street opportunities. The office and residential cases added four offices or five studios. The visitor case used eight hotel rooms. The small mixed tower had one office, one studio and one hotel room.
+
+| Tower | Completed sales | Revenue | Goods | All posted shop expenses | Shop contribution |
+|---|---:|---:|---:|---:|---:|
+| Small mixed | 61 | $3,101 | $1,586.72 | $3,098.72 | +$2.28 |
+| Residential | 58 | $2,885 | $1,486.25 | $2,998.25 | −$113.25 |
+| Office | 81 | $3,069 | $1,512.45 | $3,026.45 | +$42.55 |
+| Hotel | 59 | $3,449 | $1,818.62 | $3,330.62 | +$118.38 |
+| One stationery shop | 33 | $594 | $225.72 | $538.72 | +$55.28 |
+| Two stationery shops | 36 | $648 | $246.24 | $869.24 | −$221.24 |
+
+Goods are already included in expenses. Contribution excludes construction, rent from other rooms and costs posted to the lobby or service depot. The duplicate stationery shops split sales 21 and 15. The watch boutique made one sale in each of the mixed and hotel towers, and none in the other two. One day on one seed cannot predict long-term profits.
+
+**Tuning.** The first $12 stationery basket lost $67.48 in the single-store test after supplies and room costs. At $18 it covered those costs. We also adjusted grocery, bakery, book, discount and mobile-accessory prices during the same pass. These are original game values. The test is a comparison of operating choices in this simulation.
+
+**Performance.** In one local Release run the four-office tower peaked at 32 people in the hourly samples. Its 86,400 steps took 410 ms without rendering. The other three mixed-use fixtures took 312–350 ms each. These short measurements cover simulation cost in small towers. They do not measure graphics performance or the maximum 250-floor population.
+
+**Reproduction.** Run `dotnet run --project tests/VerticalDistrict.Management.Tests -c Release -- "Shops expansion"` from the project root for the six focused tests. The output includes wall time for the 86,400 steps in each tower. Use `tools/verify.ps1` for the general checks. Run Godot with `-- --construction-smoke --shops-smoke --management-captures` or `-- --construction-smoke --shop-gallery` to recreate the images in `artifacts`.

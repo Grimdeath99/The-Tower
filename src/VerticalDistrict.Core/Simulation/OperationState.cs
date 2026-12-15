@@ -16,7 +16,11 @@ public sealed record RoomOperation(long RoomId, long PriceMinor, bool Open, int 
     long LastRentDay, long LastArrivalTick, bool CondoSold, long CondoSaleMinor, int Film,
     long NextEventTick, bool EventPrepared, long GrossRevenueMinor, long CostsMinor,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool Insulated = false);
+    bool Insulated = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long OvertimeDay { get; init; }
+}
 public sealed record DailyReport(long Day, long RevenueMinor, long ExpensesMinor, int Arrivals, int Departures,
     int Abandoned, int Satisfaction)
 {

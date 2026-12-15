@@ -15,13 +15,14 @@ public sealed partial class GameSession
     public ProductRule? ProductForRoom(long roomId)
     {
         if (Room(roomId) is not { } room || Rules.For(room.DefinitionId)?.Model is not ("Food" or "Shop")) return null;
-        return _selectedProducts.TryGetValue(roomId, out var id) ? Rules.ProductFor(id) : Rules.DefaultProductFor(Rules.For(room.DefinitionId)!.Model);
+        return _selectedProducts.TryGetValue(roomId, out var id) ? Rules.ProductFor(id) : Rules.DefaultProductForFacility(room.DefinitionId);
     }
     private ProductRule? OfferedProduct(long roomId, string? productId)
     {
         var selected = ProductForRoom(roomId);
         if (productId == null) return selected;
-        return Rules.ProductFor(productId) is { } candidate && candidate.Model == selected?.Model ? candidate : null;
+        return selected != null && Room(roomId) is { } room
+            ? Rules.ProductsForFacility(room.DefinitionId).FirstOrDefault(p => p.Id == productId) : null;
     }
     public long ProductSuggestedPrice(long roomId, string? productId = null)
         => OfferedProduct(roomId, productId) is { } product ? product.PriceFor(Rules.For(Room(roomId)!.DefinitionId)!) : 0;
@@ -47,17 +48,19 @@ public sealed partial class GameSession
         var serving = orders.Count(order => order.Status == FoodOrderStatus.Serving);
         var op = _operations[roomId]; var rule = Rules.For(Room(roomId)!.DefinitionId)!;
         var slots = op.Open && op.Staff >= rule.Staff ? op.Staff : 0;
-        long revenue = 0, expenses = 0;
+        long revenue = 0, expenses = 0, goods = 0;
         foreach (var entry in World.Ledger.Where(entry => entry.EntityId == roomId))
         {
+            if (entry.Category is "Operations.Goods" or "Operations.Ingredients") goods = checked(goods - entry.AmountMinor);
             var kind = FinanceClassification.Classify(entry.Category, entry.AmountMinor);
             if (kind == FinancialFlowKind.OperatingRevenue) revenue = checked(revenue + entry.AmountMinor);
             else if (kind == FinancialFlowKind.OperatingExpense) expenses = checked(expenses - entry.AmountMinor);
         }
-        return new(roomId, orders.Length, orders.Count(order => order.QueuedAt > 0 || order.Status == FoodOrderStatus.Completed),
+        return new(roomId, orders.Length, orders.Count(order => order.BrowseUntil > 0 || order.QueuedAt > 0 || order.Status == FoodOrderStatus.Completed),
             orders.Count(order => order.Status == FoodOrderStatus.Completed), orders.Count(order => order.Status == FoodOrderStatus.Abandoned),
             orders.Count(order => order.Status == FoodOrderStatus.Traveling), orders.Count(order => order.Status == FoodOrderStatus.Queued),
-            serving, slots, slots == 0 ? 0 : Math.Min(1, (double)serving / slots), revenue, expenses);
+            serving, slots, slots == 0 ? 0 : Math.Min(1, (double)serving / slots), revenue, expenses)
+            { Browsing = orders.Count(o => o.Status == FoodOrderStatus.Browsing), GoodsMinor = goods };
     }
 
     public int CustomerArrivalInterval(string model) => Rules.Businesses.Where(rule => rule.Model == model)
@@ -93,12 +96,16 @@ public sealed partial class GameSession
         }
     }
 
-    private RoomInstance? ChooseCustomerDestination(IEnumerable<RoomInstance> rooms)
+    private RoomInstance? ChooseCustomerDestination(IEnumerable<RoomInstance> rooms, RoomInstance? terminal = null)
     {
+        var origin = terminal ?? Entrance;
+        if (origin == null) return null;
         var choices = rooms.Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!, Op: _operations[room.Id]))
             .Where(candidate => Ready(candidate.Room, candidate.Op, candidate.Rule) && CanAffordVisit(_nextPersonId, candidate.Room)
                 && ReservedCapacity(candidate.Room.Id) < candidate.Rule.Capacity)
-            .Select(candidate => (candidate.Room, Score: DemandFor(candidate.Room.Id).Score,
+            .Select(candidate => (candidate.Room, Score: candidate.Rule.Model == "Shop"
+                ? ShoppingScore(candidate.Room, _nextPersonId, terminal == null ? "Customer" : "Tourist", origin.X, origin.Floor)
+                : DemandFor(candidate.Room.Id).Score,
                 Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))
             .Where(candidate => candidate.Score > 0).OrderBy(candidate => candidate.Room.Id).ToArray();
         if (choices.Length == 0 || RandomValue() % 100 >= choices.Max(candidate => candidate.Score)) return null;

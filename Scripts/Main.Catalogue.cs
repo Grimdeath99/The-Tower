@@ -6,6 +6,7 @@ namespace VerticalDistrict.Game;
 public partial class Main
 {
     private OptionButton _catalogueCategory = null!, _catalogueFilter = null!, _catalogueEntry = null!;
+    private OptionButton _shopGroup = null!, _shopSort = null!;
     private AcceptDialog _catalogueDialog = null!;
     private RichTextLabel _catalogueText = null!;
     private string _catalogueContext = "";
@@ -32,6 +33,8 @@ public partial class Main
         _catalogueFilter = new OptionButton { FitToLongestItem = false, ClipText = true };
         foreach (var filter in new[] { "All facilities", "Unlocked here", "Management models" }) _catalogueFilter.AddItem(filter);
         _catalogueFilter.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueFilter);
+        _shopSort = ShopSelector("ShopOrder", "Sort by rank", ["Sort by name", "Lowest cost first", "Fewest bays first"]);
+        body.AddChild(_shopSort);
         body.AddChild(Button("Facility guide", () =>
         {
             var id = ShopsOpen && !InSidebarCategory(Catalog.Get(ActiveDefinition))
@@ -41,11 +44,55 @@ public partial class Main
         }, "Costs, capacity, access, unlocks and current operating coverage."));
     }
 
-    private IEnumerable<FacilityDefinition> FilteredCatalogue() => Catalog.Definitions.Where(d => InSidebarCategory(d) &&
-        (string.IsNullOrWhiteSpace(_search.Text) || (d.Id + " " + d.Name + " " + d.Category + " " + d.Operations.Model).Contains(_search.Text, StringComparison.OrdinalIgnoreCase))
-        && (_catalogueCategory.Selected <= 0 || d.Category == _catalogueCategory.GetItemText(_catalogueCategory.Selected))
-        && (_catalogueFilter.Selected != 1 || CatalogueGate(d).Length == 0)
-        && (_catalogueFilter.Selected != 2 || HasManagementLifecycle(d)));
+    private OptionButton ShopSelector(string name, string first, IEnumerable<string> options)
+    {
+        var picker = new OptionButton
+        {
+            Name = name, Visible = false, FitToLongestItem = false, ClipText = true,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        picker.AddItem(first);
+        foreach (var option in options) picker.AddItem(option);
+        picker.ItemSelected += index =>
+        {
+            picker.TooltipText = picker.GetItemText((int)index);
+            RefreshRoomList();
+        };
+        return picker;
+    }
+
+    private static string ShopRole(FacilityDefinition d) => d.Id == "shop"
+        ? "Fast checkout for quick essentials and small impulse baskets." : d.Description;
+
+    private static string ShopTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ');
+
+    private IEnumerable<FacilityDefinition> FilteredCatalogue()
+    {
+        bool shops = _sidebarCategory == "Shops";
+        string[] words = ShopTerms(_search.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool Matches(FacilityDefinition d)
+        {
+            if (!InSidebarCategory(d)) return false;
+            if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
+            if (_catalogueCategory.Selected > 0 && d.Category != _catalogueCategory.GetItemText(_catalogueCategory.Selected)) return false;
+            if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
+            if (_catalogueFilter.Selected == 2 && (shops ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
+            if (words.Length == 0) return true;
+            var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
+            if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
+            terms = ShopTerms(terms);
+            return words.All(word => terms.Contains(word, StringComparison.OrdinalIgnoreCase));
+        }
+        var results = Catalog.Definitions.Where(Matches);
+        if (!shops) return results;
+        return _shopSort.Selected switch
+        {
+            1 => results.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
+            2 => results.OrderBy(d => d.CostMinor),
+            3 => results.OrderBy(d => d.Width),
+            _ => results.OrderBy(d => d.MinimumRank)
+        };
+    }
 
     // Retail cards are ordinary room buttons. Their name is still the catalogue ID
     // used by SetTool, the blueprint planner, inspection and the construction ledger.
@@ -71,7 +118,7 @@ public partial class Main
         focus.DrawCenter = false;
         card.AddThemeStyleboxOverride("focus", focus);
 
-        var body = Column(6);
+        var body = Column(4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
@@ -81,14 +128,25 @@ public partial class Main
         // The text wraps at the current rail width. Reflow on scrollbar or UI scale changes.
         body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
         body.AddChild(new TextureRect { Name = "Interior", Texture = PropertyPhoto(d.Id),
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 68),
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 54),
+            TextureFilter = TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered });
-        var name = Heading(d.Name, 23);
+        var title = Row(6);
+        title.MouseFilter = MouseFilterEnum.Ignore;
+        if (d.Shop is { } profile) title.AddChild(ShopMark(profile.Icon, 28));
+        var name = Heading(d.Name, 22);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(name);
+        title.AddChild(name);
+        body.AddChild(title);
         body.AddChild(Wrap($"{ExactMoney(d.CostMinor)}   ·   {d.Width} × {d.Height}", 15, new Color("a5eac5")));
         var rule = _rules.For(d.Id)!;
-        body.AddChild(Wrap($"Serves up to {rule.Capacity} shoppers.", 14, Muted));
+        body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day  ·  {rule.Staff} staff", 13, Muted));
+        if (d.Shop is { } shop)
+        {
+            body.AddChild(Wrap($"{shop.Basket}  ·  {shop.Need.Capitalize()}", 14, Accent));
+            body.AddChild(Wrap(ShopRole(d), 13, Muted));
+        }
         var state = Wrap("", 14);
         state.Name = "Availability";
         body.AddChild(state);
@@ -135,7 +193,7 @@ public partial class Main
         "Utility" => "Abstract municipal capacity for 16 rooms; each open, staffed and accessible plant adds capacity. No pipe or cable simulation.",
         "Security" => "Abstract coverage reduces the security satisfaction penalty above 16 peak occupants. Incident response is not implemented.",
         "Public" => "Structural circulation. Ground lobbies provide the entrance used by physical routes; atria are public room shells.",
-        "Shop" => "Selectable original retail offerings. Reachable customers share finite demand, queue and pay once on completed service. Accepted quotes survive offering and price changes. No inventory simulation.",
+        "Shop" => "Player-operated retail. Customers share a limited budget across visits. A receipt and supply cost post together after service. Accepted orders keep their price.",
         "Cinema" => "Initial prototype: periodic audience and three durations. Persistent screenings, tickets and cancellation remain unfinished.",
         "Event" => "Initial prototype: paid preparation and a timed audience. Persistent venue bookings and the full event lifecycle remain unfinished.",
         "Advertising" => "Initial prototype: daily exposure income. Durable advertising contracts and purchased campaigns remain unfinished.",
@@ -149,6 +207,11 @@ public partial class Main
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
         var coverage = d.Id == "public-restroom" ? "Supports cafés within six bays on the same floor while clean, open and accessible. The service raises demand by up to 12 points." : ModelCoverage(rule.Model);
+        if (d.Shop is { } shop)
+            coverage = $"{shop.Group} · {shop.Basket} · {shop.Need.Capitalize()}\n{ShopRole(d)}\n{coverage}\n" +
+                $"Browse {shop.BrowseSeconds}s · default checkout {rule.ServiceSeconds}s · goods {shop.GoodsPercent}% of suggested price\n" +
+                $"Wait between purchases for the same need {shop.CooldownHours}h. Residents share a household spending limit." +
+                (shop.Basket == "Luxury" ? " Luxury shoppers expect at least 80% cleanliness and condition." : "");
         var placement = d.Id switch {
             "subway" => $"Rank {_locations.SubwayMinimumRank}. Build on a basement floor of a connected parcel in an eligible city.",
             "dock" => "Ground waterfront in Hawaii only; a waterfront site and location rank requirement apply.",

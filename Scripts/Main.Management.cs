@@ -106,7 +106,8 @@ public partial class Main
         controls.Visible = priceControls.Visible || staffControls.Visible;
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
         var price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
-        priceControls.AddChild(Wrap(room.DefinitionId == "condo" ? "Asking sale price (accepted offers keep their price)" : "Price / rent / contract amount", 14)); priceControls.AddChild(price);
+        priceControls.AddChild(Wrap(definition.Shop != null ? "Basket price for new orders" :
+            room.DefinitionId == "condo" ? "Asking sale price (accepted offers keep their price)" : "Price / rent / contract amount", 14)); priceControls.AddChild(price);
         priceControls.AddChild(Button("Apply price", () => ApplyOperation(Session.SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
         var staff = new SpinBox { MinValue = 0, MaxValue = 20, Step = 1, Value = op.Staff };
         staffControls.AddChild(Wrap("Assigned staff (salaries charged daily)", 14)); staffControls.AddChild(staff);
@@ -116,6 +117,12 @@ public partial class Main
         _facilityOpen = open;
         open.Toggled += value => { var result = Session.SetOpen(id, value); if (!result.Success) open.SetPressedNoSignal(!value); ApplyOperation(result); };
         _facilityBody.AddChild(open);
+        _shopExtension = null;
+        if (definition.Shop != null)
+        {
+            _shopExtension = Button("", () => ExtendTrading(id), "Pay staff overtime now. Regular hours return tomorrow.");
+            _facilityBody.AddChild(_shopExtension);
+        }
         if (GameSession.CanInsulateModel(definition.Operations.Model) && !op.Insulated)
         {
             Button? insulation = null;
@@ -129,7 +136,7 @@ public partial class Main
         }
         if (_rules.For(room.DefinitionId)?.Model is "Food" or "Shop")
         {
-            BuildOfferingControls(id, price);
+            if (allowed.Contains(RoomEdit.Offering)) BuildOfferingControls(id, room.DefinitionId, price);
             _facilityBody.MoveChild(_facilityLiveText, _facilityBody.GetChildCount() - 1);
         }
         if (room.DefinitionId == "cinema")

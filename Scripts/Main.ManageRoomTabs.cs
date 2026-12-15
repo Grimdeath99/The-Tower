@@ -132,18 +132,35 @@ public partial class Main
             RoomFact(body, state == HotelReadiness.Available ? "Ready for check-in" : state.ToString(), inventory[state].Count().ToString("N0"));
     }
 
-    private void RoomOrders(VBoxContainer body, long id, RoomOperation op)
+    private void RoomOrders(VBoxContainer body, RoomInstance room, BusinessRule rule, RoomOperation op)
     {
+        long id = room.Id;
         if (Session.ProductForRoom(id) is not { } item || Session.RetailPerformanceFor(id) is not { } sales) return;
-        body.AddChild(Heading(item.Name, 23));
+        var title = Heading(item.Name, 23);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        body.AddChild(title);
+        if (Catalog.Get(room.DefinitionId).Shop is { } shop)
+        {
+            string need = item.Id == "shop-gifts" ? "Gifts" : shop.Need.Capitalize();
+            RoomNote(body, $"Player-operated  ·  {need}  ·  {shop.Basket} basket");
+            RoomFact(body, "Trading today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00");
+            var extension = ManageButton("extend-shop", "", () => ExtendTrading(id));
+            UpdateShopExtension(extension, id, rule);
+            body.AddChild(extension);
+            RoomFact(body, "Browsing time", $"{shop.BrowseSeconds:N0} s");
+            RoomFact(body, "Goods cost", $"{shop.GoodsPercent}% of suggested price");
+        }
         RoomFact(body, "New order price", FinanceMoney(op.PriceMinor));
+        RoomFact(body, "Suggested price", FinanceMoney(Session.ProductSuggestedPrice(id)));
         RoomFact(body, "Service time", $"{Session.ProductServiceSeconds(id):N0} s");
         RoomFact(body, "Incoming customers", sales.Traveling.ToString("N0"));
+        if (item.Model == "Shop") RoomFact(body, "Browsing now", sales.Browsing.ToString("N0"));
         RoomFact(body, "Waiting outside", Session.PresentationFor(id).OutsideQueue.ToString("N0"));
         RoomFact(body, "Service slots used", WithCapacity(sales.Serving, sales.ServiceSlots));
         if (item.Model == "Food") RoomFact(body, "Restroom service", Session.HasRestroomService(id) ? "Covered" : "Unavailable");
         PropertyLine(body);
         body.AddChild(Heading($"Retained orders  ·  {sales.RetainedOrders:N0}", 22));
+        RoomFact(body, "Arrivals", sales.Visits.ToString("N0"));
         RoomFact(body, "Completed purchases", sales.Completed.ToString("N0"));
         RoomFact(body, "Abandoned", sales.Abandoned.ToString("N0"));
         var orders = item.Model == "Food" ? Session.FoodOrders : Session.RetailOrders;
@@ -152,7 +169,7 @@ public partial class Main
             var name = _rules.ProductFor(order.ProductId)?.Name ?? order.ProductId;
             body.AddChild(Wrap($"#{order.Id}  ·  {name}  ·  {order.Status}  ·  {FinanceMoney(order.AgreedPriceMinor)} agreed", 14, Muted));
         }
-        RoomNote(body, "Changes to the offering and price apply to future orders. Finances shows posted receipts and costs.");
+        RoomNote(body, "Accepted orders keep their price. Only completed service posts sales and supplies in Finances.");
     }
 
     private void RoomCrew(VBoxContainer body, long id)
@@ -231,7 +248,15 @@ public partial class Main
             .Sum(e => e.AmountMinor);
         long revenue = Amount(FinancialFlowKind.OperatingRevenue);
         long expenses = -Amount(FinancialFlowKind.OperatingExpense);
-        RoomFact(body, "Income received", FinanceMoney(revenue), "cash");
+        bool retail = rule.Model is "Shop" or "Food";
+        RoomFact(body, retail ? "Completed sales" : "Income received", FinanceMoney(revenue), "cash");
+        if (retail)
+        {
+            RoomFact(body, "Receipts", entries.Count(e => e.Category is "Sales.Shop" or "Sales.Food").ToString("N0"));
+            long supplies = -entries.Where(e => e.Category is "Operations.Goods" or "Operations.Ingredients").Sum(e => e.AmountMinor);
+            RoomFact(body, "Supplies", FinanceMoney(supplies));
+            RoomFact(body, "Other operating costs", FinanceMoney(expenses - supplies));
+        }
         RoomFact(body, "Operating expenses", FinanceMoney(expenses), "dollar");
         RoomFact(body, "Operating result", FinanceMoney(revenue - expenses), "chart");
         RoomFact(body, "Capital receipts", FinanceMoney(Amount(FinancialFlowKind.CapitalReceipt)));

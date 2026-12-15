@@ -31,7 +31,7 @@ public sealed partial class GameSession
     // use these funds. Cancelling the order/booking releases it without a treasury entry.
     private long CommittedFunds(long id)
     {
-        if (FoodForPerson(id) is { Status: FoodOrderStatus.Traveling or FoodOrderStatus.Queued or FoodOrderStatus.Serving } order)
+        if (FoodForPerson(id) is { Status: FoodOrderStatus.Traveling or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving } order)
             return checked(order.AgreedPriceMinor + (_wallets.GetValueOrDefault(id)?.AdmissionQuoteMinor ?? 0));
         if (BookingForPerson(id) is { Status: HotelBookingStatus.Reserved } booking)
             return checked(booking.AgreedNightlyPriceMinor * booking.Nights);
@@ -66,6 +66,7 @@ public sealed partial class GameSession
     }
     private void UpdateWallets()
     {
+        if (Minute == 0) TrimShoppingHistory();
         foreach (var wallet in _wallets.Values.ToArray())
         {
             long id = wallet.PersonId;
@@ -89,12 +90,16 @@ public sealed partial class GameSession
         // Buy ingredients/goods at a fraction of the accepted product's catalogue price.
         // Markdowns and giveaways still consume materials. Round up to a whole cent.
         long reference = Rules.ProductFor(order.ProductId)!.PriceFor(rule);
-        long cost = checked((reference * (food ? CurrentTuning.IngredientsPercent : CurrentTuning.GoodsPercent) + 99) / 100);
-        return PayFromWallet(order.PersonId,
+        int percent = food ? CurrentTuning.IngredientsPercent : rule.Id == "shop" ? CurrentTuning.GoodsPercent :
+            World.Catalog.Get(rule.Id).Shop!.GoodsPercent;
+        long cost = checked((reference * percent + 99) / 100);
+        bool paid = PayFromWallet(order.PersonId,
             new(order.RoomId, order.AgreedPriceMinor, "Sales." + rule.Model,
                 $"Order #{order.Id}, customer #{order.PersonId}: {order.ProductId} {rule.Model.ToLowerInvariant()} service completed at the agreed price."),
             new(order.RoomId, -cost, food ? "Operations.Ingredients" : "Operations.Goods",
                 $"Order #{order.Id}, {order.ProductId} materials for completed service."));
+        if (paid && !food) RememberPurchase(order.PersonId, order.ProductId, order.AgreedPriceMinor, Tick);
+        return paid;
     }
 
     private bool PayFromWallet(long id, FinancialPosting receipt, FinancialPosting? materials = null)

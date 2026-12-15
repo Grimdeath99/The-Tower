@@ -55,7 +55,7 @@ public sealed partial class GameSession
         }
         if (model is "Food" or "Shop" or "Cinema" or "Event" or "Hotel" or "Parking")
         {
-            if (!AffordableForVisitor(id)) return "Above the visitor budget";
+            if (!AffordableForVisitor(id)) return model == "Shop" ? "Above street budget · guests may afford it" : "Above the visitor budget";
             if (model == "Hotel") return "Hotel · " + HotelStateFor(id);
             if (ReservedCapacity(id) >= FacilityCapacity(id)) return "All places reserved";
             if (model == "Event" && !op.EventPrepared) return "Schedule an event to attract visitors";

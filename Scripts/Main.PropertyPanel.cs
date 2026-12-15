@@ -304,7 +304,7 @@ public partial class Main
         _propertyAddress.Text = $"{(room.Floor > 0 ? room.Floor + "F" : FloorName(room.Floor))}-{floorOrder}";
         string icon = rule.Model switch { "Office" => "office", "Home" or "Condo" or "Hotel" => "home",
             "Food" => "cup", "Shop" => "cube", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
-        _propertyEmblem.Texture = HudIcon(icon, 36, "e6f4ff");
+        _propertyEmblem.Texture = definition.Shop is { } shop ? ShopIcon(shop.Icon) : HudIcon(icon, 36, "e6f4ff");
         bool customLobby = room.LobbyHeight.HasValue;
         if (tenant != null && rule.Model == "Office")
         {
@@ -316,7 +316,7 @@ public partial class Main
         {
             _propertyTenant.Text = tenant != null ? $"Household {tenant.Id}" : leaseRoom ? "Available to lease" : definition.Name;
             _propertyIndustry.Text = customLobby ? $"{World.RoomWidth(room)} {(World.RoomWidth(room) == 1 ? "bay" : "bays")}  ·  {World.RoomHeight(room)}F  ·  {ExactMoney(World.RoomConstructionCost(room))}"
-                : rule.Model == "Home" ? "Rental apartment" : definition.Category;
+                : rule.Model == "Home" ? "Rental apartment" : definition.Shop?.Group ?? definition.Category;
         }
         _manageSelection.Visible = true;
         _manageSelection.Text = Managing ? "Room actions" : "Manage";
@@ -398,7 +398,11 @@ public partial class Main
         }
         else if (_propertyTab == 2)
         {
-            _propertyAlternate.Text = $"Cash received     {ExactMoney(op.GrossRevenueMinor)}\nCash paid     {ExactMoney(op.CostsMinor)}\n"
+            string totals = Session.RetailPerformanceFor(room.Id) is { } sales
+                ? $"LIFETIME\nSales     {ExactMoney(sales.RevenueMinor)}\nOperating costs     {ExactMoney(sales.ExpensesMinor)}\n"
+                    + $"Included supplies     {ExactMoney(sales.GoodsMinor)}\nOperating profit     {ExactMoney(sales.OperatingProfitMinor)}\n\n"
+                : $"Cash received     {ExactMoney(op.GrossRevenueMinor)}\nCash paid     {ExactMoney(op.CostsMinor)}\n";
+            _propertyAlternate.Text = totals
                 + $"Daily upkeep     {ExactMoney(rule.UpkeepMinor)}\nDaily wages     {ExactMoney(rule.StaffSalaryMinor * op.Staff)}"
                 + (tenant == null ? "" : $"\nAgreed daily rent     {ExactMoney(tenant.AgreedRentMinor)}");
         }
@@ -417,9 +421,11 @@ public partial class Main
         if (reserved > 0) lines.Add($"Places reserved including occupants  ·  {reserved}");
         if (Session.RetailPerformanceFor(roomId) is { } sales)
         {
+            if (Session.ProductForRoom(roomId)?.Model == "Shop")
+                lines.Add($"Arriving {sales.Traveling}  ·  browsing {sales.Browsing}  ·  queued {sales.Queued}");
             lines.Add($"Currently serving {WithCapacity(sales.Serving, sales.ServiceSlots)}");
-            lines.Add($"Recent orders  ·  {sales.Completed} served  ·  {sales.Abandoned} abandoned");
-            lines.Add($"Revenue {ExactMoney(sales.RevenueMinor)}  ·  expenses {ExactMoney(sales.ExpensesMinor)}");
+            lines.Add($"Retained orders  ·  {sales.Visits} arrived  ·  {sales.Completed} served  ·  {sales.Abandoned} abandoned");
+            lines.Add($"Lifetime sales {ExactMoney(sales.RevenueMinor)}  ·  profit {ExactMoney(sales.OperatingProfitMinor)}");
         }
         if (Session.ServiceTaskForRoom(roomId) is { } task) lines.Add(ServiceTaskLine(task));
         lines.AddRange(Session.ActiveComplaints.Where(c => c.RoomId == roomId).Take(2).Select(c => c.Message));

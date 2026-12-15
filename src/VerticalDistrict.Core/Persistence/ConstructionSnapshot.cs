@@ -60,12 +60,34 @@ public sealed record ConstructionClockSnapshot(
 
 public sealed class SaveValidationException(string message) : ArgumentException(message);
 
+internal enum CatalogueRevision { BeforePublicRestroom, BeforeShops, Current }
+
 public static class ContentFingerprint
 {
-    /// <summary>Retain the original facility fingerprint for schemas predating variable lobbies.</summary>
-    public static string ForCatalog(ContentCatalog catalog, bool beforePublicRestroom = false)
+    internal static bool Includes(CatalogueRevision revision, FacilityDefinition definition) =>
+        revision == CatalogueRevision.Current || (definition.Shop == null || definition.Id == "shop")
+            && (revision != CatalogueRevision.BeforePublicRestroom || definition.Id != "public-restroom");
+
+    // Both the construction replay and the rule hash must use the exact same historical
+    // catalogue. An earlier save must not contain rooms introduced in a later revision.
+    internal static CatalogueRevision RevisionOf(ContentCatalog catalog, ConstructionSnapshot snapshot)
+    {
+        bool lobby = snapshot.SchemaVersion == 4;
+        if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog) : ForCatalog(catalog)))
+            return CatalogueRevision.Current;
+        if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog, beforeShopExpansion: true)
+            : ForCatalog(catalog, beforeShopExpansion: true))) return CatalogueRevision.BeforeShops;
+        if (!lobby && snapshot.ContentFingerprint == ForCatalog(catalog, beforePublicRestroom: true))
+            return CatalogueRevision.BeforePublicRestroom;
+        throw new SaveValidationException("Save content or lobby variants do not match the installed catalogue.");
+    }
+
+    /// <summary>Project only the additive definitions and metadata absent from a historical save.</summary>
+    public static string ForCatalog(ContentCatalog catalog, bool beforePublicRestroom = false, bool beforeShopExpansion = false)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        var revision = beforePublicRestroom ? CatalogueRevision.BeforePublicRestroom
+            : beforeShopExpansion ? CatalogueRevision.BeforeShops : CatalogueRevision.Current;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
             catalog.SchemaVersion,
@@ -73,17 +95,18 @@ public static class ContentFingerprint
             catalog.MinorUnitsPerMajor,
             catalog.FloorConstructionCostMinor,
             Ranks = catalog.Ranks.OrderBy(rank => rank.Rank),
-            Facilities = catalog.Definitions.Where(d => !beforePublicRestroom || d.Id != "public-restroom")
+            Facilities = catalog.Definitions.Where(d => Includes(revision, d))
+                .Select(d => revision == CatalogueRevision.Current || d.Shop == null ? d : d with { Shop = null })
                 .OrderBy(definition => definition.Id, StringComparer.Ordinal)
         });
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
-    public static string ForLobbyCatalog(ContentCatalog catalog)
+    public static string ForLobbyCatalog(ContentCatalog catalog, bool beforeShopExpansion = false)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            FacilitiesHash = ForCatalog(catalog),
+            FacilitiesHash = ForCatalog(catalog, beforeShopExpansion: beforeShopExpansion),
             Variants = catalog.LobbyVariants.OrderBy(v => v.Id, StringComparer.Ordinal)
         });
         return Convert.ToHexString(SHA256.HashData(bytes));

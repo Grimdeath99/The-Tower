@@ -12,6 +12,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("A pre-expansion Corner Shop keeps funded service, past receipts, lease and wallets", CornerShopMigration),
         ("Genuine schema-five paid shop visits and active food retain receipts, clocks, and exact service deadlines", LegacyPaidRetail),
         ("Genuine schema-five traveling shoppers become unpaid frozen orders without prepayment", LegacyTravelingRetail),
         ("Legacy rule hashes project only added products and current saves reject historical hashes", FingerprintBoundary),
@@ -28,6 +29,43 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     private static JsonObject Retail(JsonObject root) => root["management"]!["retail"]!.AsObject();
     private static JsonArray Orders(JsonObject root) => root["management"]!["businesses"]!["foodOrders"]!.AsArray();
     private static JsonObject Order(JsonObject root, long id) => Orders(root).OfType<JsonObject>().Single(order => order["id"]!.GetValue<long>() == id);
+
+    private void CornerShopMigration()
+    {
+        var saved = Fixture("schema10-corner-shop.json");
+        var old = Node(saved);
+        Equal("84B96FB5946061E805B092336E3456CAC70AEEC7F302B4A324695501D4AB19BB",
+            ContentFingerprint.ForCatalog(catalog, beforeShopExpansion: true));
+        Equal(old["world"]!["contentFingerprint"]!.GetValue<string>(),
+            ContentFingerprint.ForLobbyCatalog(catalog, beforeShopExpansion: true));
+        var game = Read(saved);
+        var current = Node(game.Serialize());
+        old["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
+        foreach (var key in new[] { "world", "population", "people", "transport", "finance" })
+            Check(JsonNode.DeepEquals(old[key], current[key]), "Expansion changed " + key + " during migration.");
+        Check(JsonNode.DeepEquals(old["management"]!["businesses"]!["tenants"], current["management"]!["businesses"]!["tenants"]),
+            "An active lease changed during migration.");
+        Equal("shop-gifts", game.ProductForRoom(2)!.Id);
+        Equal(5200L, game.OperationFor(2)!.PriceMinor);
+        var serving = game.RetailOrders.Single(order => order.Status == FoodOrderStatus.Serving);
+        Equal(9284L, serving.CompletesAt);
+        var restored = Read(game.Serialize());
+        game.Advance(216); restored.Advance(216);
+        Equal(game.Serialize(), restored.Serialize());
+        Equal(2, game.World.Ledger.Count(e => e.Category == "Sales.Shop"));
+        Equal(2, game.World.Ledger.Count(e => e.Category == "Operations.Goods"));
+        Equal(5200L, game.World.Ledger.Last(e => e.Category == "Sales.Shop").AmountMinor);
+
+        // Never allow an old fingerprint to authorize newly introduced inventory.
+        Must(game.BuildRoom("stationery", 24, 0));
+        Reject(game.Serialize(), root =>
+        {
+            var before = Node(saved);
+            root["rulesFingerprint"] = before["rulesFingerprint"]!.DeepClone();
+            root["world"]!["contentFingerprint"] = before["world"]!["contentFingerprint"]!.DeepClone();
+        });
+        Reject(saved, root => root["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone());
+    }
 
     private void LegacyPaidRetail()
     {
@@ -83,6 +121,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     {
         var legacy = Fixture("schema5-mixed-retail.json"); var old = Node(legacy);
         var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject(); projected.Remove("products"); projected.Remove("transport");
+        CatalogueMigration.BeforeShops(projected);
         var businesses = projected["businesses"]!.AsArray();
         businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var oldRules = Node(Fixture("schema5-simulation.rules.json"));

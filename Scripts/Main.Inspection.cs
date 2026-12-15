@@ -26,7 +26,7 @@ public partial class Main
         _peopleSearch = new LineEdit { PlaceholderText = "Find ID or role…", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _peopleSearch.TextChanged += _ => RefreshPeopleBrowser(); filters.AddChild(_peopleSearch);
         _peopleFilter = new OptionButton();
-        foreach (var label in new[] { "All people", "Waiting for lift", "Riding", "At a room", "Walking", "Needs a route", "In service queue", "Being served", "On duty" }) _peopleFilter.AddItem(label);
+        foreach (var label in new[] { "All people", "Waiting for lift", "Riding", "At a room", "Walking", "Needs a route", "In service queue", "Being served", "On duty", "Browsing shops" }) _peopleFilter.AddItem(label);
         _peopleFilter.ItemSelected += _ => RefreshPeopleBrowser(); filters.AddChild(_peopleFilter); body.AddChild(filters);
         _peopleSummary = Wrap("", 14, Accent); body.AddChild(_peopleSummary);
         _peopleList = new ItemList { CustomMinimumSize = new Vector2(0, 210), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -100,7 +100,7 @@ public partial class Main
             var room = World.Rooms.FirstOrDefault(r => r.Id == person.RoomId);
             return (room == null ? null : _rules.For(room.DefinitionId)?.Model) switch
             {
-                "Home" or "Condo" => "At home", "Office" => "At work", "Food" => "Eating",
+                "Home" or "Condo" => "At home", "Office" => "At work", "Food" => "Eating", "Shop" => "Browsing",
                 "Cinema" => "Watching a film", "Event" => "At event", "Hotel" => "Checked in", _ => "Visiting"
             };
         }
@@ -140,6 +140,7 @@ public partial class Main
                 lines.Add($"Order #{order.Id}  ·  {_rules.ProductFor(order.ProductId)?.Name ?? order.ProductId}  ·  {ExactMoney(order.AgreedPriceMinor)}");
                 lines.Add(order.Status switch
                 {
+                    FoodOrderStatus.Browsing => $"Browsing for {Math.Max(0, order.BrowseUntil - Session.Tick)}s more  ·  unpaid",
                     FoodOrderStatus.Queued => $"In line {Session.Tick - order.QueuedAt}s  ·  patience left {Math.Max(0, order.PatienceUntil - Session.Tick)}s",
                     FoodOrderStatus.Serving => $"Service ends in {Math.Max(0, order.CompletesAt - Session.Tick)}s",
                     FoodOrderStatus.Completed => $"Paid at {ClockAt(order.FinishedAt)}",
@@ -224,6 +225,7 @@ public partial class Main
                 6 => p.Activity == PersonActivity.WaitingForService,
                 7 => p.Activity == PersonActivity.BeingServed,
                 8 => p.Role == "Staff",
+                9 => p.Activity == PersonActivity.Visiting && Session.ProductForRoom(p.RoomId)?.Model == "Shop",
                 _ => true
             });
             var matches = people.ToArray();

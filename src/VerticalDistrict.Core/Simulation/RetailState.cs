@@ -6,5 +6,7 @@ public sealed record RetailDemandState(string Model, long LastAttemptTick, long 
 public sealed record RetailPerformance(long RoomId, int RetainedOrders, int Visits, int Completed, int Abandoned,
     int Traveling, int Queued, int Serving, int ServiceSlots, double StaffUtilization, long RevenueMinor, long ExpensesMinor)
 {
+    public int Browsing { get; init; }
+    public long GoodsMinor { get; init; }
     public long OperatingProfitMinor => checked(RevenueMinor - ExpensesMinor);
 }

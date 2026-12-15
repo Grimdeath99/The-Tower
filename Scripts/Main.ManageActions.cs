@@ -133,7 +133,7 @@ public partial class Main
             : (op.PriceMinor / 100m).ToString("F2",CultureInfo.InvariantCulture);
         if (edit == RoomEdit.Offering)
         {
-            var offerings = _rules.ProductsFor(rule.Model).ToArray();
+            var offerings = _rules.ProductsForFacility(room.DefinitionId).ToArray();
             foreach (var product in offerings) _editChoice.AddItem(product.Name + " · " + product.Category);
             _editChoice.Select(Array.FindIndex(offerings,p => p.Id == Session.ProductForRoom(id)?.Id));
         }
@@ -156,7 +156,7 @@ public partial class Main
             RoomEdit.Staff => $"Current allocation  {op.Staff}  ·  Minimum to operate  {rule.Staff}\n" +
                 $"Daily wage  {FinanceMoney(rule.StaffSalaryMinor)} per staff member. Midnight billing uses the allocation then in effect.",
             RoomEdit.Open when op.Open => CloseEffect(id,rule.Model),
-            RoomEdit.Open => $"Allow service during scheduled hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00.\n" +
+            RoomEdit.Open => $"Allow service during scheduled hours {rule.OpenHour:00}:00–{(rule.Model == "Shop" ? Session.ShopCloseHour(id) : rule.CloseHour):00}:00.\n" +
                 "Changing the open flag does not restore access, staffing, utilities or condition.",
             RoomEdit.EndLease => $"End lease #{lease!.Id} at {FinanceMoney(lease.AgreedRentMinor)} per day. " +
                 $"Release {lease.MemberIds.Length} assignments. People inside must travel out. " +
@@ -187,6 +187,7 @@ public partial class Main
         "Advertising" => "Daily amount on future eligible billboard bills. Existing obligations stay fixed.",
         "Parking" => "New arrivals use the new fee. Drivers pay their agreed fee on departure.",
         "Event" or "Cinema" => "Price per new admission. Existing quotes stay fixed.",
+        "Shop" => "A higher price can put this shop beyond a visitor’s budget. Existing orders keep their price. The cost of goods follows the suggested price.",
         _ => "Price for new purchases. Accepted orders keep their price."
     };
 
@@ -250,7 +251,7 @@ public partial class Main
         }
         else if (draft.Edit == RoomEdit.Offering)
         {
-            var product = _rules.ProductsFor(rule.Model).ElementAt(_editChoice.Selected);
+            var product = _rules.ProductsForFacility(room.DefinitionId).ElementAt(_editChoice.Selected);
             var price = Session.ProductSuggestedPrice(id,product.Id);
             valid = Session.ProductForRoom(id)?.Id != product.Id || op.PriceMinor != price;
             message = $"Suggested price  {FinanceMoney(price)}  ·  Service {Session.ProductServiceSeconds(id,product.Id)} s";
@@ -294,7 +295,7 @@ public partial class Main
         _editSubmit.Disabled = true;
         string product = "";
         if (draft.Edit == RoomEdit.Offering && World.Rooms.FirstOrDefault(r => r.Id == draft.RoomId) is { } room)
-            product = _rules.ProductsFor(_rules.For(room.DefinitionId)!.Model).ElementAtOrDefault(_editChoice.Selected)?.Id ?? "";
+            product = _rules.ProductsForFacility(room.DefinitionId).ElementAtOrDefault(_editChoice.Selected)?.Id ?? "";
         CommandResult result = SelectedId == draft.RoomId
             ? Session.ApplyRoomEdit(draft,value,product)
             : new(false,"Selection changed. No changes were applied.");

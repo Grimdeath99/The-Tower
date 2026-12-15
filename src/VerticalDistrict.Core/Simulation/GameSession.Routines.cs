@@ -18,6 +18,7 @@ public sealed partial class GameSession
     private string? ScheduledNeed(string role) => role switch
     {
         "Worker" when Hour == CurrentTuning.WorkerLunchHour => "Food",
+        "Worker" when Hour == 16 => "Shop",
         "Resident" or "Owner" or "Guest" when Hour == CurrentTuning.ResidentShopHour => "Shop",
         "Resident" or "Guest" when Hour == CurrentTuning.GuestMealHour => "Food",
         "Worker" or "Guest" when Hour == CurrentTuning.RestroomHour => "Restroom",
@@ -53,8 +54,13 @@ public sealed partial class GameSession
             var eligible = targets.Where(r => Ready(r, _operations[r.Id], Rules.For(r.DefinitionId)!)
                 && ReservedCapacity(r.Id) < FacilityCapacity(r.Id)
                 && (purpose == "Restroom" || CanAffordVisit(person.Id, r)))
-                .OrderByDescending(r => DemandFor(r.Id).Score)
-                .ThenBy(r => Math.Abs(r.Floor - origin.Floor)).ThenBy(r => r.Id);
+                .Select(r => (Room: r, Score: purpose == "Shop"
+                    ? ShoppingScore(r, person.Id, person.Role, origin.X, origin.Floor) : DemandFor(r.Id).Score))
+                .Where(c => purpose != "Shop" || c.Score > 0 && person.ActionAt - Tick >
+                    World.Catalog.Get(c.Room.DefinitionId).Shop!.BrowseSeconds + ProductServiceSeconds(c.Room.Id))
+                .OrderByDescending(c => c.Score)
+                .ThenBy(c => Math.Abs(c.Room.Floor - origin.Floor)).ThenBy(c => c.Room.Id)
+                .Select(c => c.Room);
             foreach (var target in eligible)
             {
                 if (purpose != "Restroom" && _nextFoodOrderId == long.MaxValue) break;

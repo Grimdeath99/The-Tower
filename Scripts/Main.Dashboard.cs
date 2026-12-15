@@ -40,6 +40,9 @@ public partial class Main
 
     private Texture2D PropertyPhoto(string id)
     {
+        // The souvenir display uses the current location. The cutaway already
+        // caches it by location, unlike the generic facility atlas below.
+        if (Catalog.Get(id) is { Operations.Model: "Shop" } shop) return Canvas.HandDrawnRoom(shop);
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;

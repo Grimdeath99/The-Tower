@@ -32,11 +32,8 @@ public partial class TowerCanvas
                     Rect(surface, x + 17 + i * 5, b - 31 - lift * 2, 2, 2, "fff7dc99");
                 }
                 break;
-            case "shop" when view.Workload > 0:
-                Rect(surface, x + w - 23, b - 25, 11, 6, "326561");
-                Rect(surface, x + w - 22, b - 24, 5 + pulse, 1, "b1ffc5");
-                Rect(surface, x + w - 22, b - 22, 3, 1, "77d8c6");
-                Rect(surface, x + w - 10, b - 16 - pulse, 4, 2 + pulse, "f9eed1");
+            case var _ when view.Profile.Activity == RoomActivityPolicy.Counter && view.Workload > 0:
+                DrawShopService(surface, view, x, b, w, pulse);
                 break;
             case "public-restroom" when view.VisitorsInside > 0:
                 Rect(surface, x + 31, b - 23 + pulse, 1, 4, "c4f6ff");

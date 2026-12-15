@@ -5,13 +5,15 @@ public sealed record TenantContract(long Id, long RoomId, string Kind, long Star
     long AgreedRentMinor, long[] MemberIds, long LastArrivalDay, long LastPaidDay, long LastOccupiedDay,
     long LastReviewDay, int BadDays, TenancyStatus Status, string DepartureReason, long EndedAtTick);
 
-public enum FoodOrderStatus { Traveling, Queued, Serving, Completed, Abandoned }
+public enum FoodOrderStatus { Traveling, Queued, Serving, Completed, Abandoned, Browsing }
 public sealed record FoodOrder(long Id, long RoomId, long PersonId, long CreatedAt, long AgreedPriceMinor,
     FoodOrderStatus Status, long QueuedAt, long ServiceStartedAt, long CompletesAt, long PatienceUntil, long FinishedAt,
     string ProductId = "", int AgreedServiceSeconds = 0)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool MemberVisit { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long BrowseUntil { get; init; }
 }
 
 public enum HotelBookingStatus { Reserved, CheckedIn, CheckedOut, Cancelled }

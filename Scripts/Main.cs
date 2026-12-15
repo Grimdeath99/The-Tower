@@ -248,7 +248,7 @@ public partial class Main : Control
             var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () => { if (gate.Length == 0) SetTool("room", d.Id); else OpenCatalogueEntry(d.Id); }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
-            b.Icon = DistrictIcons.For(d.Id);
+            b.Icon = d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
             b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -482,6 +482,12 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--wide-site-smoke"))
             {
                 await VerifyWideSite();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--shop-gallery"))
+            {
+                await CaptureShopGallery();
+                GD.Print("SHOP_GALLERY_PASS");
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))

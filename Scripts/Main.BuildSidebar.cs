@@ -195,6 +195,9 @@ public partial class Main
         _search = new LineEdit { Name = "FacilitySearch", PlaceholderText = "Search facilities…", ClearButtonEnabled = true };
         _search.TextChanged += _ => RefreshRoomList();
         _sidebarPalette.AddChild(_search);
+        _shopGroup = ShopSelector("ShopGroup", "All shop groups",
+            Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
+        _sidebarPalette.AddChild(_shopGroup);
         var filters = Column(4);
         var filterButton = Button("Catalogue filters", () => filters.Visible = !filters.Visible);
         filterButton.FocusMode = FocusModeEnum.All;
@@ -225,7 +228,14 @@ public partial class Main
         CloseManage();
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = category == "Shops" ? "SHOPS" : category;
-        _search.PlaceholderText = category == "Shops" ? "Search shops…" : "Search facilities…";
+        _search.PlaceholderText = category == "Shops" ? "Search name or tag…" : "Search facilities…";
+        _shopGroup.Visible = _shopSort.Visible = category == "Shops";
+        _catalogueCategory.Visible = category != "Shops";
+        _catalogueFilter.SetItemText(0, category == "Shops" ? "All ranks" : "All facilities");
+        _catalogueFilter.SetItemText(2, category == "Shops" ? "Locked shops" : "Management models");
+        _shopGroup.Select(0);
+        _shopGroup.TooltipText = "";
+        _shopSort.Select(0);
         _sidebarStructure.Visible = category == "Rooms";
         _sidebarTransport.Visible = category == "Transport";
         _sidebarSiteTools.Visible = category == "Rooms";

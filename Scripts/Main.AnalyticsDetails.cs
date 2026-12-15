@@ -109,6 +109,24 @@ public partial class Main
         if (!f.Available) { Note("Recorded totals unavailable for this period. " + f.Coverage); return; }
         Stats(("Operating income",FinanceMoney(f.OperatingRevenueMinor)),("Operating expenses",FinanceMoney(f.OperatingExpensesMinor)),
             ("Operating result",FinanceMoney(f.OperatingProfitMinor)),("Net cash movement",FinanceMoney(f.NetCashFlowMinor)));
+        if (_scope.Model == "Shop" || _analyticsFinanceRoom is long shopId && Session.ProductForRoom(shopId)?.Model == "Shop")
+        {
+            // Ledger counts cover the selected period, including orders older
+            // than retained checkout history. Live occupancy has no such archive.
+            int receipts = f.Transactions.Count(t => t.Entry.Category == "Sales.Shop");
+            long supplies = -f.Transactions.Where(t => t.Entry.Category == "Operations.Goods").Sum(t => t.Entry.AmountMinor);
+            Breakdown($"Completed shop purchases  ·  {PeriodLabel}", receipts.ToString("N0"));
+            Breakdown("Goods included in expenses", FinanceMoney(supplies));
+            if (_scope.Days == 0)
+            {
+                var ids = World.Rooms.Where(r => (_analyticsFinanceRoom == null || _analyticsFinanceRoom == r.Id) &&
+                    (_scope.Floor == null || _scope.Floor == r.Floor) && Catalog.Get(r.DefinitionId).Shop != null)
+                    .Select(r => r.Id).ToHashSet();
+                var counts = Session.RetailOrders.Where(o => ids.Contains(o.RoomId)).ToLookup(o => o.Status);
+                Note($"Now  ·  {counts[FoodOrderStatus.Traveling].Count()} arriving  ·  {counts[FoodOrderStatus.Browsing].Count()} browsing  ·  "
+                    + $"{counts[FoodOrderStatus.Queued].Count()} queued  ·  {counts[FoodOrderStatus.Serving].Count()} being served");
+            }
+        }
         if (f.OpeningCashMinor is long opening && f.ClosingCashMinor is long closing)
         {
             Breakdown("Opening cash",FinanceMoney(opening));

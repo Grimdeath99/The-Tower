@@ -172,6 +172,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
     {
         var old = Fixture(); var current = Read(old).Serialize();
         var projected = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        CatalogueMigration.BeforeShops(projected);
         var businesses = projected["businesses"]!.AsArray();
         businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var transport = projected["transport"]!.AsObject();

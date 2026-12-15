@@ -97,12 +97,46 @@ public sealed class SimulationRules
         if (rules.Transport == null) throw new ContentValidationException("Missing transport profile.");
         rules.Transport.Validate();
         rules.ValidateProducts();
+        rules._businessIndex = rules.Businesses.ToDictionary(b => b.Id, StringComparer.Ordinal);
+        rules._productIndex = rules.Products.ToDictionary(p => p.Id, StringComparer.Ordinal);
+        rules._menus = rules.Businesses.Where(b => b.Model is "Food" or "Shop")
+            .ToDictionary(b => b.Id, b => rules.MenuFor(b), StringComparer.Ordinal);
         return rules;
     }
-    public BusinessRule? For(string id) => Businesses.FirstOrDefault(x => x.Id == id);
-    public ProductRule? ProductFor(string id) => Products.FirstOrDefault(product => product.Id == id);
+    // Loaded rules are immutable. Index hot room and order lookups once. C# fixtures
+    // and historical fingerprint projections also work without prebuilt indexes.
+    private Dictionary<string, BusinessRule>? _businessIndex;
+    private Dictionary<string, ProductRule>? _productIndex;
+    private Dictionary<string, IReadOnlyList<ProductRule>>? _menus;
+    public BusinessRule? For(string id) => _businessIndex == null ? Businesses.FirstOrDefault(x => x.Id == id)
+        : id == null ? null : _businessIndex.GetValueOrDefault(id);
+    public ProductRule? ProductFor(string id) => _productIndex == null ? Products.FirstOrDefault(product => product.Id == id)
+        : id == null ? null : _productIndex.GetValueOrDefault(id);
     public IReadOnlyList<ProductRule> ProductsFor(string model)
         => Array.AsReadOnly(Products.Where(product => product.Model == model).ToArray());
+    public IReadOnlyList<ProductRule> ProductsForFacility(string facilityId) =>
+        _menus == null ? MenuFor(For(facilityId)) :
+        _menus.TryGetValue(facilityId, out var menu) ? menu : Array.Empty<ProductRule>();
+
+    // The original Corner Shop has two selectable ranges. Each specialist sells
+    // its own assortment, keyed by its stable facility ID.
+    private IReadOnlyList<ProductRule> MenuFor(BusinessRule? business) => business switch
+    {
+        { Model: "Food" } => ProductsFor("Food"),
+        { Model: "Shop", Id: "shop" } => Array.AsReadOnly(Products.Where(p =>
+            p.Model == "Shop" && p.Id is ProductRule.DefaultShopId or "shop-gifts").ToArray()),
+        { Model: "Shop" } when ProductFor(business.Id) is { Model: "Shop" } product
+            => Array.AsReadOnly(new[] { product }),
+        _ => Array.Empty<ProductRule>()
+    };
+
+    public ProductRule? DefaultProductForFacility(string facilityId) => For(facilityId) switch
+    {
+        { Model: "Food" } => DefaultProductFor("Food"),
+        { Model: "Shop", Id: "shop" } => DefaultProductFor("Shop"),
+        { Model: "Shop" } => ProductFor(facilityId),
+        _ => null
+    };
     public ProductRule DefaultProductFor(string model)
     {
         var id = model switch
@@ -143,6 +177,12 @@ public sealed class SimulationRules
         }
         _ = DefaultProductFor("Food");
         _ = DefaultProductFor("Shop");
+        foreach (var b in Businesses.Where(b => b.Model == "Shop" && b.Id != "shop"))
+            if (ProductFor(b.Id) is not { Model: "Shop" })
+                throw new ContentValidationException($"{b.Id}: missing matching retail assortment.");
+        foreach (var p in Products.Where(p => p.Model == "Shop" && p.Id is not (ProductRule.DefaultShopId or "shop-gifts")))
+            if (For(p.Id) is not { Model: "Shop" } || p.Id == "shop")
+                throw new ContentValidationException($"{p.Id}: no matching specialist shop.");
     }
     public static readonly JsonSerializerOptions JsonOptions = new()
     {

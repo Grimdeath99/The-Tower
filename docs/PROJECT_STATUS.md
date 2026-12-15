@@ -1,5 +1,17 @@
 # Vertical District project status
 
+## 2026-12-15 · Shops expansion
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-RetailExpansion-Windows-x64.zip) · [Retail guide, prices and tests](SHOPS.md) · [All 32 interiors](shops-gallery.png) · [Bookshop in play](shops-books.png)
+
+Added 31 retail definitions and enhanced Corner Shop to cover the proposed Convenience Store. The 49-room catalogue now includes 32 player-operated shops in seven filters. A shop visit can end without payment. Completed orders charge one wallet and record a sale and goods cost together. Residents and owners share a retail ceiling and cooldowns within their household. Optional late shifts expire at midnight.
+
+The game retains instant fit-out, paid staff slots and the existing lease rules for offices and homes. All shop displays and menu icons are original. Souvenir art varies by district. The one-day operating comparisons in the guide are provisional.
+
+All 439 checks passed across Core (36), Transport (73), Persistence (98), Geography (23), Simulation (48), Finance (18) and Management (143). The room scene covered 258 rooms, 250 floors and 256 bays. The packaged executable passed construction, Shops, Analytics, Manage, scenery, title and settings checks. The local headless editor logged an unavailable Windows certificate store during offline tests. Those checks use no network services.
+
+All 253 archived files match the tested export. The 137,798,858-byte ZIP has SHA-256 `76767FBBC3EB917978EEF464C9EF00C6E5C900C2A070693A57C06C7842C9FCB1`.
+
 ## 2026-12-14 · Hong Kong and Victoria Harbour
 
 [Midday and night](scenery-hong-kong.png) · [Elevation comparison](scenery-hong-kong-scale.png) · [Guide and references](BACKGROUNDS.md#hong-kong-and-victoria-harbour)

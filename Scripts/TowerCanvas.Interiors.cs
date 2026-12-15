@@ -18,9 +18,12 @@ public partial class TowerCanvas
         return Interior(OwnerGame.Catalog.Get(room.DefinitionId), bare, style);
     }
 
-    private Texture2D Interior(FacilityDefinition definition, bool bare, int style) =>
-        Art($"room-{definition.Id}-{bare}-{style}", definition.Width * Bay - 3, definition.Height * Story - 8,
-            p => PaintInterior(p, definition, bare, style));
+    private Texture2D Interior(FacilityDefinition definition, bool bare, int style)
+    {
+        string destination = definition.Id == "souvenir-shop" ? OwnerGame?.Session?.LocationId ?? "tokyo" : "";
+        return Art($"room-{definition.Id}-{bare}-{style}-{destination}", definition.Width * Bay - 3,
+            definition.Height * Story - 8, p => PaintInterior(p, definition, bare, style, destination));
+    }
 
     private void DrawRoom(RoomInstance room, FacilityDefinition definition, RoomPresentation view)
     {
@@ -154,7 +157,7 @@ public partial class TowerCanvas
             p.R(x + i, y + h - 4 - (i * 3 / w), 1, (i * 3 / w) + 1, "6f9184");
     }
 
-    private static void PaintInterior(PixelArt p, FacilityDefinition definition, bool bare, int style)
+    private static void PaintInterior(PixelArt p, FacilityDefinition definition, bool bare, int style, string destination)
     {
         int w = p.Width, h = p.Height, b = h - 3;
         switch (definition.Id)
@@ -205,8 +208,8 @@ public partial class TowerCanvas
                     p.R(x + 6, b - 16, 3, 3, "f2e5bf");
                 }
                 break;
-            case "shop":
-                PaintShop(p, style);
+            case var _ when definition.Operations.Model == "Shop":
+                new ShopArt(p, definition.Id, style, destination).Paint();
                 break;
             case "service-room":
             case "utility-room":

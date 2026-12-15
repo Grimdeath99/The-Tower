@@ -97,7 +97,7 @@ public sealed partial class GameSession
                 bool blocked = !access || !utilities || op.Staff < rule.Staff ||
                     op.Condition < 30 || op.Cleanliness < 35 || op.Dirty;
                 string operating = !op.Open ? "Closed" : blocked ? "Blocked" :
-                    Hour < rule.OpenHour || Hour >= rule.CloseHour ? "Off hours" : "Open";
+                    Hour < rule.OpenHour || Hour >= ClosingHour(op, rule) ? "Off hours" : "Open";
                 string state = query.Mode switch
                 {
                     "Tasks" => DirectoryTaskState(task!.Status),

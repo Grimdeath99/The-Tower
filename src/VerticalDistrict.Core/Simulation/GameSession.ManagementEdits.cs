@@ -38,7 +38,7 @@ public sealed partial class GameSession
         if (rule.Model is "Office" or "Home" or "Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Advertising"
             || rule.Model == "Condo" && owner?.Status is null or CondoOwnershipStatus.PendingSale)
             choices.Add(RoomEdit.Price);
-        if (rule.Model is "Food" or "Shop") choices.Add(RoomEdit.Offering);
+        if (rule.Model is "Food" or "Shop" && Rules.ProductsForFacility(room.DefinitionId).Count > 1) choices.Add(RoomEdit.Offering);
         if (rule.Staff > 0 && rule.Model is not ("Office" or "Home" or "Condo")) choices.Add(RoomEdit.Staff);
         if (owner?.Status is not (CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating) &&
             (rule.Model != "Condo" || !OwnershipAwaitingExit(id))) choices.Add(RoomEdit.Open);

@@ -80,9 +80,9 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 18 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 49 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 18, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 49, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
@@ -90,6 +90,7 @@ public static partial class Program
                     facility.Id == "dock" ? "hawaii" : "tokyo", facility.Id == "dock" ? "waterfront" : "transit");
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
                 if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
+                if (game.World.Rank < facility.MinimumRank) Succeed(game.World.PromoteRank(facility.MinimumRank));
                 var floor = facility.Id is "subway" or "parking" ? -1 : 0;
                 if (floor < 0)
                 {
@@ -108,7 +109,7 @@ public static partial class Program
                 var beforeFailure = game.Serialize();
                 Check(!game.BuildRoom(facility.Id, 10, floor).Success && game.Serialize() == beforeFailure,
                     facility.Id + ": overlap rejection changed cash, IDs, rooms or operations.");
-                var second = Build(game, facility.Id, 20, floor);
+                var second = Build(game, facility.Id, 10 + Math.Max(10, facility.Width), floor);
                 Check(second == room + 1, facility.Id + ": rejected placement consumed a room ID.");
                 Succeed(game.SetOpen(room, false)); Succeed(game.SetOpen(second, false));
                 var paused = game.Serialize();

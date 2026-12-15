@@ -1,6 +1,6 @@
 # Content catalogue and operating coverage
 
-The current build contains **18 room definitions**, four café and shop offerings, plus separate structural and transport tools. Public Restroom is the eighteenth room. The table below preserves earlier operating evidence and runtime IDs. The current design crosswalk covers all 87 entries in the supplied document. [Design catalogue coverage](GDD_COVERAGE.md) · [Player guide](FEATURES.md)
+The current build contains **49 room definitions**, 35 café and shop offerings, plus separate structural and transport tools. The [shop catalogue and coverage report](SHOPS.md) lists the 31 additions and the enhanced Corner Shop. The table below preserves earlier operating evidence and runtime IDs. The current design crosswalk covers all 87 entries in the supplied document. [Design catalogue coverage](GDD_COVERAGE.md) · [Player guide](FEATURES.md)
 
 ## Sources and classification
 

@@ -55,7 +55,7 @@ public partial class Main
             case "Lease": case "Terms": RoomAgreement(body, room, op, tenant); break;
             case "Owners": RoomDeed(body, id, op); break;
             case "Booking": RoomBooking(body, id, op); break;
-            case "Orders": RoomOrders(body, id, op); break;
+            case "Orders": RoomOrders(body, room, rule, op); break;
             case "Crew": RoomCrew(body, id); break;
             case "Activity": RoomOperations(body, room, rule, op); break;
             case "Money": RoomPayments(body, id, rule, op); break;
@@ -97,7 +97,9 @@ public partial class Main
             }
         };
         var identity = Row(10);
-        var emblem = PropertyFrame(PropertyIcon(icon, ScaledTextSize(39), "87daff"), "133759", "386f98", 2, 9, 8);
+        var profile = Catalog.Get(view.Room.DefinitionId).Shop;
+        var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), "87daff");
+        var emblem = PropertyFrame(symbol, "133759", "386f98", 2, 9, 8);
         emblem.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(emblem);
         var text = Column(1);
@@ -106,7 +108,7 @@ public partial class Main
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
-        text.AddChild(Wrap(subtitle == row.Name ? row.Category : subtitle, 15, Muted));
+        text.AddChild(Wrap(profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
         string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
@@ -259,7 +261,9 @@ public partial class Main
                 Fact("Access from lobby", Session.IsAccessible(id) ? "Connected" : "No route", "layers");
                 break;
         }
-        if (rule.Model is "Food" or "Shop" or "Parking" or "Hotel" or "Cinema" or "Event" or "Terminal")
+        if (rule.Model == "Shop")
+            Fact("Trading hours today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00", "sun");
+        else if (rule.Model is "Food" or "Parking" or "Hotel" or "Cinema" or "Event" or "Terminal")
             Fact(rule.Model == "Hotel" ? "Booking hours" : "Opening hours", RoomHours(rule), "sun");
         PropertyLine(metrics);
         RoomFact(metrics, "Room satisfaction", $"{row.Satisfaction} / 100", "smile", row.Satisfaction);

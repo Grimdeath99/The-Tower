@@ -217,6 +217,7 @@ public partial class Main
         if (_facility == null || !_facility.Visible || _facilityLiveText == null || _facilityRoomId is not { } id || Session.OperationFor(id) is not { } op) return;
         _facilityOpen?.SetPressedNoSignal(op.Open);
         var room = World.Rooms.Single(r => r.Id == id); var rule = _rules.For(room.DefinitionId)!;
+        if (_shopExtension != null && rule.Model == "Shop") UpdateShopExtension(_shopExtension, id, rule);
         var assessment = Session.DemandFor(id);
         var dutyAccess = Session.DiagnoseServiceAccess(id);
         var assignment = rule.Model == "Condo" ? $"assigned residents {Session.CondoResidentCapacity(id)} · "

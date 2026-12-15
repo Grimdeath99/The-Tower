@@ -24,12 +24,18 @@ public sealed partial class GameSession
             "A purchase references an unavailable product.");
         var product = Rules.ProductFor(order.ProductId)!;
         var rule = Rules.For(Room(order.RoomId)!.DefinitionId)!;
-        Require(product.Model == rule.Model && order.AgreedServiceSeconds is > 0 and <= ProductRule.MaximumAgreedServiceSeconds
+        Require(Rules.ProductsForFacility(rule.Id).Any(p => p.Id == product.Id) && order.AgreedServiceSeconds is > 0 and <= ProductRule.MaximumAgreedServiceSeconds
             && order.AgreedServiceSeconds == (legacy ? rule.ServiceSeconds : product.ServiceSecondsFor(rule)),
             "A purchase's frozen product model or service duration is invalid.");
         if (legacy)
             Require(product.Id == Rules.DefaultProductFor(rule.Model).Id,
                 "An imported purchase cannot claim a product that did not exist in its original save.");
+        int browse = World.Catalog.Get(rule.Id).Shop?.BrowseSeconds ?? 0;
+        Require(order.BrowseUntil == 0
+            ? order.Status != FoodOrderStatus.Browsing && (browse == 0 || order.Status is FoodOrderStatus.Traveling or FoodOrderStatus.Abandoned)
+            : browse > 0 && order.BrowseUntil >= order.CreatedAt + browse && order.BrowseUntil <= Tick + browse
+                && order.Status != FoodOrderStatus.Traveling && (order.Status is FoodOrderStatus.Browsing or FoodOrderStatus.Abandoned
+                    || order.QueuedAt >= order.BrowseUntil), "Invalid retail browsing interval.");
         if (order.Status == FoodOrderStatus.Serving)
             Require(order.CompletesAt >= checked(order.ServiceStartedAt + order.AgreedServiceSeconds),
                 "A purchase finishes before its accepted service duration.");
@@ -45,7 +51,7 @@ public sealed partial class GameSession
             Require(selected != null && !_selectedProducts.ContainsKey(selected.RoomId)
                 && Room(selected.RoomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Food" or "Shop"
                 && !string.IsNullOrWhiteSpace(selected.ProductId) && Rules.ProductFor(selected.ProductId) is { } product
-                && product.Model == Rules.For(room.DefinitionId)!.Model,
+                && Rules.ProductsForFacility(room.DefinitionId).Any(p => p.Id == product.Id),
                 "Invalid or duplicate selected product, facility model, or room reference.");
             _selectedProducts.Add(selected.RoomId, selected.ProductId);
         }

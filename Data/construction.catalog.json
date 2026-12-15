@@ -280,6 +280,18 @@
                            "minimumRank":  1,
                            "colorHex":  "#81B7AA",
                            "description":  "Original Corner Shop. Uses the Shop operating model; inspect for staffing, condition, access, and prices.",
+                           "shop": {
+                               "group": "Everyday",
+                               "need": "essentials",
+                               "basket": "Value",
+                               "tags": ["convenience store", "groceries", "drinks", "commuter", "impulse", "household"],
+                               "localizationKey": "shops.shop.name",
+                               "icon": "shop",
+                               "browseSeconds": 0,
+                               "cooldownHours": 12,
+                               "appealPercent": 100,
+                               "goodsPercent": 40
+                           },
                            "operations":  {
                                               "model":  "Shop",
                                               "status":  "Prototype",
@@ -601,6 +613,1246 @@
                                "source": "Vertical District GDD v0.8, section 04",
                                "tuningStatus": "Original local coverage and operating balance.",
                                "visualStatus": "Original architectural cutaway."
+                           }
+                       },
+                       {
+                           "id": "supermarket",
+                           "name": "Supermarket",
+                           "category": "Shopping",
+                           "width": 12,
+                           "height": 1,
+                           "costMinor": 5300000,
+                           "minimumRank": 2,
+                           "colorHex": "#64BE89",
+                           "description": "Large grocery baskets draw households. Several staffed lanes need regular traffic.",
+                           "shop": {
+                               "group": "Everyday",
+                               "need": "essentials",
+                               "basket": "Value",
+                               "tags": ["groceries", "fresh food", "household", "resident", "produce"],
+                               "localizationKey": "shops.supermarket.name",
+                               "icon": "supermarket",
+                               "browseSeconds": 200,
+                               "cooldownHours": 20,
+                               "appealPercent": 96,
+                               "goodsPercent": 55
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6200,
+                               "capacity": 18,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-23:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 18,
+                               "pricingNotes": "Player-operated. Goods cost 55% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "household-essentials",
+                           "name": "Household Essentials Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2250000,
+                           "minimumRank": 1,
+                           "colorHex": "#81BFDB",
+                           "description": "Bulk household supplies compete with grocery baskets.",
+                           "shop": {
+                               "group": "Everyday",
+                               "need": "essentials",
+                               "basket": "Value",
+                               "tags": ["household", "resident", "cleaning", "paper", "laundry"],
+                               "localizationKey": "shops.household-essentials.name",
+                               "icon": "household-essentials",
+                               "browseSeconds": 70,
+                               "cooldownHours": 24,
+                               "appealPercent": 92,
+                               "goodsPercent": 44
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2500,
+                               "capacity": 8,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 8,
+                               "pricingNotes": "Player-operated. Goods cost 44% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "discount-variety",
+                           "name": "Discount Variety Store",
+                           "category": "Shopping",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 3000000,
+                           "minimumRank": 2,
+                           "colorHex": "#F3BD55",
+                           "description": "Low prices appeal to many shoppers. Bargain bins need volume to cover two staff.",
+                           "shop": {
+                               "group": "Everyday",
+                               "need": "essentials",
+                               "basket": "Value",
+                               "tags": ["bargain", "variety", "household", "gifts", "value"],
+                               "localizationKey": "shops.discount-variety.name",
+                               "icon": "discount-variety",
+                               "browseSeconds": 105,
+                               "cooldownHours": 16,
+                               "appealPercent": 96,
+                               "goodsPercent": 52
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3300,
+                               "capacity": 12,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 17,
+                               "pricingNotes": "Player-operated. Goods cost 52% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "bakery-shop",
+                           "name": "Bakery Shop",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1950000,
+                           "minimumRank": 2,
+                           "colorHex": "#E49C67",
+                           "description": "Packed to go. Office lunches and commuters are the busiest times.",
+                           "shop": {
+                               "group": "Everyday",
+                               "need": "takeaway",
+                               "basket": "Standard",
+                               "tags": ["pastries", "takeaway", "bread", "lunch", "commuter", "worker"],
+                               "localizationKey": "shops.bakery-shop.name",
+                               "icon": "bakery-shop",
+                               "browseSeconds": 25,
+                               "cooldownHours": 6,
+                               "appealPercent": 92,
+                               "goodsPercent": 34
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2100,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "6:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 11,
+                               "pricingNotes": "Player-operated. Goods cost 34% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "clothing-store",
+                           "name": "Clothing Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2700000,
+                           "minimumRank": 2,
+                           "colorHex": "#DA8FC1",
+                           "description": "Affordable outfits draw occasional shoppers who take time to compare colours.",
+                           "shop": {
+                               "group": "Fashion & Accessories",
+                               "need": "apparel",
+                               "basket": "Standard",
+                               "tags": ["clothes", "fashion", "shirts", "casual", "wardrobe"],
+                               "localizationKey": "shops.clothing-store.name",
+                               "icon": "clothing-store",
+                               "browseSeconds": 130,
+                               "cooldownHours": 36,
+                               "appealPercent": 81,
+                               "goodsPercent": 39
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2500,
+                               "capacity": 8,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 9,
+                               "pricingNotes": "Player-operated. Goods cost 39% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "shoe-store",
+                           "name": "Shoe Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3100000,
+                           "minimumRank": 3,
+                           "colorHex": "#729DE1",
+                           "description": "Fittings tie up staff and floor space longer than ordinary apparel sales.",
+                           "shop": {
+                               "group": "Fashion & Accessories",
+                               "need": "apparel",
+                               "basket": "Standard",
+                               "tags": ["shoes", "footwear", "sports", "comparison", "assisted"],
+                               "localizationKey": "shops.shoe-store.name",
+                               "icon": "shoe-store",
+                               "browseSeconds": 200,
+                               "cooldownHours": 48,
+                               "appealPercent": 70,
+                               "goodsPercent": 43
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2800,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 9,
+                               "pricingNotes": "Player-operated. Goods cost 43% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "childrens-clothing",
+                           "name": "Children's Clothing Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2950000,
+                           "minimumRank": 3,
+                           "colorHex": "#F18C86",
+                           "description": "Small garments serve families and gift buyers on household budgets.",
+                           "shop": {
+                               "group": "Fashion & Accessories",
+                               "need": "apparel",
+                               "basket": "Standard",
+                               "tags": ["kids", "children", "clothes", "household", "family", "gifts", "resident"],
+                               "localizationKey": "shops.childrens-clothing.name",
+                               "icon": "childrens-clothing",
+                               "browseSeconds": 115,
+                               "cooldownHours": 42,
+                               "appealPercent": 66,
+                               "goodsPercent": 38
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2400,
+                               "capacity": 8,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 12,
+                               "pricingNotes": "Player-operated. Goods cost 38% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "bags-luggage",
+                           "name": "Bags & Luggage Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3900000,
+                           "minimumRank": 3,
+                           "colorHex": "#C68F61",
+                           "description": "Durable travel goods suit hotel guests. Repeat purchases are rare.",
+                           "shop": {
+                               "group": "Fashion & Accessories",
+                               "need": "travel",
+                               "basket": "Premium",
+                               "tags": ["bags", "luggage", "suitcase", "traveller", "guest", "tourist", "visitor"],
+                               "localizationKey": "shops.bags-luggage.name",
+                               "icon": "bags-luggage",
+                               "browseSeconds": 175,
+                               "cooldownHours": 96,
+                               "appealPercent": 52,
+                               "goodsPercent": 47
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3100,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 8,
+                               "pricingNotes": "Player-operated. Goods cost 47% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "cosmetics",
+                           "name": "Cosmetics Store",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2500000,
+                           "minimumRank": 3,
+                           "colorHex": "#E488A9",
+                           "description": "Beauty shoppers and gift buyers compare shades before checking out.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "care",
+                               "basket": "Standard",
+                               "tags": ["beauty", "makeup", "gifts", "comparison", "mirror"],
+                               "localizationKey": "shops.cosmetics.name",
+                               "icon": "cosmetics",
+                               "browseSeconds": 135,
+                               "cooldownHours": 30,
+                               "appealPercent": 69,
+                               "goodsPercent": 34
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2400,
+                               "capacity": 5,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 6,
+                               "pricingNotes": "Player-operated. Goods cost 34% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "bath-body",
+                           "name": "Bath & Body Store",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2100000,
+                           "minimumRank": 2,
+                           "colorHex": "#79C8B2",
+                           "description": "Everyday toiletries compete with beauty products and household spending.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "care",
+                               "basket": "Standard",
+                               "tags": ["personal care", "soap", "household", "gifts", "toiletries"],
+                               "localizationKey": "shops.bath-body.name",
+                               "icon": "bath-body",
+                               "browseSeconds": 65,
+                               "cooldownHours": 20,
+                               "appealPercent": 80,
+                               "goodsPercent": 40
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2200,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 6,
+                               "pricingNotes": "Player-operated. Goods cost 40% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "home-textiles",
+                           "name": "Home Textiles Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3100000,
+                           "minimumRank": 3,
+                           "colorHex": "#B2A2D4",
+                           "description": "Occasional household purchases fill a basket with towels and bedding.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "home",
+                               "basket": "Standard",
+                               "tags": ["linens", "towels", "curtains", "household", "resident", "bedding"],
+                               "localizationKey": "shops.home-textiles.name",
+                               "icon": "home-textiles",
+                               "browseSeconds": 175,
+                               "cooldownHours": 54,
+                               "appealPercent": 63,
+                               "goodsPercent": 43
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 7,
+                               "pricingNotes": "Player-operated. Goods cost 43% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "kitchenware",
+                           "name": "Kitchenware Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3300000,
+                           "minimumRank": 3,
+                           "colorHex": "#6EB4C5",
+                           "description": "Cookware needs little replacement, so regular sales depend on new households.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "home",
+                               "basket": "Standard",
+                               "tags": ["cookware", "kitchen", "utensils", "resident", "household"],
+                               "localizationKey": "shops.kitchenware.name",
+                               "icon": "kitchenware",
+                               "browseSeconds": 152,
+                               "cooldownHours": 72,
+                               "appealPercent": 61,
+                               "goodsPercent": 45
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2900,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Player-operated. Goods cost 45% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "furniture-showroom",
+                           "name": "Furniture Showroom",
+                           "category": "Shopping",
+                           "width": 12,
+                           "height": 1,
+                           "costMinor": 7100000,
+                           "minimumRank": 4,
+                           "colorHex": "#CF9E76",
+                           "description": "Large displays and long consultations need patient buyers and steady housing demand.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "home",
+                               "basket": "Premium",
+                               "tags": ["furniture", "sofa", "household", "resident", "consultation", "assisted"],
+                               "localizationKey": "shops.furniture-showroom.name",
+                               "icon": "furniture-showroom",
+                               "browseSeconds": 355,
+                               "cooldownHours": 120,
+                               "appealPercent": 44,
+                               "goodsPercent": 52
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6400,
+                               "capacity": 10,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Player-operated. Goods cost 52% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "plant-shop",
+                           "name": "Plant Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2700000,
+                           "minimumRank": 3,
+                           "colorHex": "#78B971",
+                           "description": "Houseplants and pots draw home shoppers. Purchases leave with the buyer.",
+                           "shop": {
+                               "group": "Personal Care & Home",
+                               "need": "home",
+                               "basket": "Standard",
+                               "tags": ["plants", "pots", "household", "gifts", "resident", "garden"],
+                               "localizationKey": "shops.plant-shop.name",
+                               "icon": "plant-shop",
+                               "browseSeconds": 110,
+                               "cooldownHours": 38,
+                               "appealPercent": 67,
+                               "goodsPercent": 38
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2600,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 6,
+                               "pricingNotes": "Player-operated. Goods cost 38% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "bookshop",
+                           "name": "Bookshop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2450000,
+                           "minimumRank": 2,
+                           "colorHex": "#B58C70",
+                           "description": "Long visits fill reading tables before the first receipt reaches the till.",
+                           "shop": {
+                               "group": "Books, Creativity & Toys",
+                               "need": "reading",
+                               "basket": "Standard",
+                               "tags": ["books", "reading", "learning", "gifts", "worker", "student"],
+                               "localizationKey": "shops.bookshop.name",
+                               "icon": "bookshop",
+                               "browseSeconds": 255,
+                               "cooldownHours": 22,
+                               "appealPercent": 76,
+                               "goodsPercent": 43
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2300,
+                               "capacity": 9,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 4,
+                               "pricingNotes": "Player-operated. Goods cost 43% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "stationery",
+                           "name": "Stationery Shop",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1500000,
+                           "minimumRank": 1,
+                           "colorHex": "#70B6D8",
+                           "description": "Small office purchases need frequent visits from nearby workers.",
+                           "shop": {
+                               "group": "Books, Creativity & Toys",
+                               "need": "work",
+                               "basket": "Value",
+                               "tags": ["stationery", "pens", "notebooks", "student", "worker", "office", "school"],
+                               "localizationKey": "shops.stationery.name",
+                               "icon": "stationery",
+                               "browseSeconds": 38,
+                               "cooldownHours": 10,
+                               "appealPercent": 92,
+                               "goodsPercent": 38
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 1500,
+                               "capacity": 5,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 5,
+                               "pricingNotes": "Player-operated. Goods cost 38% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "art-craft",
+                           "name": "Art & Craft Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2800000,
+                           "minimumRank": 3,
+                           "colorHex": "#D98E58",
+                           "description": "Paints, paper and thread appeal to shoppers with creative hobbies.",
+                           "shop": {
+                               "group": "Books, Creativity & Toys",
+                               "need": "recreation",
+                               "basket": "Standard",
+                               "tags": ["paint", "craft", "hobby", "creative", "art", "thread"],
+                               "localizationKey": "shops.art-craft.name",
+                               "icon": "art-craft",
+                               "browseSeconds": 162,
+                               "cooldownHours": 36,
+                               "appealPercent": 57,
+                               "goodsPercent": 38
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2400,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 7,
+                               "pricingNotes": "Player-operated. Goods cost 38% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "toy-shop",
+                           "name": "Toy Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3000000,
+                           "minimumRank": 3,
+                           "colorHex": "#E8B852",
+                           "description": "Family gifts compete with other leisure purchases for the same funds.",
+                           "shop": {
+                               "group": "Books, Creativity & Toys",
+                               "need": "recreation",
+                               "basket": "Standard",
+                               "tags": ["toys", "family", "household", "resident", "gifts", "models"],
+                               "localizationKey": "shops.toy-shop.name",
+                               "icon": "toy-shop",
+                               "browseSeconds": 135,
+                               "cooldownHours": 38,
+                               "appealPercent": 64,
+                               "goodsPercent": 43
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2600,
+                               "capacity": 8,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 16,
+                               "pricingNotes": "Player-operated. Goods cost 43% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "electronics",
+                           "name": "Electronics Store",
+                           "category": "Shopping",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 5600000,
+                           "minimumRank": 4,
+                           "colorHex": "#4DAFD3",
+                           "description": "Device demonstrations and high supply costs need shoppers with room to spend.",
+                           "shop": {
+                               "group": "Technology & Specialist",
+                               "need": "technology",
+                               "basket": "Premium",
+                               "tags": ["devices", "technology", "hardware", "comparison", "assisted"],
+                               "localizationKey": "shops.electronics.name",
+                               "icon": "electronics",
+                               "browseSeconds": 195,
+                               "cooldownHours": 60,
+                               "appealPercent": 58,
+                               "goodsPercent": 56
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4400,
+                               "capacity": 10,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 14,
+                               "pricingNotes": "Player-operated. Goods cost 56% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "mobile-accessories",
+                           "name": "Mobile Accessories Shop",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#66D4C8",
+                           "description": "Cases and chargers offer a quick, low-cost stop for commuters.",
+                           "shop": {
+                               "group": "Technology & Specialist",
+                               "need": "technology",
+                               "basket": "Value",
+                               "tags": ["mobile", "phone", "cases", "cables", "chargers", "worker", "commuter"],
+                               "localizationKey": "shops.mobile-accessories.name",
+                               "icon": "mobile-accessories",
+                               "browseSeconds": 40,
+                               "cooldownHours": 20,
+                               "appealPercent": 85,
+                               "goodsPercent": 39
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2000,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 8,
+                               "pricingNotes": "Player-operated. Goods cost 39% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "video-games",
+                           "name": "Video Game Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3500000,
+                           "minimumRank": 3,
+                           "colorHex": "#9A90D8",
+                           "description": "Game collectors browse slowly and share their budget with other hobbies.",
+                           "shop": {
+                               "group": "Technology & Specialist",
+                               "need": "recreation",
+                               "basket": "Standard",
+                               "tags": ["games", "gaming", "consoles", "technology", "hobby"],
+                               "localizationKey": "shops.video-games.name",
+                               "icon": "video-games",
+                               "browseSeconds": 165,
+                               "cooldownHours": 42,
+                               "appealPercent": 65,
+                               "goodsPercent": 49
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3300,
+                               "capacity": 8,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-23:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 14,
+                               "pricingNotes": "Player-operated. Goods cost 49% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "sporting-goods",
+                           "name": "Sporting Goods Store",
+                           "category": "Shopping",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 3800000,
+                           "minimumRank": 3,
+                           "colorHex": "#8ABF5D",
+                           "description": "Gear comparisons need floor space. Shoppers return when equipment wears out.",
+                           "shop": {
+                               "group": "Technology & Specialist",
+                               "need": "recreation",
+                               "basket": "Standard",
+                               "tags": ["sport", "fitness", "rackets", "gear", "balls", "hobby"],
+                               "localizationKey": "shops.sporting-goods.name",
+                               "icon": "sporting-goods",
+                               "browseSeconds": 185,
+                               "cooldownHours": 54,
+                               "appealPercent": 60,
+                               "goodsPercent": 47
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3500,
+                               "capacity": 9,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 12,
+                               "pricingNotes": "Player-operated. Goods cost 47% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "computer-store",
+                           "name": "Computer Store",
+                           "category": "Shopping",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 6100000,
+                           "minimumRank": 4,
+                           "colorHex": "#6598CA",
+                           "description": "Specialist consultations take time, and computer upgrades are infrequent.",
+                           "shop": {
+                               "group": "Technology & Specialist",
+                               "need": "technology",
+                               "basket": "Premium",
+                               "tags": ["computer", "laptop", "office", "worker", "peripherals", "assisted"],
+                               "localizationKey": "shops.computer-store.name",
+                               "icon": "computer-store",
+                               "browseSeconds": 265,
+                               "cooldownHours": 96,
+                               "appealPercent": 48,
+                               "goodsPercent": 55
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4800,
+                               "capacity": 8,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 9,
+                               "pricingNotes": "Player-operated. Goods cost 55% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "souvenir-shop",
+                           "name": "Souvenir Shop",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#67C8CF",
+                           "description": "Postcards and keepsakes sell best along existing visitor routes.",
+                           "shop": {
+                               "group": "Gifts & Lifestyle",
+                               "need": "gifts",
+                               "basket": "Standard",
+                               "tags": ["visitor", "tourist", "guest", "traveller", "postcard", "souvenir", "keepsake"],
+                               "localizationKey": "shops.souvenir-shop.name",
+                               "icon": "souvenir-shop",
+                               "browseSeconds": 70,
+                               "cooldownHours": 24,
+                               "appealPercent": 82,
+                               "goodsPercent": 34
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2000,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-23:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 9,
+                               "pricingNotes": "Player-operated. Goods cost 34% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "florist",
+                           "name": "Florist",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2250000,
+                           "minimumRank": 2,
+                           "colorHex": "#EA8F9D",
+                           "description": "Occasion buyers wait for hand-wrapped bouquets. Demand varies between visits.",
+                           "shop": {
+                               "group": "Gifts & Lifestyle",
+                               "need": "gifts",
+                               "basket": "Standard",
+                               "tags": ["flowers", "bouquet", "wrapping", "gifts", "occasion"],
+                               "localizationKey": "shops.florist.name",
+                               "icon": "florist",
+                               "browseSeconds": 75,
+                               "cooldownHours": 28,
+                               "appealPercent": 68,
+                               "goodsPercent": 44
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2400,
+                               "capacity": 5,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 6,
+                               "pricingNotes": "Player-operated. Goods cost 44% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "pet-supplies",
+                           "name": "Pet Supplies Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2750000,
+                           "minimumRank": 3,
+                           "colorHex": "#D5A76B",
+                           "description": "Pet supplies bring repeat purchases from a smaller group of households.",
+                           "shop": {
+                               "group": "Gifts & Lifestyle",
+                               "need": "home",
+                               "basket": "Standard",
+                               "tags": ["pets", "food", "bedding", "toys", "family", "household", "resident"],
+                               "localizationKey": "shops.pet-supplies.name",
+                               "icon": "pet-supplies",
+                               "browseSeconds": 83,
+                               "cooldownHours": 25,
+                               "appealPercent": 55,
+                               "goodsPercent": 46
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2500,
+                               "capacity": 7,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 8,
+                               "pricingNotes": "Player-operated. Goods cost 46% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "music-records",
+                           "name": "Music & Record Shop",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2400000,
+                           "minimumRank": 3,
+                           "colorHex": "#C283C4",
+                           "description": "Collectors spend time at the record bins and share budgets with other hobbies.",
+                           "shop": {
+                               "group": "Gifts & Lifestyle",
+                               "need": "recreation",
+                               "basket": "Standard",
+                               "tags": ["music", "records", "vinyl", "collecting", "hobby", "gifts"],
+                               "localizationKey": "shops.music-records.name",
+                               "icon": "music-records",
+                               "browseSeconds": 210,
+                               "cooldownHours": 40,
+                               "appealPercent": 53,
+                               "goodsPercent": 42
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2200,
+                               "capacity": 5,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-23:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 16,
+                               "pricingNotes": "Player-operated. Goods cost 42% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "jewelry-store",
+                           "name": "Jewelry Store",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 8700000,
+                           "minimumRank": 5,
+                           "colorHex": "#E2BD68",
+                           "description": "Personal consultations depend on well-funded clients and attentive staff.",
+                           "shop": {
+                               "group": "Premium & Luxury",
+                               "need": "luxury",
+                               "basket": "Luxury",
+                               "tags": ["jewelry", "jewellery", "gifts", "consultation", "assisted", "guest"],
+                               "localizationKey": "shops.jewelry-store.name",
+                               "icon": "jewelry-store",
+                               "browseSeconds": 220,
+                               "cooldownHours": 96,
+                               "appealPercent": 31,
+                               "goodsPercent": 50
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5400,
+                               "capacity": 5,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 4,
+                               "pricingNotes": "Player-operated. Goods cost 50% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "watch-boutique",
+                           "name": "Watch Boutique",
+                           "category": "Shopping",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 9800000,
+                           "minimumRank": 6,
+                           "colorHex": "#B9B0A1",
+                           "description": "Specialist fittings serve a small pool of collectors with substantial budgets.",
+                           "shop": {
+                               "group": "Premium & Luxury",
+                               "need": "luxury",
+                               "basket": "Luxury",
+                               "tags": ["watch", "watches", "collector", "assisted", "guest"],
+                               "localizationKey": "shops.watch-boutique.name",
+                               "icon": "watch-boutique",
+                               "browseSeconds": 285,
+                               "cooldownHours": 144,
+                               "appealPercent": 21,
+                               "goodsPercent": 56
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5200,
+                               "capacity": 3,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-20:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 4,
+                               "pricingNotes": "Player-operated. Goods cost 56% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "designer-fashion",
+                           "name": "Designer Fashion Boutique",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 9100000,
+                           "minimumRank": 6,
+                           "colorHex": "#C692A7",
+                           "description": "Spacious fittings trade customer volume for occasional high-value purchases.",
+                           "shop": {
+                               "group": "Premium & Luxury",
+                               "need": "apparel",
+                               "basket": "Luxury",
+                               "tags": ["fashion", "clothes", "designer", "wardrobe", "luxury", "guest", "assisted"],
+                               "localizationKey": "shops.designer-fashion.name",
+                               "icon": "designer-fashion",
+                               "browseSeconds": 245,
+                               "cooldownHours": 100,
+                               "appealPercent": 26,
+                               "goodsPercent": 48
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5700,
+                               "capacity": 5,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-21:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 5,
+                               "pricingNotes": "Player-operated. Goods cost 48% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "gourmet-gifts",
+                           "name": "Gourmet Gift Shop",
+                           "category": "Shopping",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 4300000,
+                           "minimumRank": 4,
+                           "colorHex": "#C68365",
+                           "description": "Packaged delicacies suit travellers and gift buyers with time for wrapping.",
+                           "shop": {
+                               "group": "Premium & Luxury",
+                               "need": "gifts",
+                               "basket": "Premium",
+                               "tags": ["confectionery", "gourmet", "visitor", "guest", "tourist", "wrapping", "food"],
+                               "localizationKey": "shops.gourmet-gifts.name",
+                               "icon": "gourmet-gifts",
+                               "browseSeconds": 102,
+                               "cooldownHours": 48,
+                               "appealPercent": 59,
+                               "goodsPercent": 46
+                           },
+                           "operations": {
+                               "model": "Shop",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3400,
+                               "capacity": 6,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "9:00-22:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 8,
+                               "pricingNotes": "Player-operated. Goods cost 46% of the suggested basket at checkout."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Shops Expansion",
+                               "tuningStatus": "Provisional retail balance, 2026-12-14.",
+                               "visualStatus": "Original modular pixel art."
                            }
                        }
                    ]

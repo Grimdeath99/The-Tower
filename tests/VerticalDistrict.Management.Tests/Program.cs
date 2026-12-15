@@ -16,6 +16,7 @@ public static partial class Program
     {
         var cases = new List<(string Name, Action Run)>();
         void Test(string name, Action run) => cases.Add((name, run));
+        RegisterShopExpansion(Test);
         RegisterTrafficAnalytics(Test);
         RegisterConditionAnalytics(Test);
         RegisterFinanceAnalytics(Test);

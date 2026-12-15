@@ -17,7 +17,15 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
         "studio" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Lease),
         "condo" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Ownership),
         "hotel-room" => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
-        "shop" or "cafe" => new(RoomActivityPolicy.Counter),
+        "shop" or "cafe"
+            or "supermarket" or "household-essentials" or "discount-variety" or "bakery-shop"
+            or "clothing-store" or "shoe-store" or "childrens-clothing" or "bags-luggage"
+            or "cosmetics" or "bath-body" or "home-textiles" or "kitchenware"
+            or "furniture-showroom" or "plant-shop" or "bookshop" or "stationery"
+            or "art-craft" or "toy-shop" or "electronics" or "mobile-accessories"
+            or "video-games" or "sporting-goods" or "computer-store" or "souvenir-shop"
+            or "florist" or "pet-supplies" or "music-records" or "jewelry-store"
+            or "watch-boutique" or "designer-fashion" or "gourmet-gifts" => new(RoomActivityPolicy.Counter),
         "cinema" or "event-hall" => new(RoomActivityPolicy.Audience, BusyPercent: 60, RetainPercent: 45),
         "parking" => new(RoomActivityPolicy.Parking, BusyPercent: 80, RetainPercent: 65),
         "atrium" or "lobby" => new(RoomActivityPolicy.Circulation),

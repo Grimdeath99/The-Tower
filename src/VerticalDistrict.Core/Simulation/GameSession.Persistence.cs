@@ -36,9 +36,9 @@ public sealed partial class GameSession
             foreach (var p in type.Properties)
                 if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
-                    && !(type.Type == typeof(RoomOperation) && p.Name == "insulated")
+                    && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
-                    && !(type.Type == typeof(FoodOrder) && p.Name == "memberVisit")
+                    && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil")
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "addedFloorMask" or "addedLobbyMask"
                         or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId")
@@ -175,17 +175,8 @@ public sealed partial class GameSession
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
             Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
-            // Catalog additions may extend a saved tower. Its existing rules and room definitions must still match.
-            var fingerprintRules = rules;
-            if (save.World?.ContentFingerprint != ContentFingerprint.ForCatalog(catalog)
-                && save.World?.ContentFingerprint == ContentFingerprint.ForCatalog(catalog, beforePublicRestroom: true))
-            {
-                var previous = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
-                var businesses = previous["businesses"]!.AsArray();
-                var addition = businesses.FirstOrDefault(b => (string?)b?["id"] == "public-restroom");
-                if (addition != null) businesses.Remove(addition);
-                fingerprintRules = previous.Deserialize<SimulationRules>(SimulationRules.JsonOptions)!;
-            }
+            Require(save.World != null, "Missing construction snapshot.");
+            var fingerprintRules = RulesForSavedCatalogue(catalog, save.World!, rules);
             // Schemas through 8 predate placement rules. Schema 9 can have either
             // profile, but its entire fingerprint must match, including all other tuning.
             var profileHash = Fingerprint(fingerprintRules);
@@ -229,6 +220,7 @@ public sealed partial class GameSession
                     && op.LastRentDay >= -1 && op.LastArrivalTick <= save.Tick && op.LastArrivalTick >= -86400 && op.CondoSaleMinor >= 0 && op.GrossRevenueMinor >= 0 && op.CostsMinor >= 0
                     && op.Film is >= 0 and <= 2 && op.NextEventTick >= 0, "Invalid operating state.");
                 Require(!op.CondoSold || session.Room(op.RoomId)!.DefinitionId == "condo", "Ownership on a non-condominium.");
+                session.ValidateOvertime(op);
                 session._operations.Add(op.RoomId, op);
             }
             Require(session._operations.Count == world.Rooms.Count, "The save does not contain exactly one operation per room.");
@@ -274,6 +266,7 @@ public sealed partial class GameSession
             session.RestoreFinances(save.Finance, legacyFinance);
             session.RestoreManagementSnapshot(save.Management, legacyManagement, legacyOwnership, legacyRetail);
             session.RestoreWallets(save.Population?.Wallets);
+            session.RestoreShoppingHistory();
             session.ValidateOutings();
             if (save.CivicCommutes is { } history)
             {

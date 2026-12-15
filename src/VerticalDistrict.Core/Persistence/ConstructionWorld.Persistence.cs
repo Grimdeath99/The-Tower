@@ -21,12 +21,7 @@ public sealed partial class ConstructionWorld
         ArgumentNullException.ThrowIfNull(snapshot);
         RequireSave(snapshot.SchemaVersion is >= 1 and <= 4, "Unsupported construction save schema; supported versions are 1 through 4.");
         RequireSave(snapshot.SchemaVersion != 1 || snapshot.Clock is null, "Construction schema 1 cannot contain clock metadata.");
-        if (snapshot.SchemaVersion == 4)
-            RequireSave(snapshot.ContentFingerprint == ContentFingerprint.ForLobbyCatalog(catalog), "Save lobby variants or facilities do not match the installed catalogue.");
-        else if (snapshot.ContentFingerprint != ContentFingerprint.ForCatalog(catalog))
-            RequireSave(snapshot.ContentFingerprint == ContentFingerprint.ForCatalog(catalog, beforePublicRestroom: true)
-                && snapshot.Rooms?.All(r => r is not null && r.DefinitionId != "public-restroom") == true,
-                "Save content does not match the installed catalogue.");
+        var revision = ContentFingerprint.RevisionOf(catalog, snapshot);
         RequireSave(snapshot.StartingCashMinor >= 0, "Starting cash cannot be negative.");
         RequireSave(snapshot.Rank is >= 1 and <= 7, "Save rank is outside 1 through 7.");
         RequireSave(snapshot.NextRoomId > 0 && snapshot.CommandSequence >= 0 && snapshot.TopologyVersion >= 0,
@@ -64,6 +59,7 @@ public sealed partial class ConstructionWorld
             RequireSave(!string.IsNullOrWhiteSpace(room.DefinitionId) && catalog.TryGet(room.DefinitionId, out _),
                 "Save contains an unknown room definition.");
             var definition = catalog.Get(room.DefinitionId);
+            RequireSave(ContentFingerprint.Includes(revision, definition), "This room did not exist in the saved catalogue.");
             RequireSave(definition.MinimumRank <= snapshot.Rank, "Save contains a rank-locked room.");
             // Legacy lobbies really were fixed catalogue rooms, including upper transfer rooms.
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
@@ -84,7 +80,7 @@ public sealed partial class ConstructionWorld
             }
             liveRooms.Add(room.Id, room);
         }
-        candidate.ReplaySavedLedger(snapshot, ledger, floors, liveRooms);
+        candidate.ReplaySavedLedger(snapshot, ledger, floors, liveRooms, revision);
         RequireSave(candidate._rooms.SequenceEqual(rooms), "Save room dimensions or locations differ from their construction history.");
         candidate.CashMinor = snapshot.CashMinor;
         candidate._nextRoomId = snapshot.NextRoomId;
@@ -95,7 +91,7 @@ public sealed partial class ConstructionWorld
     }
 
     private void ReplaySavedLedger(ConstructionSnapshot snapshot, LedgerEntry[] ledger, int[] floors,
-        Dictionary<long, RoomInstance> liveRooms)
+        Dictionary<long, RoomInstance> liveRooms, CatalogueRevision revision)
     {
         var coverage = _floorMasks;
         var catalog = Catalog;
@@ -203,7 +199,8 @@ public sealed partial class ConstructionWorld
                     {
                         // Demolished rooms lack their original coordinates and type. Nevertheless, a
                         // room of the recorded price must actually fit the coverage available then.
-                        height = catalog.Definitions.Where(d => d.MinimumRank <= snapshot.Rank && entry.AmountMinor == -d.CostMinor
+                        height = catalog.Definitions.Where(d => ContentFingerprint.Includes(revision, d)
+                            && d.MinimumRank <= snapshot.Rank && entry.AmountMinor == -d.CostMinor
                             && RoomCouldFit(coverage, d, floor)).Select(d => d.Height).DefaultIfEmpty().Min();
                         RequireSave(height > 0, "Save historical room purchase lacks space for any room of the recorded price.");
                     }

@@ -10,10 +10,31 @@ public partial class Main
     private Label _offeringPreview = null!;
     private Button _offeringApply = null!;
 
-    private void BuildOfferingControls(long roomId, SpinBox price)
+    private Button? _shopExtension;
+
+    private void UpdateShopExtension(Button button, long roomId, BusinessRule rule)
+    {
+        long cost = Session.ShopExtensionCost(roomId);
+        button.Visible = cost > 0;
+        if (!button.Visible) return;
+        button.Text = $"Extend today to {Math.Min(24, rule.CloseHour + 2):00}:00  ·  {ExactMoney(cost)}";
+        button.Disabled = World.CashMinor < cost;
+        button.TooltipText = button.Disabled ? "Insufficient funds for overtime." :
+            "Pay overtime now for this shop only. Regular hours return tomorrow.";
+    }
+
+    private void ExtendTrading(long roomId)
+    {
+        if (SelectedId != roomId) return;
+        ApplyOperation(Session.ExtendShopHours(roomId));
+        RefreshFacilityLiveState();
+        if (Managing) RefreshManage();
+    }
+
+    private void BuildOfferingControls(long roomId, string facilityId, SpinBox price)
     {
         var product = Session.ProductForRoom(roomId)!;
-        var offerings = _rules.ProductsFor(product.Model).ToArray();
+        var offerings = _rules.ProductsForFacility(facilityId).ToArray();
         var body = new VBoxContainer();
         body.AddChild(Text(product.Model == "Food" ? "CAFÉ MENU" : "SHOP OFFERING", 16, Accent));
         _offeringSelect = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -25,7 +46,8 @@ public partial class Main
         {
             var chosen = offerings[_offeringSelect.Selected];
             _offeringPreview.Text = $"Default price {FinanceMoney(Session.ProductSuggestedPrice(roomId, chosen.Id))} · service {Session.ProductServiceSeconds(roomId, chosen.Id)}s per staff slot\n"
-                + $"Demand ×{chosen.DemandPercent / 100d:0.##}; additional lunch factor ×{chosen.LunchDemandPercent / 100d:0.##} (11:00–14:00). Original provisional offering.";
+                + $"Demand ×{chosen.DemandPercent / 100d:0.##}"
+                + (chosen.LunchDemandPercent == 100 ? "" : $"  ·  Lunch ×{chosen.LunchDemandPercent / 100d:0.##} (11:00–14:00)");
         }
         _offeringSelect.ItemSelected += _ => Preview();
         _offeringApply = Button("Apply offering & default price", () =>
@@ -43,18 +65,32 @@ public partial class Main
         var product = Session.ProductForRoom(roomId)!;
         var performance = Session.RetailPerformanceFor(roomId)!;
         var orders = (product.Model == "Food" ? Session.FoodOrders : Session.RetailOrders).Where(o => o.RoomId == roomId).ToArray();
+        var room = Session.PresentationFor(roomId).Room;
+        var rule = _rules.For(room.DefinitionId)!;
+        if (Catalog.Get(room.DefinitionId).Shop is { } shop)
+        {
+            string need = product.Id == "shop-gifts" ? "Gifts" : shop.Need.Capitalize();
+            lines.Add($"PLAYER-OPERATED SHOP  ·  {shop.Group}\n{need}  ·  {shop.Basket} basket  ·  {shop.BrowseSeconds}s browsing  ·  {shop.GoodsPercent}% of suggested price for supplies\n" +
+                $"Today {rule.OpenHour:00}:00–{Session.ShopCloseHour(roomId):00}:00  ·  {rule.Staff} staff needed  ·  {FinanceMoney(rule.UpkeepMinor)} daily upkeep");
+        }
         var utilization = performance.ServiceSlots > 0 ? $" ({performance.StaffUtilization:P0})" : "";
+        var browsing = product.Model == "Shop" ? $" · browsing {performance.Browsing}" : "";
         lines.Add($"PURCHASES · {product.Name}\n"
-            + $"Arriving {performance.Traveling} · waiting outside {performance.Queued} · serving {WithCapacity(performance.Serving, performance.ServiceSlots)}{utilization}\n"
+            + $"Arriving {performance.Traveling}{browsing} · waiting outside {performance.Queued} · serving {WithCapacity(performance.Serving, performance.ServiceSlots)}{utilization}\n"
             + $"Reserved capacity {WithCapacity(Session.ReservedCapacity(roomId), Session.PresentationFor(roomId).Capacity)}\n"
             + $"Retained history: {performance.RetainedOrders} accepted · {performance.Visits} arrived · {performance.Completed} completed · {performance.Abandoned} abandoned\n"
             + "Counts cover active purchases and the retained recent history. Older departed purchases are trimmed across food venues and shops.");
-        lines.Add($"LIFETIME OPERATING LEDGER\nRevenue {FinanceMoney(performance.RevenueMinor)} · expenses {FinanceMoney(performance.ExpensesMinor)} · result {FinanceMoney(performance.OperatingProfitMinor)}\n"
-            + "Payment occurs once after completed service, including a receipt for a free purchase. Abandoned purchases are not charged. Wages and upkeep remain daily expenses.");
+        lines.Add($"LIFETIME OPERATING LEDGER\nSales {FinanceMoney(performance.RevenueMinor)} · total expenses {FinanceMoney(performance.ExpensesMinor)} · operating profit {FinanceMoney(performance.OperatingProfitMinor)}\n"
+            + $"Expenses include {FinanceMoney(performance.GoodsMinor)} in supplies. Payment occurs once after service. Abandoned orders are free of charge.");
         lines.Add("ACCEPTED PURCHASES · latest 4\n" + (orders.Length == 0 ? "No purchases accepted yet." : string.Join("\n", orders.TakeLast(4).Reverse().Select(order =>
             $"#{order.Id} · customer #{order.PersonId} · {_rules.ProductFor(order.ProductId)?.Name ?? order.ProductId} · {order.Status}\n"
             + $"  Agreed {FinanceMoney(order.AgreedPriceMinor)} · service {order.AgreedServiceSeconds}s"
-            + (order.Status == FoodOrderStatus.Serving ? $" · {Math.Max(0, order.CompletesAt - Session.Tick)}s remaining" : "")))));
+            + (order.Status switch
+            {
+                FoodOrderStatus.Serving => $" · {Math.Max(0, order.CompletesAt - Session.Tick)}s remaining",
+                FoodOrderStatus.Browsing => $" · {Math.Max(0, order.BrowseUntil - Session.Tick)}s left browsing",
+                _ => ""
+            })))));
         if (product.Model == "Food") lines.Add(Session.HasRestroomService(roomId)
             ? "PUBLIC RESTROOM\nThis café has local coverage. Customer demand gains up to 12 points."
             : "PUBLIC RESTROOM\nAn open, clean restroom within six bays on this floor can attract more customers.");
@@ -88,7 +124,7 @@ public partial class Main
         _peopleDialog.Hide();
         ClearEntitySelection(); SelectedId = shop; Refresh();
         var view = Session.PresentationFor(shop);
-        if (view.Inside != Session.People.Count(p => p.RoomId == shop && p.Activity == PersonActivity.BeingServed)
+        if (view.VisitorsInside != Session.People.Count(p => p.RoomId == shop && p.Activity is PersonActivity.BeingServed or PersonActivity.Visiting)
             || _propertyMetrics[0].Value.Text != $"{view.Inside} / {view.Capacity}"
             || !_propertySignals.Text.Contains($"{Session.RetailQueueCount(shop)} waiting outside"))
             throw new Exception("Shop inspection mixed the service line with the people inside.");
@@ -100,7 +136,7 @@ public partial class Main
         OpenSelectedFacility(); RefreshFacilityLiveState();
         if (!BlocksWorldInput || !_facilityLiveText.Text.Contains("PURCHASES") || !_facilityLiveText.Text.Contains("LIFETIME OPERATING LEDGER"))
             throw new Exception("Retail inspector is missing actual purchase and ledger state or input isolation.");
-        var gifts = Array.FindIndex(_rules.ProductsFor("Shop").ToArray(), p => p.Id == "shop-gifts");
+        var gifts = Array.FindIndex(_rules.ProductsForFacility("shop").ToArray(), p => p.Id == "shop-gifts");
         _offeringSelect.Select(gifts); _offeringSelect.EmitSignal(OptionButton.SignalName.ItemSelected, (long)gifts);
         await CaptureManagementView("retail-offering");
         if (Session.Serialize() != before) throw new Exception("Offering preview mutated paused state.");
@@ -129,7 +165,7 @@ public partial class Main
             || World.Ledger.Any(e => e.Category == "Sales.Shop" && e.Description.Contains($"customer #{unpaid.PersonId}:")))
             throw new Exception("Closing through the inspector did not cancel unpaid service without a sale.");
         _facility.Hide(); SelectedId = cafe; OpenSelectedFacility();
-        var lunch = Array.FindIndex(_rules.ProductsFor("Food").ToArray(), p => p.Id == "cafe-lunch");
+        var lunch = Array.FindIndex(_rules.ProductsForFacility("cafe").ToArray(), p => p.Id == "cafe-lunch");
         _offeringSelect.Select(lunch); _offeringSelect.EmitSignal(OptionButton.SignalName.ItemSelected, (long)lunch);
         _offeringApply.EmitSignal(BaseButton.SignalName.Pressed);
         if (Session.ProductForRoom(cafe)?.Id != "cafe-lunch" || Session.ProductServiceSeconds(cafe) != 270

@@ -199,11 +199,30 @@ public partial class TowerCanvas
                 p.R(11, cupY, 4, 4, "f9eed1"); p.R(12, cupY, 2, 1, "754631");
                 Reach(10, cupY + 2);
                 break;
+            case PersonPose.Consult:
+                p.R(10, 12, 6, 6, "3b4763"); p.R(11, 12, 5, 5, "efdeb6");
+                p.R(12, 13, 3, 1, "7a6172"); Reach(10 + frame % 2, 14 + swing);
+                break;
+            case PersonPose.InspectDevice:
+                int phone = 8 + swing * 2;
+                p.R(11, phone, 4, 7, PersonInk); p.R(12, phone + 1, 2, 4, "80f1fd");
+                p.R(12, phone + 1 + frame, 2, 1, "ffffff");
+                Reach(10, phone + 4);
+                break;
+            case PersonPose.Compare:
+                int held = 10 + swing * 2;
+                p.R(10, held, 5, 5, "f39c49"); p.R(10, held, 5, 1, "ffeaac");
+                p.R(11, held + 1, 2, 2, "c04638");
+                Reach(10, held + 4);
+                break;
             case PersonPose.Checkout:
+                p.R(11 + swing, 11, 4, 3, "91def2"); p.R(11 + swing, 12, 4, 1, PersonInk);
+                Reach(10 + swing, 13);
+                break;
             case PersonPose.Browse:
                 p.R(2, 17, 4, 4, "593f3d"); p.R(1, 19, 6, 5, "d87d54");
                 p.R(1, 19, 6, 1, "ffd897"); p.R(3, 21, 2, 2, "ffbb79");
-                Reach(11 + swing, 12 + swing);
+                Reach(12 + swing, 11 + 3 * swing);
                 break;
             case PersonPose.Order:
             case PersonPose.Wash:

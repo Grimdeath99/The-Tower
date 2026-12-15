@@ -51,7 +51,7 @@ public sealed partial class GameSession
                         SetOp(op with { LastArrivalTick = Tick });
                         // Each batch is bounded by terminal capacity; the arrivals still use normal transport.
                         for (var i = 0; i < Math.Min(4, rule.Capacity); i++)
-                            if (ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop")) is { } target)
+                            if (ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop"), room) is { } target)
                                 Spawn(target, "Tourist", 1200, room.Floor, room.X);
                     }
                     break;

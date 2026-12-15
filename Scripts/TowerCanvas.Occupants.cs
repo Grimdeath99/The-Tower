@@ -8,7 +8,7 @@ public partial class TowerCanvas
 {
     private enum PersonPose
     {
-        Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Browse, Checkout, Wash, Sweep, Repair
+        Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair
     }
 
     // Local x coordinates in PaintInterior's native pixels. The first seats are the
@@ -20,7 +20,6 @@ public partial class TowerCanvas
         "condo" => [65, 27],
         "hotel-room" => [29],
         "cafe" => [29, 17, 41, 63, 88, 52, 75, 97],
-        "shop" => [72, 87, 57, 42, 27, 12],
         "cinema" => [70, 89, 108, 127, 146, 165, 184, 203],
         "event-hall" => [80, 95, 111, 126, 142, 157, 173, 188, 64, 203],
         "parking" => [46, 92, 138, 184],
@@ -61,7 +60,7 @@ public partial class TowerCanvas
             if (actor.Activity is not (PersonActivity.Visiting or PersonActivity.BeingServed) ||
                 _posts.ContainsKey(actor.Id)) continue;
             // Café patrons leave the counter for the tables once their order is ready.
-            int first = room.DefinitionId == "cafe" && actor.Activity == PersonActivity.Visiting ? 2 : 0;
+            int first = view.Profile.Activity == RoomActivityPolicy.Counter && actor.Activity == PersonActivity.Visiting ? 2 : 0;
             int slot = first;
             while (slot < count && used[slot] != 0) slot++;
             if (slot == count)
@@ -96,7 +95,7 @@ public partial class TowerCanvas
             // Stand clear of the service counter. The café till is on the left,
             // the shop till on the right, with the head of the queue facing it.
             bool cafe = room.DefinitionId == "cafe";
-            x = cafe ? 42 + 12 * rank : 58 - 12 * rank;
+            x = cafe ? 42 + 12 * rank : width - 47 - 12 * rank;
             if (x > width - 8 || x < 8) x = 10 + 12 * (rank % 2);
             inset = 5;
             pose = PersonPose.Wait;
@@ -110,7 +109,7 @@ public partial class TowerCanvas
                 "hotel-room" or "studio" or "condo" => 45,
                 "office" => 18,
                 "cafe" => 33,
-                "shop" => 97,
+                _ when view.Profile.Activity == RoomActivityPolicy.Counter => width - 8,
                 "cinema" or "event-hall" => 48,
                 "utility-room" or "service-room" => 30,
                 "public-restroom" => 40,
@@ -123,12 +122,16 @@ public partial class TowerCanvas
         else
         {
             var posts = OccupantPosts(room.DefinitionId);
-            if (posts.IsEmpty) return false;
-            if (_boundRooms.Add(room.Id)) BindOccupants(view, posts.Length, focus);
+            bool retail = view.Profile.Activity == RoomActivityPolicy.Counter && room.DefinitionId != "cafe";
+            // Two service positions beside the till, followed by aisle anchors
+            // every 14 pixels. No seats or real staff are implied by an empty till.
+            int count = retail ? 3 + (width - 56) / 14 : posts.Length;
+            if (count == 0) return false;
+            if (_boundRooms.Add(room.Id)) BindOccupants(view, count, focus);
             if (!_posts.TryGetValue(person.Id, out var post)) return false;
             int slot = post.Slot;
             if (Zoom < .35f && slot >= 2 && slot % 2 != 0 && focus != person.Id) return false;
-            x = posts[slot];
+            x = !retail ? posts[slot] : slot switch { 0 => width - 33, 1 => width - 15, _ => width - 48 - (slot - 2) * 14 };
             (pose, left) = room.DefinitionId switch
             {
                 "office" when slot < 4 => (view.Powered && view.State != RoomVisualState.Closed
@@ -136,8 +139,15 @@ public partial class TowerCanvas
                 "office" => (PersonPose.File, false),
                 "studio" when slot == 1 => (PersonPose.File, true),
                 "hotel-room" or "studio" or "condo" => (PersonPose.Read, slot == 1),
-                "shop" when person.Activity == PersonActivity.BeingServed && slot < 2 => (PersonPose.Checkout, slot == 1),
-                "shop" => (PersonPose.Browse, false),
+                _ when retail && person.Activity == PersonActivity.BeingServed =>
+                    (room.DefinitionId is "computer-store" or "jewelry-store" or "watch-boutique" or "furniture-showroom"
+                        or "designer-fashion" ? PersonPose.Consult : PersonPose.Checkout, slot == 1),
+                "bookshop" => (PersonPose.File, slot % 2 == 1),
+                "electronics" or "mobile-accessories" or "computer-store" or "video-games" =>
+                    (PersonPose.InspectDevice, slot % 2 == 1),
+                "shoe-store" or "cosmetics" or "jewelry-store" or "watch-boutique" or "music-records" or "clothing-store"
+                    or "bags-luggage" or "designer-fashion" => (PersonPose.Compare, slot % 2 == 1),
+                _ when retail => (PersonPose.Browse, slot % 2 == 1),
                 "cafe" when person.Activity == PersonActivity.BeingServed => (PersonPose.Order, slot != 1),
                 "cafe" when slot < 5 => (PersonPose.Dine, slot != 2),
                 "cafe" => (PersonPose.Cup, slot % 2 == 0),

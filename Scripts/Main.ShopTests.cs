@@ -1,5 +1,6 @@
 using Godot;
 using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Game;
 
@@ -36,20 +37,48 @@ public partial class Main
         }
         Button Card() => _roomList.GetNode<Button>("shop");
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).Order().ToArray();
+        void Choose(OptionButton picker, int index)
+        {
+            picker.Select(index);
+            picker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
+        }
 
         _runner.SetSpeed(0);
         ShowSidebarHome(false);
         await Layout();
         var row = _sidebarChoices["Shops"].Row;
         var definition = Catalog.Get("shop");
-        var expected = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").Select(d => d.Id).Order();
+        var retailers = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").ToArray();
+        var expected = retailers.Select(d => d.Id).Order();
         var original = Session.Serialize();
         Check(row.IsVisibleInTree(), "Missing top-level category.");
         await Capture("home");
         await ClickPlacementControl(row);
         Check(_sidebarPaletteTitle.Text == "SHOPS" && _roomList.IsVisibleInTree() && Entries().SequenceEqual(expected),
             "Retail catalogue is missing an entry, duplicates a room or includes another business.");
+        Check(retailers.Length == 32 && _shopGroup.ItemCount == 8 && _shopGroup.IsVisibleInTree(), "Shop profile coverage.");
+        Check(_roomList.GetChildren().OfType<Button>().All(b =>
+            b.FindChild("Merchandise", true, false) is TextureRect { Texture: not null } &&
+            b.FindChild("Interior", true, false) is TextureRect { Texture: not null } &&
+            b.FindChild("Availability", true, false) is Label { Text.Length: > 0 }), "Incomplete retail card.");
         await Capture("catalogue");
+        for (int i = 1; i < _shopGroup.ItemCount; i++)
+        {
+            Choose(_shopGroup, i);
+            string group = _shopGroup.GetItemText(i);
+            Check(Entries().Length > 0 && Entries().SequenceEqual(retailers.Where(d => d.Shop?.Group == group)
+                .Select(d => d.Id).Order()), "Group mismatch " + group);
+        }
+        Choose(_shopGroup, 0);
+        Search("convenience store");
+        Check(Entries().Contains("shop"), "Alias search lost Corner Shop.");
+        Search("notebooks");
+        Check(Entries().Contains("stationery"), "Tag search lost stationery.");
+        Search("");
+        Choose(_shopSort, 2);
+        var costs = _roomList.GetChildren().OfType<Button>().Select(b => Catalog.Get(b.Name.ToString()).CostMinor).ToArray();
+        Check(costs.SequenceEqual(costs.Order()), "Construction cost order.");
+        Choose(_shopSort, 0);
         var normalSize = _interfaceTextSize;
         ApplyInterfaceTextSize(20);
         await Layout();
@@ -59,7 +88,8 @@ public partial class Main
         _catalogueCategory.Select(shopping);
         _catalogueFilter.Select(1);
         RefreshRoomList();
-        Check(Entries().SequenceEqual(expected), "Unlocked retail filter lost the shop.");
+        Check(Entries().SequenceEqual(retailers.Where(d => CatalogueGate(d).Length == 0).Select(d => d.Id).Order()),
+            "Unlocked retail filter disagrees with the rank gates.");
         await ClickPlacementControl(Card());
         Check(ActiveTool == "room" && ActiveDefinition == definition.Id && Card().ButtonPressed,
             "Entry selection failed at maximum text size.");
@@ -76,18 +106,20 @@ public partial class Main
         FramePlacement(12, 0);
         Refresh();
         var before = Session.Serialize();
-        // The shipping catalogue has only a rank-one shop. Exercise the lock explanation
-        // off-tree with a stricter requirement, without adding an entry or changing content.
-        var locked = definition with { MinimumRank = World.Rank + 1 };
-        using (var state = new Label())
-        {
-            UpdateShopState(state, locked, CatalogueGate(locked));
-            Check(state.Text.Contains($"Requires rank {locked.MinimumRank}"), "Missing rank explanation.");
-            state.Free();
-        }
         row.GrabFocus();
         await Press(Key.Enter);
         Check(ShopsOpen, "Keyboard activation did not open the shop catalogue.");
+        var locked = Catalog.Get("watch-boutique");
+        Choose(_catalogueFilter, 2);
+        Check(Entries().Contains(locked.Id) && !Entries().Contains(definition.Id), "Locked shop filter.");
+        var lockedCard = _roomList.GetNode<Button>(locked.Id);
+        Check(lockedCard.FindChild("Availability", true, false) is Label reason &&
+            reason.Text.Contains($"Requires rank {locked.MinimumRank}"), "Missing rank explanation.");
+        lockedCard.EmitSignal(BaseButton.SignalName.Pressed);
+        Check(_catalogueDialog.Visible && _catalogueText.Text.Contains(locked.Name)
+            && ActiveTool == "select" && before == Session.Serialize(), "Locked shop armed a tool or opened the wrong detail.");
+        _catalogueDialog.Hide();
+        Choose(_catalogueFilter, 0);
         await ClickPlacementControl(Card());
         _search.GrabFocus();
         Search("definitely no such shop");
@@ -180,6 +212,96 @@ public partial class Main
         await ClickPlacementControl(Card());
         await PointerClick(12, 0);
         Check(!PreviewAt(12, 0).Success && before == Session.Serialize(), "Unaffordable shop was built.");
+        if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
+        {
+            // Exercise the same construction, selection, editing and demolition
+            // callbacks for every card, reusing one clear sandbox footprint.
+            Session = new GameSession(Catalog, _rules, _locations, sandbox: true);
+            Check(Session.BuildLobby(0,0,6,1).Success, "Sandbox lobby.");
+            ResetSessionView();
+            ShowBuildCategory("Shops");
+            await Layout();
+            foreach (var d in retailers)
+            {
+                var button = _roomList.GetNode<Button>(d.Id);
+                button.EmitSignal(BaseButton.SignalName.Pressed);
+                Check(ActiveTool == "room" && ActiveDefinition == d.Id && PreviewAt(12,0).Success, "Select " + d.Id);
+                var funds = World.CashMinor;
+                ClickAt(12,0);
+                var built = RoomAt(12,0)!;
+                Check(built.DefinitionId == d.Id && SelectedId == built.Id && RoomAt(11 + d.Width,0) == built &&
+                    World.CashMinor == funds - d.CostMinor, "Build " + d.Id);
+                SetTool("select");
+                ClickAt(13,0);
+                OpenSelectedFacility();
+                Check(_facility.Visible && _facilityLiveText.Text.Contains("PLAYER-OPERATED SHOP")
+                    && _facilityLiveText.Text.Contains(d.Shop!.Group) && _facilityOpen != null, "Inspector " + d.Id);
+                var edits = Session.RoomEdits(built.Id);
+                Check(edits.Contains(RoomEdit.Price) && edits.Contains(RoomEdit.Staff) &&
+                    edits.Contains(RoomEdit.Offering) == (d.Id == "shop"), "Unsupported controls " + d.Id);
+                _facilityOpen!.ButtonPressed = false;
+                Check(Session.OperationFor(built.Id)!.Open == false, "Close " + d.Id);
+                _facilityOpen.ButtonPressed = true;
+                Check(Session.OperationFor(built.Id)!.Open, "Reopen " + d.Id);
+                _facility.Hide();
+                OpenRoomEdit(built.Id,RoomEdit.Price);
+                _editValue.Text = "23.15";
+                PreviewRoomEdit(); SubmitRoomEdit();
+                Check(Session.OperationFor(built.Id)!.PriceMinor == 2315, "Set price " + d.Id);
+                var snapshot = Session.Serialize();
+                Session = GameSession.Deserialize(Catalog, _rules, _locations, snapshot);
+                Check(Session.Serialize() == snapshot && Session.ProductForRoom(built.Id) != null,
+                    "Restore " + d.Id);
+                SetTool("demolish"); ClickAt(12,0);
+                Check(RoomAt(12,0) == null && Session.OperationFor(built.Id) == null, "Demolish " + d.Id);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            GD.Print($"SHOP_COLLECTION_PASS {retailers.Length} shop cards built, inspected, closed, reopened, repriced, saved, loaded and demolished.");
+
+            // A live sales floor for seeing the selected card beside its
+            // completed room and checking an actual extended shift.
+            for (int level = 1; level <= 3; level++) Check(Session.BuildFloorSpan(level,8,37).Success, "Shop floor.");
+            foreach (var (level, x, type) in new (int, int, string)[]
+            {
+                (0,6,"supermarket"), (0,20,"stationery"), (0,24,"bookshop"), (0,30,"bakery-shop"), (0,34,"service-room"),
+                (1,8,"clothing-store"), (1,14,"cosmetics"), (1,20,"toy-shop"), (1,26,"mobile-accessories"),
+                (1,30,"florist"), (1,34,"security-room"),
+                (2,8,"office"), (2,13,"office"), (2,20,"office"), (2,25,"office"), (2,30,"cafe"), (2,34,"public-restroom"),
+                (3,8,"utility-room"), (3,12,"studio"), (3,20,"studio"), (3,24,"hotel-room"), (3,27,"hotel-room"),
+                (3,30,"utility-room")
+            })
+                Check(Session.BuildRoom(type,x,level).Success, "Retail street " + type);
+            var lift = Session.Transport.InstallBank(new BankDefinition(1,18,0,3,[0,1,2,3],12),_rules.ElevatorCostMinor);
+            Check(lift.Success, "Retail street lift " + lift.Message);
+            var bookshop = RoomAt(24,0)!;
+            Session.Advance(3 * 3600);
+            for (int n = 0; n < 720 && !Session.RetailOrders.Any(o => o.RoomId == bookshop.Id &&
+                    o.Status == FoodOrderStatus.Browsing); n++) Session.Advance(30);
+            Canvas.ResetView(); Canvas.ChangeZoom(1.7f / Canvas.Zoom); FramePlacement(23,1);
+            SetTool("select"); ClickAt(24,0);
+            Choose(_shopGroup, Enumerable.Range(1,_shopGroup.ItemCount-1)
+                .Single(i => _shopGroup.GetItemText(i) == Catalog.Get("bookshop").Shop!.Group));
+            _sidebarScroll.ScrollVertical = 0;
+            await Capture("books");
+            ShowSidebarHome(true);
+            ManageWorldRoom(bookshop.Id);
+            Check(!_manageControls.ContainsKey("edit-Offering"), "Single-product shop must not offer product changes.");
+            ((Button)_manageControls["detail-tab-Orders"]).EmitSignal(BaseButton.SignalName.Pressed);
+            await Layout();
+            await Capture("orders");
+            long overtime = Session.ShopExtensionCost(bookshop.Id);
+            var prior = World.CashMinor;
+            Check(overtime > 0 && _manageControls["extend-shop"].Visible, "Missing overtime shift.");
+            ((Button)_manageControls["extend-shop"]).EmitSignal(BaseButton.SignalName.Pressed);
+            Check(World.CashMinor == prior - overtime && Session.ShopExtensionCost(bookshop.Id) == 0 &&
+                !_manageControls["extend-shop"].Visible, "Repeatable or uncharged overtime.");
+            ((Button)_manageControls["detail-tab-Money"]).EmitSignal(BaseButton.SignalName.Pressed);
+            await Capture("finances");
+            ShowRoomReport(bookshop.Id);
+            Check(_report.Finance.Transactions.Count(t => t.Entry.Category == "Operations.Overtime") == 1 &&
+                _report.Finance.Transactions.All(t => t.RoomId == bookshop.Id), "Overtime reporting and shop report scope.");
+            await Capture("report");
+        }
         GD.Print("SHOPS_SMOKE_PASS: category, search, selection, text scale, input isolation, preview, placement, inspection, live order reload, demolition and funds.");
     }
 }

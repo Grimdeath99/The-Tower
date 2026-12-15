@@ -177,6 +177,10 @@ public sealed partial class GameSession
                 case FoodOrderStatus.Traveling:
                     Require(person?.Activity == PersonActivity.Arriving && order.QueuedAt == 0 && order.ServiceStartedAt == 0 && order.CompletesAt == 0,
                         "Traveling food order has already started service."); break;
+                case FoodOrderStatus.Browsing:
+                    Require(person?.Activity == PersonActivity.Visiting && person.ActionAt == order.BrowseUntil
+                        && order.BrowseUntil > Tick && order.QueuedAt == 0 && order.ServiceStartedAt == 0 && order.CompletesAt == 0,
+                        "Browsing customer is missing or already in service."); break;
                 case FoodOrderStatus.Queued:
                     Require(person?.Activity == PersonActivity.WaitingForService && person.ActionAt == order.PatienceUntil
                         && order.QueuedAt >= order.CreatedAt && order.ServiceStartedAt == 0 && order.CompletesAt == 0,

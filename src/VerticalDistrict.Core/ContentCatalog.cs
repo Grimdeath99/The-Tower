@@ -9,7 +9,18 @@ namespace VerticalDistrict.Core;
 public sealed record FacilityDefinition(
     string Id, string Name, string Category, int Width, int Height,
     long CostMinor, int MinimumRank, string ColorHex, string Description,
-    PlannedOperations Operations, ContentProvenance Provenance);
+    PlannedOperations Operations, ContentProvenance Provenance,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShopProfile? Shop = null);
+
+/// <summary>Shared merchandise preferences and service policy. Room edits never change these defaults.</summary>
+public sealed record ShopProfile(
+    string Group, string Need, string Basket, string[] Tags, string LocalizationKey, string Icon,
+    [property: JsonRequired] int BrowseSeconds, int CooldownHours, int AppealPercent, int GoodsPercent)
+{
+    private readonly string[] _tags = Tags?.ToArray() ?? [];
+    public string[] Tags => (string[])_tags.Clone();
+    public bool HasTag(string tag) => _tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
+}
 
 public sealed record PlannedOperations(
     string Model, string Status, long DailyUpkeepMinor, int Capacity, int StaffRequired,
@@ -132,11 +143,32 @@ public sealed class ContentCatalog
             Require(operation.Utilities is not null && operation.Utilities.All(x => !string.IsNullOrWhiteSpace(x)), $"{label}: utilities must be a list of nonempty names.");
             Require(operation.Utilities!.Distinct(StringComparer.OrdinalIgnoreCase).Count() == operation.Utilities!.Length,
                 $"{label}: utility references must be unique.");
+            Require(operation.Model != "Shop" || label == "shop" || facility.Shop != null,
+                $"{label}: specialist shops require a retail profile.");
+            if (facility.Shop is { } shop)
+            {
+                Require(operation.Model == "Shop" && facility.Category == "Shopping" && facility.Height == 1,
+                    $"{label}: retail profiles require a single-floor shopping facility.");
+                Require(shop.Group is "Everyday" or "Fashion & Accessories" or "Personal Care & Home"
+                    or "Books, Creativity & Toys" or "Technology & Specialist" or "Gifts & Lifestyle" or "Premium & Luxury",
+                    $"{label}: unsupported shop group.");
+                Require(shop.Basket is "Value" or "Standard" or "Premium" or "Luxury",
+                    $"{label}: unsupported basket tier.");
+                var tags = shop.Tags;
+                Require(!string.IsNullOrWhiteSpace(shop.Need) && tags.Length > 0 && !tags.Any(string.IsNullOrWhiteSpace)
+                    && tags.Distinct(StringComparer.OrdinalIgnoreCase).Count() == tags.Length,
+                    $"{label}: shops need a merchandise family and unique preference tags.");
+                Require(!string.IsNullOrWhiteSpace(shop.LocalizationKey) && !string.IsNullOrWhiteSpace(shop.Icon),
+                    $"{label}: shop name key and icon are required.");
+                Require(shop.BrowseSeconds is >= 0 and <= 3600 && shop.CooldownHours is >= 1 and <= 720
+                    && shop.AppealPercent is >= 1 and <= 100 && shop.GoodsPercent is >= 1 and <= 100,
+                    $"{label}: shop browsing, cooldown, appeal or supply cost is outside supported ranges.");
+            }
             var planned = new PlannedOperations(operation.Model!, operation.Status!, operation.DailyUpkeepMinor,
                 operation.Capacity, operation.StaffRequired, Array.AsReadOnly(operation.Utilities!.ToArray()),
                 operation.OpeningHours!, operation.AccessRule!, operation.Noise, operation.PricingNotes!);
             facilities.Add(new FacilityDefinition(label, facility.Name!, facility.Category!, facility.Width, facility.Height,
-                facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!));
+                facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!, facility.Shop));
         }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
@@ -165,7 +197,7 @@ public sealed class ContentCatalog
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
-        OperationsData? Operations, ContentProvenance? Provenance);
+        OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop);
     private sealed record OperationsData(string? Model, string? Status,
         [property: JsonRequired] long DailyUpkeepMinor, [property: JsonRequired] int Capacity,
         [property: JsonRequired] int StaffRequired, string[]? Utilities, string? OpeningHours, string? AccessRule,

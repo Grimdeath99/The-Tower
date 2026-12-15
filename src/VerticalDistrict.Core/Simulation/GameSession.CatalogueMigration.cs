@@ -1,0 +1,27 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using VerticalDistrict.Core.Persistence;
+
+namespace VerticalDistrict.Core.Simulation;
+
+public sealed partial class GameSession
+{
+    // Historical hashes still cover every original product, cost and timing. Filter only
+    // the businesses and their same-ID assortments introduced after the saved catalogue.
+    // The projected rules are used exclusively for validation. Gameplay uses the full set.
+    private static SimulationRules RulesForSavedCatalogue(ContentCatalog catalog, ConstructionSnapshot world, SimulationRules rules)
+    {
+        var revision = ContentFingerprint.RevisionOf(catalog, world);
+        if (revision == CatalogueRevision.Current) return rules;
+        var additions = catalog.Definitions.Where(d => !ContentFingerprint.Includes(revision, d))
+            .Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+        var prior = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        foreach (var group in new[] { "businesses", "products" })
+        {
+            var rows = prior[group]!.AsArray();
+            for (int i = rows.Count - 1; i >= 0; i--)
+                if (additions.Contains(rows[i]!["id"]!.GetValue<string>())) rows.RemoveAt(i);
+        }
+        return prior.Deserialize<SimulationRules>(SimulationRules.JsonOptions)!;
+    }
+}

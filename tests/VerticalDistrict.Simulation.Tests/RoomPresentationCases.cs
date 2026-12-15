@@ -23,11 +23,18 @@ internal static class RoomPresentationCases
             // Structural fixture includes every location's definitions together, without changing permits.
             var game = new GameSession(catalog, rules, locations, sandbox: true);
             Must(game.World.BuildFloor(1));
-            int x = 0;
+            int x = 0, floor = 0;
             var ids = new Dictionary<string, long>();
             foreach (var def in catalog.Definitions)
             {
-                ids.Add(def.Id, Must(game.World.BuildRoom(def.Id, x, 0)));
+                if (x + def.Width > game.World.SiteWidth)
+                {
+                    // The expanded catalogue exceeds a single 256-bay slab.
+                    // Start beyond the double-height atrium and connect the spillover.
+                    x = game.World.SiteWidth / 2;
+                    Must(game.Transport.BuildStair(floor++, x, rules.StairCostMinor));
+                }
+                ids.Add(def.Id, Must(game.World.BuildRoom(def.Id, x, floor)));
                 x += def.Width;
             }
             game.SynchronizeConstruction();
@@ -44,11 +51,13 @@ internal static class RoomPresentationCases
                     $"Wrong initial vacancy policy for {name}.");
             }
             long plant = ids["utility-room"];
-            Check(all[plant] is { State: RoomVisualState.Active, Workload: > 0, Inside: 0 }
+            // 33 rooms beyond the municipal supply use more than 80% of 40 plant slots.
+            Check(all[plant] is { State: RoomVisualState.Busy, Workload: > 0, Inside: 0 }
                 && all[plant].Workload == all.Count - 16, "Utility slots confused with people.");
             Check(before == game.Serialize(), "Presentation changed a save.");
             Must(game.SetStaff(plant, 0));
-            Check(game.PresentationFor(plant).ClosureReason == "Understaffed" && !game.PresentationFor(ids.Values.Last()).Powered,
+            Check(game.PresentationFor(plant).ClosureReason == "Understaffed" && all[ids.Values.Last()].Powered
+                && !game.PresentationFor(ids.Values.Last()).Powered,
                 "Paused staffing did not update utility supply.");
             Must(game.SetStaff(plant, 1));
             Must(game.SetOpen(ids["lobby"], false));

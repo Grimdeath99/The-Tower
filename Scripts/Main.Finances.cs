@@ -96,6 +96,7 @@ public partial class Main
         "Advertising.Contract" => "Advertising contracts", "Operations.Upkeep" => "Upkeep and wages (imported)",
         "Operations.FacilityUpkeep" => "Facility upkeep", "Operations.Wages" => "Staff wages",
         "Operations.Ingredients" => "Food ingredients", "Operations.Goods" => "Cost of goods sold",
+        "Operations.Overtime" => "Shop overtime",
         "Maintenance.Repair" => "Maintenance repairs", "Maintenance.Cleaning" => "Cleaning supplies", "Event.Preparation" => "Event preparation",
         "Maintenance.Insulation" => "Acoustic insulation", "Billing.Settlement" => "Daily settlement", _ => category
     };

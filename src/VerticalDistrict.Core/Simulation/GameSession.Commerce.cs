@@ -57,6 +57,20 @@ public sealed partial class GameSession
     private void QueueFoodOrder(PersonState person)
     {
         if (FoodForPerson(person.Id) is not { Status: FoodOrderStatus.Traveling } order) { BeginLeave(person); return; }
+        int browse = World.Catalog.Get(Room(order.RoomId)!.DefinitionId).Shop?.BrowseSeconds ?? 0;
+        if (browse > 0)
+        {
+            long until = checked(Tick + browse);
+            _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Browsing, BrowseUntil = until };
+            _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = until,
+                Satisfaction = DemandFor(person.RoomId).Satisfaction };
+            return;
+        }
+        JoinCheckout(person, order);
+    }
+
+    private void JoinCheckout(PersonState person, FoodOrder order)
+    {
         _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Queued, QueuedAt = Tick, PatienceUntil = Tick + Rules.Management.FoodPatienceSeconds };
         _people[person.Id] = person with { Activity = PersonActivity.WaitingForService, ActionAt = Tick + Rules.Management.FoodPatienceSeconds,
             Satisfaction = DemandFor(person.RoomId).Satisfaction };
@@ -120,9 +134,19 @@ public sealed partial class GameSession
             var serving = 0;
             foreach (var order in roomGroup.OrderBy(o => o.Id))
             {
-                if (op == null || !op.Open || rule == null || Hour >= rule.CloseHour || Hour < rule.OpenHour
-                    || (Tick >= order.PatienceUntil && order.Status != FoodOrderStatus.Serving))
+                if (op == null || !op.Open || rule == null || Hour >= ClosingHour(op, rule) || Hour < rule.OpenHour
+                    || (Tick >= order.PatienceUntil && order.Status is FoodOrderStatus.Traveling or FoodOrderStatus.Queued)
+                    || (order.MemberVisit && OutingFor(order.PersonId) is { } outing &&
+                        (Tick >= outing.ResumeUntil || !_operations[outing.OriginRoomId].Open ||
+                         TenantForPerson(order.PersonId)?.Status is TenancyStatus.Departing or TenancyStatus.Ended)))
                 { AbandonFoodOrder(order); continue; }
+                if (order.Status == FoodOrderStatus.Browsing)
+                {
+                    if (Tick < order.BrowseUntil) continue;
+                    if (!ready || !WantsCheckout(order, rule)) AbandonFoodOrder(order);
+                    else JoinCheckout(_people[order.PersonId], order);
+                    continue;
+                }
                 if (order.Status != FoodOrderStatus.Serving) continue;
                 if (op.Staff < rule.Staff || serving++ >= op.Staff)
                 {
@@ -143,6 +167,8 @@ public sealed partial class GameSession
                     continue;
                 }
                 if (Tick < order.CompletesAt) continue;
+                if (rule.Model == "Shop" && !ShoppingFundsAvailable(order.PersonId, order.ProductId, order.AgreedPriceMinor))
+                { AbandonFoodOrder(order); continue; }
                 if (!PayOrder(order, rule)) continue;
                 _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Completed, FinishedAt = Tick };
                 _activeFoodOrders.Remove(order.Id);

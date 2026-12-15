@@ -9,8 +9,16 @@ public static partial class Program
     {
         cases.Add(("Product catalogue: original defaults preserve cafe and shop terms and alternatives have explicit tradeoffs", () =>
         {
-            Check(Rules.Products.Select(product => product.Id).Order().SequenceEqual(
-                new[] { "cafe-classic", "cafe-lunch", "shop-essentials", "shop-gifts" }.Order()), "Unexpected original offering inventory.");
+            var specialists = Catalog.Definitions.Where(d => d.Shop != null && d.Id != "shop").ToArray();
+            var original = new[] { "cafe-classic", "cafe-lunch", "shop-essentials", "shop-gifts" };
+            Check(specialists.Length == 31 && Rules.Products.Select(product => product.Id).Order().SequenceEqual(
+                original.Concat(specialists.Select(d => d.Id)).Order()), "Unexpected specialist or original offering inventory.");
+            foreach (var specialist in specialists)
+            {
+                var menu = Rules.ProductsForFacility(specialist.Id);
+                Check(menu.Count == 1 && menu[0].Id == specialist.Id &&
+                    menu[0] == Rules.DefaultProductForFacility(specialist.Id), specialist.Id + ": cross-shop product leakage.");
+            }
             var food = Rules.For("cafe")!; var shop = Rules.For("shop")!;
             var classic = Rules.DefaultProductFor("Food"); var essentials = Rules.DefaultProductFor("Shop");
             Check(classic.Id == "cafe-classic" && classic.PriceFor(food) == 1800 && classic.ServiceSecondsFor(food) == 180,
@@ -89,7 +97,7 @@ public static partial class Program
             }), Catalog);
             var before = JsonSerializer.Serialize(rules, SimulationRules.JsonOptions);
             Check(rules.DefaultProductFor("Food").Id == "cafe-classic" && rules.DefaultProductFor("Shop").Id == "shop-essentials"
-                && rules.ProductsFor("Food").Count == 3 && rules.ProductsFor("Shop").Count == 2
+                && rules.ProductsForFacility("cafe").Count == 3 && rules.ProductsForFacility("shop").Count == 2
                 && rules.ProductsFor("Condo").Count == 0 && rules.ProductFor("unknown-product") == null,
                 "A new offering or changed array order changed defaults or leaked products into an unsupported model.");
             Check(before == JsonSerializer.Serialize(rules, SimulationRules.JsonOptions), "Product lookups modified rule state.");

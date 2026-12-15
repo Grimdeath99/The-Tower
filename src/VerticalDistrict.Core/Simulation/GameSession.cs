@@ -108,12 +108,12 @@ public sealed partial class GameSession
         if (op.Staff < rule.Staff) return "Understaffed";
         if (op.Condition < 30) return "Maintenance required";
         if (op.Cleanliness < 35 || op.Dirty) return "Cleaning required";
-        if (checkHours && (Hour < rule.OpenHour || Hour >= rule.CloseHour)) return "Outside opening hours";
+        if (checkHours && (Hour < rule.OpenHour || Hour >= ClosingHour(op, rule))) return "Outside opening hours";
         return null;
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
         => op.Open && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
-           && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < rule.CloseHour);
+           && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < ClosingHour(op, rule));
     public void SynchronizeConstruction()
     {
         int previousCount = _operations.Count;

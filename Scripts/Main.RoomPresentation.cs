@@ -26,12 +26,12 @@ public partial class Main
             string who = view.Room.DefinitionId switch
             {
                 "office" => "Workers", "studio" or "condo" => "Residents", "hotel-room" => "Guests",
-                "shop" or "cafe" => "Customers", _ => "Visitors"
+                _ when view.Profile.Activity == RoomActivityPolicy.Counter => "Customers", _ => "Visitors"
             };
             if (view.Capacity > 0) details.Add($"{who} {view.VisitorsInside} / {view.Capacity}");
             else if (view.VisitorsInside > 0) details.Add($"{who} {view.VisitorsInside}");
         }
-        if (view.OutsideQueue > 0 || view.Room.DefinitionId is "shop" or "cafe")
+        if (view.OutsideQueue > 0 || view.Profile.Activity == RoomActivityPolicy.Counter)
             details.Add($"{view.OutsideQueue} waiting outside");
         if (view.Room.DefinitionId == "utility-room" && view.WorkCapacity > 0)
             details.Add($"Shared plant load {view.Workload} / {view.WorkCapacity} slots");

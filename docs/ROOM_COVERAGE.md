@@ -1,6 +1,6 @@
 # Room states and animation coverage
 
-The [construction catalogue](../Data/construction.catalog.json) defines 18 facilities. Each ID has an explicit [visual profile](../src/VerticalDistrict.Core/Simulation/RoomPresentation.cs). The [presentation resolver](../src/VerticalDistrict.Core/Simulation/GameSession.Presentation.cs) reads current operations, contracts, bookings, people, jobs and journeys. The cutaway, room hint, inspector and Manage details use the same result.
+The [construction catalogue](../Data/construction.catalog.json) defines 49 facilities. See the [retail gallery and state coverage](SHOPS.md#coverage-and-artwork) for the 32 shops, including all 31 additions. Each ID has an explicit [visual profile](../src/VerticalDistrict.Core/Simulation/RoomPresentation.cs). The [presentation resolver](../src/VerticalDistrict.Core/Simulation/GameSession.Presentation.cs) reads current operations, contracts, bookings, people, jobs and journeys. The cutaway, room hint, inspector and Manage details use the same result.
 
 ## Reading the matrix
 

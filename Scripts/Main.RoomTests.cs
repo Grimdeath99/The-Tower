@@ -75,7 +75,7 @@ public partial class Main
             Session.Step();
         await Draw("lunch");
         Canvas.VerifyOccupantAnchors();
-        Check(Session.RoomPresentations.Values.Any(v => v.Room.DefinitionId is "cafe" or "shop" && v.Workload > 0),
+        Check(Session.RoomPresentations.Values.Any(v => v.Profile.Activity == RoomActivityPolicy.Counter && v.Workload > 0),
             "No active counter in lunch fixture.");
         var snapshot = Session.Serialize();
         var control = GameSession.Deserialize(Catalog, _rules, _locations, snapshot);

@@ -87,7 +87,7 @@ public sealed partial class GameSession
         var scope = confirm ? string.Join("|", TenantFor(id)?.Id, HotelBookingFor(id)?.Id, op?.NextEventTick,
             string.Join(",", affected.Select(p => $"{p.Id}/{p.Activity}/{p.ServiceTargetId}")),
             string.Join(",", _foodOrders.Values.Where(o => o.RoomId == id && o.Status is FoodOrderStatus.Traveling
-                or FoodOrderStatus.Queued or FoodOrderStatus.Serving).Select(o => $"{o.Id}/{o.Status}")),
+                or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving).Select(o => $"{o.Id}/{o.Status}")),
             string.Join(",", _serviceTasks.Values.Where(t => (t.RoomId == id || t.DepotRoomId == id) && !ServiceTaskIsTerminal(t))
                 .Select(t => $"{t.Id}/{t.Status}"))) : "";
         return new(id, name, check with { CostMinor = check.CostMinor - departures }, detail, confirm)

@@ -120,7 +120,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
 | Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
 
-Search and filters inside **Shops** stay within the retail catalogue. The card reports your budget separately from the conditions at the cursor. An available shop still needs a clear, supported footprint and customers need a route from the lobby. **Rooms** lists the same shop in the full catalogue. Cafés remain under **Leisure**.
+Browse [32 shops in seven groups](SHOPS.md). Search by name or merchandise, sort by rank, cost or width, and check **Manage → Orders** to follow customers or pay for a late shift. The card reports your budget separately from the conditions at the cursor. An available shop still needs a clear, supported footprint and customers need a route from the lobby. **Rooms** lists the same shops in the full catalogue. Cafés remain under **Leisure**.
 
 Room salvage returns 50% of actual construction spending, rounded down to the cent. If a red cross appears, read the reason before trying again. A sold condo needs a buyback at the recorded purchase price and time for the owners to leave. An unpaid invoice or missing exit also blocks removal.
 
@@ -142,7 +142,7 @@ Travel wears elevator equipment. The bank panel shows condition, remaining work 
 |---|---|
 | Offices and apartments | Set asking rent, inspect an agreed lease and follow persistent workers or residents. Changing the asking price affects new terms. Existing agreements keep their rent. |
 | Condominiums | Sell to a household, track ownership and buy back the recorded purchase before redevelopment. Sale proceeds and rental income use different contracts. |
-| Cafés and shops | Pick an offering, set price and staffing, and observe arrivals, queues and completed sales. Customers keep their accepted price and service time. Payment and the cost of goods or ingredients post together on completion. Visitors have a finite budget. A working nearby restroom raises café demand by up to 12 points. |
+| Cafés and shops | Set prices and staffing, then observe arrivals, browsing, queues and completed sales. Corner Shop and the café also offer a choice of assortments. Customers keep their accepted price and service time. Payment and the cost of goods or ingredients post together on completion. Visitors have a finite budget. A working nearby restroom raises café demand by up to 12 points. |
 | Hotel rooms | Inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
 | Service, utility and security rooms | Add service capacity, dispatch cleaning and repairs, supply utilities and provide security coverage as the population grows. Inspect the reason when a room cannot operate. |
 | Cinema, event hall and billboard | Select a film, prepare an event or earn exposure income. These are early operating models. The full design specifies additional ticket, campaign and venue contracts. |
