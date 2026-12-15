@@ -22,4 +22,8 @@ public sealed record WalletSnapshot(WalletTuning Tuning, PersonalWallet[] Accoun
 
 /// <summary>Receipts refer to the treasury's authoritative ledger. A daily grant replaces unused funds.</summary>
 public sealed record PersonalWallet(long PersonId, long IssuedDay, long IssuedMinor, long BalanceMinor,
-    long? AdmissionQuoteMinor, long[] Receipts);
+    long? AdmissionQuoteMinor, long[] Receipts)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiningNeeds? Dining { get; init; }
+}

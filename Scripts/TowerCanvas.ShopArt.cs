@@ -74,7 +74,7 @@ public partial class TowerCanvas
         private string Item(int n) => Stock[(n + style * 3) % Stock.Length];
 
         // Three by five letters on the backlit shop fascias.
-        private static void Sign(PixelArt art, string text, int cx, int y, string ink)
+        public static void Sign(PixelArt art, string text, int cx, int y, string ink)
         {
             int x = cx - (text.Length * 4 - 1) / 2;
             foreach (char ch in text)

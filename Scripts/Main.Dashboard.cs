@@ -42,7 +42,8 @@ public partial class Main
     {
         // The souvenir display uses the current location. The cutaway already
         // caches it by location, unlike the generic facility atlas below.
-        if (Catalog.Get(id) is { Operations.Model: "Shop" } shop) return Canvas.HandDrawnRoom(shop);
+        var definition = Catalog.Get(id);
+        if (IsHousing(definition) || definition.Operations.Model == "Shop") return Canvas.HandDrawnRoom(definition);
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
@@ -294,7 +295,9 @@ public partial class Main
         {
             var tenant = TenantDisplayName(room.Id);
             var name = Catalog.Get(room.DefinitionId).Name;
-            if (!(name + " " + tenant + " " + FloorName(room.Floor)).Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
+            if (!SearchTerms($"{name} {aliases} {tenant} {FloorName(room.Floor)}")
+                .Contains(SearchTerms(query), StringComparison.OrdinalIgnoreCase)) continue;
             var caption = tenant.Length == 0 ? name : tenant + "  ·  " + name;
             var match = Button($"{FloorName(room.Floor)}   {caption}", () => LocateRoom(room.Id));
             match.Alignment = HorizontalAlignment.Left;
@@ -354,7 +357,8 @@ public partial class Main
         if (!_sidebarManage.IsVisibleInTree()) throw new InvalidOperationException("Manage tab failed.");
         await Click(_sidebarBuildTab);
         await Click(_sidebarChoices["Leisure"].Row);
-        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 3) throw new InvalidOperationException("Leisure tools unavailable.");
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 3 + Catalog.Definitions.Count(d => d.Dining != null))
+            throw new InvalidOperationException("Leisure tools unavailable.");
         await Click(_views["Satisfaction"]);
         if (Overlay != "Satisfaction") throw new InvalidOperationException("Satisfaction overlay failed.");
         await Click(_roomFinder);

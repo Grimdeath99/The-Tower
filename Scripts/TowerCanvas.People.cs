@@ -52,12 +52,12 @@ public partial class TowerCanvas
         int ticksPerFrame = pose switch
         {
             PersonPose.Walk => 4,
-            PersonPose.Type or PersonPose.Wash => 9,
+            PersonPose.Type or PersonPose.Wash or PersonPose.Keys or PersonPose.Cycle => 9,
             PersonPose.Sweep or PersonPose.Repair => 16,
             PersonPose.Read or PersonPose.Wait or PersonPose.Watch => 50,
             _ => 26
         };
-        int frame = pose == PersonPose.Stand ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
+        int frame = pose is PersonPose.Stand or PersonPose.Sleep ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
         var key = new PersonFrame(variant, person.Role == "Staff", pose, frame);
         if (!_personFrames.TryGetValue(key, out var sprite))
         {
@@ -66,8 +66,8 @@ public partial class TowerCanvas
             _personFrames.Add(key, sprite = pixels.Finish());
         }
         var at = (feet - new Vector2(8, 29)).Round();
-        Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
-        if (person.Activity == PersonActivity.WaitingForService)
+        if (pose != PersonPose.Sleep) Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
+        if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
             Rect(surface, at.X + 4, at.Y + 29, 8, 1, "edbc75");
         if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
         else surface.DrawTexture(sprite, at);
@@ -129,7 +129,18 @@ public partial class TowerCanvas
         var (variant, staff, pose, frame) = key;
         var look = Wardrobe[variant];
         string skin = look.Skin, coat = staff ? "378bd4" : look.Coat, shade = staff ? "23407c" : look.Shade;
-        bool seated = pose is PersonPose.Type or PersonPose.Read or PersonPose.Dine or PersonPose.Watch;
+        if (pose == PersonPose.Sleep)
+        {
+            // The mattress and duvet are part of the room. Just the resident's
+            // head and collar are visible on the pillow above the folded hem.
+            PaintProfile(p, key, look, 7);
+            p.R(9, 11, 2, 1, PersonInk);
+            p.R(5, 15, 7, 2, shade); p.R(6, 15, 5, 1, coat);
+            p.R(4, 17, 9, 1, "fff6da");
+            return;
+        }
+        bool seated = pose is PersonPose.Type or PersonPose.Read or PersonPose.Dine or PersonPose.Eat or PersonPose.AwaitPlate
+            or PersonPose.Watch or PersonPose.Keys or PersonPose.Cycle;
         int swing = frame == 1 ? 1 : frame == 3 ? -1 : 0;
         int shoulder = (seated ? 14 : 10) + variant % 3;
         int hip = seated ? 22 : 18;
@@ -152,7 +163,14 @@ public partial class TowerCanvas
             p.R(back, shoulder + 2, 11 - back, 1, "fff2d6");
         else
             p.R(8, shoulder - 1, 3, 2, "ffe697");
-        if (seated)
+        if (pose == PersonPose.Cycle)
+        {
+            p.Line(7, 22, 10, 25 + swing * 2, "5264a4");
+            p.Line(7, 22, 8, 25 - swing * 2, PersonInk);
+            p.R(10, 25 + swing * 2, 4, 2, PersonInk);
+            p.R(7, 25 - swing * 2, 4, 2, PersonInk);
+        }
+        else if (seated)
         {
             p.R(4, 21, 9, 3, PersonInk); p.R(10, 23, 3, 4, "364373"); p.R(10, 27, 5, 2, PersonInk);
             p.R(5, 22, 7, 1, "58669c"); p.R(6, 24, 3, 4, "303554"); p.R(6, 27, 4, 2, PersonInk);
@@ -180,6 +198,31 @@ public partial class TowerCanvas
         }
         switch (pose)
         {
+            case PersonPose.Keys:
+                Reach(13 + swing, 13 + frame % 2);
+                break;
+            case PersonPose.Cook:
+                p.Line(12 + swing, 12, 14 - swing, 16, "e6ce91");
+                Reach(12 + swing, 12);
+                break;
+            case PersonPose.Sketch:
+                p.Line(11, 12, 15, 9 + swing * 2, "713c34");
+                p.R(14, 8 + swing * 2, 2, 2, "f06448");
+                Reach(11, 12);
+                break;
+            case PersonPose.Water:
+                p.R(9, 13, 5, 4, "3a8392"); p.Line(13, 14, 15, 12, "69cfcc");
+                p.R(15, 14 + frame, 1, 2, "a9f6fc");
+                Reach(9, 13);
+                break;
+            case PersonPose.Cycle:
+                Reach(13, 16);
+                break;
+            case PersonPose.Tinker:
+                p.Line(12, 14, 14 + swing, 10, "7a4538");
+                p.R(12 + swing, 9, 4, 2, "8c9daa");
+                Reach(12, 14);
+                break;
             case PersonPose.Type:
                 p.R(10, 15, 6, 1, "404753");
                 Reach(12 + swing, 13 - frame % 2);
@@ -191,6 +234,12 @@ public partial class TowerCanvas
                 p.R(10, shoulder + 1, 2, 1, "a69079");
                 if (frame == 2) p.R(12, shoulder - 2, 2, 5, "fff1cf");
                 Reach(10 + Math.Max(0, swing), shoulder + 3);
+                break;
+            case PersonPose.Eat:
+                int bite = frame switch { 2 => 6, 1 or 3 => 3, _ => 0 };
+                p.Line(11, shoulder + 3 - bite, 14, shoulder - bite, "cbdee3");
+                p.R(13, shoulder - bite, 2, 2, "f8c56d");
+                Reach(10, shoulder + 3 - bite);
                 break;
             case PersonPose.Dine:
             case PersonPose.Cup:

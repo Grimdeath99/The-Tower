@@ -171,7 +171,8 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'HOTEL.md', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-las-vegas-scale.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+    foreach ($guide in @('FEATURES.md', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
+        'HOTEL.md', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-las-vegas-scale.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
@@ -218,6 +219,14 @@ try {
         throw 'Exported Hotel check failed. See artifacts/export-hotel-process.log.'
     }
     Assert-NoEngineErrors -Text $hotelOutput -Context 'Exported Hotel checks'
+    Write-Host 'Checking dining cards, orders, placement, menus and reporting...'
+    $diningLog = Join-Path $artifactsRoot 'export-dining.log'
+    $dining = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $diningLog, '--', '--construction-smoke', '--dining-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $diningOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-dining-process.log') -Result $dining
+    if ($dining.ExitCode -ne 0 -or $diningOutput -notmatch '(?m)^DINING_SMOKE_PASS:') {
+        throw 'Exported Dining check failed. See artifacts/export-dining-process.log.'
+    }
+    Assert-NoEngineErrors -Text $diningOutput -Context 'Exported Dining checks'
     Write-Host 'Checking the exported Analytics dashboard and tower navigation...'
     $analyticsLog = Join-Path $artifactsRoot 'export-analytics.log'
     $analytics = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $analyticsLog, '--', '--construction-smoke', '--analytics-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60

@@ -51,7 +51,7 @@ Status filters can overlap. In **Rooms**, a leased office can also be **Off hour
 
 ## Running a business
 
-Open **Operations → Businesses** and select a shop or café. **Orders** shows incoming customers, queues, completed purchases and recent orders. **Change product** or **Change menu** also sets the suggested price. Use **Set price** to adjust it. Accepted orders keep their price, product and service time.
+Open **Operations → Businesses** and select a shop, restaurant or café. **Orders** shows incoming customers, queues, completed purchases and recent orders. **Change product** or **Change menu** also sets the suggested price. Use **Set price** to adjust it. Accepted orders keep their price, product and service time.
 
 ![Shop operating hours, customer counts and quick actions in Operations](manage-shop.png)
 
@@ -60,6 +60,15 @@ Open **Operations → Businesses** and select a shop or café. **Orders** shows 
 Use **Operations → Staff** to find understaffed workplaces. **Set staffing** previews daily wages. Midnight billing uses the staffing level then in effect. The depot’s **Crew** tab lists deployed workers and their jobs. Dispatch is automatic. Office workers belong to their employer.
 
 **Policies → Review or change bank access** opens the elevator controls for one bank. Review passenger and duty routes before a change. The policy covers every car and stop in that bank. Staffing and pricing are set per facility.
+
+### Restaurants and coffee shops
+
+Select a [dining venue](DINING.md) and open **Orders**. **Change menu** switches between the two dishes or drinks available in that room and applies the suggested price. **Set price** then adjusts the amount for new guests. Other branches keep their own menu and price.
+
+- **Kitchen & service** shows the current constraint. **Kitchen at capacity** means the next preparation start is already committed. In a mixed venue, takeaway and seated orders share that kitchen.
+- Compare **Seated**, **Seats held** and **Seats being cleared**. A diner at the counter may hold a place before collecting the food. A table-service guest sits before preparation. The next guest can use the seat when clearing finishes.
+- If staffing falls short, use **Adjust staffing**. For a blocked entrance or missing utilities, check the **Service** tab and use **Locate** to inspect connections.
+- **Dining report · Today** opens [Analytics → Dining](ANALYTICS.md#dining) for that room. Paid orders and handoffs can differ while someone waits to collect a meal.
 
 ## Resolving problems
 

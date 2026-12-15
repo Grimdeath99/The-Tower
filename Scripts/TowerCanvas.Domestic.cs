@@ -159,12 +159,12 @@ public partial class TowerCanvas
     private static void Bookcase(PixelArt p, int x, int b, int style)
     {
         string[] covers = ["b33b43", "e1a74a", "5eb4a3", "eee0be", "517bb5", "ce7651"];
-        p.R(x, 9, 17, b - 9, "5c3332"); p.R(x + 2, 11, 13, b - 14, "312432");
-        p.R(x - 1, 8, 19, 2, "b96b3d"); p.R(x - 1, 8, 19, 1, "ffd082");
-        p.R(x + 1, 10, 1, b - 11, "d79456"); p.R(x + 15, 10, 1, b - 11, "8c4633");
+        p.R(x, b - 44, 17, 44, "5c3332"); p.R(x + 2, b - 42, 13, 39, "312432");
+        p.R(x - 1, b - 45, 19, 2, "b96b3d"); p.R(x - 1, b - 45, 19, 1, "ffd082");
+        p.R(x + 1, b - 43, 1, 42, "d79456"); p.R(x + 15, b - 43, 1, 42, "8c4633");
         for (int shelf = 0; shelf < 4; shelf++)
         {
-            int baseY = 19 + 10 * shelf;
+            int baseY = b - 34 + 10 * shelf;
             p.R(x + 1, baseY, 15, 2, "875039"); p.R(x + 1, baseY, 15, 1, "d59355");
             bool stacked = shelf == style + 1;
             for (int j = 0; j < (stacked ? 2 : 5); j++)

@@ -135,6 +135,11 @@ public partial class Main
     private void RoomOrders(VBoxContainer body, RoomInstance room, BusinessRule rule, RoomOperation op)
     {
         long id = room.Id;
+        if (Catalog.Get(room.DefinitionId).Dining != null)
+        {
+            DiningOrders(body, room, rule, op);
+            return;
+        }
         if (Session.ProductForRoom(id) is not { } item || Session.RetailPerformanceFor(id) is not { } sales) return;
         var title = Heading(item.Name, 23);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -249,7 +254,8 @@ public partial class Main
         long revenue = Amount(FinancialFlowKind.OperatingRevenue);
         long expenses = -Amount(FinancialFlowKind.OperatingExpense);
         bool retail = rule.Model is "Shop" or "Food";
-        RoomFact(body, retail ? "Completed sales" : "Income received", FinanceMoney(revenue), "cash");
+        RoomFact(body, retail ? "Completed sales" : rule.Model == "Home" ? "Rent received" : "Operating income",
+            FinanceMoney(revenue), "cash");
         if (retail)
         {
             RoomFact(body, "Receipts", entries.Count(e => e.Category is "Sales.Shop" or "Sales.Food").ToString("N0"));
@@ -259,7 +265,7 @@ public partial class Main
         }
         RoomFact(body, "Operating expenses", FinanceMoney(expenses), "dollar");
         RoomFact(body, "Operating result", FinanceMoney(revenue - expenses), "chart");
-        RoomFact(body, "Capital receipts", FinanceMoney(Amount(FinancialFlowKind.CapitalReceipt)));
+        RoomFact(body, rule.Model == "Condo" ? "Sale proceeds" : "Capital receipts", FinanceMoney(Amount(FinancialFlowKind.CapitalReceipt)));
         RoomFact(body, "Capital spending", FinanceMoney(-Amount(FinancialFlowKind.CapitalSpending)));
         if (Session.PendingBillingPeriods > 0) RoomNote(body, "Billing is awaiting settlement. This open period can span multiple days.");
         PropertyLine(body);

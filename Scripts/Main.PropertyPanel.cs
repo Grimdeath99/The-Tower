@@ -298,6 +298,7 @@ public partial class Main
         var rule = _rules.For(room.DefinitionId)!;
         var op = Session.OperationFor(room.Id)!;
         var tenant = Session.TenantFor(room.Id);
+        var deed = rule.Model == "Condo" ? Session.OwnershipFor(room.Id) : null;
         bool leaseRoom = rule.Model is "Office" or "Home";
         _propertyName.Text = room.LobbyHeight is int stories ? Catalog.GetLobby(stories).Name : definition.Name;
         int floorOrder = World.Rooms.Count(r => r.Floor == room.Floor && r.X < room.X) + 1;
@@ -312,22 +313,36 @@ public partial class Main
             _propertyTenant.Text = company.Name;
             _propertyIndustry.Text = company.Industry;
         }
+        else if (IsHousing(definition))
+        {
+            _propertyTenant.Text = tenant != null ? $"Household #{tenant.Id}" : deed?.Status switch
+            {
+                CondoOwnershipStatus.PendingSale => $"Buyer #{deed.OwnerId}",
+                CondoOwnershipStatus.Owned => $"Owner #{deed.OwnerId}",
+                CondoOwnershipStatus.Evacuating => "Moving out",
+                _ => _propertyView!.State == RoomVisualState.Vacant ? _propertyView.Label : "Unavailable"
+            };
+            int assigned = tenant?.MemberIds.Length ?? deed?.ResidentIds.Length ?? 0;
+            _propertyIndustry.Text = (leaseRoom ? "Rental" : "Condominium") +
+                $"  ·  {assigned} / {rule.Capacity} assigned";
+        }
         else
         {
-            _propertyTenant.Text = tenant != null ? $"Household {tenant.Id}" : leaseRoom ? "Available to lease" : definition.Name;
+            _propertyTenant.Text = leaseRoom ? "Available to lease" : definition.Name;
             _propertyIndustry.Text = customLobby ? $"{World.RoomWidth(room)} {(World.RoomWidth(room) == 1 ? "bay" : "bays")}  ·  {World.RoomHeight(room)}F  ·  {ExactMoney(World.RoomConstructionCost(room))}"
-                : rule.Model == "Home" ? "Rental apartment" : definition.Shop?.Group ?? definition.Category;
+                : definition.Shop?.Group ?? definition.Dining?.Group ?? definition.Category;
         }
         _manageSelection.Visible = true;
         _manageSelection.Text = Managing ? "Room actions" : "Manage";
-        _propertyTabs[1].Text = leaseRoom ? "Tenants" : "People";
+        _propertyTabs[1].Text = leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
         _propertySummary.Visible = _propertyTab == 0;
         _propertyAlternate.Visible = _propertyTab is 1 or 2;
         _propertyLedger.Visible = _propertyTab == 2;
         _propertyPeople.Text = leaseRoom ? "View Tenants" : "View People";
         var choices = Session.RoomEdits(room.Id);
         _propertyPrice.Visible = choices.Contains(RoomEdit.Price);
-        _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer" : "Set price";
+        _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer"
+            : rule.Model == "Condo" ? "Sale price" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
         _propertyService.Text = GameSession.CanInsulateModel(rule.Model) && !op.Insulated
             ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
@@ -336,10 +351,14 @@ public partial class Main
         if (_propertyTab == 0)
         {
             var view = Session.PresentationFor(room.Id);
-            int pct = view.Capacity > 0 && view.StaffInside == 0 ? view.Inside * 100 / view.Capacity : -1;
-            SetPropertyMetric(0, "In room", InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
+            int count = IsHousing(definition) ? view.VisitorsInside : view.Inside;
+            int pct = view.Capacity > 0 && (view.StaffInside == 0 || IsHousing(definition)) ? count * 100 / view.Capacity : -1;
+            SetPropertyMetric(0, IsHousing(definition) ? "At home" : "In room",
+                IsHousing(definition) ? WithCapacity(count, view.Capacity) : InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
             if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Agreed rent",
-                Money(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
+                ExactMoney(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
+            else if (rule.Model == "Condo") SetPropertyMetric(1, deed == null ? "Asking price" : "Agreed sale",
+                ExactMoney(deed?.AgreedPriceMinor ?? op.PriceMinor), note: "once");
             else SetPropertyMetric(1, "Revenue Today", Money(Session.FinanceTransactions(Session.Day)
                 .Where(e => e.EntityId == room.Id && FinanceClassification.Classify(e.Category, e.AmountMinor) == FinancialFlowKind.OperatingRevenue)
                 .Sum(e => e.AmountMinor)));
@@ -351,6 +370,8 @@ public partial class Main
                 note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
                 color: attention ? new Color("efbd83") : PropertyGreen);
             _propertySignals.Text = RoomSignals(view);
+            if (IsHousing(definition) && tenant == null && deed == null && op.PriceMinor > Session.HousingBudgetLimit(rule.Model))
+                _propertySignals.Text += $"\nAbove budget. Ask at most {HomeBudget(rule.Model)}.";
             _propertySignals.Visible = _propertySignals.Text.Length > 0;
             DistrictHints.Set(_propertyMetrics[4].Value, RoomNow(view) + "\n" + RoomDemandNote(room.Id));
             _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, attention ? "efbd83" : "73d79d");
@@ -387,7 +408,8 @@ public partial class Main
             else if (view.Profile.Activity == RoomActivityPolicy.Circulation)
                 lines.AddRange(view.Occupants.Select(p => $"{p.Role} #{p.Id}   {PersonPhase(p)}"));
             else if (members.Length > 0) lines.AddRange(members.Select(p => $"{p.Role} #{p.Id}   {PersonPhase(p)}"));
-            else lines.Add(leaseRoom ? "This facility is seeking a tenant." : "No visitors are assigned to this facility.");
+            else lines.Add(IsHousing(definition) ? "No household assigned."
+                : leaseRoom ? "This facility is seeking a tenant." : "No visitors are assigned to this facility.");
             if (view.Profile.Activity != RoomActivityPolicy.Circulation)
                 lines.AddRange(view.Occupants.Where(p => p.Role == "Staff" && p.RoomId != room.Id)
                     .Select(p => $"Staff #{p.Id}   {PersonPhase(p)}"));
@@ -404,7 +426,11 @@ public partial class Main
                 : $"Cash received     {ExactMoney(op.GrossRevenueMinor)}\nCash paid     {ExactMoney(op.CostsMinor)}\n";
             _propertyAlternate.Text = totals
                 + $"Daily upkeep     {ExactMoney(rule.UpkeepMinor)}\nDaily wages     {ExactMoney(rule.StaffSalaryMinor * op.Staff)}"
-                + (tenant == null ? "" : $"\nAgreed daily rent     {ExactMoney(tenant.AgreedRentMinor)}");
+                + (tenant == null ? "" : $"\nAgreed daily rent     {ExactMoney(tenant.AgreedRentMinor)}")
+                + (deed == null ? "" : $"\nAgreed sale price     {ExactMoney(deed.AgreedPriceMinor)}"
+                    + (deed.SaleLedgerSequence is long sale ? $"\nSale transaction     #{sale}"
+                        : deed.Status == CondoOwnershipStatus.PendingSale ? "\nPayment pending" : "")
+                    + (deed.BuybackLedgerSequence is long refund ? $"\nBuyback transaction     #{refund}" : ""));
         }
         else if (_propertyTab == 3)
             _inspector.Text += "\n\n" + RoomActivitySummary(room.Id);
@@ -457,7 +483,12 @@ public partial class Main
     private string TenantDisplayName(long roomId)
     {
         var tenant = Session.TenantFor(roomId);
-        if (tenant == null) return "";
+        if (tenant == null) return Session.OwnershipFor(roomId) switch
+        {
+            { Status: CondoOwnershipStatus.Owned } deed => $"Owner {deed.OwnerId}",
+            { Status: CondoOwnershipStatus.PendingSale } offer => $"Buyer {offer.OwnerId}",
+            _ => ""
+        };
         return tenant.Kind == "Office" ? OfficeTenantIdentity(tenant).Name : $"Household {tenant.Id}";
     }
 

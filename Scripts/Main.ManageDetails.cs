@@ -75,6 +75,7 @@ public partial class Main
         var view = Session.PresentationFor(id);
         string status = row.Model switch
         {
+            "Home" when tenant == null => view.State == RoomVisualState.Vacant ? "For rent" : "Unavailable",
             "Home" or "Office" => tenant?.Status switch
             {
                 TenancyStatus.Active => "Leased", TenancyStatus.Notice => "On notice",
@@ -97,7 +98,8 @@ public partial class Main
             }
         };
         var identity = Row(10);
-        var profile = Catalog.Get(view.Room.DefinitionId).Shop;
+        var definition = Catalog.Get(view.Room.DefinitionId);
+        var profile = definition.Shop;
         var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), "87daff");
         var emblem = PropertyFrame(symbol, "133759", "386f98", 2, 9, 8);
         emblem.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -108,7 +110,7 @@ public partial class Main
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
-        text.AddChild(Wrap(profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
+        text.AddChild(Wrap(definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
         string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
@@ -230,6 +232,16 @@ public partial class Main
                     Fact("Agreed nightly rate", FinanceMoney(booking.AgreedNightlyPriceMinor), "status");
                 Fact("Housekeeping", op.Dirty ? "Due" : $"{op.Cleanliness}% clean", "wrench");
                 break;
+            case "Food" when Catalog.Get(room.DefinitionId).Dining is { } venue:
+                var kitchen = Session.DiningFor(id);
+                metrics.AddChild(Wrap(Session.ProductForRoom(id)!.Name, 17, Accent));
+                Fact("New order price", FinanceMoney(op.PriceMinor), "dollar");
+                Fact("Staff assigned", WithCapacity(op.Staff, rule.Staff), "service");
+                Fact("Service", venue.Seats == 0 ? "Takeaway only" : WithCapacity(kitchen.Seated, venue.Seats) + " seated", "people");
+                Fact("Waiting / preparing / ready", $"{kitchen.Waiting} / {kitchen.Preparing} / {kitchen.Ready}", "cup");
+                if (!string.IsNullOrEmpty(kitchen.Constraint))
+                    metrics.AddChild(Wrap(kitchen.Constraint, 15, new Color(kitchen.Constraint == "Operating" ? Green : Gold)));
+                break;
             case "Food": case "Shop":
                 Fact("Customers here", WithCapacity(present, capacity), "people");
                 Fact("New order price", FinanceMoney(op.PriceMinor), "dollar");
@@ -261,6 +273,12 @@ public partial class Main
                 Fact("Access from lobby", Session.IsAccessible(id) ? "Connected" : "No route", "layers");
                 break;
         }
+        if (rule.Model is "Home" or "Condo" && Session.RoomEdits(id).Contains(RoomEdit.Price))
+        {
+            Fact("Applicant budget limit", HomeBudget(rule.Model), "dollar");
+            if (op.PriceMinor > Session.HousingBudgetLimit(rule.Model))
+                metrics.AddChild(Wrap("Lower the asking price to attract a household.", 15, new Color(Gold)));
+        }
         if (rule.Model == "Shop")
             Fact("Trading hours today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00", "sun");
         else if (rule.Model is "Food" or "Parking" or "Hotel" or "Cinema" or "Event" or "Terminal")
@@ -276,7 +294,8 @@ public partial class Main
         var preview = new TextureRect
         {
             Texture = Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo"
+                ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore
         };
@@ -287,6 +306,8 @@ public partial class Main
         info.AddChild(Text("Room footprint", 15, Accent));
         int width = World.RoomWidth(room), height = World.RoomHeight(room);
         info.AddChild(Wrap($"Bay {room.X + 1}  ·  {width} {(width == 1 ? "bay" : "bays")} wide  ·  {height}F high", 14, Muted));
+        if (height == 2 && rule.Model is "Home" or "Condo")
+            info.AddChild(Wrap($"Entrance on {FloorName(room.Floor)} · Private stair to {FloorName(room.Floor + 1)}", 14, Muted));
         secondary.AddChild(info);
         body.AddChild(Surface(secondary, "10243a", 9, 6));
     }

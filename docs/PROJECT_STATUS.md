@@ -1,5 +1,19 @@
 # Vertical District project status
 
+## 2026-12-15 · Restaurants and cafés
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Dining-Windows-x64.zip) · [Matching source](../artifacts/VerticalDistrict-Dining-Source.zip) · [Player guide](DINING.md) · [Venue IDs, menus, art and tuning](DINING_CATALOGUE.md) · [Illustrated directory](dining-gallery.png)
+
+**Build → Leisure** keeps the three original venues and adds two filters covering 20 restaurants and 12 cafés. All 32 use the original Food model, public routes, wallets, staff requirements, pricing controls and ledger. Each room supports two selectable offers. The lunch reference is $27. Provisional figures are identified in the catalogue because the companion JSON was unavailable. The new kitchens are player-operated. The game has no included hotel breakfast or leased restaurant agreements.
+
+**Verification.** All 64 offers were sold to physical visitors. The dining checks covered a 30-minute worker break, two competing counters, the shared oven, counter holds, table occupancy, quoted prices, a paid handoff after reloading, closing, clearing, saved travel and matching outcomes with or without presentation calls. A separate pressure test used one subway arrival batch per minute, 90 kitchen starts per hour and a one-minute preparation in the Neighbourhood Coffee Shop. All 16 seats were occupied when pickup order 30 arrived. The order used no additional seat and was collected after a reload with the same final state. These stress settings are confined to the test.
+
+The previous Hotel build supplied a real save with a guest, a shopping receipt and a pending café order. The migration and paid-order demolition checks passed. An additional 124 combinations of stage, closing, staffing and demolition reproduced the same results after reloading. The rendered lunch scenario served 57 guests. The gallery check found 32 distinct interiors, active station animations and 474 seat positions. Chefs use the existing staffing counts and animated workstations. They do not have individual commutes.
+
+The Windows and source archives use the Hotel revision `71eebfb` with this dining expansion. A separate residential expansion was in progress in the same workspace and is excluded from these archives. The source archive pins .NET 10.0.301, matching the verification script, and uses Godot 4.7.2 .NET. The Windows ZIP contains 281 verified files, 173,272,008 bytes, with SHA-256 `49247DA8E3B592B7FB1E2EE391C7F0AD3A955A13F832A16159F5E5CC6077E50A`.
+
+All 449 checks in seven suites, eleven Godot scene checks and the exported Windows checks passed. The workspace version with concurrent residential changes also built with .NET 10.0.301 in a separate build directory and passed the eight dining management checks and headless dining scene.
+
 ## 2026-12-15 · Hotel construction
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Hotel-Windows-x64.zip) · [Player guide](HOTEL.md) · [Category](hotel-home.png) · [Room card](hotel-catalogue.png) · [Compact layout](hotel-compact.png) · [Placement](hotel-preview.png)

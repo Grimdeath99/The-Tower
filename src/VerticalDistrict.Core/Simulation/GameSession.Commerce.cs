@@ -37,12 +37,19 @@ public sealed partial class GameSession
         return HotelReadiness.Available;
     }
     private ServiceTask? HotelClaimedWork(long roomId) => ServiceTaskForRoom(roomId) is { Status: ServiceTaskStatus.Assigned or ServiceTaskStatus.Traveling or ServiceTaskStatus.InProgress } work ? work : null;
-    private void CreateFoodOrder(RoomInstance room, long personId)
+    private void CreateFoodOrder(RoomInstance room, long personId, RoomInstance origin, long available)
     {
         var id = _nextFoodOrderId; _nextFoodOrderId = checked(id + 1);
         var order = new FoodOrder(id, room.Id, personId, Tick, _operations[room.Id].PriceMinor,
             FoodOrderStatus.Traveling, 0, 0, 0, Tick + Rules.Management.FoodPatienceSeconds, 0,
             ProductForRoom(room.Id)!.Id, ProductServiceSeconds(room.Id)) { MemberVisit = _outings.ContainsKey(personId) };
+        if (World.Catalog.Get(room.DefinitionId).Dining is { } venue)
+        {
+            // Reserve exactly once, before a second visitor can choose this seat.
+            var plan = PlanDining(room, personId, _people[personId].Role, origin, available)
+                ?? throw new InvalidOperationException("Dining choice must be validated before dispatch.");
+            order = order with { Dining = new(plan.Channel, "Traveling", plan.Seat, venue.Mode == "Table") };
+        }
         _foodOrders.Add(order.Id, order); _foodByPerson.Add(personId, order.Id); _activeFoodOrders.Add(order.Id);
     }
     private void CreateHotelBooking(RoomInstance room, long personId)
@@ -71,7 +78,8 @@ public sealed partial class GameSession
 
     private void JoinCheckout(PersonState person, FoodOrder order)
     {
-        _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Queued, QueuedAt = Tick, PatienceUntil = Tick + Rules.Management.FoodPatienceSeconds };
+        _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Queued,
+            Dining = order.Dining is { } meal ? meal with { Stage = "Queue" } : null, QueuedAt = Tick, PatienceUntil = Tick + Rules.Management.FoodPatienceSeconds };
         _people[person.Id] = person with { Activity = PersonActivity.WaitingForService, ActionAt = Tick + Rules.Management.FoodPatienceSeconds,
             Satisfaction = DemandFor(person.RoomId).Satisfaction };
     }
@@ -116,13 +124,19 @@ public sealed partial class GameSession
     }
     private void AbandonFoodOrder(FoodOrder order)
     {
-        if (order.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned) return;
+        if (order.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned)
+        {
+            CancelDining(order);
+            return;
+        }
         _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Abandoned, FinishedAt = Tick };
         _activeFoodOrders.Remove(order.Id);
+        CancelDining(order);
         RecordManagementOutcome(order.RoomId, false);
     }
     private void UpdateCommerce()
     {
+        AdvanceDining();
         foreach (var booking in _activeHotelBookings.Select(id => _hotelBookings[id]).ToArray())
             if (Tick >= booking.CheckInDeadline || !_operations.TryGetValue(booking.RoomId, out var op) || !op.Open || op.Dirty || op.Condition < 30)
                 CancelBooking(booking, "Check-in cancelled because its deadline passed or the room became unavailable. No charge was taken.");
@@ -148,6 +162,21 @@ public sealed partial class GameSession
                     continue;
                 }
                 if (order.Status != FoodOrderStatus.Serving) continue;
+                if (order.Dining is { } meal)
+                {
+                    if (!ready)
+                    {
+                        if (Tick >= order.PatienceUntil) AbandonFoodOrder(order);
+                        else
+                        {
+                            long resume = order.CompletesAt + 1;
+                            _foodOrders[order.Id] = order with { CompletesAt = resume, Dining = meal with { ReadyAt = resume } };
+                            _people[order.PersonId] = _people[order.PersonId] with { ActionAt = resume };
+                        }
+                    }
+                    else if (Tick >= order.CompletesAt) FinishPreparation(order, rule);
+                    continue;
+                }
                 if (op.Staff < rule.Staff || serving++ >= op.Staff)
                 {
                     // A dismissed service slot cannot keep working. Its unpurchased order rejoins
@@ -170,6 +199,7 @@ public sealed partial class GameSession
                 if (rule.Model == "Shop" && !ShoppingFundsAvailable(order.PersonId, order.ProductId, order.AgreedPriceMinor))
                 { AbandonFoodOrder(order); continue; }
                 if (!PayOrder(order, rule)) continue;
+                if (rule.Model == "Food") FulfilNeed(order, "Meal");
                 _foodOrders[order.Id] = order with { Status = FoodOrderStatus.Completed, FinishedAt = Tick };
                 _activeFoodOrders.Remove(order.Id);
                 if (_people.TryGetValue(order.PersonId, out var customer))
@@ -179,6 +209,11 @@ public sealed partial class GameSession
                 RecordManagementOutcome(order.RoomId, true);
             }
             if (!ready) continue;
+            if (World.Catalog.Get(room!.DefinitionId).Dining is { } profile)
+            {
+                StartKitchen(room.Id, profile);
+                continue;
+            }
             var slots = op!.Staff - roomGroup.Count(o => _foodOrders[o.Id].Status == FoodOrderStatus.Serving);
             foreach (var order in roomGroup.Select(o => _foodOrders[o.Id]).Where(o => o.Status == FoodOrderStatus.Queued)
                 .OrderBy(o => o.QueuedAt).ThenBy(o => o.Id).Take(Math.Max(0, slots)).ToArray())
@@ -261,13 +296,14 @@ public sealed partial class GameSession
     }
     private void ForgetOrder(FoodOrder order)
     {
+        _diningTimers.Remove(order.Id);
         _foodOrders.Remove(order.Id);
         if (_foodByPerson.GetValueOrDefault(order.PersonId) == order.Id) _foodByPerson.Remove(order.PersonId);
     }
     private void TrimBusinessHistory()
     {
         foreach (var order in _foodOrders.Values.Where(o => o.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned)
-            .Where(o => !_people.ContainsKey(o.PersonId) || _foodByPerson.GetValueOrDefault(o.PersonId) != o.Id).OrderByDescending(o => o.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
+            .Where(o => !_diningTimers.Contains(o.Id) && (!_people.ContainsKey(o.PersonId) || _foodByPerson.GetValueOrDefault(o.PersonId) != o.Id)).OrderByDescending(o => o.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
         { ForgetOrder(order); }
         foreach (var booking in _hotelBookings.Values.Where(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled)
             .Where(b => !_people.ContainsKey(b.PersonId)).OrderByDescending(b => b.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())

@@ -3,7 +3,12 @@ namespace VerticalDistrict.Core.Simulation;
 public enum TenancyStatus { Active, Notice, Departing, Ended }
 public sealed record TenantContract(long Id, long RoomId, string Kind, long StartDay, long RenewalDay,
     long AgreedRentMinor, long[] MemberIds, long LastArrivalDay, long LastPaidDay, long LastOccupiedDay,
-    long LastReviewDay, int BadDays, TenancyStatus Status, string DepartureReason, long EndedAtTick);
+    long LastReviewDay, int BadDays, TenancyStatus Status, string DepartureReason, long EndedAtTick)
+{
+    // Older agreements use the saved district-wide cap. Reduced applicant budgets travel with the household.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? RentBudgetMinor { get; init; }
+}
 
 public enum FoodOrderStatus { Traveling, Queued, Serving, Completed, Abandoned, Browsing }
 public sealed record FoodOrder(long Id, long RoomId, long PersonId, long CreatedAt, long AgreedPriceMinor,
@@ -14,6 +19,8 @@ public sealed record FoodOrder(long Id, long RoomId, long PersonId, long Created
     public bool MemberVisit { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long BrowseUntil { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiningOrder? Dining { get; init; }
 }
 
 public enum HotelBookingStatus { Reserved, CheckedIn, CheckedOut, Cancelled }

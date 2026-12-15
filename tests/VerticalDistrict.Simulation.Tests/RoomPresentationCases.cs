@@ -22,42 +22,58 @@ internal static class RoomPresentationCases
         {
             // Structural fixture includes every location's definitions together, without changing permits.
             var game = new GameSession(catalog, rules, locations, sandbox: true);
-            Must(game.World.BuildFloor(1));
-            int x = 0, floor = 0;
+            int municipal = game.UtilityCapacity;
+            int plantCapacity = rules.For("utility-room")!.Capacity;
+            int x = 0, floor = 0, extraPlants = 0;
+            // Count the extra plants themselves as consumers. Keep the fixture just
+            // large enough for removing one staff allocation to cut power at the end.
+            while (catalog.Definitions.Count + extraPlants > municipal + (extraPlants + 1) * plantCapacity)
+            {
+                Must(game.World.BuildRoom("utility-room", x, 0));
+                x += catalog.Get("utility-room").Width;
+                extraPlants++;
+            }
             var ids = new Dictionary<string, long>();
-            foreach (var def in catalog.Definitions)
+            foreach (var def in catalog.Definitions.OrderBy(d => d.Height))
             {
                 if (x + def.Width > game.World.SiteWidth)
                 {
-                    // The expanded catalogue exceeds a single 256-bay slab.
-                    // Start beyond the double-height atrium and connect the spillover.
-                    x = game.World.SiteWidth / 2;
-                    Must(game.Transport.BuildStair(floor++, x, rules.StairCostMinor));
+                    // Skip every occupied row, including upper levels of duplexes.
+                    x = 0;
+                    int next = game.World.Floors.Max() + 1;
+                    Must(game.World.BuildFloor(next));
+                    while (floor < next) Must(game.Transport.BuildStair(floor++, x, rules.StairCostMinor));
                 }
+                for (int level = game.World.Floors.Max() + 1; level < floor + def.Height; level++)
+                    Must(game.World.BuildFloor(level));
                 ids.Add(def.Id, Must(game.World.BuildRoom(def.Id, x, floor)));
                 x += def.Width;
             }
             game.SynchronizeConstruction();
             var before = game.Serialize();
             var all = game.RoomPresentations;
-            Check(all.Count == catalog.Definitions.Count, "Missing presentation.");
+            Check(all.Count == catalog.Definitions.Count + extraPlants, "Missing presentation.");
             foreach (var (name, id) in ids)
             {
                 var room = all[id];
                 Check(room.Room.DefinitionId == name && room.Inside == 0 && room.OutsideQueue == 0
                     && room.Powered == game.HasUtilities(id) && room.Profile == RoomVisualProfile.For(name),
                     $"Incorrect initial facts in {name}.");
-                Check((room.State == RoomVisualState.Vacant) == (name is "office" or "studio" or "condo" or "hotel-room"),
+                var definition = catalog.Get(name);
+                Check((room.State == RoomVisualState.Vacant) == (name is "office" or "hotel-room" || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
+                if (definition.Residential != null)
+                    Check(room.Profile.Activity == RoomActivityPolicy.Household && room.Capacity == definition.Operations.Capacity &&
+                        room.Label == (definition.Operations.Model == "Home" ? "For rent" : "For sale"),
+                        $"Wrong residential listing or capacity for {name}.");
             }
             long plant = ids["utility-room"];
-            // 33 rooms beyond the municipal supply use more than 80% of 40 plant slots.
             Check(all[plant] is { State: RoomVisualState.Busy, Workload: > 0, Inside: 0 }
-                && all[plant].Workload == all.Count - 16, "Utility slots confused with people.");
+                && all[plant].Workload == all.Count - municipal, "Utility slots confused with people.");
             Check(before == game.Serialize(), "Presentation changed a save.");
             Must(game.SetStaff(plant, 0));
             Check(game.PresentationFor(plant).ClosureReason == "Understaffed" && all[ids.Values.Last()].Powered
-                && !game.PresentationFor(ids.Values.Last()).Powered,
+                && game.PresentationFor(ids.Values.Last()) is { Powered: false, State: RoomVisualState.Closed },
                 "Paused staffing did not update utility supply.");
             Must(game.SetStaff(plant, 1));
             Must(game.SetOpen(ids["lobby"], false));

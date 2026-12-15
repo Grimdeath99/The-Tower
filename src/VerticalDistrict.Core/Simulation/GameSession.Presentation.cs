@@ -113,7 +113,9 @@ public sealed partial class GameSession
                     for (int bay = room.X; bay < room.X + game.World.RoomWidth(room); bay++)
                         _walkable.Add((room.Floor, bay), room.Id);
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
-                    room.X, [room.Floor], TransportActivity.Public)) continue;
+                    room.X, [room.Floor], TransportActivity.Public)
+                    || game.World.Catalog.Get(room.DefinitionId).Residential != null
+                    && !game.Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X)) continue;
                 _connected.Add(room.Id);
                 if (room.DefinitionId == "utility-room" && game.OperationFor(room.Id) is { Open: true, Staff: > 0 })
                     _plantSlots += game.Rules.For(room.DefinitionId)!.Capacity;
@@ -142,7 +144,8 @@ public sealed partial class GameSession
                     long garage = game.AssignmentRoom(p);
                     _parked[garage] = _parked.GetValueOrDefault(garage) + 1;
                 }
-                bool outside = p.Activity == PersonActivity.WaitingForService;
+                bool outside = p.Activity == PersonActivity.WaitingForService
+                    && game.DiningOrderFor(p.Id) is not { AtTable: true };
                 long id = p.RoomId;
                 if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
                     id = jobSite;
@@ -229,7 +232,8 @@ public sealed partial class GameSession
                         TenancyStatus.Notice => "Lease on notice",
                         _ => lease.Kind == "Home" ? "Household assigned" : "Leased"
                     };
-                    if (lease == null && op != null) primary = RoomVisualState.Vacant;
+                    if (lease == null && op != null && (profile.Activity != RoomActivityPolicy.Household || reason.Length == 0))
+                        primary = RoomVisualState.Vacant;
                     break;
                 case RoomVacancyPolicy.Ownership:
                     var owner = _owners.GetValueOrDefault(id);

@@ -26,10 +26,11 @@ public partial class Main
         var body = Column(10);
         body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _editTitle = Heading("",26);
+        _editTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _editTerms = Wrap("",16,Ink);
         _editMessage = Wrap("",15,Accent);
         _editValue = new LineEdit { Name = "ProposedValue", MaxLength = 14, SelectAllOnFocus = true };
-        _editChoice = new OptionButton { Name = "Offering" };
+        _editChoice = new OptionButton { Name = "Offering", FitToLongestItem = false, ClipText = true };
         body.AddChild(_editTitle);
         body.AddChild(_editTerms);
         body.AddChild(_editValue);
@@ -102,10 +103,23 @@ public partial class Main
                 button.AddThemeColorOverride("font_color",new Color("ffac98"));
             grid.AddChild(button);
         }
+        if (model == "Home" && Session.TenantFor(roomId) is { Status: TenancyStatus.Active or TenancyStatus.Notice } household)
+        {
+            var move = ManageButton("move-household", "Move household", () => OpenHouseholdMove(household),
+                "Choose a vacant rental or condominium for this household.");
+            move.Icon = HudIcon("home", 18, Blue);
+            move.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            move.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            grid.AddChild(move);
+        }
         parent.AddChild(grid);
-        parent.AddChild(Wrap(model is "Office" or "Home"
-            ? "Relocation and renovation are unavailable. Ending a lease keeps the room."
-            : "No relocation or renovation jobs are available. Repairs use service crews.",14,Muted));
+        parent.AddChild(Wrap(model switch
+        {
+            "Home" => "Move a household between 08:00 and 18:00 while everyone is out and no one is travelling. The new home must fit the whole household and its budget.",
+            "Condo" => "A sale is a one-time payment. A buyback refunds the purchase price before residents leave.",
+            "Office" => "Relocation and renovation are unavailable. Ending a lease keeps the room.",
+            _ => "No relocation or renovation jobs are available. Repairs use service crews."
+        },14,Muted));
     }
 
     private void OpenRoomEdit(long id, RoomEdit edit)
@@ -240,7 +254,8 @@ public partial class Main
             valid = ReadEditValue(out long amount) && amount != op.PriceMinor;
             message = !valid ? "Enter a new amount from $0 to $1,000,000. Use up to two decimals and no thousands separators."
                 : $"Proposed  {FinanceMoney(amount)}" + (rule.Model is "Office" or "Home" or "Advertising" ? " per day" : "")
-                    + (Session.CanAffordAskingTerms(id,amount) ? "" : "   ·   Above the applicant budget.");
+                    + (Session.CanAffordAskingTerms(id,amount) ? "" : rule.Model is "Home" or "Condo"
+                        ? $"   ·   Above the applicant budget of {HomeBudget(rule.Model)}." : "   ·   Above the applicant budget.");
         }
         else if (draft.Edit == RoomEdit.Staff)
         {

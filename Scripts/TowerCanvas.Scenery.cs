@@ -266,7 +266,8 @@ public partial class TowerCanvas
         {
             int bay = right ? OwnerGame.World.SiteWidth - 1 : 0;
             if (bay < _visibleFirst || bay >= _visibleEnd) continue;
-            if (OwnerGame.RoomAt(bay, floor)?.DefinitionId is not ("studio" or "hotel-room" or "condo" or "atrium")) continue;
+            if (OwnerGame.RoomAt(bay, floor) is not { } edge ||
+                edge.DefinitionId is not ("hotel-room" or "atrium") && OwnerGame.Catalog.Get(edge.DefinitionId).Residential == null) continue;
             int x = right ? width + 4 : -16;
             Rect(x, y + Story - 6, 12, 4, "222e33"); Rect(x, y + Story - 8, 12, 2, "bfc0b2");
             DrawRect(new Rect2(x + 1, y + Story - 24, 10, 15), new Color("99c8d580"));

@@ -138,6 +138,7 @@ public partial class Main
             if (orders.LastOrDefault(o => o.PersonId == p.Id && o.RoomId == p.RoomId) is { } order)
             {
                 lines.Add($"Order #{order.Id}  ·  {_rules.ProductFor(order.ProductId)?.Name ?? order.ProductId}  ·  {ExactMoney(order.AgreedPriceMinor)}");
+                if (order.Dining != null) lines.Add(DiningStage(order));
                 lines.Add(order.Status switch
                 {
                     FoodOrderStatus.Browsing => $"Browsing for {Math.Max(0, order.BrowseUntil - Session.Tick)}s more  ·  unpaid",

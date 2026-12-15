@@ -17,8 +17,8 @@ public partial class TowerCanvas
         switch (view.Room.DefinitionId)
         {
             // The seated worker bindings light their own office monitors.
-            case "studio" or "hotel-room" or "condo" when view.VisitorsInside > 0:
-                int lamp = x + w - (view.Room.DefinitionId == "hotel-room" ? 11 : 16);
+            case "hotel-room" when view.VisitorsInside > 0:
+                int lamp = x + w - 11;
                 Rect(surface, lamp - 5, b - 25, 10, 5, "ffda84");
                 Rect(surface, lamp - 4, b - 24, 8, 4, "fff6c1");
                 Rect(surface, lamp - 8, b - 19, 16, 5, "ffcf731c");

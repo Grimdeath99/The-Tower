@@ -36,16 +36,21 @@ void Run(LocationDefinition location)
     var site = location.Sites.First(s => !s.SubwayConnection && !s.Waterfront);
     var game = new GameSession(catalog, rules, locations, location.Id, site.Id, sandbox: false);
     Check(game.World.Rank == 1 && game.World.CashMinor == 250_000_000 && !game.Sandbox, "Scenario must use an ordinary new district.");
-    for (var floor = 1; floor <= 19; floor++) Succeed(game.World.BuildFloor(floor));
+    // This scenario uses the first 32 bays, including the stair at bay 31. Buy only that
+    // span on today’s wider plots so the other 224 bays stay available for expansion.
+    Build("lobby");
+    for (var floor = 1; floor <= 19; floor++) Succeed(game.BuildFloorSpan(floor, 0, 32));
     for (var floor = 0; floor < 19; floor++) Succeed(game.Transport.BuildStair(floor, 31, rules.StairCostMinor));
     Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 9, Enumerable.Range(0, 10).ToArray(), Capacity: 64), rules.ElevatorCostMinor));
     Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 19, [0, .. Enumerable.Range(10, 10)], Capacity: 64), rules.ElevatorCostMinor));
-    Build("lobby"); Build("cafe"); Build("shop"); Build("studio");
+    Build("cafe"); Build("shop"); Build("studio"); Build("micro-studio"); Build("micro-studio");
     var stages = new[]
     {
-        new Stage(1, 12, 2, 3, 1, 1), new Stage(2, 24, 4, 6, 2, 2),
-        new Stage(3, 40, 6, 9, 3, 3), new Stage(4, 55, 8, 12, 4, 3),
-        new Stage(5, 70, 10, 15, 4, 3)
+        // Open the first hotel wing together, then use operating cash for the second
+        // at rank six. Staggered checkouts need enough rooms in good repair at once.
+        new Stage(1, 12, 0, 3, 1, 1), new Stage(2, 24, 6, 6, 2, 2),
+        new Stage(3, 36, 6, 9, 3, 3), new Stage(4, 42, 6, 10, 4, 3),
+        new Stage(5, 50, 6, 11, 4, 3), new Stage(6, 50, 12, 11, 4, 3)
     };
     var nextStage = 0;
     var observedRank = 1;
@@ -60,6 +65,9 @@ void Run(LocationDefinition location)
         if (timer.Elapsed.TotalSeconds >= wallLimit) throw new InvalidOperationException($"Wall-time budget reached: {Status()}");
         while (nextStage < stages.Length && game.World.Rank >= stages[nextStage].Rank)
         {
+            // Open the hotel with the morning shift. Rooms bought immediately after
+            // midnight otherwise need maintenance before the first full trading day ends.
+            if (nextStage == 1 && game.Hour < 6) break;
             if (!BuildStage(stages[nextStage])) break;
             nextStage++;
             Console.WriteLine($"BUILD stage {nextStage}: {game.World.Rooms.Count} rooms, cash {Money(game.World.CashMinor)}.");

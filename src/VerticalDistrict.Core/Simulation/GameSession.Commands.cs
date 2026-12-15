@@ -53,8 +53,18 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
-        var placement = Transport.ValidateRoomFootprint(x, floor, d.Width, d.Height);
-        if (!placement.Success) return placement;
+        for (int level = floor; level < floor + d.Height; level++)
+        {
+            var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
+            if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
+        }
+        // The upper row is private. Only the lower door needs public access, in both
+        // directions even when the tower uses one-way escalators. Structural replay
+        // stays independent of routes that may have changed since construction.
+        if (d.Residential != null && d.Height > 1 &&
+            (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
+                || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
+            return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
         if (id == "subway")
         {
             if (floor >= 0) return new(false, "Subway concourses must be underground.");

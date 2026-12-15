@@ -76,7 +76,8 @@ public sealed partial class GameSession
         Activity = Activity with { Admitted = Activity.Admitted + 1 };
         _todayArrivals++;
         SetOp(op with { LastArrivalTick = Tick, ReservationPersonId = role == "Guest" ? id : op.ReservationPersonId });
-        if (rule.Model is "Food" or "Shop") CreateFoodOrder(room, id);
+        if (rule.Model is "Food" or "Shop") CreateFoodOrder(room, id,
+            sourceFloor.HasValue ? entrance with { X = sourceX!.Value, Floor = sourceFloor.Value } : entrance, 3 * 3600);
         if (rule.Model == "Hotel" && role == "Guest") CreateHotelBooking(room, id);
         return id;
     }

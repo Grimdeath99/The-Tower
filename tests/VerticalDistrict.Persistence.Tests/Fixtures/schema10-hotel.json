@@ -1,0 +1,630 @@
+{
+  "schemaVersion": 10,
+  "rulesFingerprint": "71F9D3F638459F600637484E762F4D70845F1C549DF9E3FE1CB3D22BE730C902",
+  "geographyFingerprint": "9C50B6B3D6AE9986ECD5440F714D7E7D12FE2044B47E23A5B9DA093D00AE600C",
+  "world": {
+    "schemaVersion": 2,
+    "contentFingerprint": "E8B3E39F5558AA45B3AB415832F8CCF9D1D6709EF0898665D0D90A2230EFB5E0",
+    "startingCashMinor": 2500000000,
+    "cashMinor": 2493577116,
+    "rank": 7,
+    "nextRoomId": 5,
+    "commandSequence": 7,
+    "topologyVersion": 4,
+    "floors": [
+      0
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "definitionId": "lobby",
+        "x": 0,
+        "floor": 0
+      },
+      {
+        "id": 2,
+        "definitionId": "hotel-room",
+        "x": 6,
+        "floor": 0
+      },
+      {
+        "id": 3,
+        "definitionId": "stationery",
+        "x": 10,
+        "floor": 0
+      },
+      {
+        "id": 4,
+        "definitionId": "cafe",
+        "x": 19,
+        "floor": 0
+      }
+    ],
+    "ledger": [
+      {
+        "sequence": 1,
+        "timestampTicks": 21900,
+        "category": "Construction.Room",
+        "entityId": 1,
+        "floor": 0,
+        "amountMinor": -1200000,
+        "balanceAfterMinor": 2498800000,
+        "description": "Built Entrance Lobby #1."
+      },
+      {
+        "sequence": 2,
+        "timestampTicks": 21900,
+        "category": "Construction.Room",
+        "entityId": 2,
+        "floor": 0,
+        "amountMinor": -2000000,
+        "balanceAfterMinor": 2496800000,
+        "description": "Built Hotel Room #2."
+      },
+      {
+        "sequence": 3,
+        "timestampTicks": 21900,
+        "category": "Construction.Room",
+        "entityId": 3,
+        "floor": 0,
+        "amountMinor": -1500000,
+        "balanceAfterMinor": 2495300000,
+        "description": "Built Stationery Shop #3."
+      },
+      {
+        "sequence": 4,
+        "timestampTicks": 21900,
+        "category": "Construction.Room",
+        "entityId": 4,
+        "floor": 0,
+        "amountMinor": -1800000,
+        "balanceAfterMinor": 2493500000,
+        "description": "Built Corner Cafe #4."
+      },
+      {
+        "sequence": 5,
+        "timestampTicks": 21966,
+        "category": "Sales.Hotel",
+        "entityId": 2,
+        "floor": null,
+        "amountMinor": 76000,
+        "balanceAfterMinor": 2493576000,
+        "description": "Booking #1, guest #3: 2 nights at the agreed rate, paid on room arrival."
+      },
+      {
+        "sequence": 6,
+        "timestampTicks": 22062,
+        "category": "Sales.Shop",
+        "entityId": 3,
+        "floor": null,
+        "amountMinor": 1800,
+        "balanceAfterMinor": 2493577800,
+        "description": "Order #2, customer #2: stationery shop service completed at the agreed price."
+      },
+      {
+        "sequence": 7,
+        "timestampTicks": 22062,
+        "category": "Operations.Goods",
+        "entityId": 3,
+        "floor": null,
+        "amountMinor": -684,
+        "balanceAfterMinor": 2493577116,
+        "description": "Order #2, stationery materials for completed service."
+      }
+    ],
+    "clock": {
+      "currentTick": 22062,
+      "firstSimulationSequence": 1
+    },
+    "siteWidth": 256
+  },
+  "transport": {
+    "schemaVersion": 4,
+    "currentTick": 22062,
+    "topologyVersion": 1,
+    "observedWorldTopologyVersion": 4,
+    "banks": [],
+    "stairs": [],
+    "journeys": [
+      {
+        "personId": 1,
+        "state": "Arrived",
+        "floor": 0,
+        "x": 19,
+        "destinationFloor": 0,
+        "destinationX": 19,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 19,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 1,
+        "remainingTicks": 0,
+        "legDuration": 19,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 1,
+        "assignedCarId": null,
+        "completedRides": 0,
+        "activity": "Public",
+        "legacyTraversalAdmission": false
+      },
+      {
+        "personId": 2,
+        "state": "Walking",
+        "floor": 0,
+        "x": 10,
+        "destinationFloor": 0,
+        "destinationX": 0,
+        "service": false,
+        "patienceTicks": 1200,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 10,
+            "toFloor": 0,
+            "toX": 0,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 0,
+        "remainingTicks": 10,
+        "legDuration": 10,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 1,
+        "assignedCarId": null,
+        "completedRides": 0,
+        "activity": "Public",
+        "legacyTraversalAdmission": false
+      },
+      {
+        "personId": 3,
+        "state": "Arrived",
+        "floor": 0,
+        "x": 6,
+        "destinationFloor": 0,
+        "destinationX": 6,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 6,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 1,
+        "remainingTicks": 0,
+        "legDuration": 6,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 1,
+        "assignedCarId": null,
+        "completedRides": 0,
+        "activity": "Public",
+        "legacyTraversalAdmission": false
+      }
+    ],
+    "waitSamples": [],
+    "abandonedTrips": 0,
+    "occupiedCarTicks": 0,
+    "availableSeatTicks": 0
+  },
+  "locationId": "tokyo",
+  "siteId": "central",
+  "sandbox": true,
+  "tick": 22062,
+  "nextPersonId": 4,
+  "randomState": 1414782248,
+  "reputation": 75,
+  "completedTrips": 3,
+  "peakPopulation": 3,
+  "todayRevenue": 77800,
+  "todayExpenses": 684,
+  "todayArrivals": 3,
+  "todayDepartures": 0,
+  "todayAbandoned": 0,
+  "operations": [
+    {
+      "roomId": 1,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 2,
+      "priceMinor": 38000,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": 3,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": 21960,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 76000,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 3,
+      "priceMinor": 1800,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 98,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": 21960,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 1800,
+      "costsMinor": 684
+    },
+    {
+      "roomId": 4,
+      "priceMinor": 2400,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 98,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": 21960,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    }
+  ],
+  "people": [
+    {
+      "id": 1,
+      "roomId": 4,
+      "role": "Customer",
+      "activity": "BeingServed",
+      "actionAt": 22250,
+      "createdAt": 21960,
+      "satisfaction": 75,
+      "serviceTargetId": null
+    },
+    {
+      "id": 2,
+      "roomId": 3,
+      "role": "Customer",
+      "activity": "Leaving",
+      "actionAt": 22062,
+      "createdAt": 21960,
+      "satisfaction": 75,
+      "serviceTargetId": null
+    },
+    {
+      "id": 3,
+      "roomId": 2,
+      "role": "Guest",
+      "activity": "Visiting",
+      "actionAt": 183900,
+      "createdAt": 21960,
+      "satisfaction": 75,
+      "serviceTargetId": null
+    }
+  ],
+  "reports": [],
+  "notices": [
+    {
+      "tick": 0,
+      "text": "Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.",
+      "kind": "Tutorial"
+    }
+  ],
+  "finance": {
+    "billing": {
+      "lastSettledDay": 0,
+      "lastSettledTick": 0,
+      "nextDueTick": 57900
+    },
+    "currentPeriodFirstSequence": 1,
+    "periods": [],
+    "legacyThroughSequence": 0,
+    "pendingBatches": []
+  },
+  "management": {
+    "businesses": {
+      "nextTenantId": 1,
+      "nextFoodOrderId": 3,
+      "nextBookingId": 2,
+      "tenants": [],
+      "foodOrders": [
+        {
+          "id": 1,
+          "roomId": 4,
+          "personId": 1,
+          "createdAt": 21960,
+          "agreedPriceMinor": 2500,
+          "status": "Serving",
+          "queuedAt": 21979,
+          "serviceStartedAt": 21980,
+          "completesAt": 22250,
+          "patienceUntil": 22579,
+          "finishedAt": 0,
+          "productId": "cafe-lunch",
+          "agreedServiceSeconds": 270
+        },
+        {
+          "id": 2,
+          "roomId": 3,
+          "personId": 2,
+          "createdAt": 21960,
+          "agreedPriceMinor": 1800,
+          "status": "Completed",
+          "queuedAt": 22008,
+          "serviceStartedAt": 22008,
+          "completesAt": 22062,
+          "patienceUntil": 22608,
+          "finishedAt": 22062,
+          "productId": "stationery",
+          "agreedServiceSeconds": 54,
+          "browseUntil": 22008
+        }
+      ],
+      "hotelBookings": [
+        {
+          "id": 1,
+          "roomId": 2,
+          "personId": 3,
+          "reservedAt": 21960,
+          "agreedNightlyPriceMinor": 38000,
+          "nights": 2,
+          "checkInDeadline": 23160,
+          "checkedInAt": 21966,
+          "checkoutAt": 183900,
+          "status": "CheckedIn",
+          "chargedMinor": 76000,
+          "finishedAt": 0,
+          "endReason": ""
+        }
+      ]
+    },
+    "services": {
+      "nextTaskId": 1,
+      "tasks": []
+    },
+    "satisfaction": {
+      "nextComplaintId": 1,
+      "experiences": [
+        {
+          "roomId": 1,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 2,
+          "satisfaction": 75,
+          "lastTravelSeconds": 6,
+          "completionScore": 100
+        },
+        {
+          "roomId": 3,
+          "satisfaction": 75,
+          "lastTravelSeconds": 10,
+          "completionScore": 100
+        },
+        {
+          "roomId": 4,
+          "satisfaction": 75,
+          "lastTravelSeconds": 19,
+          "completionScore": 100
+        }
+      ],
+      "complaints": [],
+      "history": [
+        {
+          "tick": 300,
+          "score": 75
+        },
+        {
+          "tick": 3900,
+          "score": 75
+        },
+        {
+          "tick": 7500,
+          "score": 75
+        },
+        {
+          "tick": 11100,
+          "score": 75
+        },
+        {
+          "tick": 14700,
+          "score": 75
+        },
+        {
+          "tick": 18300,
+          "score": 75
+        },
+        {
+          "tick": 21900,
+          "score": 75
+        }
+      ]
+    },
+    "ownership": {
+      "nextOwnershipId": 1,
+      "legacyThroughOwnershipId": 0,
+      "contracts": []
+    },
+    "retail": {
+      "selections": [
+        {
+          "roomId": 4,
+          "productId": "cafe-lunch"
+        }
+      ],
+      "demand": [
+        {
+          "model": "Food",
+          "lastAttemptTick": 21960,
+          "nextAttemptTick": 22560,
+          "attempts": 1
+        },
+        {
+          "model": "Shop",
+          "lastAttemptTick": 21960,
+          "nextAttemptTick": 22860,
+          "attempts": 1
+        }
+      ],
+      "legacyThroughOrderId": 0
+    }
+  },
+  "population": {
+    "wallets": {
+      "tuning": {
+        "visitorBudgetMinor": 12000,
+        "guestBudgetMinor": 120000,
+        "workerAllowanceMinor": 3000,
+        "residentAllowanceMinor": 7500,
+        "householdRentLimitMinor": 85000,
+        "companyRentLimitMinor": 130000,
+        "purchaseLimitMinor": 3300000,
+        "goodsPercent": 40,
+        "ingredientsPercent": 30,
+        "workerLunchHour": 12,
+        "residentShopHour": 19,
+        "guestMealHour": 8,
+        "restroomHour": 15,
+        "restroomSeconds": 120,
+        "restroomCapacity": 2,
+        "errandWindowMinutes": 45
+      },
+      "accounts": [
+        {
+          "personId": 1,
+          "issuedDay": 1,
+          "issuedMinor": 12000,
+          "balanceMinor": 12000,
+          "admissionQuoteMinor": null,
+          "receipts": []
+        },
+        {
+          "personId": 2,
+          "issuedDay": 1,
+          "issuedMinor": 12000,
+          "balanceMinor": 10200,
+          "admissionQuoteMinor": null,
+          "receipts": [
+            6
+          ]
+        },
+        {
+          "personId": 3,
+          "issuedDay": 1,
+          "issuedMinor": 120000,
+          "balanceMinor": 44000,
+          "admissionQuoteMinor": null,
+          "receipts": [
+            5
+          ]
+        }
+      ]
+    },
+    "outings": [],
+    "counters": {
+      "candidates": 3,
+      "admitted": 3,
+      "reached": 3,
+      "served": 2,
+      "payments": 2,
+      "departures": 0,
+      "blocked": 0,
+      "lastBlock": ""
+    }
+  },
+  "analytics": {
+    "version": 1,
+    "traffic": {
+      "fromTick": 0,
+      "buckets": []
+    },
+    "conditions": {
+      "sinceTick": 0,
+      "hours": [
+        {
+          "index": 8,
+          "groups": []
+        },
+        {
+          "index": 9,
+          "groups": []
+        },
+        {
+          "index": 10,
+          "groups": []
+        },
+        {
+          "index": 11,
+          "groups": []
+        },
+        {
+          "index": 12,
+          "groups": []
+        },
+        {
+          "index": 13,
+          "groups": []
+        },
+        {
+          "index": 14,
+          "groups": []
+        }
+      ],
+      "days": [],
+      "clocks": []
+    }
+  }
+}

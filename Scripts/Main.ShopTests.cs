@@ -98,7 +98,8 @@ public partial class Main
         await Capture("home-large");
         ApplyInterfaceTextSize(normalSize);
         await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        Check(Entries().SequenceEqual(new[] { "cafe", "cinema", "event-hall" }) && original == Session.Serialize(),
+        Check(Entries().SequenceEqual(Catalog.Definitions.Where(d => d.Dining != null).Select(d => d.Id)
+            .Concat(["cafe", "cinema", "event-hall"]).Order()) && original == Session.Serialize(),
             "Category navigation changed the world or moved other venues.");
 
         StartSite(false);

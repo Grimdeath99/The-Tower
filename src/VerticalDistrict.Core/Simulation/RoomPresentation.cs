@@ -14,9 +14,24 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
     public static RoomVisualProfile For(string definitionId) => definitionId switch
     {
         "office" => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease),
-        "studio" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Lease),
-        "condo" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Ownership),
+        "micro-studio" or "commuter-studio" or "studio" or "twin-study-flat"
+            or "bunk-room-family-flat" or "furnished-apartment" or "home-office-apartment" or "three-bedroom-family-flat"
+            or "artists-loft" or "conservatory-apartment" or "music-room-apartment" or "makers-apartment"
+            or "compact-maisonette" or "executive-apartment" or "family-duplex" or "sky-library-apartment" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Lease),
+        "condo" or "starter-condo" or "one-bedroom-condo" or "compact-family-condo"
+            or "split-bedroom-condo" or "book-nook-condo" or "family-condo" or "home-gym-condo"
+            or "courtyard-condo" or "chefs-kitchen-condo" or "multigenerational-condo" or "tower-townhouse"
+            or "gallery-residence" or "winter-garden-residence" or "grand-family-residence" or "salon-duplex"
+            or "sky-penthouse" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Ownership),
         "hotel-room" => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
+        "rice-bowl-counter" or "sandwich-deli" or "noodle-bar" or "burger-grill"
+        or "dumpling-kitchen" or "taco-counter" or "family-diner" or "pizza-kitchen"
+        or "curry-house" or "pasta-trattoria" or "tower-canteen" or "conveyor-sushi"
+        or "korean-barbecue" or "hot-pot-restaurant" or "levantine-mezze-house" or "garden-bistro"
+        or "seafood-grill" or "steakhouse" or "skyline-brasserie" or "chefs-tasting-room"
+        or "espresso-kiosk" or "juice-and-smoothie-bar" or "bubble-tea-shop" or "matcha-stand"
+        or "breakfast-cafe" or "neighbourhood-coffee-shop" or "pour-over-coffee-house" or "afternoon-tea-lounge"
+        or "crepe-cafe" or "gelato-parlour" or "patisserie-cafe" or "parfait-and-dessert-lounge" => new(RoomActivityPolicy.Counter),
         "shop" or "cafe"
             or "supermarket" or "household-essentials" or "discount-variety" or "bakery-shop"
             or "clothing-store" or "shoe-store" or "childrens-clothing" or "bags-luggage"
@@ -78,6 +93,7 @@ public sealed record RoomPresentation(RoomInstance Room, RoomVisualProfile Profi
     {
         RoomVisualState.SomePeople => "Some people",
         RoomVisualState.Vacant when Profile.Vacancy == RoomVacancyPolicy.Ownership => "For sale",
+        RoomVisualState.Vacant when Profile.Activity == RoomActivityPolicy.Household => "For rent",
         RoomVisualState.Dirty => "Awaiting cleaning",
         RoomVisualState.Cleaning when Service?.Status != ServiceTaskStatus.InProgress => "Cleaning assigned",
         RoomVisualState.Maintenance when Service?.Status != ServiceTaskStatus.InProgress => "Repair assigned",

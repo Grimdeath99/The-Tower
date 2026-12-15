@@ -83,6 +83,7 @@ public sealed partial class GameSession
 
     private void UpdateCustomerDemand()
     {
+        DiningRush();
         foreach (var model in new[] { "Food", "Shop" })
         {
             var cursor = _customerDemand[model];
@@ -105,7 +106,7 @@ public sealed partial class GameSession
                 && ReservedCapacity(candidate.Room.Id) < candidate.Rule.Capacity)
             .Select(candidate => (candidate.Room, Score: candidate.Rule.Model == "Shop"
                 ? ShoppingScore(candidate.Room, _nextPersonId, terminal == null ? "Customer" : "Tourist", origin.X, origin.Floor)
-                : DemandFor(candidate.Room.Id).Score,
+                : FoodFit(candidate.Room, _nextPersonId, terminal == null ? "Customer" : "Tourist", origin, 3 * 3600, null),
                 Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))
             .Where(candidate => candidate.Score > 0).OrderBy(candidate => candidate.Room.Id).ToArray();
         if (choices.Length == 0 || RandomValue() % 100 >= choices.Max(candidate => candidate.Score)) return null;

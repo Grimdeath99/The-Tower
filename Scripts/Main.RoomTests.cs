@@ -30,7 +30,10 @@ public partial class Main
             var art = Canvas.HandDrawnRoom(d);
             Check(art.GetWidth() == d.Width * 27 - 3 && art.GetHeight() == d.Height * 64 - 8, d.Id);
             Check(art == Canvas.HandDrawnRoom(d), "Unshared " + d.Id);
-            _ = RoomVisualProfile.For(d.Id);
+            var profile = RoomVisualProfile.For(d.Id);
+            if (IsHousing(d)) Check(profile.Activity == RoomActivityPolicy.Household && profile.Vacancy ==
+                (d.Operations.Model == "Home" ? RoomVacancyPolicy.Lease : RoomVacancyPolicy.Ownership),
+                "Housing visual policy " + d.Id);
         }
         Session.Advance(620);
         await Draw("tokyo");

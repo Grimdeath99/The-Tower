@@ -5,7 +5,11 @@ using VerticalDistrict.Core.Transport;
 namespace VerticalDistrict.Core.Simulation;
 
 public sealed record BusinessSnapshot(long NextTenantId, long NextFoodOrderId, long NextBookingId,
-    TenantContract[] Tenants, FoodOrder[] FoodOrders, HotelBooking[] HotelBookings);
+    TenantContract[] Tenants, FoodOrder[] FoodOrders, HotelBooking[] HotelBookings)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DiningTotals[]? Dining { get; init; }
+}
 public sealed record ServiceSnapshot(long NextTaskId, ServiceTask[] Tasks);
 public sealed record ManagementSnapshot(BusinessSnapshot Businesses, ServiceSnapshot Services, SatisfactionSnapshot Satisfaction,
     OwnershipSnapshot Ownership, RetailSnapshot Retail);
@@ -27,7 +31,7 @@ public sealed partial class GameSession
     private ManagementSnapshot CaptureManagementSnapshot() => new(
         new BusinessSnapshot(_nextTenantId, _nextFoodOrderId, _nextBookingId,
             _tenants.Values.Select(tenant => tenant with { MemberIds = tenant.MemberIds.ToArray() }).ToArray(),
-            _foodOrders.Values.ToArray(), _hotelBookings.Values.ToArray()),
+            _foodOrders.Values.ToArray(), _hotelBookings.Values.ToArray()) { Dining = CaptureDining() },
         new ServiceSnapshot(_nextServiceTaskId, _serviceTasks.Values.ToArray()), CaptureSatisfaction(), CaptureOwnershipSnapshot(), CaptureRetailSnapshot());
 
     private void RestoreManagementSnapshot(ManagementSnapshot? state, bool legacy, bool legacyOwnership, bool legacyRetail)
@@ -55,6 +59,7 @@ public sealed partial class GameSession
         else RestoreOwnershipSnapshot(state!.Ownership);
         if (legacyRetail) MigrateLegacyRetail();
         else RestoreRetailSnapshot(state!.Retail);
+        RestoreDining(state?.Businesses?.Dining);
         ValidateManagementRelationships();
     }
 
@@ -125,6 +130,8 @@ public sealed partial class GameSession
             var rule = Rules.For(Room(tenant.RoomId)!.DefinitionId)!;
             Require(tenant.StartDay >= 1 && tenant.StartDay <= Day && tenant.RenewalDay > tenant.StartDay
                 && tenant.RenewalDay <= Day + Rules.Management.LeaseDays && tenant.AgreedRentMinor is >= 0 and <= 100_000_000
+                && (tenant.RentBudgetMinor is null || tenant.Kind == "Home" && tenant.RentBudgetMinor >= tenant.AgreedRentMinor
+                    && tenant.RentBudgetMinor <= 3_000_000_000)
                 && tenant.MemberIds != null && tenant.MemberIds.Length is > 0 && tenant.MemberIds.Length <= rule.Capacity
                 && tenant.LastArrivalDay >= 0 && tenant.LastArrivalDay <= Day && tenant.LastPaidDay >= 0 && tenant.LastPaidDay <= Day
                 && tenant.LastOccupiedDay >= 0 && tenant.LastOccupiedDay <= Day && tenant.LastReviewDay >= tenant.StartDay
@@ -250,7 +257,7 @@ public sealed partial class GameSession
         }
         var pendingTenants = _pendingBilling.SelectMany(batch => batch.Obligations).Where(o => o.TenantId.HasValue).Select(o => o.TenantId!.Value).ToHashSet();
         Require(_tenants.Values.Count(t => t.Status == TenancyStatus.Ended && !pendingTenants.Contains(t.Id)) <= Rules.Management.BusinessHistoryLimit
-            && _foodOrders.Values.Count(o => o.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned && !_people.ContainsKey(o.PersonId)) <= Rules.Management.BusinessHistoryLimit
+            && _foodOrders.Values.Count(o => o.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned && o.Dining is not { Stage: "Clearing" } && !_people.ContainsKey(o.PersonId)) <= Rules.Management.BusinessHistoryLimit
             && _hotelBookings.Values.Count(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled && !_people.ContainsKey(b.PersonId)) <= Rules.Management.BusinessHistoryLimit,
             "Completed business history exceeds its configured limit.");
         _nextTenantId = saved.NextTenantId; _nextFoodOrderId = saved.NextFoodOrderId; _nextBookingId = saved.NextBookingId;

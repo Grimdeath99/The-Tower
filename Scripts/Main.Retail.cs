@@ -36,7 +36,8 @@ public partial class Main
         var product = Session.ProductForRoom(roomId)!;
         var offerings = _rules.ProductsForFacility(facilityId).ToArray();
         var body = new VBoxContainer();
-        body.AddChild(Text(product.Model == "Food" ? "CAFÉ MENU" : "SHOP OFFERING", 16, Accent));
+        var venue = Catalog.Get(facilityId).Dining;
+        body.AddChild(Text(venue != null ? "DINING MENU" : product.Model == "Food" ? "CAFÉ MENU" : "SHOP OFFERING", 16, Accent));
         _offeringSelect = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         foreach (var item in offerings) _offeringSelect.AddItem(item.Name + " · " + item.Category);
         _offeringSelect.Select(Array.FindIndex(offerings, item => item.Id == product.Id));
@@ -45,6 +46,12 @@ public partial class Main
         void Preview()
         {
             var chosen = offerings[_offeringSelect.Selected];
+            if (venue != null)
+            {
+                _offeringPreview.Text = $"Suggested price {FinanceMoney(Session.ProductSuggestedPrice(roomId, chosen.Id))}  ·  " +
+                    $"{PrepTime(Session.ProductServiceSeconds(roomId, chosen.Id))} preparation  ·  {venue.PrepPerHour} starts/hour at full staffing";
+                return;
+            }
             _offeringPreview.Text = $"Default price {FinanceMoney(Session.ProductSuggestedPrice(roomId, chosen.Id))} · service {Session.ProductServiceSeconds(roomId, chosen.Id)}s per staff slot\n"
                 + $"Demand ×{chosen.DemandPercent / 100d:0.##}"
                 + (chosen.LunchDemandPercent == 100 ? "" : $"  ·  Lunch ×{chosen.LunchDemandPercent / 100d:0.##} (11:00–14:00)");
@@ -67,6 +74,21 @@ public partial class Main
         var orders = (product.Model == "Food" ? Session.FoodOrders : Session.RetailOrders).Where(o => o.RoomId == roomId).ToArray();
         var room = Session.PresentationFor(roomId).Room;
         var rule = _rules.For(room.DefinitionId)!;
+        if (Catalog.Get(room.DefinitionId).Dining is { } venue)
+        {
+            var service = Session.DiningFor(roomId);
+            var report = Session.DiningReport(roomId);
+            lines.Add($"{venue.Group.ToUpperInvariant()}  ·  {RoomHours(rule)}  ·  {DiningSeats(venue)}\n" +
+                $"{product.Name}  ·  {PrepTime(Session.ProductServiceSeconds(roomId))} preparation  ·  {venue.PrepPerHour} starts/hour at full staffing");
+            if (!string.IsNullOrEmpty(service.Constraint)) lines.Add(service.Constraint);
+            lines.Add($"KITCHEN  ·  Waiting {service.Waiting}  ·  Preparing {service.Preparing}  ·  Ready {service.Ready}" +
+                (venue.Seats > 0 ? $"\nSEATS  ·  Held {service.Held}  ·  Seated {service.Seated}  ·  Clearing {service.Clearing}" : ""));
+            lines.Add($"TODAY  ·  {report.Completed} paid orders  ·  {report.Diners} served  ·  {report.Abandoned} abandoned\n" +
+                $"Sales {FinanceMoney(report.GrossMinor)}  ·  Operating contribution {FinanceMoney(report.ContributionMinor)}");
+            foreach (var order in orders.TakeLast(4).Reverse())
+                lines.Add($"#{order.Id}  ·  {_rules.ProductFor(order.ProductId)?.Name}  ·  {FinanceMoney(order.AgreedPriceMinor)}  ·  {DiningStage(order)}");
+            return;
+        }
         if (Catalog.Get(room.DefinitionId).Shop is { } shop)
         {
             string need = product.Id == "shop-gifts" ? "Gifts" : shop.Need.Capitalize();

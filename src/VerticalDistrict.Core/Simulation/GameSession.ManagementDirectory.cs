@@ -90,7 +90,8 @@ public sealed partial class GameSession
 
                 // Same public route graph as IsAccessible, explored once for all destinations.
                 bool access = entrance != null &&
-                    Transport.CanAccessAny(entrance.Floor, entrance.X, room.X, [room.Floor], TransportActivity.Public);
+                    Transport.CanAccessAny(entrance.Floor, entrance.X, room.X, [room.Floor], TransportActivity.Public)
+                    && (definition.Residential == null || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
                 bool utilities = supplied.Contains(id);
                 var (severity, issue) = DirectoryIssue(op, rule, access, utilities, task,
                     alerts[id].FirstOrDefault(), complaints[id].FirstOrDefault());
@@ -114,6 +115,7 @@ public sealed partial class GameSession
                             TenancyStatus.Notice => "Notice",
                             TenancyStatus.Departing => "Leaving",
                             TenancyStatus.Active => "Leased",
+                            _ when rule.Model == "Home" && (!op.Open || blocked) => "Unavailable",
                             _ => "Vacant"
                         },
                         "Condo" => owner?.Status switch
@@ -122,8 +124,7 @@ public sealed partial class GameSession
                             CondoOwnershipStatus.PendingSale => "Pending sale",
                             CondoOwnershipStatus.Evacuating => "Leaving",
                             _ when departingBuyers.Contains(id) => "Leaving",
-                            _ when !op.Open || !access || !utilities || op.Staff < rule.Staff ||
-                                op.Condition < 30 || op.Cleanliness < 35 => "Unavailable",
+                            _ when !op.Open || blocked => "Unavailable",
                             _ => "Vacant"
                         },
                         // Report the booking separately from current operating readiness.
@@ -144,6 +145,7 @@ public sealed partial class GameSession
                 if (search.Length > 0 && !exact.HasValue && !exactAddress && !floorSearch.HasValue)
                 {
                     var fields = $"{id} {name} {address} {facility} {definition.Category} {category} {room.DefinitionId} {rule.Model} Floor {label} Floor {floor.Key} {state} {issue}";
+                    if (room.DefinitionId == "studio") fields += " Studio Apartment";
                     if (tenant != null) fields += $" Lease #{tenant.Id}";
                     if (task != null) fields += $" Job #{task.Id} Worker #{task.WorkerPersonId}";
                     if (!fields.Contains(search,StringComparison.OrdinalIgnoreCase)) continue;

@@ -107,7 +107,9 @@ public partial class Main
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
         var price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
         priceControls.AddChild(Wrap(definition.Shop != null ? "Basket price for new orders" :
-            room.DefinitionId == "condo" ? "Asking sale price (accepted offers keep their price)" : "Price / rent / contract amount", 14)); priceControls.AddChild(price);
+            definition.Operations.Model == "Condo" ? "Asking sale price (accepted offers keep their price)" :
+            definition.Operations.Model == "Home" ? "Daily asking rent for new or renewing leases" :
+            "Price / rent / contract amount", 14)); priceControls.AddChild(price);
         priceControls.AddChild(Button("Apply price", () => ApplyOperation(Session.SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
         var staff = new SpinBox { MinValue = 0, MaxValue = 20, Step = 1, Value = op.Staff };
         staffControls.AddChild(Wrap("Assigned staff (salaries charged daily)", 14)); staffControls.AddChild(staff);
@@ -146,7 +148,7 @@ public partial class Main
         }
         if (room.DefinitionId == "event-hall") _facilityBody.AddChild(Button("Schedule event in 1 hour · " + Money(_rules.EventPreparationCostMinor), () => ApplyOperation(Session.ScheduleEvent(id))));
         _condoBuyback = null;
-        if (room.DefinitionId == "condo")
+        if (definition.Operations.Model == "Condo")
         {
             _condoBuyback = Button("Repurchase ownership", () => ApplyOperation(Session.BuyBackCondo(id)));
             _facilityBody.AddChild(_condoBuyback);

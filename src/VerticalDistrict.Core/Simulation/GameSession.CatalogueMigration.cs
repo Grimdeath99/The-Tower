@@ -14,7 +14,7 @@ public sealed partial class GameSession
         var revision = ContentFingerprint.RevisionOf(catalog, world);
         if (revision == CatalogueRevision.Current) return rules;
         var additions = catalog.Definitions.Where(d => !ContentFingerprint.Includes(revision, d))
-            .Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
+            .SelectMany(d => (d.Dining?.Products ?? []).Append(d.Id)).ToHashSet(StringComparer.Ordinal);
         var prior = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
         foreach (var group in new[] { "businesses", "products" })
         {

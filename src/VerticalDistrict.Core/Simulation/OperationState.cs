@@ -20,6 +20,9 @@ public sealed record RoomOperation(long RoomId, long PriceMinor, bool Open, int 
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long OvertimeDay { get; init; }
+    // Logical seconds multiplied by the venue's preparation rate, preserving fractional start intervals.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long KitchenNext { get; init; }
 }
 public sealed record DailyReport(long Day, long RevenueMinor, long ExpensesMinor, int Arrivals, int Departures,
     int Abandoned, int Satisfaction)

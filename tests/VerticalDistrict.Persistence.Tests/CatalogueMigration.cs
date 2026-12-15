@@ -12,11 +12,15 @@ internal static class CatalogueMigration
     {
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>()
-            .Where(b => (string?)b["model"] == "Shop" && (string?)b["id"] != "shop").ToArray())
+            .Where(b => (string?)b["model"] == "Shop" && (string?)b["id"] != "shop"
+                || (string?)b["model"] == "Food" && (string?)b["id"] != "cafe"
+                || (string?)b["model"] == "Home" && (string?)b["id"] != "studio"
+                || (string?)b["model"] == "Condo" && (string?)b["id"] != "condo").ToArray())
             businesses.Remove(row);
         if (projected["products"] is JsonArray products)
             foreach (var row in products.OfType<JsonObject>().Where(p => (string?)p["model"] == "Shop"
-                && (string?)p["id"] is not ("shop-essentials" or "shop-gifts")).ToArray())
+                && (string?)p["id"] is not ("shop-essentials" or "shop-gifts")
+                || (string?)p["model"] == "Food" && (string?)p["id"] is not ("cafe-classic" or "cafe-lunch")).ToArray())
                 products.Remove(row);
     }
 

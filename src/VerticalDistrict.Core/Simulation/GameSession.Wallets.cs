@@ -154,6 +154,7 @@ public sealed partial class GameSession
         foreach (var wallet in saved.Accounts)
         {
             Require(wallet != null && wallet.PersonId > 0 && wallet.PersonId < _nextPersonId && wallet.Receipts != null
+                && (wallet.Dining == null || wallet.Dining.Day > 0 && wallet.Dining.Day <= Day)
                 && wallet.IssuedDay > 0 && wallet.IssuedDay <= Day && wallet.IssuedMinor is >= 0 and <= 3_000_000_000
                 && wallet.BalanceMinor >= 0 && wallet.BalanceMinor <= wallet.IssuedMinor && _wallets.TryAdd(wallet.PersonId, wallet),
                 "Invalid personal wallet or duplicate person.");

@@ -36,9 +36,13 @@ public sealed partial class GameSession
             foreach (var p in type.Properties)
                 if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
-                    && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay")
+                    && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
-                    && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil")
+                    && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
+                    && !(type.Type == typeof(PersonalWallet) && p.Name == "dining")
+                    && !(type.Type == typeof(TenantContract) && p.Name == "rentBudgetMinor")
+                    && !(type.Type == typeof(CondoOwnership) && p.Name == "purchaseBudgetMinor")
+                    && !(type.Type == typeof(BusinessSnapshot) && p.Name == "dining")
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "addedFloorMask" or "addedLobbyMask"
                         or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId")
@@ -219,7 +223,7 @@ public sealed partial class GameSession
                 Require(op!.PriceMinor is >= 0 and <= 100_000_000 && op.Staff is >= 0 and <= 20 && op.Condition is >= 0 and <= 100 && op.Cleanliness is >= 0 and <= 100
                     && op.LastRentDay >= -1 && op.LastArrivalTick <= save.Tick && op.LastArrivalTick >= -86400 && op.CondoSaleMinor >= 0 && op.GrossRevenueMinor >= 0 && op.CostsMinor >= 0
                     && op.Film is >= 0 and <= 2 && op.NextEventTick >= 0, "Invalid operating state.");
-                Require(!op.CondoSold || session.Room(op.RoomId)!.DefinitionId == "condo", "Ownership on a non-condominium.");
+                Require(!op.CondoSold || rules.For(session.Room(op.RoomId)!.DefinitionId)?.Model == "Condo", "Ownership on a non-condominium.");
                 session.ValidateOvertime(op);
                 session._operations.Add(op.RoomId, op);
             }

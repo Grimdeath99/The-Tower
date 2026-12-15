@@ -32,6 +32,7 @@ public sealed partial class GameSession
         if (!_tenants.TryGetValue(tenantId, out var tenant) || tenant.Status != TenancyStatus.Departing
             || tenant.MemberIds.Any(_people.ContainsKey)) return;
         _tenants[tenantId] = tenant with { Status = TenancyStatus.Ended, EndedAtTick = Tick };
+        foreach (var member in tenant.MemberIds) CloseWallet(member);
         TrimBusinessHistory();
     }
     private void UpdateTenancies()
@@ -67,6 +68,7 @@ public sealed partial class GameSession
             if (Day >= current.RenewalDay && Hour == (current.Kind == "Office" ? 8 : 18))
             {
                 if (!Ready(room, op, rule, false) || !CanAffordContract(current.Kind, op.PriceMinor)
+                    || op.PriceMinor > current.RentBudgetMinor
                     || DemandFor(room.Id).Score < Rules.Management.MinContractDemand)
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
                 current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };
@@ -95,21 +97,29 @@ public sealed partial class GameSession
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
             var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
-            if (rule?.Model is not ("Office" or "Home") || op == null || TenantFor(room.Id) != null
-                || Hour != (rule.Model == "Office" ? 8 : 18) || !Ready(room, op, rule, false)
+            if (rule?.Model != "Office" || op == null || TenantFor(room.Id) != null
+                || Hour != 8 || !Ready(room, op, rule, false)
                 || !CanAffordContract(rule.Model, op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
-            var nextMemberId = checked(_nextPersonId + rule.Capacity); var nextTenantId = checked(_nextTenantId + 1);
-            var members = Enumerable.Range(0, rule.Capacity).Select(index => _nextPersonId + index).ToArray();
-            var tenant = new TenantContract(_nextTenantId, room.Id, rule.Model, Day, Day + Rules.Management.LeaseDays,
-                op.PriceMinor, members, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0);
-            _nextPersonId = nextMemberId; _nextTenantId = nextTenantId;
-            _tenants.Add(tenant.Id, tenant);
-            foreach (var member in members) _tenantMembers.Add(member, tenant.Id);
-            SetOp(op with { ContractActive = true });
-            foreach (var member in members) Spawn(room, rule.Model == "Office" ? "Worker" : "Resident",
-                rule.Model == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
-            if (members.All(_people.ContainsKey)) _tenants[tenant.Id] = tenant with { LastArrivalDay = Day };
+            OfferLease(room, op, rule.Model, rule.Capacity);
         }
+        if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Home");
+    }
+
+    private void OfferLease(RoomInstance room, RoomOperation op, string model, int size, long? rentBudget = null)
+    {
+        if (_nextPersonId > long.MaxValue - size || _nextTenantId == long.MaxValue) return;
+        var nextMemberId = checked(_nextPersonId + size);
+        var nextTenantId = checked(_nextTenantId + 1);
+        var members = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
+        var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + Rules.Management.LeaseDays,
+            op.PriceMinor, members, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0) { RentBudgetMinor = rentBudget };
+        _nextPersonId = nextMemberId; _nextTenantId = nextTenantId;
+        _tenants.Add(tenant.Id, tenant);
+        foreach (var member in members) _tenantMembers.Add(member, tenant.Id);
+        SetOp(op with { ContractActive = true });
+        foreach (var member in members) Spawn(room, model == "Office" ? "Worker" : "Resident",
+            model == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
+        if (members.All(_people.ContainsKey)) _tenants[tenant.Id] = tenant with { LastArrivalDay = Day };
     }
     private void RecordTenantArrival(PersonState person)
     {

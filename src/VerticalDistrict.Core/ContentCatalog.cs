@@ -10,7 +10,46 @@ public sealed record FacilityDefinition(
     string Id, string Name, string Category, int Width, int Height,
     long CostMinor, int MinimumRank, string ColorHex, string Description,
     PlannedOperations Operations, ContentProvenance Provenance,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShopProfile? Shop = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShopProfile? Shop = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiningProfile? Dining = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null);
+
+/// <summary>One furnishing per bay. Level zero contains the only public entrance.</summary>
+public sealed record ResidentialProfile(string[] LevelsBottomFirst, string[] Preferences)
+{
+    private readonly string[] _levels = LevelsBottomFirst?.ToArray() ?? [];
+    private readonly string[] _preferences = Preferences?.ToArray() ?? [];
+    public string[] LevelsBottomFirst => (string[])_levels.Clone();
+    public string[] Preferences => (string[])_preferences.Clone();
+    [JsonIgnore] public int Bays => _levels.FirstOrDefault()?.Length ?? 0;
+    public string Level(int floor) => _levels[floor];
+    public bool Prefers(string feature) => _preferences.Contains(feature, StringComparer.Ordinal);
+
+    internal void Validate(string id, int width, int height, int capacity)
+    {
+        if (height is not (1 or 2) || _levels.Length != height
+            || _levels.Any(row => row == null || row.Length != width || row.Any(c => !"KXHDLTSBORYPMAWUIFG".Contains(c))))
+            throw new ContentValidationException($"{id}: invalid residential furnishings or footprint.");
+        if (_levels.Any(row => row.Count(c => c == 'U') != height - 1 || row.IndexOf('U') != _levels[0].IndexOf('U')))
+            throw new ContentValidationException($"{id}: provide exactly one aligned private stair for a duplex.");
+        if (_levels.Sum(row => row.Sum(c => c switch { 'D' or 'B' => 2, 'S' or 'X' => 1, _ => 0 })) != capacity)
+            throw new ContentValidationException($"{id}: sleeping places must match resident capacity.");
+        if (_preferences.Any(string.IsNullOrWhiteSpace) || _preferences.Distinct().Count() != _preferences.Length)
+            throw new ContentValidationException($"{id}: residential preferences must be unique, nonempty names.");
+    }
+}
+
+/// <summary>One kitchen and its ordered menu. Seat holds never borrow pickup capacity.</summary>
+public sealed record DiningProfile(
+    string Group, string Mode, [property: JsonRequired] int Seats, int PrepPerHour,
+    [property: JsonRequired] int CycleMinutes, string Need, string[] Products, string[] Tags)
+{
+    private readonly string[] _products = Products?.ToArray() ?? [];
+    private readonly string[] _tags = Tags?.ToArray() ?? [];
+    public string[] Products => (string[])_products.Clone();
+    public string[] Tags => (string[])_tags.Clone();
+    public bool HasTag(string tag) => _tags.Contains(tag, StringComparer.OrdinalIgnoreCase);
+}
 
 /// <summary>Shared merchandise preferences and service policy. Room edits never change these defaults.</summary>
 public sealed record ShopProfile(
@@ -143,8 +182,33 @@ public sealed class ContentCatalog
             Require(operation.Utilities is not null && operation.Utilities.All(x => !string.IsNullOrWhiteSpace(x)), $"{label}: utilities must be a list of nonempty names.");
             Require(operation.Utilities!.Distinct(StringComparer.OrdinalIgnoreCase).Count() == operation.Utilities!.Length,
                 $"{label}: utility references must be unique.");
+            Require((operation.Model is "Home" or "Condo") == (facility.Residential != null)
+                && (facility.Residential == null || facility.Category == "Homes"),
+                $"{label}: only homes require residential profiles.");
+            facility.Residential?.Validate(label, facility.Width, facility.Height, operation.Capacity);
             Require(operation.Model != "Shop" || label == "shop" || facility.Shop != null,
                 $"{label}: specialist shops require a retail profile.");
+            if (facility.Dining is { } meal)
+            {
+                Require(operation.Model == "Food" && facility.Category == "Food" && facility.Height == 1,
+                    $"{label}: dining profiles require a single-floor food facility.");
+                Require(meal.Group is "Restaurants" or "Cafés & Coffee Shops" && meal.Need is "Meal" or "Drink" or "Snack",
+                    $"{label}: unsupported dining group or customer need.");
+                Require(meal.Mode is "Pickup" or "Counter" or "Mixed" or "Table" && meal.PrepPerHour is >= 1 and <= 3600,
+                    $"{label}: invalid service mode or preparation rate.");
+                Require(meal.Mode == "Pickup" ? meal.Seats == 0 && meal.CycleMinutes == 0
+                    : meal.Seats > 0 && meal.Seats <= operation.Capacity && meal.CycleMinutes is >= 1 and <= 240,
+                    $"{label}: seat count or cycle conflicts with the service mode.");
+                Require(meal.Mode != "Mixed" || operation.Capacity > meal.Seats,
+                    $"{label}: mixed service needs room for pickup when all seats are full.");
+                var menu = meal.Products;
+                Require(menu.Length == 2 && menu[0] != menu[1] && !menu.Any(string.IsNullOrWhiteSpace),
+                    $"{label}: select two distinct menu products.");
+                var tags = meal.Tags;
+                Require(tags.Length > 0 && !tags.Any(string.IsNullOrWhiteSpace)
+                    && tags.Distinct(StringComparer.OrdinalIgnoreCase).Count() == tags.Length,
+                    $"{label}: dining needs unique, nonempty preference tags.");
+            }
             if (facility.Shop is { } shop)
             {
                 Require(operation.Model == "Shop" && facility.Category == "Shopping" && facility.Height == 1,
@@ -168,7 +232,8 @@ public sealed class ContentCatalog
                 operation.Capacity, operation.StaffRequired, Array.AsReadOnly(operation.Utilities!.ToArray()),
                 operation.OpeningHours!, operation.AccessRule!, operation.Noise, operation.PricingNotes!);
             facilities.Add(new FacilityDefinition(label, facility.Name!, facility.Category!, facility.Width, facility.Height,
-                facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!, facility.Shop));
+                facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!,
+                facility.Shop, facility.Dining, facility.Residential));
         }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
@@ -197,7 +262,7 @@ public sealed class ContentCatalog
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
-        OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop);
+        OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);
     private sealed record OperationsData(string? Model, string? Status,
         [property: JsonRequired] long DailyUpkeepMinor, [property: JsonRequired] int Capacity,
         [property: JsonRequired] int StaffRequired, string[]? Utilities, string? OpeningHours, string? AccessRule,

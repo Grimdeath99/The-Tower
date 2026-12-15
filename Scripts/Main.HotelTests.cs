@@ -105,7 +105,8 @@ public partial class Main
         Check(ActiveTool == "room" && ActiveDefinition == d.Id && Card().ButtonPressed, "Keyboard preview.");
         await Shortcut("residential");
         Check(ActiveTool == "select" && _sidebarCategory == "Residential" &&
-            Entries().Order().SequenceEqual(new[] { "condo", "studio" }), "Residential route or preview cancellation.");
+            Entries().Order().SequenceEqual(Catalog.Definitions.Where(IsHousing).Select(home => home.Id).Order()),
+            "Residential route or preview cancellation.");
         ApplyInterfaceTextSize(textSize);
         if (capture) window.Size = size;
         await Layout();

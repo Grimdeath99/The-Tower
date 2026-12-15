@@ -71,6 +71,8 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: capacity must be between 0 and 200.");
             if (ContentCatalog.RequiresOccupantCapacity(b.Model) && b.Capacity == 0)
                 throw new ContentValidationException($"{b.Id}: operating model '{b.Model}' requires positive capacity.");
+            if (facility.Residential != null && b.Capacity != facility.Operations.Capacity)
+                throw new ContentValidationException($"{b.Id}: residential capacity must agree with the sleeping plan.");
             if (b.PriceMinor is < 0 or > 100_000_000 || b.UpkeepMinor is < 0 or > 100_000_000
                 || b.StaffSalaryMinor is < 0 or > 100_000_000)
                 throw new ContentValidationException($"{b.Id}: price, daily upkeep and per-staff daily salary must be between 0 and 100000000 minor units.");
@@ -96,7 +98,7 @@ public sealed class SimulationRules
         rules.Management.Validate();
         if (rules.Transport == null) throw new ContentValidationException("Missing transport profile.");
         rules.Transport.Validate();
-        rules.ValidateProducts();
+        rules.ValidateProducts(catalog);
         rules._businessIndex = rules.Businesses.ToDictionary(b => b.Id, StringComparer.Ordinal);
         rules._productIndex = rules.Products.ToDictionary(p => p.Id, StringComparer.Ordinal);
         rules._menus = rules.Businesses.Where(b => b.Model is "Food" or "Shop")
@@ -118,11 +120,11 @@ public sealed class SimulationRules
         _menus == null ? MenuFor(For(facilityId)) :
         _menus.TryGetValue(facilityId, out var menu) ? menu : Array.Empty<ProductRule>();
 
-    // The original Corner Shop has two selectable ranges. Each specialist sells
-    // its own assortment, keyed by its stable facility ID.
+    // Unscoped food offerings belong to the legacy Corner Cafe. Specialist menus
+    // have stable venue-local IDs and the same default after JSON reordering.
     private IReadOnlyList<ProductRule> MenuFor(BusinessRule? business) => business switch
     {
-        { Model: "Food" } => ProductsFor("Food"),
+        { Model: "Food" } => FoodMenu(business.Id),
         { Model: "Shop", Id: "shop" } => Array.AsReadOnly(Products.Where(p =>
             p.Model == "Shop" && p.Id is ProductRule.DefaultShopId or "shop-gifts").ToArray()),
         { Model: "Shop" } when ProductFor(business.Id) is { Model: "Shop" } product
@@ -130,9 +132,18 @@ public sealed class SimulationRules
         _ => Array.Empty<ProductRule>()
     };
 
+    private IReadOnlyList<ProductRule> FoodMenu(string id)
+    {
+        var owned = Products.Where(p => p.Model == "Food" && p.FacilityId == id)
+            .OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
+        return Array.AsReadOnly(owned.Length > 0 ? owned :
+            Products.Where(p => p.Model == "Food" && p.FacilityId == null).ToArray());
+    }
+
     public ProductRule? DefaultProductForFacility(string facilityId) => For(facilityId) switch
     {
-        { Model: "Food" } => DefaultProductFor("Food"),
+        { Model: "Food" } => ProductsForFacility(facilityId).FirstOrDefault() is { FacilityId: not null } product
+            ? product : DefaultProductFor("Food"),
         { Model: "Shop", Id: "shop" } => DefaultProductFor("Shop"),
         { Model: "Shop" } => ProductFor(facilityId),
         _ => null
@@ -149,7 +160,7 @@ public sealed class SimulationRules
             : throw new ContentValidationException($"{id}: missing or mismatched default product for model '{model}'.");
     }
 
-    private void ValidateProducts()
+    private void ValidateProducts(ContentCatalog catalog)
     {
         if (Products is not { Length: > 0 }) throw new ContentValidationException("Products must be an explicit nonempty list.");
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -163,6 +174,11 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{product.Id}: unsupported product model '{product.Model}'; expected Food or Shop.");
             if (!Businesses.Any(business => business.Model == product.Model))
                 throw new ContentValidationException($"{product.Id}: product model '{product.Model}' has no matching facility business rule.");
+            if (product.FacilityId != null && (product.Model != "Food" || !catalog.TryGet(product.FacilityId, out var owner)
+                    || owner?.Dining is not { } dining || !dining.Products.Contains(product.Id)))
+                throw new ContentValidationException($"{product.Id}: no matching dining menu for '{product.FacilityId}'.");
+            if (product.FacilityId == null && product.Model == "Food" && For("cafe")?.Model != "Food")
+                throw new ContentValidationException($"{product.Id}: no matching facility for the Corner Cafe menu.");
             if (string.IsNullOrWhiteSpace(product.Name) || string.IsNullOrWhiteSpace(product.Category)
                 || string.IsNullOrWhiteSpace(product.Provenance))
                 throw new ContentValidationException($"{product.Id}: product name, category and provenance are required.");
@@ -177,6 +193,19 @@ public sealed class SimulationRules
         }
         _ = DefaultProductFor("Food");
         _ = DefaultProductFor("Shop");
+        foreach (var venue in catalog.Definitions.Where(d => d.Dining != null))
+        {
+            var profile = venue.Dining!;
+            var business = For(venue.Id)!;
+            if (business.Staff == 0 || business.Staff != venue.Operations.StaffRequired ||
+                business.Capacity != venue.Operations.Capacity || business.UpkeepMinor != venue.Operations.DailyUpkeepMinor ||
+                business.OpenHour + ":00-" + business.CloseHour + ":00" != venue.Operations.OpeningHours)
+                throw new ContentValidationException($"{venue.Id}: conflicting dining staffing, capacity, upkeep or hours.");
+            if (profile.Mode == "Table" && profile.CycleMinutes * 60 < business.ServiceSeconds)
+                throw new ContentValidationException($"{venue.Id}: a table cycle must include preparation time.");
+            if (!MenuFor(business).Select(p => p.Id).SequenceEqual(profile.Products))
+                throw new ContentValidationException($"{venue.Id}: missing or mismatched dining menu products.");
+        }
         foreach (var b in Businesses.Where(b => b.Model == "Shop" && b.Id != "shop"))
             if (ProductFor(b.Id) is not { Model: "Shop" })
                 throw new ContentValidationException($"{b.Id}: missing matching retail assortment.");

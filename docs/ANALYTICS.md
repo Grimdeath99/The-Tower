@@ -51,6 +51,22 @@ Vacant offices and homes must meet the existing readiness checks for access, uti
 
 **Inside** counts all people physically present across the tower, including staff. **Registered** counts active and notice-period tenant members plus residents of owned condos. A worker can leave for the night while the office stays leased. A guest can be inside without being registered. Neither total comes from the number of people visible in the cutaway.
 
+## Dining
+
+Choose **Dining** for the [restaurant and café](DINING.md) report. It always covers **today so far**. Use **All dining venues** to compare the tower total with one kitchen. The other tabs keep their own floor, period and category filters. Corner Cafe keeps its original sales report under **Manage → Orders**.
+
+| Measure | What it counts |
+| --- | --- |
+| Completed orders | Bills paid when preparation finishes. A paid order can still be waiting for collection. |
+| Diners served | Guests who received an order. Takeaway and dine-in handoffs add up to this count. |
+| Average wait | Time from joining the queue to receiving the order, averaged over handoffs. N/A means no handoffs yet. |
+| Abandoned visits | Orders abandoned before payment. |
+| Seat use now | Guests seated now as a share of installed seats. Held places and seats being cleared are unavailable but empty. Takeaway-only venues show N/A. |
+| Gross sales | Food payments posted to the venue’s ledger. |
+| Operating contribution | Operating income less operating costs posted so far. Unpaid bills can still change the result at settlement. |
+
+Select a kitchen to see how many orders are waiting, in preparation and ready to serve. **Inspect** opens the room. **Locate** moves the camera to it.
+
 ## Finance
 
 Choose **View reports** on a room, tenant or service job in [Manage](MANAGE.md) to review that room’s transactions. The heading identifies the room by ID. Changing the period keeps the same room. A tenant’s report can include postings from earlier occupants of the room. The other tabs cover its floor.

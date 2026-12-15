@@ -61,9 +61,11 @@ public sealed partial class GameSession
                 && OwnershipRoomRule(ownership.RoomId) != null, "Invalid ownership identity, room, or status.");
             var legacy = ownership.Id <= saved.LegacyThroughOwnershipId;
             var rule = OwnershipRoomRule(ownership.RoomId)!;
-            Require(ownership.ResidentIds != null && ownership.ResidentIds.Length == rule.Capacity
+            Require(ownership.ResidentIds != null && ownership.ResidentIds.Length <= rule.Capacity
                 && ownership.ResidentIds.Length > 0 && ownership.OwnerId == ownership.ResidentIds[0]
                 && ownership.AgreedPriceMinor is >= 0 and <= 100_000_000
+                && (ownership.PurchaseBudgetMinor is null || ownership.PurchaseBudgetMinor >= ownership.AgreedPriceMinor
+                    && ownership.PurchaseBudgetMinor <= 3_000_000_000)
                 && ownership.OfferedAtTick >= 0 && ownership.OfferedAtTick <= Tick
                 && ownership.OfferExpiresAtTick > ownership.OfferedAtTick
                 && ownership.OfferExpiresAtTick <= checked(ownership.OfferedAtTick + 86400)

@@ -28,6 +28,7 @@ public partial class Main
             config = Path.Combine(_saveDirectory, "settings.cfg");
         }
         _preferences = DistrictSettings.Load(config);
+        LoadFavoriteHomes(config);
         _preferences.Changed += PreferencesCommitted;
         _display = new DistrictDisplay(GetWindow());
         _display.Startup(Preferences);

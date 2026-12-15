@@ -16,6 +16,7 @@ public partial class TowerCanvas
         (_lastEntrances, _entrances) = (_entrances, _lastEntrances);
         _entrances.Clear();
         if (_roomSession != OwnerGame.Session) _lastEntrances.Clear();
+        ObserveFurnishing();
         _roomSession = OwnerGame.Session;
     }
 
@@ -43,6 +44,8 @@ public partial class TowerCanvas
         };
         if (view.Service?.Status == ServiceTaskStatus.InProgress)
             lamp = lamp.Lerp(Colors.White, .55f);
+        else if (view.Profile.Activity == RoomActivityPolicy.Household && HomeBedtime)
+            lamp *= new Color(.72f, .78f, .91f);
         return lamp * new Color(1, .93f + .07f * daylight, .87f + .13f * daylight);
     }
 
@@ -65,7 +68,12 @@ public partial class TowerCanvas
             Rect(surface, x + 38, b - 6, 5, 3, "f3e5c4");
         }
 
-        if (!closed && view.Powered && Zoom >= .4f)
+        if (OwnerGame.Catalog.Get(room.DefinitionId).Dining is { } dining)
+        {
+            if (view.Powered && Zoom >= .4f)
+                DrawDiningService(surface, view, x, b, w, dining.Mode);
+        }
+        else if (!closed && view.Powered && Zoom >= .4f)
             DrawOperatingDetails(surface, view, x, b, w);
 
         if (view.Service?.Status == ServiceTaskStatus.InProgress && room.DefinitionId != "lobby")
@@ -102,8 +110,12 @@ public partial class TowerCanvas
         }
         if (state == RoomVisualState.Vacant && room.DefinitionId != "hotel-room")
         {
-            var board = LettingBoard(room.DefinitionId == "condo");
-            surface.DrawTexture(board, new(x + (w - board.GetWidth()) / 2, b - 40 - Mathf.RoundToInt((1 - t) * 5)));
+            var board = LettingBoard(view.Profile.Vacancy == RoomVacancyPolicy.Ownership,
+                view.Profile.Activity == RoomActivityPolicy.Household);
+            float scale = Math.Min(1, (w - 4f) / board.GetWidth());
+            var size = (board.GetSize() * scale).Round();
+            surface.DrawTextureRect(board, new Rect2(x + Mathf.Round((w - size.X) / 2),
+                b - 40 - Mathf.RoundToInt((1 - t) * 5), size.X, size.Y), false);
             return;
         }
         if (state is RoomVisualState.Vacant or RoomVisualState.Reserved or RoomVisualState.Dirty

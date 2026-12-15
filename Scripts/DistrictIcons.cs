@@ -10,6 +10,7 @@ internal static class DistrictIcons
     public static Texture2D For(string id)
     {
         if (Cache.TryGetValue(id, out var cached)) return cached;
+        if (TowerCanvas.DiningIcon(id) is { } dining) return Cache[id] = dining;
         var image = Image.CreateEmpty(32, 32, false, Image.Format.Rgba8);
         image.Fill(Colors.Transparent);
         var ink = new Color("b4d7d1");
@@ -35,7 +36,7 @@ internal static class DistrictIcons
                 Block(1,30,29,1,ink); break;
             case "office":
                 Frame(5,7,22,18); Block(3,25,26,2,ink); Windows(8,10,5,3); break;
-            case "studio": case "condo":
+            case "home": case "studio": case "condo":
                 for (var row=0;row<8;row++) Block(15-row*1,5+row,2+row*2,1,warm);
                 Frame(7,13,18,14); Block(14,18,5,9,ink); Block(9,16,3,4,warm); break;
             case "cafe":

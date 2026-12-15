@@ -13,7 +13,7 @@ public partial class Main
         ("Hotel", "bed", "Guest rooms"),
         ("Transport", "lift", "Lifts, stairs,\nescalators"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
-        ("Leisure", "cup", "Cafés, cinema,\nevents"),
+        ("Leisure", "cup", "Restaurants, cafés,\ncinema, events"),
         ("Services", "service", "Cleaning, repairs,\nsecurity"),
         ("Decor", "plant", "Atriums,\nbillboards")
     ];
@@ -100,11 +100,17 @@ public partial class Main
         return button;
     }
 
-    private static void HighlightSidebarTab(Button button, bool active)
+    // The same four style resources survive district resets. Replacing short-lived
+    // overrides on every refresh could release their managed handles during a swap.
+    private readonly StyleBoxFlat _tabNormal = SidebarStyle("132334", "39536a");
+    private readonly StyleBoxFlat _tabSelected = SidebarStyle("203f67", "39536a");
+    private readonly StyleBoxFlat _tabHover = SidebarStyle("1a354e", "54758c");
+    private readonly StyleBoxFlat _tabSelectedHover = SidebarStyle("254c79", "54758c");
+
+    private void HighlightSidebarTab(Button button, bool active)
     {
-        var background = active ? "203f67" : "132334";
-        button.AddThemeStyleboxOverride("normal", SidebarStyle(background, "39536a"));
-        button.AddThemeStyleboxOverride("hover", SidebarStyle(active ? "254c79" : "1a354e", "54758c"));
+        button.AddThemeStyleboxOverride("normal", active ? _tabSelected : _tabNormal);
+        button.AddThemeStyleboxOverride("hover", active ? _tabSelectedHover : _tabHover);
         button.AddThemeColorOverride("font_color", new Color(active ? "e8f4ff" : "becbd8"));
         button.GetNode<ColorRect>("ActiveTabLine").Visible = active;
     }
@@ -209,6 +215,11 @@ public partial class Main
         _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
             Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
         _sidebarPalette.AddChild(_shopGroup);
+        _leisureGroup = CatalogueSelector("LeisureGroup", "All leisure",
+            ["Restaurants", "Cafés & Coffee Shops", "Other leisure"]);
+        _sidebarPalette.AddChild(_leisureGroup);
+        _homeTenure = CatalogueSelector("HomeTenure", "All", ["Rentals", "Condominiums"]);
+        _sidebarPalette.AddChild(_homeTenure);
         var filters = Column(4);
         var filterButton = Button("Catalogue filters", () => filters.Visible = !filters.Visible);
         filterButton.FocusMode = FocusModeEnum.All;
@@ -240,7 +251,7 @@ public partial class Main
 
     private static string CatalogueGroup(FacilityDefinition d) =>
         IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel";
+    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel" or "Leisure";
     private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -257,14 +268,20 @@ public partial class Main
         _search.PlaceholderText = category switch
         {
             "Shops" => "Search name or tag…",
-            "Residential" => "Search homes…",
+            "Residential" => "Search homes, features…",
             "Hotel" => "Search guest rooms…",
+            "Leisure" => "Name or dish…",
             _ => "Search facilities…"
         };
         _shopGroup.Visible = category == "Shops";
+        _leisureGroup.Visible = category == "Leisure";
+        _leisureGroup.Select(0);
+        _leisureGroup.TooltipText = "";
         _homeTenure.Visible = category == "Residential";
         _homeTenure.Select(0);
         _homeTenure.TooltipText = "";
+        _favoriteHomesOnly.Visible = category == "Residential";
+        _favoriteHomesOnly.SetPressedNoSignal(false);
         _catalogueSort.Visible = UsesCards;
         _catalogueSort.TooltipText = "";
         _catalogueCategory.Visible = !UsesCards;
@@ -273,6 +290,7 @@ public partial class Main
         _catalogueFilter.SetItemText(2, category switch
         {
             "Hotel" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
+            "Leisure" => "Locked venues",
             _ => "Management models"
         });
         _shopGroup.Select(0);
@@ -301,7 +319,7 @@ public partial class Main
         "Hotel" => IsHotel(d),
         "Transport" => d.Id is "parking" or "subway" or "dock",
         "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
-        "Leisure" => d.Id is "cafe" or "cinema" or "event-hall",
+        "Leisure" => d.Dining != null || d.Id is "cafe" or "cinema" or "event-hall",
         "Services" => d.Id is "service-room" or "security-room" or "public-restroom",
         "Decor" => d.Id is "atrium" or "billboard",
         _ => true

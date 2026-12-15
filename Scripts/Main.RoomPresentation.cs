@@ -25,7 +25,8 @@ public partial class Main
             details.Add($"{view.StaffInside} staff");
             string who = view.Room.DefinitionId switch
             {
-                "office" => "Workers", "studio" or "condo" => "Residents", "hotel-room" => "Guests",
+                "office" => "Workers", "hotel-room" => "Guests",
+                _ when view.Profile.Activity == RoomActivityPolicy.Household => "Residents",
                 _ when view.Profile.Activity == RoomActivityPolicy.Counter => "Customers", _ => "Visitors"
             };
             if (view.Capacity > 0) details.Add($"{who} {view.VisitorsInside} / {view.Capacity}");

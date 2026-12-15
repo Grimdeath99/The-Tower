@@ -27,7 +27,8 @@ public sealed partial class GameSession
             _ => CondoAvailability.Evacuating
         };
         if (OwnershipAwaitingExit(roomId)) return CondoAvailability.Evacuating;
-        return Ready(room, op, Rules.For(room.DefinitionId)!, false) ? CondoAvailability.Available : CondoAvailability.Unavailable;
+        return !op.Dirty && Ready(room, op, Rules.For(room.DefinitionId)!, false)
+            ? CondoAvailability.Available : CondoAvailability.Unavailable;
     }
     private bool OwnershipAwaitingExit(long roomId) => _ownerships.Values.Any(o => o.RoomId == roomId
         && o.Status is CondoOwnershipStatus.Evacuating or CondoOwnershipStatus.Cancelled && o.ResidentIds.Any(_people.ContainsKey));
@@ -54,26 +55,41 @@ public sealed partial class GameSession
                 if (!_people.ContainsKey(member)) Spawn(room, "Owner", NextOwnershipDeparture(Tick) - Tick, memberId: member);
             if (original.ResidentIds.All(_people.ContainsKey)) _ownerships[original.Id] = original with { LastArrivalDay = Day };
         }
-        foreach (var room in World.Rooms.OrderBy(r => r.Id))
-        {
-            var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
-            if (rule?.Model != "Condo" || rule.Capacity < 1 || op == null || Hour != 18 || OwnershipFor(room.Id) != null
-                || _people.Values.Any(p => p.RoomId == room.Id && p.Role == "Owner") || !Ready(room, op, rule, false)
-                || !CanAffordContract("Condo", op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
-            var nextPerson = checked(_nextPersonId + rule.Capacity); var nextOwnership = checked(_nextOwnershipId + 1);
-            var residents = Enumerable.Range(0, rule.Capacity).Select(index => _nextPersonId + index).ToArray();
-            var ownership = new CondoOwnership(_nextOwnershipId, room.Id, residents[0], residents, op.PriceMinor,
-                Tick, NextOwnershipDeparture(Tick), null, null, null, null, 0, CondoOwnershipStatus.PendingSale, "");
-            _nextPersonId = nextPerson; _nextOwnershipId = nextOwnership;
-            _ownerships.Add(ownership.Id, ownership);
-            foreach (var member in residents)
-            {
-                _ownershipResidents.Add(member, ownership.Id);
-                Spawn(room, "Owner", ownership.OfferExpiresAtTick - Tick, memberId: member);
-            }
-            if (residents.All(_people.ContainsKey)) _ownerships[ownership.Id] = ownership with { LastArrivalDay = Day };
-        }
+        if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Condo");
         TrimOwnershipHistory();
+    }
+
+    private void OfferPurchase(RoomInstance room, RoomOperation op, int size, long budget)
+    {
+        if (_nextPersonId > long.MaxValue - size || _nextOwnershipId == long.MaxValue) return;
+        var nextPerson = checked(_nextPersonId + size); var nextOwnership = checked(_nextOwnershipId + 1);
+        var residents = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
+        var ownership = new CondoOwnership(_nextOwnershipId, room.Id, residents[0], residents, op.PriceMinor,
+            Tick, NextOwnershipDeparture(Tick), null, null, null, null, 0, CondoOwnershipStatus.PendingSale, "")
+            { PurchaseBudgetMinor = budget };
+        _nextPersonId = nextPerson; _nextOwnershipId = nextOwnership;
+        _ownerships.Add(ownership.Id, ownership);
+        foreach (var member in residents)
+        {
+            _ownershipResidents.Add(member, ownership.Id);
+            Spawn(room, "Owner", ownership.OfferExpiresAtTick - Tick, memberId: member);
+        }
+        if (residents.All(_people.ContainsKey)) _ownerships[ownership.Id] = ownership with { LastArrivalDay = Day };
+        _presentations?.Invalidate();
+    }
+
+    private bool SettlePurchase(CondoOwnership ownership, string trigger)
+    {
+        if (ownership.Status != CondoOwnershipStatus.PendingSale || ownership.SaleLedgerSequence != null
+            || ownership.BuyerBalanceMinor < ownership.AgreedPriceMinor) return false;
+        if (!Post(ownership.RoomId, ownership.AgreedPriceMinor, "Sales.Condo",
+            $"Ownership #{ownership.Id}, owner #{ownership.OwnerId}: agreed condominium purchase completed on {trigger}."))
+            return false;
+        ownership = ownership with { Status = CondoOwnershipStatus.Owned, PurchasedAtTick = Tick, SaleLedgerSequence = World.Ledger[^1].Sequence };
+        _ownerships[ownership.Id] = ownership;
+        SetOp(_operations[ownership.RoomId] with { CondoSold = true, CondoSaleMinor = ownership.AgreedPriceMinor, ContractActive = true });
+        RecordManagementOutcome(ownership.RoomId, true);
+        return true;
     }
     private bool EnterOwnedResidence(PersonState person)
     {
@@ -84,13 +100,8 @@ public sealed partial class GameSession
         if (ownership.Status == CondoOwnershipStatus.PendingSale)
         {
             if (Tick >= ownership.OfferExpiresAtTick) { CancelOwnershipOffer(ownership, "The accepted purchase expired before physical arrival."); return false; }
-            if (!Post(ownership.RoomId, ownership.AgreedPriceMinor, "Sales.Condo",
-                $"Ownership #{ownership.Id}, owner #{ownership.OwnerId}: agreed condominium purchase completed on household arrival."))
-            { CancelOwnershipOffer(ownership, "The purchase could not be posted; no ownership or payment was committed."); return false; }
-            ownership = ownership with { Status = CondoOwnershipStatus.Owned, PurchasedAtTick = Tick, SaleLedgerSequence = World.Ledger[^1].Sequence };
-            _ownerships[ownership.Id] = ownership;
-            SetOp(_operations[ownership.RoomId] with { CondoSold = true, CondoSaleMinor = ownership.AgreedPriceMinor, ContractActive = true });
-            RecordManagementOutcome(ownership.RoomId, true);
+            if (!SettlePurchase(ownership, "household arrival"))
+            { CancelOwnershipOffer(ownership, "The purchase could not be posted. No payment was committed."); return false; }
         }
         var op = _operations[ownership.RoomId];
         SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - 1) });
@@ -123,6 +134,7 @@ public sealed partial class GameSession
         if (!_ownerships.TryGetValue(id, out var ownership) || ownership.Status != CondoOwnershipStatus.Evacuating
             || ownership.ResidentIds.Any(_people.ContainsKey)) return;
         _ownerships[id] = ownership with { Status = CondoOwnershipStatus.Reacquired, EndReason = "The original purchase price was returned and every assigned resident has left." };
+        foreach (var member in ownership.ResidentIds) CloseWallet(member);
         TrimOwnershipHistory();
     }
     private string? OwnershipDemolitionBlocker(long roomId) => OwnershipFor(roomId) is { } ownership

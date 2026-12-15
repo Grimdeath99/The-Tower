@@ -11,6 +11,8 @@ var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "lo
 var rulesJson = File.ReadAllText(Path.Combine(dataPath, "simulation.rules.json"));
 var rules = SimulationRules.Load(rulesJson, catalog);
 var cases = new List<(string Name, Action Test)>();
+cases.Add(("Duplex entrances use public routes and private stairs stay inside one household",
+    () => ResidentialAccessCases.Run(catalog, rules, locations)));
 void Check(bool value, string message) { if (!value) throw new Exception(message); }
 void Succeed(CommandResult result) { Check(result.Success, result.Message); }
 long Build(GameSession game, string id, int x, int floor)
@@ -274,6 +276,13 @@ cases.Add(("Room and transport placement preserve separate occupancy channels an
     var rulesNode = JsonNode.Parse(rulesJson)!;
     rulesNode["transport"] = JsonSerializer.SerializeToNode(restricted, SimulationRules.JsonOptions);
     var restrictedRules = SimulationRules.Load(rulesNode.ToJsonString(), catalog);
+    var upperConflict = Tower(bank: false, sandbox: true, tuning: restrictedRules);
+    Succeed(upperConflict.Transport.BuildStair(1, 29, rules.StairCostMinor));
+    var prior = upperConflict.Serialize();
+    var quote = upperConflict.ValidateRoom("compact-maisonette", 27, 0);
+    Check(!quote.Success && quote.Message.Contains("floor 1", StringComparison.OrdinalIgnoreCase)
+        && !upperConflict.BuildRoom("compact-maisonette", 27, 0).Success && upperConflict.Serialize() == prior,
+        "A restricted landing on the upper floor needs a floor-specific atomic rejection.");
     foreach (var elevator in new[] { false, true })
     foreach (var transportFirst in new[] { false, true })
     {

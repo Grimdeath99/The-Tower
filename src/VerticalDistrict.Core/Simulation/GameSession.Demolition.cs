@@ -79,6 +79,8 @@ public sealed partial class GameSession
         if (affected.Length != 0)
             detail += (detail.Length == 0 ? "" : " ") + (affected.Length == 1
                 ? "1 person will reroute." : $"{affected.Length} people will reroute.");
+        if (World.Catalog.Get(room.DefinitionId) is { Residential: not null, Height: 2 })
+            detail = ("Remove both levels of this home. Keep both floors. " + detail).TrimEnd();
         if (detail.Length == 0)
             detail = room.DefinitionId == "lobby" ? "Remove the entire lobby. Existing slabs stay." : "Remove the entire room. Keep the floor.";
 

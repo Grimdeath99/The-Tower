@@ -11,8 +11,9 @@ public static partial class Program
         {
             var specialists = Catalog.Definitions.Where(d => d.Shop != null && d.Id != "shop").ToArray();
             var original = new[] { "cafe-classic", "cafe-lunch", "shop-essentials", "shop-gifts" };
+            var dishes = Catalog.Definitions.Where(d => d.Dining != null).SelectMany(d => d.Dining!.Products);
             Check(specialists.Length == 31 && Rules.Products.Select(product => product.Id).Order().SequenceEqual(
-                original.Concat(specialists.Select(d => d.Id)).Order()), "Unexpected specialist or original offering inventory.");
+                original.Concat(specialists.Select(d => d.Id)).Concat(dishes).Order()), "Unexpected specialist or original offering inventory.");
             foreach (var specialist in specialists)
             {
                 var menu = Rules.ProductsForFacility(specialist.Id);
@@ -33,6 +34,58 @@ public static partial class Program
                 && lunch.DemandPercent == 80 && lunch.LunchDemandPercent == 160, "Lunch menu lost its declared tradeoffs.");
             Check(gifts.PriceFor(shop) == 7200 && gifts.ServiceSecondsFor(shop) == 216
                 && gifts.DemandPercent == 70 && gifts.LunchDemandPercent == 100, "Gift assortment lost its declared tradeoffs.");
+        }));
+        cases.Add(("Dining catalogue: 32 kitchens have 64 private offers, stable defaults and exact lunch prices", () =>
+        {
+            var venues = Catalog.Definitions.Where(d => d.Dining != null).ToArray();
+            Check(venues.Length == 32 && venues.Count(d => d.Dining!.Group == "Restaurants") == 20
+                && venues.Count(d => d.Dining!.Group == "Cafés & Coffee Shops") == 12, "Unreviewed dining inventory.");
+            var lunch = Rules.ProductFor("cafe-lunch")!.PriceFor(Rules.For("cafe")!);
+            var reversed = SimulationRules.Load(RulesEdit(root => root["products"] = new JsonArray(root["products"]!
+                .AsArray().Reverse().Select(node => node!.DeepClone()).ToArray())), Catalog);
+            Check(Rules.ProductsForFacility("cafe").Count == 2, "Specialist offerings leaked into Corner Cafe.");
+            foreach (var d in venues)
+            {
+                var b = Rules.For(d.Id)!;
+                var menu = Rules.ProductsForFacility(d.Id);
+                Check(menu.Count == 2 && menu.Select(p => p.Id).SequenceEqual(d.Dining!.Products)
+                    && menu.SequenceEqual(reversed.ProductsForFacility(d.Id)) && reversed.DefaultProductForFacility(d.Id) == menu[0],
+                    $"{d.Id}: menu order changed after JSON reordering.");
+                Check(b.PriceMinor == lunch && menu.All(p => p.FacilityId == d.Id && p.PriceFor(b) == lunch * p.PricePercent / 100
+                    && p.ServiceSecondsFor(b) == b.ServiceSeconds), $"{d.Id}: incorrect owner, charge or prep duration.");
+            }
+        }));
+        cases.Add(("Dining catalogue: all venues fit each city and unlock only at their registered rank", () =>
+        {
+            var venues = Catalog.Definitions.Where(d => d.Dining != null).ToArray();
+            foreach (var city in Locations.Locations)
+            {
+                var game = new GameSession(Catalog, Rules, Locations, city.Id, "central");
+                Build(game, "lobby", 0, 0);
+                for (int rank = 1; rank <= 7; rank++)
+                {
+                    if (rank > 1) Succeed(game.World.PromoteRank(rank));
+                    foreach (var d in venues)
+                        Check(game.ValidateRoom(d.Id, 10, 0).Success == (rank >= d.MinimumRank),
+                            $"{city.Id}: {d.Id} incorrect gate at rank {rank}.");
+                }
+            }
+        }));
+        cases.Add(("Dining catalogue: reject incompatible seats, cycles, kitchens and menus", () =>
+        {
+            foreach (var (id, field, value, reason) in new[]
+            {
+                ("espresso-kiosk", "seats", 1, "seat"),
+                ("neighbourhood-coffee-shop", "seats", Rules.For("neighbourhood-coffee-shop")!.Capacity, "pickup"),
+                ("pizza-kitchen", "prepPerHour", 0, "preparation"),
+                ("chefs-tasting-room", "cycleMinutes", 0, "cycle")
+            })
+                CatalogueReject(() => ContentCatalog.Load(CatalogueEdit(root =>
+                    CatalogueFacility(root, id)["dining"]![field] = value)), id, reason);
+            CatalogueReject(() => SimulationRules.Load(RulesEdit(root =>
+                ProductNode(root, "pizza-kitchen-1")["facilityId"] = "espresso-kiosk"), Catalog), "pizza-kitchen-1", "menu");
+            CatalogueReject(() => SimulationRules.Load(RulesEdit(root =>
+                root["products"]!.AsArray().Remove(ProductNode(root, "chefs-tasting-room-2"))), Catalog), "chefs-tasting-room", "menu");
         }));
         cases.Add(("Product catalogue: current JSON requires an explicit nonempty product list", () =>
         {

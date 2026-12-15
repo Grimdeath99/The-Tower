@@ -8,7 +8,8 @@ public partial class TowerCanvas
 {
     private enum PersonPose
     {
-        Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair
+        Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Eat, AwaitPlate, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair,
+        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker
     }
 
     // Local x coordinates in PaintInterior's native pixels. The first seats are the
@@ -16,8 +17,6 @@ public partial class TowerCanvas
     private static ReadOnlySpan<int> OccupantPosts(string id) => id switch
     {
         "office" => [26, 58, 90, 122, 10, 42, 74, 106],
-        "studio" => [28, 72],
-        "condo" => [65, 27],
         "hotel-room" => [29],
         "cafe" => [29, 17, 41, 63, 88, 52, 75, 97],
         "cinema" => [70, 89, 108, 127, 146, 165, 184, 203],
@@ -85,7 +84,48 @@ public partial class TowerCanvas
         position = default;
         pose = PersonPose.Stand;
         left = false;
-        if (person.Activity == PersonActivity.WaitingForService)
+        if (view.Profile.Activity == RoomActivityPolicy.Household)
+            return TryHomePost(view, person, out position, out pose, out left);
+        if (person.Activity != PersonActivity.Working &&
+            OwnerGame.Catalog.Get(room.DefinitionId).Dining is { } dining &&
+            OwnerGame.Session.DiningOrderFor(person.Id) is { } order)
+        {
+            if (order.Seat >= 0 && (order.AtTable || order.Stage == "Eating"))
+            {
+                // Seats share table modules in depth. A held counter seat stays
+                // empty until the order changes to Eating at handoff.
+                (x, inset, left) = DiningArt.Place(width, order.Seat);
+                pose = order.Stage != "Eating" ? PersonPose.AwaitPlate :
+                    dining.Need == "Drink" ? PersonPose.Dine : PersonPose.Eat;
+            }
+            else if (person.Activity == PersonActivity.WaitingForService)
+            {
+                int rank = 0;
+                while (rank < view.OutsideQueue && view.WaitingOutside[rank].Id != person.Id) rank++;
+                if (rank == view.OutsideQueue) return false;
+                x = 12 + rank * 11;
+                if (x > width - 8 && focus != person.Id) return false;
+                pose = PersonPose.Wait;
+                inset = 5;
+            }
+            else
+            {
+                bool handoff = order.Stage == "Ready";
+                int rank = 0;
+                foreach (var actor in view.Occupants)
+                {
+                    if (actor.Id == person.Id) break;
+                    if (OwnerGame.Session.DiningOrderFor(actor.Id) is { AtTable: false } other &&
+                        other.Stage == order.Stage) rank++;
+                }
+                // The four waiting positions are clear of the pickup pass.
+                x = handoff ? 48 + 11 * rank : 39 - 10*(rank%4);
+                inset = handoff ? 8 : 9 + 5*(rank/4);
+                left = handoff;
+                pose = handoff ? PersonPose.Order : PersonPose.Stand;
+            }
+        }
+        else if (person.Activity == PersonActivity.WaitingForService)
         {
             // The corridor overlays the footprint in this world. Keep the queue at
             // its front edge, with the head of the line at the actual entrance bay.
@@ -106,7 +146,7 @@ public partial class TowerCanvas
             // A service worker belongs to the job site even when it is vacant or closed.
             x = room.DefinitionId switch
             {
-                "hotel-room" or "studio" or "condo" => 45,
+                "hotel-room" => 45,
                 "office" => 18,
                 "cafe" => 33,
                 _ when view.Profile.Activity == RoomActivityPolicy.Counter => width - 8,
@@ -137,8 +177,7 @@ public partial class TowerCanvas
                 "office" when slot < 4 => (view.Powered && view.State != RoomVisualState.Closed
                     ? PersonPose.Type : PersonPose.Read, true),
                 "office" => (PersonPose.File, false),
-                "studio" when slot == 1 => (PersonPose.File, true),
-                "hotel-room" or "studio" or "condo" => (PersonPose.Read, slot == 1),
+                "hotel-room" => (PersonPose.Read, false),
                 _ when retail && person.Activity == PersonActivity.BeingServed =>
                     (room.DefinitionId is "computer-store" or "jewelry-store" or "watch-boutique" or "furniture-showroom"
                         or "designer-fashion" ? PersonPose.Consult : PersonPose.Checkout, slot == 1),
@@ -156,7 +195,7 @@ public partial class TowerCanvas
                 "public-restroom" when slot == 0 => (PersonPose.Wash, false),
                 _ => (PersonPose.Stand, false)
             };
-            if (room.DefinitionId is "hotel-room" or "studio" or "condo" && x < 40)
+            if (room.DefinitionId == "hotel-room" && x < 40)
                 inset += 6; // Bed edge, above the sofa seat.
         }
         position = new Vector2(room.X * Bay + 2 + Math.Clamp(x, 8, width - 8), -room.Floor * Story - inset);

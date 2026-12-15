@@ -33,6 +33,8 @@ internal static partial class Program
         ("Room width boundaries and extreme coordinates are safe", RoomWidthBoundaries),
         ("Variable room widths allow adjacency and reject overlap", VariableWidths),
         ("Multi-floor rooms reserve every footprint cell", MultiFloorCollisions),
+        ("Five duplexes reserve and restore two rows for one price and one salvage", DuplexConstruction),
+        ("Duplex previews locate upper conflicts and reject partial payments", DuplexRejection),
         ("Rooms can occupy valid basement and top floors", RoomVerticalBoundaries),
         ("Validation never changes authoritative state", ValidationIsReadOnly),
         ("Operating transaction previews match commit validation without ledger mutation", OperatingPreflight),

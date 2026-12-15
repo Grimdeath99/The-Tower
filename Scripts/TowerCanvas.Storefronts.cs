@@ -15,13 +15,15 @@ public partial class TowerCanvas
                 "event-hall" => "663347", "dock" => "1d6569", _ => "35516b"
             };
             bool retail = OwnerGame.Catalog.Get(id).Operations.Model == "Shop";
+            bool dining = OwnerGame.Catalog.Get(id).Dining != null;
+            if (dining) trim = DiningArt.Palettes[id].Dark;
             if (retail) trim = ShopArt.FasciaFor(id);
             p.R(0, 0, width, 8, trim);
             p.R(0, 0, width, 1, "f8c677"); p.R(0, 7, width, 1, "462d36");
             for (int i = 2; i < width - 2; i += 6)
                 p.R(i, 2, 3, venue ? 2 : 4, venue ? "fff6c1" : "ea8e4d");
             int center = width / 2;
-            if (id == "cafe")
+            if (id == "cafe" || dining)
             {
                 // A glazed timber shopfront keeps the tables visible after hours.
                 for (int a = passage ? 19 : 0; a < width; a += 20)
@@ -31,6 +33,11 @@ public partial class TowerCanvas
                     p.R(a, 37, 20, 12, "522b2a"); p.R(a + 2, 39, 16, 8, "784032");
                     p.R(a + 2, 39, 16, 1, "996045"); p.Line(a + 6, 32, a + 15, 23, "46515b");
                     p.Line(a + 6, 28, a + 11, 23, "35404b");
+                }
+                if (dining)
+                {
+                    ShopArt.ClosedSign(p);
+                    return;
                 }
                 p.R(center - 12, 1, 24, 13, "462637");
                 p.R(center - 11, 2, 22, 11, "78412d");
@@ -73,9 +80,10 @@ public partial class TowerCanvas
     }
 
     // Seven-pixel lettering on the diagonal letting board keeps its hard edges at any zoom.
-    private Texture2D LettingBoard(bool sale) => Art(sale ? "sale-board" : "lease-board", 63, 26, p =>
+    private Texture2D LettingBoard(bool sale, bool home) => Art(sale ? "sale-board" : home ? "rent-board" : "lease-board",
+        home ? 57 : 63, 26, p =>
     {
-        string word = sale ? "FOR SALE" : "FOR LEASE";
+        string word = sale ? "FOR SALE" : home ? "FOR RENT" : "FOR LEASE";
         int width = word.Length * 6 + 7;
         for (int i = 0; i < width; i++)
         {
@@ -90,6 +98,7 @@ public partial class TowerCanvas
                 'F' => [31,16,16,30,16,16,16], 'O' => [14,17,17,17,17,17,14],
                 'R' => [30,17,17,30,20,18,17], 'S' => [15,16,16,14,1,1,30],
                 'A' => [14,17,17,31,17,17,17], 'L' => [16,16,16,16,16,16,31],
+                'N' => [17,25,25,21,19,19,17], 'T' => [31,4,4,4,4,4,4],
                 'E' => [31,16,16,30,16,16,31], _ => []
             };
             for (int j = 0; j < rows.Length; j++)

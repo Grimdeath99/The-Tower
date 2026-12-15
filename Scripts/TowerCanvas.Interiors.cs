@@ -12,14 +12,19 @@ public partial class TowerCanvas
     {
         var room = view.Room;
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
-        int style = room.DefinitionId is "studio" or "hotel-room" or "condo" or "shop" or "office"
+        var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+        int style = definition.Residential != null || room.DefinitionId is "hotel-room" or "shop" or "office"
             ? (int)((room.Id + room.Floor * 7 + 300) % 3) : 0;
         bool bare = view.State == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
-        return Interior(OwnerGame.Catalog.Get(room.DefinitionId), bare, style);
+        bool bedDown = definition.Residential != null && HomePlanFor(definition).Foldaway && !bare && HomeBedtime;
+        return Interior(definition, bare, style, bedDown);
     }
 
-    private Texture2D Interior(FacilityDefinition definition, bool bare, int style)
+    private Texture2D Interior(FacilityDefinition definition, bool bare, int style, bool bedDown = false)
     {
+        if (definition.Residential != null)
+            return Art($"home-{definition.Id}-{style}-{bedDown}", definition.Width * Bay - 3,
+                definition.Height * Story - 8, p => PaintHome(p, HomePlanFor(definition), style, bedDown));
         string destination = definition.Id == "souvenir-shop" ? OwnerGame?.Session?.LocationId ?? "tokyo" : "";
         return Art($"room-{definition.Id}-{bare}-{style}-{destination}", definition.Width * Bay - 3,
             definition.Height * Story - 8, p => PaintInterior(p, definition, bare, style, destination));
@@ -36,6 +41,10 @@ public partial class TowerCanvas
         int w = definition.Width * Bay - 3, h = definition.Height * Story - 8;
         var frame = new Rect2(x, y, w, h);
         DrawTexture(RoomArtwork(view), frame.Position, RoomLight(view));
+        if (definition.Dining != null) DrawDiningAssembly(view, x, y, w, h);
+        if (definition.Residential != null)
+            for (int level = 0; level < definition.Height; level++)
+                DrawDiningAssembly(view, x, y + Story * level, w, Story - 8);
         DrawRoomDetails(this, x, y, w, h, view);
         DrawRect(new Rect2(x, y, w, 2), new Color("12171b90"));
         DrawRect(new Rect2(x + w - 1, y + 1, 1, h - 1), C("17191b"));
@@ -51,7 +60,7 @@ public partial class TowerCanvas
         {
             string name = definition.Id switch
             {
-                "studio" => "Studio", "hotel-room" => "Hotel", "security-room" => "Security",
+                "hotel-room" => "Hotel", "security-room" => "Security",
                 "service-room" => "Depot", "public-restroom" => "WC", "utility-room" => "Utilities",
                 "lobby" => "Lobby", "cafe" => "Café", "event-hall" => "Event hall",
                 "atrium" => "Atrium", "condo" => "Condo", "subway" => "Subway", "dock" => "Dock",
@@ -160,6 +169,11 @@ public partial class TowerCanvas
     private static void PaintInterior(PixelArt p, FacilityDefinition definition, bool bare, int style, string destination)
     {
         int w = p.Width, h = p.Height, b = h - 3;
+        if (definition.Dining is { } dining)
+        {
+            DiningArt.Paint(p, definition.Id, dining.Mode);
+            return;
+        }
         switch (definition.Id)
         {
             case "lobby":

@@ -7,6 +7,7 @@ public partial class Main
 {
     private OptionButton _catalogueCategory = null!, _catalogueFilter = null!, _catalogueEntry = null!;
     private OptionButton _shopGroup = null!, _homeTenure = null!, _catalogueSort = null!;
+    private OptionButton _leisureGroup = null!;
     private AcceptDialog _catalogueDialog = null!;
     private RichTextLabel _catalogueText = null!;
     private string _catalogueContext = "";
@@ -14,7 +15,8 @@ public partial class Main
 
     private void RefreshCatalogueUnlocks()
     {
-        var context = $"{World.Rank}:{Session.LocationId}:{Session.SiteId}";
+        var context = $"{World.Rank}:{Session.LocationId}:{Session.SiteId}:" +
+            $"{Session.HousingBudgetLimit("Home")}:{Session.HousingBudgetLimit("Condo")}";
         if (context == _catalogueContext)
         {
             RefreshCardBudget();
@@ -47,8 +49,12 @@ public partial class Main
         _catalogueFilter = new OptionButton { FitToLongestItem = false, ClipText = true };
         foreach (var filter in new[] { "All facilities", "Unlocked here", "Management models" }) _catalogueFilter.AddItem(filter);
         _catalogueFilter.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueFilter);
-        _homeTenure = CatalogueSelector("HomeTenure", "All homes", ["Rentals", "Condominiums"]);
-        body.AddChild(_homeTenure);
+        _favoriteHomesOnly = Button("Favorites only", RefreshRoomList, "Show starred homes in the selected tenure.");
+        _favoriteHomesOnly.ToggleMode = true;
+        _favoriteHomesOnly.FocusMode = FocusModeEnum.All;
+        _favoriteHomesOnly.Icon = HudIcon("star", 16, Gold);
+        _favoriteHomesOnly.Visible = false;
+        body.AddChild(_favoriteHomesOnly);
         _catalogueSort = CatalogueSelector("ShopOrder", "Sort by rank", ["Sort by name", "Lowest cost first", "Fewest bays first"]);
         body.AddChild(_catalogueSort);
         var guide = Button("Facility guide", () =>
@@ -82,7 +88,8 @@ public partial class Main
     private static string ShopRole(FacilityDefinition d) => d.Id == "shop"
         ? "Fast checkout for quick essentials and small impulse baskets." : d.Description;
 
-    private static string SearchTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ');
+    private static string SearchTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ')
+        .Replace("é", "e", StringComparison.OrdinalIgnoreCase).Replace("ê", "e", StringComparison.OrdinalIgnoreCase);
 
     private IEnumerable<FacilityDefinition> FilteredCatalogue()
     {
@@ -96,9 +103,12 @@ public partial class Main
         {
             if (!InSidebarCategory(d)) return false;
             if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
+            if (_sidebarCategory == "Leisure" && _leisureGroup.Selected > 0 &&
+                (d.Dining?.Group ?? "Other leisure") != _leisureGroup.GetItemText(_leisureGroup.Selected)) return false;
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
-            if (browseRooms && IsHotel(d)) return false;
+            if (_sidebarCategory == "Residential" && _favoriteHomesOnly.ButtonPressed && !_favoriteHomes.Contains(d.Id)) return false;
+            if (browseRooms && (IsHotel(d) || d.Dining != null)) return false;
             if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
@@ -106,8 +116,16 @@ public partial class Main
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
             if (IsHotel(d)) terms += " guest rooms accommodation booking nightly";
             if (IsHousing(d)) terms += " Residential housing " +
-                (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale");
+                (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale") +
+                (d.Id == "studio" ? " Studio Apartment" : "") + (d.Height == 2 ? " duplex two storey upstairs stair" : "") +
+                $" {d.Description} {string.Join(' ', d.Residential?.Preferences ?? [])}";
             if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
+            if (d.Dining is { } venue)
+            {
+                terms += $" {venue.Group} {venue.Mode} {venue.Need} {string.Join(' ', venue.Tags)}";
+                if (venue.Mode is "Mixed" or "Pickup") terms += " takeaway pickup";
+                foreach (var item in _rules.ProductsForFacility(d.Id)) terms += " " + item.Name;
+            }
             terms = SearchTerms(terms);
             return words.All(word => terms.Contains(word, StringComparison.OrdinalIgnoreCase));
         }
@@ -156,10 +174,13 @@ public partial class Main
         body.OffsetTop = 10;
         // The text wraps at the current rail width. Reflow on scrollbar or UI scale changes.
         body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
-        body.AddChild(new TextureRect { Name = "Interior", Texture = PropertyPhoto(d.Id),
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, hotel ? 86 : 54),
+        var interior = PropertyPhoto(d.Id);
+        body.AddChild(new TextureRect { Name = "Interior", Texture = interior,
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? 86 :
+                d.Dining != null ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
             TextureFilter = TextureFilterEnum.Nearest,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered });
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || d.Dining != null
+                ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered });
         var title = Row(6);
         title.MouseFilter = MouseFilterEnum.Ignore;
         if (d.Shop is { } profile) title.AddChild(ShopMark(profile.Icon, 28));
@@ -167,9 +188,12 @@ public partial class Main
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(name);
+        if (home) title.AddChild(HomeFavoriteButton(d));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
-        if (hotel)
+        if (_sidebarCategory == "Leisure")
+            LeisureCard(body, d, rule);
+        else if (hotel)
         {
             body.AddChild(Wrap(StaySummary(d), 14, Accent));
             body.AddChild(Wrap($"Build cost {ExactMoney(d.CostMinor)}", 15, new Color("a5eac5")));
@@ -181,11 +205,14 @@ public partial class Main
         else if (home)
         {
             string model = rule.Model == "Home" ? "Rental" : "Ownership";
-            body.AddChild(Wrap($"{model}  ·  {rule.Capacity} residents", 14, Accent));
-            body.AddChild(Wrap($"Build {ExactMoney(d.CostMinor)}  ·  {d.Width} × {d.Height}", 15, new Color("a5eac5")));
+            body.AddChild(Wrap($"{model}  ·  1 household", 14, Accent));
+            body.AddChild(Wrap($"{HomeLimit(rule.Capacity)}  ·  {d.Width} × {d.Height}", 14));
+            body.AddChild(Wrap($"Build {ExactMoney(d.CostMinor)}", 15, new Color("a5eac5")));
             body.AddChild(Wrap(HousingPrice(d), 14));
             body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 13, Muted));
-            body.AddChild(Wrap("Clear floor · Lobby access", 13, Muted));
+            if (rule.PriceMinor > Session.HousingBudgetLimit(rule.Model))
+                body.AddChild(Wrap($"Above budget. Ask at most {HomeBudget(rule.Model)}.", 13, new Color(Gold)));
+            if (d.Height == 2) body.AddChild(Wrap("Needs both floors clear", 13, new Color(Gold)));
         }
         else if (d.Shop is { } shop)
         {
@@ -213,14 +240,15 @@ public partial class Main
     private string HousingPrice(FacilityDefinition d)
     {
         var rule = _rules.For(d.Id)!;
-        return rule.Model == "Home" ? $"Asking rent {ExactMoney(rule.PriceMinor)}/day"
-            : $"For sale at {ExactMoney(rule.PriceMinor)}";
+        return rule.Model == "Home" ? $"Rent {ExactMoney(rule.PriceMinor)}/day"
+            : $"Sale {ExactMoney(rule.PriceMinor)} once";
     }
 
     private void UpdateCardState(Label state, FacilityDefinition d, string gate)
     {
         bool affordable = BuildingSession.World.CashMinor >= d.CostMinor;
-        var text = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}  ·  " + (affordable ? "Available" : "Insufficient funds");
+        var text = gate.Length > 0 ? IsHousing(d) ? $"Rank {d.MinimumRank}  ·  Locked" : gate
+            : $"Rank {d.MinimumRank}  ·  " + (affordable ? "Available" : "Insufficient funds");
         if (state.Text == text) return;
         state.Text = text;
         state.AddThemeColorOverride("font_color", gate.Length == 0 && affordable ? Accent : new Color("ffcb83"));
@@ -267,6 +295,7 @@ public partial class Main
     {
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
+        if (d.Dining != null) return DiningGuide(d, rule, gate);
         if (IsHotel(d))
         {
             var rank = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}";
@@ -284,13 +313,15 @@ public partial class Main
         {
             string policy = rule.Model == "Home"
                 ? $"Rental apartment. The household agrees to daily rent for a {_rules.Management.LeaseDays}-day lease."
-                : "Owner-occupied home. The buyer pays once on arrival. No rent is due. Reacquisition refunds the recorded purchase price.";
-            return $"{d.Name} · {d.Id}\nResidential · {rule.Capacity} residents\n{policy}\n\n" +
-                $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} floor\n" +
+                : "The buyer pays once on arrival. A household moving from a rental pays on transfer. No rent is due. Reacquisition refunds the recorded purchase price.";
+            return $"{d.Name} · {d.Id}\nResidential · 1 household · {HomeLimit(rule.Capacity)}\n{d.Description}\n\n" +
+                $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} {(d.Height == 1 ? "floor" : "floors")}\n" +
                 (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Clear, supported space and sufficient funds required.") +
-                $"\nEntrance at the leftmost bay.\n\nOPERATE\n{HousingPrice(d)}\nDaily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
-                $"Residents need a route from a ground lobby. The home needs utility capacity and upkeep.\n\n" +
-                $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
+                (d.Height == 2 ? "\nKeep both floors clear. The public entrance is at bottom left. A private stair connects the upper floor."
+                    : "\nThe entrance is at the leftmost bay.") +
+                $"\n\nOPERATE\n{HousingPrice(d)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n{policy}\n" +
+                $"Applicants can pay up to {HomeBudget(rule.Model)}. Residents need utilities and a route from a ground lobby.\n\n" +
+                $"{HomeCashExample(d, rule)}\n\nNEIGHBORHOOD\n{HomePreferences(d.Residential!)}{NeighborhoodGuidance(d.Id, rule.Model)}";
         }
         var coverage = d.Id == "public-restroom" ? "Supports cafés within six bays on the same floor while clean, open and accessible. The service raises demand by up to 12 points." : ModelCoverage(rule.Model);
         if (d.Shop is { } shop)

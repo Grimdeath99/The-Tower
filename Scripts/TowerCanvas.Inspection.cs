@@ -40,7 +40,9 @@ public partial class TowerCanvas
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
             if (journey.State == JourneyState.Riding && focus != person.Id) continue;
             var position = new Vector2((float)((journey.X + .5) * Bay), (float)(-journey.DrawFloor * Story - 7));
-            if (focus != person.Id && (position.Y < viewport.Position.Y || position.Y > viewport.End.Y)) continue;
+            // An arrived household member can be one storey above the public entrance.
+            if (focus != person.Id && (position.Y < viewport.Position.Y ||
+                position.Y > viewport.End.Y + (journey.State == JourneyState.Arrived ? Story : 0))) continue;
             bool left = journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { } next && next.ToX < next.FromX;
             var pose = journey.State == JourneyState.Walking ? PersonPose.Walk :
                 journey.State == JourneyState.Waiting ? PersonPose.Wait : PersonPose.Stand;

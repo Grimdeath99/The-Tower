@@ -516,6 +516,19 @@ public sealed partial class TransportSystem
         }
     }
 
+    // Quotes use the same path and expected waits as the public route planner.
+    public int? PublicTripSeconds(int fromFloor, int fromX, int toFloor, int toX)
+    {
+        var route = FindRoute(fromFloor, fromX, toFloor, toX, TransportActivity.Public);
+        return route?.Sum(leg => leg.Kind switch
+        {
+            RouteKind.Walk => Math.Abs(leg.ToX - leg.FromX) * _ruleset.WalkTicksPerBay,
+            RouteKind.Stair => ConnectionTravelTicks(ConnectionFor(leg)!),
+            _ => Math.Abs(leg.ToFloor - leg.FromFloor) * _banks[leg.BankId].Definition.TravelTicksPerFloor
+                + 2 * _banks[leg.BankId].Definition.DoorTicks + _ruleset.ExpectedElevatorWaitTicks
+        });
+    }
+
     private RouteLeg[]? FindRoute(int fromFloor, int fromX, int toFloor, int toX, TransportActivity activity,
         bool ignoreAvailability = false, bool ignorePermissions = false)
     {

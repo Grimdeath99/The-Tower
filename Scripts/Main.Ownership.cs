@@ -64,7 +64,9 @@ public partial class Main
         await CaptureManagementView("business-cutaway");
         _search.Text = "condo";
         _search.EmitSignal(LineEdit.SignalName.TextChanged, _search.Text);
-        if (_roomList.GetChildren().OfType<Button>().Count() != 1) throw new Exception("Catalogue search did not filter the stable condo ID.");
+        var matches = _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).Order();
+        if (!matches.SequenceEqual(Catalog.Definitions.Where(d => d.Operations.Model == "Condo").Select(d => d.Id).Order()))
+            throw new Exception("Condo search omitted an ownership design or included another tenure.");
         _search.Text = "";
         _search.EmitSignal(LineEdit.SignalName.TextChanged, _search.Text);
         var homesIndex = Enumerable.Range(0, _catalogueCategory.ItemCount).Single(i => _catalogueCategory.GetItemText(i) == "Residential");

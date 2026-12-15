@@ -12,6 +12,8 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("A 49-facility Hotel save retains the guest, specialist receipt and pending Corner Cafe lunch", HotelCatalogueMigration),
+        ("Paid dining orders survive demolition during handoff without losing service or duplicating receipts", PaidKitchenDemolition),
         ("A pre-expansion Corner Shop keeps funded service, past receipts, lease and wallets", CornerShopMigration),
         ("Genuine schema-five paid shop visits and active food retain receipts, clocks, and exact service deadlines", LegacyPaidRetail),
         ("Genuine schema-five traveling shoppers become unpaid frozen orders without prepayment", LegacyTravelingRetail),
@@ -29,6 +31,76 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     private static JsonObject Retail(JsonObject root) => root["management"]!["retail"]!.AsObject();
     private static JsonArray Orders(JsonObject root) => root["management"]!["businesses"]!["foodOrders"]!.AsArray();
     private static JsonObject Order(JsonObject root, long id) => Orders(root).OfType<JsonObject>().Single(order => order["id"]!.GetValue<long>() == id);
+
+    private void HotelCatalogueMigration()
+    {
+        var saved = Fixture("schema10-hotel.json");
+        var old = Node(saved);
+        Equal(old["world"]!["contentFingerprint"]!.GetValue<string>(), ContentFingerprint.ForCatalog(catalog, beforeDining: true));
+        Equal("B727A8F4BDBA375D45C25232D06AFC94514D9C4FA8EC8775CB5E9A0AF56DC7A3",
+            ContentFingerprint.ForLobbyCatalog(catalog, beforeDining: true));
+        var game = Read(saved);
+        var current = Node(game.Serialize());
+        var expected = old.DeepClone().AsObject();
+        expected["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
+        expected["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone();
+        Check(JsonNode.DeepEquals(expected, current), "Dining migration changed the saved district beyond its two fingerprints.");
+
+        Equal("stationery", game.ProductForRoom(3)!.Id);
+        Equal("cafe-lunch", game.ProductForRoom(4)!.Id);
+        Equal(2400L, game.OperationFor(4)!.PriceMinor);
+        var lunch = game.FoodOrders.Single(order => order.Id == 1);
+        Equal(2500L, lunch.AgreedPriceMinor);
+        Equal(22250L, lunch.CompletesAt);
+        Equal(HotelBookingStatus.CheckedIn, game.HotelBookingFor(2)!.Status);
+        var restored = Read(game.Serialize());
+        game.Advance(188);
+        restored.Advance(188);
+        Equal(game.Serialize(), restored.Serialize());
+        Equal(2493578806L, game.World.CashMinor);
+        Equal(76000L, game.World.Ledger.Single(e => e.Category == "Sales.Hotel").AmountMinor);
+        Equal(1800L, game.World.Ledger.Single(e => e.Category == "Sales.Shop").AmountMinor);
+        Equal(2500L, game.World.Ledger.Single(e => e.Category == "Sales.Food").AmountMinor);
+        Equal(-810L, game.World.Ledger.Single(e => e.Category == "Operations.Ingredients").AmountMinor);
+
+        Must(game.BuildRoom("espresso-kiosk", 24, 0));
+        Reject(game.Serialize(), root =>
+        {
+            root["rulesFingerprint"] = old["rulesFingerprint"]!.DeepClone();
+            root["world"]!["contentFingerprint"] = old["world"]!["contentFingerprint"]!.DeepClone();
+        });
+        Reject(saved, root => root["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone());
+    }
+
+    private void PaidKitchenDemolition()
+    {
+        foreach (var id in new[] { "espresso-kiosk", "noodle-bar", "pizza-kitchen", "chefs-tasting-room" })
+        {
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
+            Must(game.BuildRoom("lobby", 0, 0));
+            game.Advance(Math.Max(0, rules.For(id)!.OpenHour * 3600 - game.ClockOriginSeconds));
+            var room = game.BuildRoom(id, 7, 0);
+            Must(room);
+            var roomId = room.EntityId!.Value;
+            Until(game, () => game.FoodOrders.Any(o => o.Dining?.Stage == "Ready"), 7200);
+            var order = game.FoodOrders.Single(o => o.Dining?.Stage == "Ready");
+            Equal(0, game.DiningReport(roomId).Diners);
+
+            var restored = Read(game.Serialize());
+            Must(restored.DemolishRoom(roomId, restored.QuoteDemolition(roomId)));
+            var report = restored.DiningReport();
+            Equal(1, report.Completed);
+            Equal(1, report.Diners);
+            Equal(order.AgreedPriceMinor, report.GrossMinor);
+            var replay = Read(restored.Serialize());
+            restored.Advance(120);
+            replay.Advance(120);
+            Equal(restored.Serialize(), replay.Serialize());
+            Equal(1, replay.World.Ledger.Count(e => e.Category == "Sales.Food"));
+            Equal(1, replay.World.Ledger.Count(e => e.Category == "Operations.Ingredients"));
+            Check(!replay.FoodOrders.Any(o => o.RoomId == roomId), $"{id}: lingering order after demolition.");
+        }
+    }
 
     private void CornerShopMigration()
     {

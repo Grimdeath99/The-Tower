@@ -12,7 +12,8 @@ public sealed record ProductRule(
     [property: JsonRequired] int ServicePercent,
     [property: JsonRequired] int DemandPercent,
     [property: JsonRequired] int LunchDemandPercent,
-    [property: JsonRequired] string Provenance)
+    [property: JsonRequired] string Provenance,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FacilityId = null)
 {
     public const string DefaultFoodId = "cafe-classic";
     public const string DefaultShopId = "shop-essentials";

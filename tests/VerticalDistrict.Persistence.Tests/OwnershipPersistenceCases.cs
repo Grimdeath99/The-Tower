@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-residential rental and owned homes keep people, terms and receipts across both loads", ResidentialMigration),
         ("A genuine schema-four condo sale migrates its paid price, residents, and physical journeys", MigrateSoldCondo),
         ("A genuine legacy owned condo without physical residents recovers a durable household", MigrateOutsideHousehold),
         ("A genuine legacy free condominium preserves its receipt-free purchase and refunds only once", MigrateFreeCondo),
@@ -21,6 +22,42 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void ResidentialMigration()
+    {
+        var game = new GameSession(catalog, rules, locations);
+        Must(game.BuildRoom("lobby", 0, 0));
+        Must(game.BuildRoom("studio", 7, 0));
+        Must(game.BuildRoom("condo", 12, 0));
+        Must(game.BuildRoom("service-room", 23, 0)); // Keep both homes eligible through day two.
+        game.Advance(17 * 3600);
+        var original = JsonNode.Parse(game.Serialize())!.AsObject();
+        // Recreate the 81-room inventory independently of the runtime's rule projection.
+        var prior = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        var businesses = prior["businesses"]!.AsArray();
+        foreach (var b in businesses.OfType<JsonObject>().Where(b =>
+            (string?)b["model"] is "Home" or "Condo" && (string?)b["id"] is not ("studio" or "condo")).ToArray())
+            businesses.Remove(b);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(prior, SimulationRules.JsonOptions);
+        original["rulesFingerprint"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        original["world"]!["contentFingerprint"] = ContentFingerprint.ForCatalog(catalog, beforeResidential: true);
+        Contract(original).Remove("purchaseBudgetMinor");
+        var old = original.ToJsonString().Replace("One-Bedroom Apartment", "Studio Apartment");
+        var restored = Read(old);
+        Check(restored.Tenants.Single().MemberIds.SequenceEqual(game.Tenants.Single().MemberIds)
+            && restored.Ownerships.Single().ResidentIds.SequenceEqual(game.Ownerships.Single().ResidentIds)
+            && restored.Tenants.Single().AgreedRentMinor == game.Tenants.Single().AgreedRentMinor
+            && restored.Ownerships.Single().AgreedPriceMinor == game.Ownerships.Single().AgreedPriceMinor
+            && restored.World.CashMinor == game.World.CashMinor, "Earlier homes changed during catalogue migration.");
+        var copy = Read(restored.Serialize());
+        copy.Advance(86400);
+        Equal(2, copy.World.Ledger.Count(e => e.Category == "Lease.Home"));
+        Equal(1, copy.World.Ledger.Count(e => e.Category == "Sales.Condo"));
+        Must(copy.BuildRoom("micro-studio", 18, 0));
+        Equal(copy.Serialize(), Read(copy.Serialize()).Serialize());
+        Reject(old, root => Contract(root)["purchaseBudgetMinor"] = 1);
+        Reject(old, root => root["world"]!["contentFingerprint"] = ContentFingerprint.ForCatalog(catalog));
+    }
 
     private GameSession Read(string json) => GameSession.Deserialize(catalog, rules, locations, json);
     private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));

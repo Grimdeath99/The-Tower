@@ -28,7 +28,10 @@ public sealed partial class GameSession
     private string? OutingPurpose(PersonState person)
     {
         if (person.Role != "Driver")
-            return Minute == person.Id % CurrentTuning.ErrandWindowMinutes ? ScheduledNeed(person.Role) : null;
+            return Minute == person.Id % CurrentTuning.ErrandWindowMinutes
+                ? ScheduledNeed(person.Role) ?? (BreakNeed(person.Role) != null &&
+                    World.Rooms.Any(r => World.Catalog.Get(r.DefinitionId).Dining?.Need == BreakNeed(person.Role)) ? "Food" : null)
+                : null;
         // A parked vehicle stays reserved. Offer one shopping trip in the first
         // minute after parking, and leave the departure fee in the wallet.
         long sinceParked = Tick - (person.ActionAt - Rules.For("parking")!.VisitSeconds);
@@ -55,7 +58,11 @@ public sealed partial class GameSession
                 && ReservedCapacity(r.Id) < FacilityCapacity(r.Id)
                 && (purpose == "Restroom" || CanAffordVisit(person.Id, r)))
                 .Select(r => (Room: r, Score: purpose == "Shop"
-                    ? ShoppingScore(r, person.Id, person.Role, origin.X, origin.Floor) : DemandFor(r.Id).Score))
+                    ? ShoppingScore(r, person.Id, person.Role, origin.X, origin.Floor)
+                    : purpose == "Food" ? FoodFit(r, person.Id, person.Role, origin, BreakBudget(person),
+                        person.Role == "Driver" ? null : BreakNeed(person.Role) ?? "Meal")
+                    : DemandFor(r.Id).Score))
+                .Where(c => purpose != "Food" || c.Score > 0)
                 .Where(c => purpose != "Shop" || c.Score > 0 && person.ActionAt - Tick >
                     World.Catalog.Get(c.Room.DefinitionId).Shop!.BrowseSeconds + ProductServiceSeconds(c.Room.Id))
                 .OrderByDescending(c => c.Score)
@@ -71,7 +78,7 @@ public sealed partial class GameSession
                 var order = purpose == "Restroom" ? (long?)null : _nextFoodOrderId;
                 _outings.Add(person.Id, new(person.Id, origin.Id, target.Id, purpose, person.ActionAt, false, order, Tick));
                 _people[person.Id] = person with { RoomId = target.Id, Activity = PersonActivity.Arriving, ActionAt = 0 };
-                if (order.HasValue) CreateFoodOrder(target, person.Id);
+                if (order.HasValue) CreateFoodOrder(target, person.Id, origin, BreakBudget(person));
                 break;
             }
         }

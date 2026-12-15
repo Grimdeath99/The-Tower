@@ -21,12 +21,13 @@ public partial class TowerCanvas
             var actor = visual.Person;
             if (visual.Journey.State != JourneyState.Arrived || session.RoomForPerson(actor.Id) is not { } view) continue;
             var room = view.Room;
-            var bounds = new Rect2(room.X * Bay, -(room.Floor + 1) * Story,
-                session.World.RoomWidth(room) * Bay, Story);
+            int levels = session.World.RoomHeight(room);
+            var bounds = new Rect2(room.X * Bay, -(room.Floor + levels) * Story,
+                session.World.RoomWidth(room) * Bay, levels * Story);
             if (!bounds.HasPoint(visual.Position - new Vector2(8, 29)) ||
                 !bounds.HasPoint(visual.Position + new Vector2(7, 0)))
                 throw new InvalidOperationException($"Actor {actor.Id} outside room {room.Id} or above its floor.");
-            if (actor.Activity == PersonActivity.WaitingForService)
+            if (actor.Activity == PersonActivity.WaitingForService && session.DiningOrderFor(actor.Id) is not { AtTable: true })
             {
                 if (!view.WaitingOutside.Contains(actor) || view.Occupants.Contains(actor) ||
                     visual.Pose != PersonPose.Wait || visual.Position.Y != -room.Floor * Story - 5)

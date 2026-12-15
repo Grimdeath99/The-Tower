@@ -85,7 +85,9 @@ public sealed partial class GameSession
     public bool IsAccessible(long roomId, TransportActivity activity)
     {
         var room = Room(roomId); var entrance = Entrance;
-        return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity);
+        return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity)
+            && (activity != TransportActivity.Public || World.Catalog.Get(room.DefinitionId).Residential == null
+                || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
     }
     public bool HasUtilities(long roomId)
     {
@@ -119,7 +121,8 @@ public sealed partial class GameSession
         int previousCount = _operations.Count;
         foreach (var room in World.Rooms)
             if (!_operations.ContainsKey(room.Id) && Rules.For(room.DefinitionId) is { } rule)
-                _operations.Add(room.Id, new RoomOperation(room.Id, rule.PriceMinor, true, rule.Staff, 100, 100,
+                _operations.Add(room.Id, new RoomOperation(room.Id, World.Catalog.Get(room.DefinitionId).Dining == null
+                    ? rule.PriceMinor : Rules.DefaultProductForFacility(room.DefinitionId)!.PriceFor(rule), true, rule.Staff, 100, 100,
                     false, null, false, -1, -86400, false, 0, 0, 0, false, 0, 0));
         foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) _operations.Remove(id);
         if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);

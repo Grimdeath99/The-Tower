@@ -116,12 +116,12 @@ public sealed partial class ConstructionWorld
         if (!bounds.Success) return bounds;
         var topFloor = (long)floor + room.Height - 1;
         if (topFloor > MaxFloor || topFloor >= Catalog.GetRank(Rank).AboveGroundFloorCap)
-            return Fail($"The full room footprint exceeds rank {Rank}'s floor limit.");
+            return Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.");
         foreach (var placed in _rooms)
         {
             if (x < placed.X + RoomWidth(placed) && x + room.Width > placed.X
                 && floor < placed.Floor + RoomHeight(placed) && floor + room.Height > placed.Floor)
-                return Fail($"Room footprint overlaps {Catalog.Get(placed.DefinitionId).Name} #{placed.Id}.");
+                return Fail($"Room footprint overlaps {Catalog.Get(placed.DefinitionId).Name} #{placed.Id} on floor {Math.Max(floor, placed.Floor)}.");
         }
         for (var level = floor; level <= topFloor; level++)
             if (!Covers(level, x, x + room.Width)) return Fail($"Build floor {level} beneath the full room footprint first.");

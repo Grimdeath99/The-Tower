@@ -249,7 +249,7 @@ public partial class Main : Control
                 () => { if (gate.Length == 0) SetTool("room", d.Id); else OpenCatalogueEntry(d.Id); }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = FocusModeEnum.All;
-            b.Icon = d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(d.Id);
+            b.Icon = d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
             b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -273,6 +273,8 @@ public partial class Main : Control
             string empty = _sidebarCategory switch
             {
                 "Hotel" => "No matching guest rooms. Clear your search or change the filters.",
+                "Leisure" => "No matching venues. Clear your search or try All leisure.",
+                "Residential" when _favoriteHomesOnly.ButtonPressed => "No matching favorites. Turn off Favorites only to see all homes.",
                 "Residential" => "No matching homes. Clear your search or change the filters.",
                 "Shops" => "No matching shops. Clear your search or change the filters.",
                 _ => "No matching facilities."
@@ -295,9 +297,14 @@ public partial class Main : Control
         }
         // Global results and the facility guide resolve the same stable ID.
         // Route before arming placement, since switching pages cancels a preview.
-        if (tool == "room" && definition != null && IsHotel(Catalog.Get(definition)) &&
-            (_sidebarCategory != "Hotel" || !CardCatalogueOpen || !_roomList.HasNode(definition)))
-            FocusBuildEntry("Hotel", definition);
+        if (tool == "room" && definition != null)
+        {
+            var facility = Catalog.Get(definition);
+            string? category = IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? "Leisure"
+                : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
+            if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
+                FocusBuildEntry(category, definition);
+        }
         ReleaseSearchFocus();
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
@@ -315,6 +322,9 @@ public partial class Main : Control
         else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
         else if (IsLobbyTool) SetStatus($"{LobbyHeight}-floor lobby   ·   Drag along G. Change height with {BoundKey("lobby_1")}, {BoundKey("lobby_2")} or {BoundKey("lobby_3")}. Escape cancels.");
         else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
+            "room" when Catalog.Get(ActiveDefinition) is { Residential: not null } home =>
+                $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
+                (home.Height == 2 ? "Place the lower entrance. Keep the floor above clear." : "Choose a clear, supported floor."),
             "room" => "Move over a floor to preview placement. Left click to build; right click to cancel.",
             "stair" => "Click the lower landing to build a complete stair connection. Both floor slabs must exist. Escape cancels.",
             "escalator-up" or "escalator-down" => PairedEscalators
@@ -341,7 +351,7 @@ public partial class Main : Control
         {
             "floor" => BuildingSession.QuoteFloorSpan(floor, x, x + 1).Check,
             "room" when IsLobbyTool => BuildingSession.QuoteLobby(floor, x, x + 1, LobbyHeight).Check,
-            "room" => (_draftWorld ?? Session).ValidateRoom(ActiveDefinition, x, floor),
+            "room" => RoomBuildPreview(x, floor),
             "inspect-room" => RoomAt(x, floor) is { } room ? new(true, $"Inspect {Catalog.Get(room.DefinitionId).Name} #{room.Id}.")
                 : new(false, "No room at this location."),
             "demolish" => RoomAt(x, floor) is { } r ? Session.QuoteDemolition(r.Id).Check : new(false, "No room here."),
@@ -502,6 +512,11 @@ public partial class Main : Control
             {
                 await CaptureShopGallery();
                 GD.Print("SHOP_GALLERY_PASS");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--dining-smoke"))
+            {
+                await VerifyDining();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--hotel-smoke"))

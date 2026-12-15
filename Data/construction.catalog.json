@@ -117,14 +117,15 @@
                        },
                        {
                            "id":  "studio",
-                           "name":  "Studio Apartment",
+                           "name":  "One-Bedroom Apartment",
+                           "residential": {"levelsBottomFirst":["KTLD"],"preferences":["shopping"]},
                            "category":  "Homes",
                            "width":  4,
                            "height":  1,
                            "costMinor":  1600000,
                            "minimumRank":  1,
                            "colorHex":  "#B39AC8",
-                           "description":  "Original Studio Apartment. Uses the Home operating model; inspect for staffing, condition, access, and prices.",
+                           "description":  "A sliding panel separates the bedroom from the dining table. One household leases this four-bay apartment.",
                            "operations":  {
                                               "model":  "Home",
                                               "status":  "Prototype",
@@ -378,13 +379,14 @@
                        {
                            "id":  "condo",
                            "name":  "Condominium",
+                           "residential": {"levelsBottomFirst":["HKLTD"],"preferences":["access"]},
                            "category":  "Homes",
                            "width":  5,
                            "height":  1,
                            "costMinor":  4000000,
                            "minimumRank":  1,
                            "colorHex":  "#B8A6C8",
-                           "description":  "Original Condominium. Uses the Condo operating model; inspect for staffing, condition, access, and prices.",
+                           "description":  "A five-bay owner’s apartment with entry storage, a full kitchen and a lounge beside the bedroom.",
                            "operations":  {
                                               "model":  "Condo",
                                               "status":  "Prototype",
@@ -1853,6 +1855,2454 @@
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
                                "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "rice-bowl-counter",
+                           "name": "Rice Bowl Counter",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1700000,
+                           "minimumRank": 1,
+                           "colorHex": "#CD6647",
+                           "description": "Fast bowl service for the short office lunch rush.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 48,
+                               "cycleMinutes": 0,
+                               "need": "Meal",
+                               "products": ["rice-bowl-counter-1", "rice-bowl-counter-2"],
+                               "tags": ["rice", "lunch", "worker", "office", "meat", "mushroom", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2200,
+                               "capacity": 6,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-16:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "sandwich-deli",
+                           "name": "Sandwich Deli",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1700000,
+                           "minimumRank": 1,
+                           "colorHex": "#A28B45",
+                           "description": "Six stools for a light meal, with wrapped lunches to go.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 6,
+                               "prepPerHour": 36,
+                               "cycleMinutes": 16,
+                               "need": "Meal",
+                               "products": ["sandwich-deli-1", "sandwich-deli-2"],
+                               "tags": ["sandwich", "commuter", "worker", "office", "breakfast", "cheese", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2200,
+                               "capacity": 12,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-18:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "noodle-bar",
+                           "name": "Noodle Bar",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2600000,
+                           "minimumRank": 2,
+                           "colorHex": "#D1774F",
+                           "description": "Quick solo meals at the noodle rail.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Counter",
+                               "seats": 12,
+                               "prepPerHour": 36,
+                               "cycleMinutes": 16,
+                               "need": "Meal",
+                               "products": ["noodle-bar-1", "noodle-bar-2"],
+                               "tags": ["noodle", "ramen", "udon", "solo", "lunch", "worker", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3500,
+                               "capacity": 12,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "burger-grill",
+                           "name": "Burger Grill",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2850000,
+                           "minimumRank": 2,
+                           "colorHex": "#DF8150",
+                           "description": "One grill handles boxed meals and seated diners.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 16,
+                               "prepPerHour": 36,
+                               "cycleMinutes": 22,
+                               "need": "Meal",
+                               "products": ["burger-grill-1", "burger-grill-2"],
+                               "tags": ["burger", "fast", "food", "family", "lunch", "dinner", "grill", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3800,
+                               "capacity": 25,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "dumpling-kitchen",
+                           "name": "Dumpling Kitchen",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2600000,
+                           "minimumRank": 2,
+                           "colorHex": "#CD815A",
+                           "description": "Steamers can fill up before the ten seats do.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 10,
+                               "prepPerHour": 24,
+                               "cycleMinutes": 18,
+                               "need": "Meal",
+                               "products": ["dumpling-kitchen-1", "dumpling-kitchen-2"],
+                               "tags": ["dumpling", "steamer", "family", "lunch", "worker", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3500,
+                               "capacity": 16,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "taco-counter",
+                           "name": "Taco Counter",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#D6A53D",
+                           "description": "Fast hot meals for a narrow site with no tables.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 48,
+                               "cycleMinutes": 0,
+                               "need": "Meal",
+                               "products": ["taco-counter-1", "taco-counter-2"],
+                               "tags": ["taco", "tortilla", "lunch", "worker", "commuter", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 6,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "family-diner",
+                           "name": "Family Diner",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 4200000,
+                           "minimumRank": 2,
+                           "colorHex": "#A46959",
+                           "description": "Breakfast through dinner in family booths.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 28,
+                               "prepPerHour": 32,
+                               "cycleMinutes": 36,
+                               "need": "Meal",
+                               "products": ["family-diner-1", "family-diner-2"],
+                               "tags": ["family", "breakfast", "resident", "guest", "pancakes", "dinner", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5500,
+                               "capacity": 28,
+                               "staffRequired": 4,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "pizza-kitchen",
+                           "name": "Pizza Kitchen",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 4000000,
+                           "minimumRank": 3,
+                           "colorHex": "#BB6543",
+                           "description": "One oven serves tables and boxed orders.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 22,
+                               "prepPerHour": 30,
+                               "cycleMinutes": 26,
+                               "need": "Meal",
+                               "products": ["pizza-kitchen-1", "pizza-kitchen-2"],
+                               "tags": ["pizza", "family", "lunch", "dinner", "delivery", "oven", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5400,
+                               "capacity": 34,
+                               "staffRequired": 4,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "curry-house",
+                           "name": "Curry House",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3150000,
+                           "minimumRank": 3,
+                           "colorHex": "#DC9640",
+                           "description": "Fast curries need a clear route to the counter.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 14,
+                               "prepPerHour": 45,
+                               "cycleMinutes": 18,
+                               "need": "Meal",
+                               "products": ["curry-house-1", "curry-house-2"],
+                               "tags": ["curry", "rice", "lunch", "office", "spices", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4300,
+                               "capacity": 23,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-21:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "pasta-trattoria",
+                           "name": "Pasta Trattoria",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3650000,
+                           "minimumRank": 3,
+                           "colorHex": "#996843",
+                           "description": "Long meals reward quick turns between guests.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 18,
+                               "prepPerHour": 24,
+                               "cycleMinutes": 38,
+                               "need": "Meal",
+                               "products": ["pasta-trattoria-1", "pasta-trattoria-2"],
+                               "tags": ["pasta", "lunch", "dinner", "family", "italian", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4900,
+                               "capacity": 18,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "tower-canteen",
+                           "name": "Tower Canteen",
+                           "category": "Food",
+                           "width": 10,
+                           "height": 1,
+                           "costMinor": 4850000,
+                           "minimumRank": 3,
+                           "colorHex": "#7D9D96",
+                           "description": "A wide tray rail for a four-hour lunch rush.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Counter",
+                               "seats": 48,
+                               "prepPerHour": 96,
+                               "cycleMinutes": 18,
+                               "need": "Meal",
+                               "products": ["tower-canteen-1", "tower-canteen-2"],
+                               "tags": ["lunch", "worker", "office", "canteen", "crowd", "tray", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6500,
+                               "capacity": 48,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-15:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "conveyor-sushi",
+                           "name": "Conveyor Sushi",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 4300000,
+                           "minimumRank": 4,
+                           "colorHex": "#B27454",
+                           "description": "A long sushi belt keeps counter service moving.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Counter",
+                               "seats": 24,
+                               "prepPerHour": 60,
+                               "cycleMinutes": 22,
+                               "need": "Meal",
+                               "products": ["conveyor-sushi-1", "conveyor-sushi-2"],
+                               "tags": ["sushi", "fish", "seafood", "solo", "belt", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5900,
+                               "capacity": 24,
+                               "staffRequired": 4,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "korean-barbecue",
+                           "name": "Korean Barbecue",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 5050000,
+                           "minimumRank": 4,
+                           "colorHex": "#965444",
+                           "description": "Grill tables stay busy for long evening meals.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 24,
+                               "prepPerHour": 24,
+                               "cycleMinutes": 52,
+                               "need": "Meal",
+                               "products": ["korean-barbecue-1", "korean-barbecue-2"],
+                               "tags": ["korean", "barbecue", "bbq", "grill", "dinner", "group", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6800,
+                               "capacity": 24,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "16:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "hot-pot-restaurant",
+                           "name": "Hot Pot Restaurant",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 5050000,
+                           "minimumRank": 4,
+                           "colorHex": "#A34F46",
+                           "description": "Shared pots make table space the main limit.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 28,
+                               "prepPerHour": 24,
+                               "cycleMinutes": 54,
+                               "need": "Meal",
+                               "products": ["hot-pot-restaurant-1", "hot-pot-restaurant-2"],
+                               "tags": ["hotpot", "family", "group", "dinner", "seafood", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6800,
+                               "capacity": 28,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "12:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "levantine-mezze-house",
+                           "name": "Levantine Mezze House",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3650000,
+                           "minimumRank": 3,
+                           "colorHex": "#C69961",
+                           "description": "Mid-priced shared plates suit longer breaks.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 20,
+                               "prepPerHour": 24,
+                               "cycleMinutes": 36,
+                               "need": "Meal",
+                               "products": ["levantine-mezze-house-1", "levantine-mezze-house-2"],
+                               "tags": ["mezze", "bread", "lunch", "dinner", "platter", "vegetarian", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4900,
+                               "capacity": 20,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "12:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "garden-bistro",
+                           "name": "Garden Bistro",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3450000,
+                           "minimumRank": 4,
+                           "colorHex": "#729A63",
+                           "description": "Quick wraps and seated salads until early evening.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Mixed",
+                               "seats": 14,
+                               "prepPerHour": 32,
+                               "cycleMinutes": 23,
+                               "need": "Meal",
+                               "products": ["garden-bistro-1", "garden-bistro-2"],
+                               "tags": ["garden", "salad", "wrap", "plant-based", "vegetarian", "lunch", "restaurant", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4800,
+                               "capacity": 23,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-20:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "seafood-grill",
+                           "name": "Seafood Grill",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 5350000,
+                           "minimumRank": 5,
+                           "colorHex": "#527F99",
+                           "description": "Slow grilling can leave occupied tables waiting.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 24,
+                               "prepPerHour": 18,
+                               "cycleMinutes": 44,
+                               "need": "Meal",
+                               "products": ["seafood-grill-1", "seafood-grill-2"],
+                               "tags": ["seafood", "grill", "fish", "dinner", "guest", "visitor", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 7300,
+                               "capacity": 24,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "12:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "steakhouse",
+                           "name": "Steakhouse",
+                           "category": "Food",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 5350000,
+                           "minimumRank": 5,
+                           "colorHex": "#874539",
+                           "description": "Premium dinners need reliable evening access.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 22,
+                               "prepPerHour": 20,
+                               "cycleMinutes": 48,
+                               "need": "Meal",
+                               "products": ["steakhouse-1", "steakhouse-2"],
+                               "tags": ["steak", "dinner", "guest", "visitor", "premium", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 7300,
+                               "capacity": 22,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "16:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "skyline-brasserie",
+                           "name": "Skyline Brasserie",
+                           "category": "Food",
+                           "width": 10,
+                           "height": 1,
+                           "costMinor": 6750000,
+                           "minimumRank": 6,
+                           "colorHex": "#557994",
+                           "description": "A large dining room for lunch and dinner peaks.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 36,
+                               "prepPerHour": 44,
+                               "cycleMinutes": 42,
+                               "need": "Meal",
+                               "products": ["skyline-brasserie-1", "skyline-brasserie-2"],
+                               "tags": ["skyline", "premium", "lunch", "dinner", "guest", "visitor", "window", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 9200,
+                               "capacity": 36,
+                               "staffRequired": 7,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "chefs-tasting-room",
+                           "name": "Chef’s Tasting Room",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 5350000,
+                           "minimumRank": 7,
+                           "colorHex": "#9A7760",
+                           "description": "Twelve seats for long, high-value tasting menus.",
+                           "dining": {
+                               "group": "Restaurants",
+                               "mode": "Table",
+                               "seats": 12,
+                               "prepPerHour": 10,
+                               "cycleMinutes": 90,
+                               "need": "Meal",
+                               "products": ["chefs-tasting-room-1", "chefs-tasting-room-2"],
+                               "tags": ["chef", "premium", "tasting", "dinner", "guest", "visitor", "courses", "restaurant"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 7500,
+                               "capacity": 12,
+                               "staffRequired": 5,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "17:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "espresso-kiosk",
+                           "name": "Espresso Kiosk",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1450000,
+                           "minimumRank": 1,
+                           "colorHex": "#AE7855",
+                           "description": "One barista handles coffee for short breaks.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 40,
+                               "cycleMinutes": 0,
+                               "need": "Drink",
+                               "products": ["espresso-kiosk-1", "espresso-kiosk-2"],
+                               "tags": ["espresso", "coffee", "shop", "drink", "commuter", "worker", "breakfast", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 1900,
+                               "capacity": 4,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "6:00-17:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "juice-and-smoothie-bar",
+                           "name": "Juice and Smoothie Bar",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#86A54C",
+                           "description": "Fresh blends for guests on the move.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 30,
+                               "cycleMinutes": 0,
+                               "need": "Drink",
+                               "products": ["juice-and-smoothie-bar-1", "juice-and-smoothie-bar-2"],
+                               "tags": ["smoothie", "juice", "orange", "fruit", "drink", "visitor", "breakfast", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 6,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-19:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "bubble-tea-shop",
+                           "name": "Bubble Tea Shop",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#BC799D",
+                           "description": "Quick tea pickup for the evening rush.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 42,
+                               "cycleMinutes": 0,
+                               "need": "Drink",
+                               "products": ["bubble-tea-shop-1", "bubble-tea-shop-2"],
+                               "tags": ["boba", "bubble", "tea", "drink", "pearl", "commuter", "resident", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 6,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "matcha-stand",
+                           "name": "Matcha Stand",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2050000,
+                           "minimumRank": 3,
+                           "colorHex": "#799B56",
+                           "description": "A small stand for slower, premium tea.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Pickup",
+                               "seats": 0,
+                               "prepPerHour": 20,
+                               "cycleMinutes": 0,
+                               "need": "Drink",
+                               "products": ["matcha-stand-1", "matcha-stand-2"],
+                               "tags": ["matcha", "tea", "green", "drink", "visitor", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2900,
+                               "capacity": 4,
+                               "staffRequired": 1,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-19:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 7,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "breakfast-cafe",
+                           "name": "Breakfast Café",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2550000,
+                           "minimumRank": 1,
+                           "colorHex": "#C99259",
+                           "description": "Breakfast and coffee in a single order.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Mixed",
+                               "seats": 14,
+                               "prepPerHour": 36,
+                               "cycleMinutes": 20,
+                               "need": "Meal",
+                               "products": ["breakfast-cafe-1", "breakfast-cafe-2"],
+                               "tags": ["breakfast", "coffee", "shop", "guest", "worker", "bundle", "toast", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3300,
+                               "capacity": 23,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "6:00-14:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "neighbourhood-coffee-shop",
+                           "name": "Neighbourhood Coffee Shop",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2600000,
+                           "minimumRank": 2,
+                           "colorHex": "#A47D62",
+                           "description": "Regulars can linger while takeaway stays open.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Mixed",
+                               "seats": 16,
+                               "prepPerHour": 30,
+                               "cycleMinutes": 25,
+                               "need": "Drink",
+                               "products": ["neighbourhood-coffee-shop-1", "neighbourhood-coffee-shop-2"],
+                               "tags": ["coffee", "shop", "latte", "cappuccino", "regular", "worker", "visitor", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3500,
+                               "capacity": 22,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "7:00-21:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "pour-over-coffee-house",
+                           "name": "Pour-Over Coffee House",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2300000,
+                           "minimumRank": 3,
+                           "colorHex": "#986944",
+                           "description": "Small batches of coffee for patient guests.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Counter",
+                               "seats": 8,
+                               "prepPerHour": 16,
+                               "cycleMinutes": 24,
+                               "need": "Drink",
+                               "products": ["pour-over-coffee-house-1", "pour-over-coffee-house-2"],
+                               "tags": ["coffee", "shop", "pour-over", "filter", "drink", "visitor", "cafe", "café"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3200,
+                               "capacity": 8,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-18:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "afternoon-tea-lounge",
+                           "name": "Afternoon Tea Lounge",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 4250000,
+                           "minimumRank": 5,
+                           "colorHex": "#B88991",
+                           "description": "Slow tea service needs a steady afternoon crowd.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Table",
+                               "seats": 18,
+                               "prepPerHour": 16,
+                               "cycleMinutes": 55,
+                               "need": "Drink",
+                               "products": ["afternoon-tea-lounge-1", "afternoon-tea-lounge-2"],
+                               "tags": ["tea", "afternoon", "guest", "visitor", "dessert", "cafe", "café"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5900,
+                               "capacity": 18,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "12:00-19:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "crepe-cafe",
+                           "name": "Crêpe Café",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#D3A068",
+                           "description": "A single griddle serves seats and takeaway.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Mixed",
+                               "seats": 6,
+                               "prepPerHour": 20,
+                               "cycleMinutes": 16,
+                               "need": "Snack",
+                               "products": ["crepe-cafe-1", "crepe-cafe-2"],
+                               "tags": ["crepe", "dessert", "fruit", "sweet", "snack", "visitor", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 12,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "10:00-21:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "gelato-parlour",
+                           "name": "Gelato Parlour",
+                           "category": "Food",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 2000000,
+                           "minimumRank": 2,
+                           "colorHex": "#B891B7",
+                           "description": "Fast scoops with just six seats.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Mixed",
+                               "seats": 6,
+                               "prepPerHour": 48,
+                               "cycleMinutes": 12,
+                               "need": "Snack",
+                               "products": ["gelato-parlour-1", "gelato-parlour-2"],
+                               "tags": ["gelato", "ice-cream", "dessert", "snack", "family", "tourist", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2700,
+                               "capacity": 12,
+                               "staffRequired": 2,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "11:00-22:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "patisserie-cafe",
+                           "name": "Patisserie Café",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3150000,
+                           "minimumRank": 3,
+                           "colorHex": "#C98A78",
+                           "description": "Dessert and drink sets for an afternoon break.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Mixed",
+                               "seats": 12,
+                               "prepPerHour": 32,
+                               "cycleMinutes": 24,
+                               "need": "Snack",
+                               "products": ["patisserie-cafe-1", "patisserie-cafe-2"],
+                               "tags": ["pastry", "coffee", "shop", "tea", "patisserie", "tart", "snack", "cafe", "café", "takeaway", "pickup"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4300,
+                               "capacity": 21,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "8:00-19:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "parfait-and-dessert-lounge",
+                           "name": "Parfait and Dessert Lounge",
+                           "category": "Food",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 3950000,
+                           "minimumRank": 4,
+                           "colorHex": "#9F6897",
+                           "description": "Late dessert service for evening visitors.",
+                           "dining": {
+                               "group": "Cafés & Coffee Shops",
+                               "mode": "Table",
+                               "seats": 16,
+                               "prepPerHour": 16,
+                               "cycleMinutes": 38,
+                               "need": "Snack",
+                               "products": ["parfait-and-dessert-lounge-1", "parfait-and-dessert-lounge-2"],
+                               "tags": ["ice-cream", "dessert", "sundae", "snack", "visitor", "guest", "evening", "cafe", "café"]
+                           },
+                           "operations": {
+                               "model": "Food",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5400,
+                               "capacity": 16,
+                               "staffRequired": 3,
+                               "utilities": ["Power", "Water"],
+                               "openingHours": "14:00-23:00",
+                               "accessRule": "Guests require a physical route from a ground lobby.",
+                               "noise": 10,
+                               "pricingNotes": "One bill per guest. Menu prices use the Corner Cafe lunch as reference."
+                           },
+                           "provenance": {
+                               "source": "Vertical District Restaurants and Café Shops",
+                               "tuningStatus": "Proposed menu with provisional operating costs and service timing.",
+                               "visualStatus": "Original modular pixel art."
+                           }
+                       },
+                       {
+                           "id": "micro-studio",
+                           "name": "Micro Studio",
+                           "category": "Homes",
+                           "width": 2,
+                           "height": 1,
+                           "costMinor": 928000,
+                           "minimumRank": 1,
+                           "colorHex": "#B39AC8",
+                           "description": "A fold-down bed hides the desk at night. Two homes fit the frontage of a standard flat, with two leases to fill.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 1920,
+                               "capacity": 1,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KX"
+                               ],
+                               "preferences": [
+                                   "access",
+                                   "shopping"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "commuter-studio",
+                           "name": "Commuter Studio",
+                           "category": "Homes",
+                           "width": 3,
+                           "height": 1,
+                           "costMinor": 1280000,
+                           "minimumRank": 1,
+                           "colorHex": "#B39AC8",
+                           "description": "Coats hang above an entry bench. A compact double bed leaves room for two commuters close to a lift.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2370,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKD"
+                               ],
+                               "preferences": [
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "twin-study-flat",
+                           "name": "Twin Study Flat",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 1,
+                           "costMinor": 1904000,
+                           "minimumRank": 2,
+                           "colorHex": "#B39AC8",
+                           "description": "Two private desks face opposite walls. A shared kitchen suits one household whose members keep different hours.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3210,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "OKTDO"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "bunk-room-family-flat",
+                           "name": "Bunk-Room Family Flat",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 1,
+                           "costMinor": 2016000,
+                           "minimumRank": 2,
+                           "colorHex": "#B39AC8",
+                           "description": "Bunks and a double room fit four people behind a short frontage. Meal times can bring several residents home together.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3750,
+                               "capacity": 4,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "BKTLD"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "furnished-apartment",
+                           "name": "Furnished Apartment",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 1,
+                           "costMinor": 2208000,
+                           "minimumRank": 2,
+                           "colorHex": "#B39AC8",
+                           "description": "Fitted storage and a reading alcove raise the asking rent and the cost of keeping the interior in good condition.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4170,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKLRD"
+                               ],
+                               "preferences": [
+                                   "services",
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "home-office-apartment",
+                           "name": "Home Office Apartment",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2384000,
+                           "minimumRank": 3,
+                           "colorHex": "#B39AC8",
+                           "description": "The work desk sits beyond the bedroom partition. A quiet floor adds appeal for someone who works at home.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3840,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KTLIDO"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "three-bedroom-family-flat",
+                           "name": "Three-Bedroom Family Flat",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 1,
+                           "costMinor": 2640000,
+                           "minimumRank": 3,
+                           "colorHex": "#B39AC8",
+                           "description": "Two bunk rooms flank the family areas. Up to six residents can share meals and use the play space.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5220,
+                               "capacity": 6,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "BKTYLDB"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "artists-loft",
+                           "name": "Artist’s Loft",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2368000,
+                           "minimumRank": 3,
+                           "colorHex": "#B39AC8",
+                           "description": "A pair of easels and a workbench occupy half the frontage. The household trades bedroom count for creative space.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4080,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "AKWALD"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "conservatory-apartment",
+                           "name": "Conservatory Apartment",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 1,
+                           "costMinor": 2944000,
+                           "minimumRank": 4,
+                           "colorHex": "#B39AC8",
+                           "description": "A glazed planting area has two banks of greenery to tend. Three residents share a more expensive interior.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5910,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "PGKLDSP"
+                               ],
+                               "preferences": [
+                                   "quiet",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "music-room-apartment",
+                           "name": "Music Room Apartment",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2784000,
+                           "minimumRank": 4,
+                           "colorHex": "#B39AC8",
+                           "description": "A piano and score shelves separate the sleeping areas. A resident can practise at the keyboard between trips.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4680,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "MKRSDL"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "makers-apartment",
+                           "name": "Maker’s Apartment",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2528000,
+                           "minimumRank": 4,
+                           "colorHex": "#B39AC8",
+                           "description": "A pair of workbenches replaces a separate lounge. A household can spend time on projects beside a tool wall.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4650,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "WKWSDT"
+                               ],
+                               "preferences": [
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "compact-maisonette",
+                           "name": "Compact Maisonette",
+                           "category": "Homes",
+                           "width": 3,
+                           "height": 2,
+                           "costMinor": 2576000,
+                           "minimumRank": 4,
+                           "colorHex": "#B39AC8",
+                           "description": "A private stair connects the kitchen to both bedrooms upstairs. The narrow plan fits a three-bay gap across two floors.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4470,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KUL",
+                                   "DUS"
+                               ],
+                               "preferences": [
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "executive-apartment",
+                           "name": "Executive Apartment",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 1,
+                           "costMinor": 3392000,
+                           "minimumRank": 5,
+                           "colorHex": "#B39AC8",
+                           "description": "A dressing area and separate study serve a small household. A short trip to the entrance helps justify the premium rent.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5520,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKLTIOD"
+                               ],
+                               "preferences": [
+                                   "access",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "family-duplex",
+                           "name": "Family Duplex",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 2,
+                           "costMinor": 3968000,
+                           "minimumRank": 5,
+                           "colorHex": "#B39AC8",
+                           "description": "A five-person household can gather downstairs and retreat to three sleeping areas upstairs. Keep two adjacent floors free.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6930,
+                               "capacity": 5,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KTULY",
+                                   "DSUBR"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "sky-library-apartment",
+                           "name": "Sky Library Apartment",
+                           "category": "Homes",
+                           "width": 9,
+                           "height": 1,
+                           "costMinor": 4672000,
+                           "minimumRank": 6,
+                           "colorHex": "#B39AC8",
+                           "description": "A double book wall surrounds a reading desk. A quiet location helps attract the small pool of high-budget tenants.",
+                           "operations": {
+                               "model": "Home",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 7920,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Daily rent for the whole household."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKLRORDST"
+                               ],
+                               "preferences": [
+                                   "quiet",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "starter-condo",
+                           "name": "Starter Condo",
+                           "category": "Homes",
+                           "width": 3,
+                           "height": 1,
+                           "costMinor": 1264000,
+                           "minimumRank": 2,
+                           "colorHex": "#B8A6C8",
+                           "description": "A drop-leaf dining table makes room for one owner on a modest budget. The sale leaves a compact permanent home.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 2220,
+                               "capacity": 1,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KTS"
+                               ],
+                               "preferences": [
+                                   "shopping"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "one-bedroom-condo",
+                           "name": "One-Bedroom Condo",
+                           "category": "Homes",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1728000,
+                           "minimumRank": 2,
+                           "colorHex": "#B8A6C8",
+                           "description": "A double room opens into a small lounge. A bench by the entrance gives owners a place to leave bags after work.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3030,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKLD"
+                               ],
+                               "preferences": [
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "compact-family-condo",
+                           "name": "Compact Family Condo",
+                           "category": "Homes",
+                           "width": 4,
+                           "height": 1,
+                           "costMinor": 1792000,
+                           "minimumRank": 2,
+                           "colorHex": "#B8A6C8",
+                           "description": "Four sleeping places share a single dining area. High resident capacity puts more pressure on lifts per bay.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3480,
+                               "capacity": 4,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "BKTD"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "split-bedroom-condo",
+                           "name": "Split-Bedroom Condo",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 1,
+                           "costMinor": 2128000,
+                           "minimumRank": 3,
+                           "colorHex": "#B8A6C8",
+                           "description": "Bedrooms at opposite ends give three residents privacy. The central lounge stays active while one bedroom is quiet.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3600,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "SKLTD"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "book-nook-condo",
+                           "name": "Book Nook Condo",
+                           "category": "Homes",
+                           "width": 5,
+                           "height": 1,
+                           "costMinor": 2240000,
+                           "minimumRank": 3,
+                           "colorHex": "#B8A6C8",
+                           "description": "A built-in reading seat faces a desk lamp. Two residents can study separately while sharing the main bedroom.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 3570,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KRLDO"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "family-condo",
+                           "name": "Family Condo",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2496000,
+                           "minimumRank": 3,
+                           "colorHex": "#B8A6C8",
+                           "description": "A central kitchen island and a table connect three sleeping areas. Frequent household trips can support nearby groceries.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4470,
+                               "capacity": 5,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "BKTLSD"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "home-gym-condo",
+                           "name": "Home Gym Condo",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 1,
+                           "costMinor": 2656000,
+                           "minimumRank": 3,
+                           "colorHex": "#B8A6C8",
+                           "description": "A compact exercise area uses space that could hold another bed. Equipment belongs to the home and earns no public admission fee.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 4920,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KLFSDT"
+                               ],
+                               "preferences": [
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "courtyard-condo",
+                           "name": "Courtyard Condo",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 1,
+                           "costMinor": 3152000,
+                           "minimumRank": 4,
+                           "colorHex": "#B8A6C8",
+                           "description": "Twin planters frame a sunlit indoor court. Four residents can use the central lounge while the planted area takes upkeep.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6000,
+                               "capacity": 4,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "PKLTDBP"
+                               ],
+                               "preferences": [
+                                   "services",
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "chefs-kitchen-condo",
+                           "name": "Chef’s Kitchen Condo",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 1,
+                           "costMinor": 3088000,
+                           "minimumRank": 4,
+                           "colorHex": "#B8A6C8",
+                           "description": "A long kitchen and two dining surfaces favour households who enjoy cooking. Food prepared here belongs to the household.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5490,
+                               "capacity": 3,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "HKKTTDS"
+                               ],
+                               "preferences": [
+                                   "shopping"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "multigenerational-condo",
+                           "name": "Multigenerational Condo",
+                           "category": "Homes",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 3344000,
+                           "minimumRank": 4,
+                           "colorHex": "#B8A6C8",
+                           "description": "Two double rooms and two single rooms offer six places with a shared library. Multiple generations use one ownership record.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 5640,
+                               "capacity": 6,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "DSKLRSTD"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "tower-townhouse",
+                           "name": "Tower Townhouse",
+                           "category": "Homes",
+                           "width": 4,
+                           "height": 2,
+                           "costMinor": 3408000,
+                           "minimumRank": 4,
+                           "colorHex": "#B8A6C8",
+                           "description": "A four-bay frontage holds six residents on two floors. The family uses a private stair between the lounge and bedrooms.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6060,
+                               "capacity": 6,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KULT",
+                                   "DUBB"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "access"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "gallery-residence",
+                           "name": "Gallery Residence",
+                           "category": "Homes",
+                           "width": 8,
+                           "height": 1,
+                           "costMinor": 3744000,
+                           "minimumRank": 5,
+                           "colorHex": "#B8A6C8",
+                           "description": "A pair of easels and an exhibition wall give a two-person household space to display its collection.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 6090,
+                               "capacity": 2,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "AKTLAWDR"
+                               ],
+                               "preferences": [
+                                   "quiet"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "winter-garden-residence",
+                           "name": "Winter Garden Residence",
+                           "category": "Homes",
+                           "width": 9,
+                           "height": 1,
+                           "costMinor": 4464000,
+                           "minimumRank": 5,
+                           "colorHex": "#B8A6C8",
+                           "description": "An enclosed winter garden connects two planted alcoves. A household of five can gather around the indoor greenery.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 8280,
+                               "capacity": 5,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "PGKTLDBSP"
+                               ],
+                               "preferences": [
+                                   "quiet",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "grand-family-residence",
+                           "name": "Grand Family Residence",
+                           "category": "Homes",
+                           "width": 10,
+                           "height": 1,
+                           "costMinor": 5056000,
+                           "minimumRank": 6,
+                           "colorHex": "#B8A6C8",
+                           "description": "A wide single level fits seven residents around a study, library and long dining area. It needs a large clear span.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 8610,
+                               "capacity": 7,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "BDKTLORDSH"
+                               ],
+                               "preferences": [
+                                   "shopping",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "salon-duplex",
+                           "name": "Salon Duplex",
+                           "category": "Homes",
+                           "width": 6,
+                           "height": 2,
+                           "costMinor": 6208000,
+                           "minimumRank": 6,
+                           "colorHex": "#B8A6C8",
+                           "description": "A piano salon and plant wall occupy the lower floor. Upstairs reading and dressing spaces separate five sleeping places.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 9960,
+                               "capacity": 5,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KMUTLP",
+                                   "DSUBRI"
+                               ],
+                               "preferences": [
+                                   "quiet",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
+                           }
+                       },
+                       {
+                           "id": "sky-penthouse",
+                           "name": "Sky Penthouse",
+                           "category": "Homes",
+                           "width": 7,
+                           "height": 2,
+                           "costMinor": 7712000,
+                           "minimumRank": 7,
+                           "colorHex": "#B8A6C8",
+                           "description": "A garden, study and two double bedrooms take fourteen bays. The tower pays for all of them before finding a buyer.",
+                           "operations": {
+                               "model": "Condo",
+                               "status": "Prototype",
+                               "dailyUpkeepMinor": 12300,
+                               "capacity": 4,
+                               "staffRequired": 0,
+                               "utilities": [
+                                   "Power",
+                                   "Water"
+                               ],
+                               "openingHours": "0:00-24:00",
+                               "accessRule": "Physical route from a ground lobby; services route from staffed depots",
+                               "noise": 10,
+                               "pricingNotes": "Purchase price for the whole home, paid once."
+                           },
+                           "residential": {
+                               "levelsBottomFirst": [
+                                   "KTLUGPP",
+                                   "DOHUIDR"
+                               ],
+                               "preferences": [
+                                   "quiet",
+                                   "access",
+                                   "services"
+                               ]
+                           },
+                           "provenance": {
+                               "source": "Vertical District residential expansion",
+                               "tuningStatus": "Provisional whole-home indices converted to minor units.",
+                               "visualStatus": "Original modular cutaway."
                            }
                        }
                    ]
