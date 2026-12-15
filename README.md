@@ -4,7 +4,7 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Residential-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Residential](docs/RESIDENTIAL.md) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Hotel-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
@@ -25,7 +25,7 @@ All locations offer **256 buildable bays**. Pan with the middle mouse button or 
 - **Lobby** comes first. On an empty foundation, press **L**, choose **1 Floor**, **2 Floors** or **3 Floors**, and drag along **G**. Extend using the same height. A lobby unlocks upper floors and basements. [Lobby guide and verification](docs/LOBBY_CONSTRUCTION.md)
 - **Floor** is available under **Build → Rooms** or with **F**. Drag across a supported level in either direction and release to buy just the new bays. A click buys one bay. **Escape** cancels a held drag. [Floor construction and test notes](docs/FLOOR_CONSTRUCTION.md)
 - **Build → Transport** lets you click a lower landing for stairs or an escalator, drag vertically for an elevator and edit a shaft at either end. New extensions start with their additional stops disabled. [Controls and test scene](docs/TRANSPORT_PLACEMENT.md)
-- **Build** groups construction into Rooms, Shops, Residential, Transport, Utilities, Leisure, Services and Decor. **Residential** or **H** opens the two housing cards. Open **Shops** for 32 stores in seven groups. Search by merchandise or sort by rank, size and cost. **Blueprint** lets you price a plan and undo placements before buying.
+- **Build** groups construction into Rooms, Shops, Residential, Hotel, Transport, Utilities, Leisure, Services and Decor. **Residential** or **H** opens the two housing cards. **Hotel** or **J** opens the guest room card and a shortcut to housekeeping. Open **Shops** for 32 stores in seven groups. Search by merchandise or sort by rank, size and cost. **Blueprint** lets you price a plan and undo placements before buying.
 - **Inspect** an office to see occupancy, agreed rent, tenant satisfaction, maintenance and operating status. Switch tabs for its tenants, transactions and room details. **Alerts** opens the current complaints.
 - **Manage** brings together staffing, demand, finances, permits and saves. Offices and homes have leases, shops and cafés earn sales, and hotels need clean rooms for their next guests.
 - **Find and follow** an existing room or tenant with the footer search. Click a result or press **Enter** for the first match. In the cutaway, click a moving passenger to inspect their journey. Elevator capacity, stops, transfers and repairs affect that journey.
@@ -60,7 +60,7 @@ Use Godot **4.7.2 stable .NET** and .NET SDK **10.0.301**. Projects target net8.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
 ```
 
-The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites, and launches the headless scene. It installs no software. To supply an engine path explicitly:
+The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites, and checks ten Godot scenes headlessly. It installs no software. To supply an engine path explicitly:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1 -GodotPath 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64.exe'
@@ -85,7 +85,7 @@ All test runners are dependency-free executables and return nonzero on failure. 
 
 The [previous activity scale measurements](docs/TRANSPORT_ACCESS.md) cover 20/100/250 floors with separate public and duty routes, 25 rooms and 96 scheduled office workers. Six saved-hour continuations matched; the 250-floor workload recorded two abandoned journeys. Those measurements have not been repeated for the placement code. The earlier [bank/transfer measurements](docs/ADVANCED_TRANSPORT.md#verification-and-scale) and [PERFORMANCE.md](docs/PERFORMANCE.md) retain their original workloads. The old [111-case source-copy verification](artifacts/clean-source-summary.txt) is not current fresh-machine/Git-checkout certification. None establishes rendered FPS.
 
-The fresh schema-9 / transport-4 [Windows executable](artifacts/windows/VerticalDistrict.exe) passed the placement, activity-access, transfer, retail and management scene **outside the editor**. Keep all **189 files (190,051,490 bytes)** in `artifacts/windows` together, including the PCK and runtime data, and launch `.\artifacts\windows\VerticalDistrict.exe`. The [export workflow](docs/EXPORT.md) rebuilds it with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\export-windows.ps1`; this correction exported successfully on its first attempt. Thirty current views were reviewed; full interactive exported acceptance and graphical FPS remain unverified.
+Keep the [Windows executable](artifacts/windows/VerticalDistrict.exe), PCK, runtime data and Guide folder together. The [export workflow](docs/EXPORT.md) rebuilds the package and runs the standalone scene checks, including [Hotel](docs/HOTEL.md) construction and a saved stay.
 
 The preceding milestone's optional [normal progression scenario](docs/PROGRESSION.md) earned all seven ranks in **13/13 locations**, using unchanged prices and requirements, costed construction, real journeys, and the normal starting budget. That extended run has not been repeated after the finance changes; current tests cover all locations' gates and ordinary office income, plus the seven-day baseline's early promotions. Run the extended scenario separately:
 
@@ -123,7 +123,7 @@ An upper-floor office earns rent after workers actually arrive. A staffed cafe s
 | Complete stairs / directed escalator | Choose under Transport construction, then click the lower landing |
 | New elevator / extent edit | Vertical drag; Edit shaft extent uses existing top/bottom handles |
 | Select overlapping objects | Inspect room / Inspect transport / Remove transport |
-| All facilities / Residential | R / H |
+| Rooms / Residential / Hotel | R / H / J |
 | Floor / inspect / demolish tool | F / V / X |
 | Cancel tool | Escape or right click |
 | Pause / resume | Space |

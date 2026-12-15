@@ -7,18 +7,20 @@ public partial class Main
 {
     private static readonly (string Name, string Icon, string Contents)[] SidebarCategories =
     [
-        ("Rooms", "cube", "All facilities\nFloors, lobby"),
+        ("Rooms", "cube", "Search all\nFloors, lobby"),
         ("Shops", "storefront", "Retail stores"),
         ("Residential", "residential", "Apartments,\ncondominiums"),
+        ("Hotel", "bed", "Guest rooms"),
         ("Transport", "lift", "Lifts, stairs,\nescalators"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
         ("Leisure", "cup", "Cafés, cinema,\nevents"),
-        ("Services", "service", "Hotels, cleaning,\nsecurity"),
+        ("Services", "service", "Cleaning, repairs,\nsecurity"),
         ("Decor", "plant", "Atriums,\nbillboards")
     ];
 
     private VBoxContainer _sidebarHome = null!, _sidebarManage = null!, _sidebarPalette = null!;
     private VBoxContainer _sidebarStructure = null!, _sidebarTransport = null!, _sidebarSiteTools = null!;
+    private Control _hotelSupport = null!;
     private ScrollContainer _sidebarScroll = null!;
     private Button _sidebarBuildTab = null!, _sidebarManageTab = null!, _categoryBack = null!;
     private Label _sidebarPaletteTitle = null!;
@@ -113,7 +115,7 @@ public partial class Main
         row.Name = category + "Category";
         row.FocusMode = FocusModeEnum.All;
         row.AccessibilityName = category;
-        row.CustomMinimumSize = new Vector2(0, 80);
+        row.CustomMinimumSize = new Vector2(0, 72);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _sidebarHome.AddChild(row);
         var line = new ColorRect { Color = new Color("47c8ff"), AnchorBottom = 1, OffsetRight = 3,
@@ -125,7 +127,7 @@ public partial class Main
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         body.OffsetLeft = 10;
         body.OffsetRight = -6;
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(56, 68), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(56, 60), SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MouseFilter = MouseFilterEnum.Ignore };
         var icon = new TextureRect { Name = "Pictogram", CustomMinimumSize = new Vector2(42, 42),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -142,10 +144,10 @@ public partial class Main
         var note = Wrap(content, 13, new Color("b8c5d5"));
         note.AddThemeConstantOverride("line_spacing", 0);
         captions.AddChild(note);
-        // Fit all eight rows at the design size. Let longer or scaled captions
+        // Fit all nine rows at the design size. Let longer or scaled captions
         // grow inside SidebarScroll, above the fixed demolition button.
         body.MinimumSizeChanged += () => row.CustomMinimumSize =
-            new Vector2(0, Math.Max(80, body.GetCombinedMinimumSize().Y + 10));
+            new Vector2(0, Math.Max(72, body.GetCombinedMinimumSize().Y + 10));
         _sidebarChoices.Add(category, (row, line, icon, tile));
     }
 
@@ -170,7 +172,7 @@ public partial class Main
     private void ShowSidebarHome(bool manage)
     {
         bool leavingCards = CardCatalogueOpen;
-        if (leavingCards || (ActiveTool == "room" && IsHousing(Catalog.Get(ActiveDefinition))))
+        if (leavingCards || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
             SetTool("select");
         _sidebarHome.Visible = !manage;
         _sidebarManage.GetParent<Control>().Visible = manage;
@@ -226,15 +228,19 @@ public partial class Main
         _toolButtons["remove-floor"].AddThemeFontSizeOverride("font_size", 13);
         _roomList = Column(4);
         _sidebarPalette.AddChild(_roomList);
+        _hotelSupport = HotelSupportPanel();
+        _sidebarPalette.AddChild(_hotelSupport);
     }
 
     private static bool IsHousing(FacilityDefinition d) =>
         d.Category == "Homes" && d.Operations.Model is "Home" or "Condo";
 
-    // "Homes" is the persisted content category. Only the Build UI uses the
-    // Residential label. Rooms is the existing searchable all-facilities view.
-    private static string CatalogueGroup(FacilityDefinition d) => IsHousing(d) ? "Residential" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Shops" or "Residential";
+    // Use the permanent operating model, even during vacancies and cleaning.
+    private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel";
+
+    private static string CatalogueGroup(FacilityDefinition d) =>
+        IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Category;
+    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel";
     private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -243,7 +249,7 @@ public partial class Main
     private void ShowBuildCategory(string category)
     {
         CloseManage();
-        if (category == "Homes") category = "Residential";
+        category = category switch { "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
         if (CardCatalogueOpen && _sidebarCategory != category && ActiveTool == "room" && !IsLobbyTool)
             SetTool("select");
         _sidebarCategory = category;
@@ -252,6 +258,7 @@ public partial class Main
         {
             "Shops" => "Search name or tag…",
             "Residential" => "Search homes…",
+            "Hotel" => "Search guest rooms…",
             _ => "Search facilities…"
         };
         _shopGroup.Visible = category == "Shops";
@@ -261,8 +268,13 @@ public partial class Main
         _catalogueSort.Visible = UsesCards;
         _catalogueSort.TooltipText = "";
         _catalogueCategory.Visible = !UsesCards;
+        PopulateCategoryFilter();
         _catalogueFilter.SetItemText(0, UsesCards ? "All ranks" : "All facilities");
-        _catalogueFilter.SetItemText(2, category == "Residential" ? "Locked homes" : category == "Shops" ? "Locked shops" : "Management models");
+        _catalogueFilter.SetItemText(2, category switch
+        {
+            "Hotel" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
+            _ => "Management models"
+        });
         _shopGroup.Select(0);
         _shopGroup.TooltipText = "";
         _catalogueSort.Select(0);
@@ -286,13 +298,43 @@ public partial class Main
     {
         "Shops" => d.Operations.Model == "Shop",
         "Residential" => IsHousing(d),
+        "Hotel" => IsHotel(d),
         "Transport" => d.Id is "parking" or "subway" or "dock",
         "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
         "Leisure" => d.Id is "cafe" or "cinema" or "event-hall",
-        "Services" => d.Id is "hotel-room" or "service-room" or "security-room" or "public-restroom",
+        "Services" => d.Id is "service-room" or "security-room" or "public-restroom",
         "Decor" => d.Id is "atrium" or "billboard",
         _ => true
     };
+
+    // A link only navigates. Arming a build preview still requires the card.
+    private void FocusBuildEntry(string category, string id)
+    {
+        SetTool("select");
+        ShowBuildCategory(category);
+        _roomList.GetNodeOrNull<Button>(id)?.GrabFocus();
+    }
+
+    private Control HotelSupportPanel()
+    {
+        var info = Column(5);
+        var title = Row(6);
+        title.AddChild(new TextureRect { Texture = HudIcon("service", 22, "76dcff"),
+            MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var heading = Heading("Housekeeping", 21);
+        heading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        title.AddChild(heading);
+        info.AddChild(title);
+        info.AddChild(Wrap("After checkout, a cleaner must reach the room from a staffed Service Room.", 14, Muted));
+        var link = Button("Service Room  ›", () => FocusBuildEntry("Services", "service-room"),
+            "Open the shared Service Room in Build → Services.");
+        link.Name = "HotelCleaningLink";
+        link.FocusMode = FocusModeEnum.All;
+        link.ClipText = true;
+        info.AddChild(link);
+        return Panel(info, "12283b");
+    }
 
     private void OpenSidebarBlueprint()
     {

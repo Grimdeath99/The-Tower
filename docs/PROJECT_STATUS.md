@@ -1,10 +1,22 @@
 # Vertical District project status
 
+## 2026-12-15 · Hotel construction
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Hotel-Windows-x64.zip) · [Player guide](HOTEL.md) · [Category](hotel-home.png) · [Room card](hotel-catalogue.png) · [Compact layout](hotel-compact.png) · [Placement](hotel-preview.png)
+
+**Build → Hotel** opens a flat list with the existing Hotel Room. **J** focuses the card. Saved key assignments take priority. Rooms search and All buildings can still select `hotel-room`. Ordinary Rooms and Services lists omit it. Shared cleaning stays in Services and Utilities. The lobby, leased homes and condominiums keep their tools.
+
+The booking model, prices, rank requirements, room art and save format are unchanged. The only guest room starts at rank 1. There are no separate suites, bookable extended stays, exclusive hotel support buildings or favorites in this catalogue. The reservation check uses an inbound guest with a check-in deadline. The game has no advance booking calendar.
+
+The rendered check covered 1672 × 940 and 960 × 540, including enlarged text, switching categories, a rejected site and one paid placement. The save check reloaded an inbound guest, a paid stay and a room being cleaned. Opening and closing the menu preserved the serialized state byte for byte. The original cleaner finished on time, the guest paid once on arrival and the result matched uninterrupted play. A physical controller was not tested.
+
+The solution built with zero warnings and zero errors. All 439 checks across seven suites and ten Godot scenes passed. The Windows executable passed its standalone checks. All 271 files in the ZIP matched the tested export. The ZIP is 171,465,933 bytes with SHA-256 `D93F618A799924F6B963B3DAAA8BDFDD0401DED49DD859921765C8C1B2BC443E`.
+
 ## 2026-12-15 · Residential construction
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Residential-Windows-x64.zip) · [Player guide](RESIDENTIAL.md) · [Category](residential-home.png) · [Cards](residential-catalogue.png) · [Compact layout](residential-compact.png) · [Placement](residential-preview.png)
 
-**Build → Residential** opens the two existing housing cards. **H** is rebindable and respects older overrides. **Rooms** still searches all construction definitions, while **Services** retains hotel rooms. The menu presents the existing Homes category as Residential. The underlying `studio` and `condo` definitions, their Home and Condo operating models, the balance and the save format are unchanged.
+**Build → Residential** opens the two existing housing cards. **H** is rebindable and respects older overrides. **Rooms** still searches all construction definitions. Guest rooms have since moved to [Hotel](HOTEL.md). The menu presents the existing Homes category as Residential. The underlying `studio` and `condo` definitions, their Home and Condo operating models, the balance and the save format are unchanged.
 
 The rendered integration pass covered the 1672 × 940 and 960 × 540 layouts, larger text, keyboard navigation, tenure and rank filters, global search, preview cancellation, input isolation, budget checks, legal and invalid placements, inspection and demolition. Both homes start at rank 1, so a locked-only filter returns no results. A legacy district with three studio leases and an owned condominium retained its construction, cash, tenants, agreed prices and ownership.
 

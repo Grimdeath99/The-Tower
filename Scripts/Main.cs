@@ -248,6 +248,7 @@ public partial class Main : Control
             var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () => { if (gate.Length == 0) SetTool("room", d.Id); else OpenCatalogueEntry(d.Id); }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
+            b.FocusMode = FocusModeEnum.All;
             b.Icon = d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
@@ -266,11 +267,18 @@ public partial class Main : Control
             SetTool("select");
             if (typing) _search.GrabFocus();
         }
+        _hotelSupport.Visible = _sidebarCategory == "Hotel" && _roomList.GetChildCount() != 0;
         if (_roomList.GetChildCount() == 0)
-            _roomList.AddChild(Wrap(_sidebarCategory == "Shops"
-                ? "No matching shops. Clear your search or change the filters."
-                : _sidebarCategory == "Residential" ? "No matching homes. Clear your search or change the filters."
-                : "No matching facilities.", 14, Muted));
+        {
+            string empty = _sidebarCategory switch
+            {
+                "Hotel" => "No matching guest rooms. Clear your search or change the filters.",
+                "Residential" => "No matching homes. Clear your search or change the filters.",
+                "Shops" => "No matching shops. Clear your search or change the filters.",
+                _ => "No matching facilities."
+            };
+            _roomList.AddChild(Wrap(empty, 14, Muted));
+        }
     }
     public void SetTool(string tool, string? definition = null)
     {
@@ -285,6 +293,11 @@ public partial class Main : Control
             if (Managing) ShowSidebarHome(false);
             CloseAnalytics();
         }
+        // Global results and the facility guide resolve the same stable ID.
+        // Route before arming placement, since switching pages cancels a preview.
+        if (tool == "room" && definition != null && IsHotel(Catalog.Get(definition)) &&
+            (_sidebarCategory != "Hotel" || !CardCatalogueOpen || !_roomList.HasNode(definition)))
+            FocusBuildEntry("Hotel", definition);
         ReleaseSearchFocus();
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
@@ -489,6 +502,11 @@ public partial class Main : Control
             {
                 await CaptureShopGallery();
                 GD.Print("SHOP_GALLERY_PASS");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--hotel-smoke"))
+            {
+                await VerifyHotel();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--residential-smoke"))

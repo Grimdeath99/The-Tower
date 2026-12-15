@@ -64,6 +64,9 @@ public partial class Main
             case "speed_4": SwitchSpeed(4); break;
             case "save": SaveManual(); break;
             case "load": OpenSaveMenu(); break;
+            case "hotel":
+                FocusBuildEntry("Hotel", "hotel-room");
+                break;
             case "rooms": case "residential": case "transport": case "utilities": case "leisure": case "services": case "decor":
                 SetTool("select");
                 ShowBuildCategory(SidebarCategories.First(c => c.Name.Equals(action, StringComparison.OrdinalIgnoreCase)).Name);

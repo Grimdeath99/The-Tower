@@ -55,6 +55,14 @@ public partial class Main
                 Roof(2,ink); Roof(3,bright);
                 foreach (int x in new[] {2,10,18}) Fill(x,x == 10 ? 10 : 6,1,9);
                 Stroke(2,14,10,18); Stroke(10,18,18,14); Stroke(3,13,9,16,shade); break;
+            case "bed":
+                // Twin pillows, a stitched cover and two short bedposts.
+                Outline(3, 3, 14, 8);
+                Fill(5, 6, 4, 3, bright); Fill(11, 6, 4, 3, bright);
+                Fill(2, 9, 16, 5, shade); Fill(2, 9, 16, 1, bright);
+                Fill(1, 11, 18, 3); Fill(1, 14, 18, 1, shade);
+                Fill(2, 15, 2, 2); Fill(16, 15, 2, 2);
+                break;
             case "residential":
                 // Apartment block with a gabled entrance in front.
                 Outline(8, 2, 10, 16);

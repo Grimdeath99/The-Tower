@@ -48,7 +48,7 @@ Select a primary or secondary binding, release the opening key or mouse button a
 | Zoom in or out | + (also =) or −, keypad + or −, or mouse wheel |
 | Inspect / cancel construction | V / Backspace. Right-click or Esc also returns to inspection. |
 | Floor / Lobby / Demolish | F / L / X |
-| Rooms / Residential / Transport / Utilities / Leisure / Services / Decor | R / H / T / U / B / G / O |
+| Rooms / Residential / Hotel / Transport / Utilities / Leisure / Services / Decor | R / H / J / T / U / B / G / O |
 | Save / open saves | F6 / F9 |
 
 Keyboard pan and edge scrolling each start at **460** camera pixels per second, adjustable from **100 to 1200**. Edge scrolling starts **off**. Enable it to reveal **Edge speed**, then hover within 14 canvas pixels of the visible tower view's edge. The sidebars themselves do not scroll the camera. Middle-button drag and zoom sensitivity each start at **100%** and range from **25% to 300%**. Zoom sensitivity affects the wheel and keys. Home still resets the view.

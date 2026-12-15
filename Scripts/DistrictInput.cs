@@ -41,6 +41,7 @@ internal static class DistrictInput
         new("demolish", "Demolish", Key.X),
         new("rooms", "Open Rooms", Key.R),
         new("residential", "Open Residential", Key.H),
+        new("hotel", "Open Hotel", Key.J),
         new("transport", "Open Transport", Key.T),
         new("utilities", "Open Utilities", Key.U),
         new("leisure", "Open Leisure", Key.B),

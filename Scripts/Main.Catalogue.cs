@@ -24,11 +24,25 @@ public partial class Main
         if (_catalogueDialog?.Visible == true) RefreshCatalogueEntry();
     }
 
+    // The first Rooms view is ordinary browsing. Its search and All
+    // buildings retain the entire catalogue, including specialist groups.
+    private void PopulateCategoryFilter()
+    {
+        bool rooms = _sidebarCategory == "Rooms";
+        _catalogueCategory.Clear();
+        _catalogueCategory.AddItem(rooms ? "Browse rooms" : "All categories");
+        if (rooms) _catalogueCategory.AddItem("All buildings");
+        foreach (var category in Catalog.Definitions.Select(CatalogueGroup).Distinct().Order())
+        {
+            _catalogueCategory.AddItem(category);
+            _catalogueCategory.SetItemMetadata(_catalogueCategory.ItemCount - 1, category);
+        }
+    }
+
     private void BuildCatalogueFilters(VBoxContainer body)
     {
         _catalogueCategory = new OptionButton { FitToLongestItem = false, ClipText = true };
-        _catalogueCategory.AddItem("All categories");
-        foreach (var category in Catalog.Definitions.Select(CatalogueGroup).Distinct().Order()) _catalogueCategory.AddItem(category);
+        PopulateCategoryFilter();
         _catalogueCategory.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueCategory);
         _catalogueFilter = new OptionButton { FitToLongestItem = false, ClipText = true };
         foreach (var filter in new[] { "All facilities", "Unlocked here", "Management models" }) _catalogueFilter.AddItem(filter);
@@ -74,17 +88,23 @@ public partial class Main
     {
         bool shops = _sidebarCategory == "Shops";
         string[] words = SearchTerms(_search.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool browseRooms = _sidebarCategory == "Rooms" && _catalogueCategory.Selected == 0 && words.Length == 0;
+        string? group = !UsesCards && _catalogueCategory.Selected > 0 &&
+            _catalogueCategory.GetItemMetadata(_catalogueCategory.Selected).VariantType == Variant.Type.String
+            ? _catalogueCategory.GetItemMetadata(_catalogueCategory.Selected).AsString() : null;
         bool Matches(FacilityDefinition d)
         {
             if (!InSidebarCategory(d)) return false;
             if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
-            if (!UsesCards && _catalogueCategory.Selected > 0 && CatalogueGroup(d) != _catalogueCategory.GetItemText(_catalogueCategory.Selected)) return false;
+            if (browseRooms && IsHotel(d)) return false;
+            if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
             if (words.Length == 0) return true;
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
+            if (IsHotel(d)) terms += " guest rooms accommodation booking nightly";
             if (IsHousing(d)) terms += " Residential housing " +
                 (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale");
             if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
@@ -102,7 +122,7 @@ public partial class Main
         };
     }
 
-    // Shop and home cards are ordinary room buttons. Their name is still the catalogue ID
+    // Detailed cards are ordinary room buttons. Their name is still the catalogue ID
     // used by SetTool, the blueprint planner, inspection and the construction ledger.
     private Button CatalogueCard(FacilityDefinition d, string gate)
     {
@@ -126,7 +146,7 @@ public partial class Main
         focus.DrawCenter = false;
         card.AddThemeStyleboxOverride("focus", focus);
 
-        bool home = IsHousing(d);
+        bool home = IsHousing(d), hotel = IsHotel(d);
         var body = Column(home ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
@@ -137,7 +157,7 @@ public partial class Main
         // The text wraps at the current rail width. Reflow on scrollbar or UI scale changes.
         body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
         body.AddChild(new TextureRect { Name = "Interior", Texture = PropertyPhoto(d.Id),
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 54),
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, hotel ? 86 : 54),
             TextureFilter = TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered });
         var title = Row(6);
@@ -149,7 +169,16 @@ public partial class Main
         title.AddChild(name);
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
-        if (home)
+        if (hotel)
+        {
+            body.AddChild(Wrap(StaySummary(d), 14, Accent));
+            body.AddChild(Wrap($"Build cost {ExactMoney(d.CostMinor)}", 15, new Color("a5eac5")));
+            body.AddChild(Wrap($"Nightly rate {ExactMoney(rule.PriceMinor)}", 14));
+            body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 14, Muted));
+            body.AddChild(Wrap($"{d.Width} × {d.Height} · Clear, supported floor", 13, Muted));
+            body.AddChild(Wrap("Bookings need utilities and a route from the lobby.", 13, Muted));
+        }
+        else if (home)
         {
             string model = rule.Model == "Home" ? "Rental" : "Ownership";
             body.AddChild(Wrap($"{model}  ·  {rule.Capacity} residents", 14, Accent));
@@ -171,6 +200,14 @@ public partial class Main
         _cardStates.Add((d, state));
         UpdateCardState(state, d, gate);
         return card;
+    }
+
+    private string StaySummary(FacilityDefinition d)
+    {
+        var rule = _rules.For(d.Id)!;
+        string guests = rule.Capacity == 1 ? "1 guest" : $"{rule.Capacity} guests";
+        string nights = rule.StayDays == 1 ? "1 night" : $"{rule.StayDays} nights";
+        return $"{guests}  ·  {nights}";
     }
 
     private string HousingPrice(FacilityDefinition d)
@@ -213,7 +250,6 @@ public partial class Main
         "Office" or "Home" => "Inspect agreed rent, lease renewals, returning members and neighborhood demand.",
         "Condo" => "Persistent ownership, physical purchase and returning residents. Reacquisition refunds the recorded purchase price.",
         "Food" => "Selectable original café offerings, frozen quotes, physical queues, timed service and payment on completion. Lunch demand rises from 11:00 to 14:00. An open public restroom within six bays on this floor supports café demand.",
-        "Hotel" => "Exclusive booking, actual check-in, quoted payment, checkout and routed cleaning. Suites and luxury services remain pending.",
         "Service" => "Workers physically travel from this depot to clean and repair rooms, then return. Staffing bounds concurrent jobs.",
         "Utility" => "Abstract municipal capacity for 16 rooms; each open, staffed and accessible plant adds capacity. No pipe or cable simulation.",
         "Security" => "Abstract coverage reduces the security satisfaction penalty above 16 peak occupants. Incident response is not implemented.",
@@ -231,6 +267,19 @@ public partial class Main
     {
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
+        if (IsHotel(d))
+        {
+            var rank = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}";
+            return $"{d.Name} · {d.Id}\nHotel · {StaySummary(d)}\n\n" +
+                $"BUILD\nBuild cost {ExactMoney(d.CostMinor)} · {d.Width} × {d.Height} bays/floors\n{rank}\n" +
+                "Choose a clear, supported footprint. The entrance is the leftmost bay.\n\n" +
+                $"OPERATE\nNightly rate {ExactMoney(rule.PriceMinor)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
+                $"Booking hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00. The guest pays for the stay at check-in.\n" +
+                "Guests need a route from a ground lobby and a clean, open room with utilities. " +
+                "After checkout, a cleaner must reach the room from a staffed Service Room. " +
+                "Inspect reservations and guest payments under Manage → Booking.\n\n" +
+                $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
+        }
         if (IsHousing(d))
         {
             string policy = rule.Model == "Home"

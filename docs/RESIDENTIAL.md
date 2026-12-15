@@ -22,7 +22,7 @@ A studio household signs a seven-day lease. A condo buyer pays on arrival and ow
 1. Search for a name, `studio`, `condo`, `rental` or `owner`. **Catalogue filters** offers Rentals and Condominiums, rank availability, sorting by rank, name, build cost or width, and a facility guide. Both homes are available from the starting rank, so the locked list is normally empty.
 2. Select a card to preview the footprint. A clear, supported floor and enough cash are required. The leftmost bay is the entrance. Residents need a route from a lobby on G. Allow for utility capacity and service access.
 3. Click a valid site to build. Press **Esc** to cancel placement and again to return to the categories. If the search box has focus, Esc clears it first. Switching categories cancels the preview and leaves completed construction intact.
-4. Use **V** to inspect a built home. The bottom search finds existing rooms. **Build → Rooms** or **R** searches the complete construction catalogue, including these same two homes. Nightly hotel rooms remain under **Services**.
+4. Use **V** to inspect a built home. The bottom search finds existing rooms. **Build → Rooms** or **R** searches the complete construction catalogue, including these same two homes. Find guest accommodation under [**Build → Hotel**](HOTEL.md) or press **J**.
 
 ## Existing districts
 

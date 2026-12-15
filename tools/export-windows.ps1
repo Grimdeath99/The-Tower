@@ -171,7 +171,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'RESIDENTIAL.md', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-las-vegas-scale.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+    foreach ($guide in @('FEATURES.md', 'HOTEL.md', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-las-vegas-scale.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
@@ -210,6 +210,14 @@ try {
         throw 'Exported Residential check failed. See artifacts/export-residential-process.log.'
     }
     Assert-NoEngineErrors -Text $housingOutput -Context 'Exported Residential checks'
+    Write-Host 'Checking hotel cards, placement, bookings, payments and housekeeping...'
+    $hotelLog = Join-Path $artifactsRoot 'export-hotel.log'
+    $hotel = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $hotelLog, '--', '--construction-smoke', '--hotel-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $hotelOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-hotel-process.log') -Result $hotel
+    if ($hotel.ExitCode -ne 0 -or $hotelOutput -notmatch '(?m)^HOTEL_SMOKE_PASS:') {
+        throw 'Exported Hotel check failed. See artifacts/export-hotel-process.log.'
+    }
+    Assert-NoEngineErrors -Text $hotelOutput -Context 'Exported Hotel checks'
     Write-Host 'Checking the exported Analytics dashboard and tower navigation...'
     $analyticsLog = Join-Path $artifactsRoot 'export-analytics.log'
     $analytics = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $analyticsLog, '--', '--construction-smoke', '--analytics-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60

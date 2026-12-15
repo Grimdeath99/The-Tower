@@ -41,6 +41,9 @@ public partial class Main
             picker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
         }
 
+        var savedKeys = DistrictInput.Normalize("zoom_in=J,KpAdd");
+        Check(DistrictInput.Get(savedKeys, "zoom_in", 0) == Key.J && DistrictInput.Get(savedKeys, "hotel", 0) != Key.J,
+            "The new shortcut displaced a saved key.");
         var d = Catalog.Get("hotel-room");
         var rule = _rules.For(d.Id)!;
         var expected = Catalog.Definitions.Where(f => f.Operations.Model == "Hotel").Select(f => f.Id).Order();
@@ -63,7 +66,8 @@ public partial class Main
         Check(Card().FindChild("Interior", true, false) is TextureRect { Texture: not null } &&
             Card().FindChild("Availability", true, false) is Label { Text.Length: > 0 } &&
             new[] { d.Name, "Build cost", ExactMoney(d.CostMinor), "Nightly rate", ExactMoney(rule.PriceMinor),
-                ExactMoney(rule.UpkeepMinor), $"{rule.Capacity} guest", $"{d.Width} × {d.Height}", $"Rank {d.MinimumRank}" }
+                ExactMoney(rule.UpkeepMinor), $"{rule.Capacity} guest", $"{rule.StayDays} night",
+                $"{d.Width} × {d.Height}", $"Rank {d.MinimumRank}" }
             .All(value => labels.Contains(value, StringComparison.OrdinalIgnoreCase)), "Card fields: " + labels);
         foreach (int index in new[] { 1, 2, 0 })
         {
@@ -124,11 +128,18 @@ public partial class Main
         await Shortcut("rooms");
         Check(_sidebarCategory == "Rooms" && _lobbyTool.IsVisibleInTree() && _lobbyHeights.Count == 3
             && !Entries().Contains(d.Id), "Rooms or lobby routing.");
+        ShowBuildCategory("Hospitality");
+        Check(_sidebarCategory == "Hotel" && Entries().Order().SequenceEqual(expected), "Legacy category routing.");
+        await Shortcut("rooms");
         Search(d.Id);
         Check(Entries().Count(id => id == d.Id) == 1, "Global search lost or duplicated the guest room.");
         Search("");
         Choose(_catalogueCategory, 1);
         Check(Entries().Count(id => id == d.Id) == 1 && Entries().Contains("office"), "All buildings routing.");
+        await ClickPlacementControl(Card());
+        Check(_sidebarCategory == "Hotel" && ActiveTool == "room" && ActiveDefinition == d.Id &&
+            Card().ButtonPressed, "All buildings selected a different room or left a hidden preview.");
+        await Press(Key.Escape);
         Check(Session.Serialize() == original, "Browsing, cancelling or switching categories changed the district.");
 
         StartSite(false);

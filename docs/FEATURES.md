@@ -111,7 +111,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 
 | Action | How it works |
 |---|---|
-| Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Residential**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
+| Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Residential**, **Hotel**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
 | Build a shop | Choose **Build → Shops → Corner Shop**. The store opens at rank 1 and costs $17,000 for four bays on one level. Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
 | Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
@@ -119,6 +119,8 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | Inspect overlapping objects | Use **Inspect room** or **Inspect transport** in the transport tool list. Rooms, shafts and stair landings retain separate selections. |
 | [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
 | Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
+
+Open [**Build → Hotel**](HOTEL.md) or press **J** to see Hotel Room, its build cost and its starting nightly rate. **Service Room ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
 
 Open [**Build → Residential**](RESIDENTIAL.md) or press **H** to compare Studio Apartment and Condominium. The cards list your build cost and upkeep separately from the asking rent or sale price. Both homes unlock at rank 1. Selecting a card starts a preview. **Esc** cancels the preview and a second **Esc** returns to the categories.
 
@@ -145,7 +147,7 @@ Travel wears elevator equipment. The bank panel shows condition, remaining work 
 | Offices and apartments | Set asking rent, inspect an agreed lease and follow persistent workers or residents. Changing the asking price affects new terms. Existing agreements keep their rent. |
 | Condominiums | Sell to a household, track ownership and buy back the recorded purchase before redevelopment. Sale proceeds and rental income use different contracts. |
 | Cafés and shops | Set prices and staffing, then observe arrivals, browsing, queues and completed sales. Corner Shop and the café also offer a choice of assortments. Customers keep their accepted price and service time. Payment and the cost of goods or ingredients post together on completion. Visitors have a finite budget. A working nearby restroom raises café demand by up to 12 points. |
-| Hotel rooms | Inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
+| Hotel rooms | Open **Booking** in Manage to inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
 | Service, utility and security rooms | Add service capacity, dispatch cleaning and repairs, supply utilities and provide security coverage as the population grows. Inspect the reason when a room cannot operate. |
 | Cinema, event hall and billboard | Select a film, prepare an event or earn exposure income. These are early operating models. The full design specifies additional ticket, campaign and venue contracts. |
 | Parking, subway and dock | Drivers keep their basement space and parking fee reserved while making a purchase upstairs. Terminals bring visitor groups into the building. A new subway needs a qualifying city, connected underground site and Rank 4. The dock requires Rank 4 and a Hawaii waterfront. |
