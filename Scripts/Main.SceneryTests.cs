@@ -41,6 +41,73 @@ public partial class Main
         sheet.QueueFree();
     }
 
+    // Record a full display cycle from the Las Vegas viewport. At normal
+    // speed five simulated seconds per sample gives 12 frames per second.
+    private async Task CheckDisplay(string name, bool record, Rect2I cropArea, int shows, params Rect2I[] screens)
+    {
+        async Task<byte[]> Frame()
+        {
+            Canvas.SynchronizeScenery();
+            await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+            using var whole = GetViewport().GetTexture().GetImage();
+            var origin = (Vector2I)Canvas.GlobalPosition.Round();
+            using var crop = whole.GetRegion(new Rect2I(origin+cropArea.Position,cropArea.Size));
+            crop.Convert(Image.Format.Rgb8);
+            return crop.GetData();
+        }
+
+        // Restrict comparisons to screen interiors so passing cars cannot
+        // masquerade as animation. The test runner keeps the session paused.
+        int Changes(byte[] a, byte[] b, Rect2I screen)
+        {
+            int changes = 0;
+            for (int y=screen.Position.Y;y<screen.End.Y;y++)
+            for (int x=screen.Position.X;x<screen.End.X;x++)
+            {
+                int i=(cropArea.Size.X*y+x)*3;
+                if (Math.Abs(a[i]-b[i])+Math.Abs(a[i+1]-b[i+1])+Math.Abs(a[i+2]-b[i+2])>16) changes++;
+            }
+            return changes;
+        }
+        void Stable(byte[] a, byte[] b, int tolerance, string action)
+        {
+            foreach(var screen in screens)
+                if(Changes(a,b,screen)>tolerance)
+                    throw new InvalidOperationException($"{name} changed {action} on {screen}");
+        }
+        var original=Session.Serialize();
+        var first=await Frame();
+        Stable(first,await Frame(),0,"while paused");
+        Canvas.SceneryEffectsDisabled=true;
+        var still=await Frame();
+        Session.Advance(120);
+        Stable(still,await Frame(),4,"in still mode");
+        Canvas.SceneryEffectsDisabled=false;
+        Session=GameSession.Deserialize(Catalog,_rules,_locations,original);
+        Stable(first,await Frame(),0,"on reload");
+
+        string path=$"res://artifacts/{name}-reel.rgb";
+        using var output=record ? Godot.FileAccess.Open(path,Godot.FileAccess.ModeFlags.Write) : null;
+        if (record && output==null) throw new IOException("Cannot create "+path);
+        for (int show=0;show<shows;show++)
+        {
+            byte[] start=await Frame();
+            for(int seconds=0;seconds<600;seconds+=record ? 5 : 120)
+            {
+                byte[] frame=seconds==0 ? start : await Frame();
+                if (seconds==120)
+                    foreach(var screen in screens)
+                        if (Changes(start,frame,screen)<Math.Min(200,screen.Size.X*screen.Size.Y/12))
+                            throw new InvalidOperationException($"Static {name} programme {show} on {screen}");
+                output?.StoreBuffer(frame);
+                Session.Advance(record ? 5 : 120);
+            }
+        }
+        Session=GameSession.Deserialize(Catalog,_rules,_locations,original);
+        Canvas.SynchronizeScenery();
+        GD.Print($"{name.ToUpperInvariant().Replace('-','_')}_PASS: {shows} programmes, {screens.Length} screen(s), pause, still mode, load and replay.");
+    }
+
     private async Task VerifyScenery()
     {
         static void Check(bool condition, string message)
@@ -62,6 +129,15 @@ public partial class Main
             TowerCanvas.PlazaQuarter(18*3600+900)==1 && TowerCanvas.PlazaQuarter(23*3600+2700)==23 &&
             TowerCanvas.PlazaQuarter(86400)==0 && TowerCanvas.PlazaQuarter(6*3600+59)==0 &&
             TowerCanvas.PlazaQuarter(6*3600+60)==24,"Central Plaza quarter-hour clock");
+        Check(TowerCanvas.SphereShow(0,true)==TowerCanvas.SphereShow(86400,true) &&
+            TowerCanvas.SphereShow(2280,true)==0 && TowerCanvas.SphereShow(0,false)<0,"Sphere clock");
+        Check(TowerCanvas.ResortsFrame(0,true)==TowerCanvas.ResortsFrame(86400,true) &&
+            TowerCanvas.ResortsFrame(1799,true)==359 && TowerCanvas.ResortsFrame(1800,true)==0 &&
+            TowerCanvas.ResortsFrame(600,true)==120 && TowerCanvas.ResortsFrame(600,false)==0,"Resorts World clock");
+        Check(TowerCanvas.GuitarShow(0,true)==TowerCanvas.GuitarShow(86400,true) &&
+            TowerCanvas.GuitarShow(600,true)==1 && TowerCanvas.GuitarShow(1200,true)==2 &&
+            TowerCanvas.GuitarShow(1799,true) is > 2.99f and < 3f && TowerCanvas.GuitarShow(1800,true)==0 &&
+            TowerCanvas.GuitarShow(600,false)<0,"Hard Rock clock");
         var catalog = Canvas.Backgrounds;
         var rows = catalog.Profiles.Where(p => !pilot || p.Id is "tokyo" or "dubai" or "hawaii").ToArray();
         using var gallery = capture ? Image.CreateEmpty(192+4*422,80+rows.Length*164,false,Image.Format.Rgb8) : null;
@@ -74,6 +150,8 @@ public partial class Main
         bay?.Fill(new Color("0d1d30"));
         using var harbour = capture && !pilot ? Image.CreateEmpty(1672,1280,false,Image.Format.Rgb8) : null;
         harbour?.Fill(new Color("0d1d30"));
+        using var strip = capture && !pilot ? Image.CreateEmpty(1872,1196,false,Image.Format.Rgb8) : null;
+        strip?.Fill(new Color("0d1d30"));
         newYork?.Fill(new Color("0d1d30"));
         shanghai?.Fill(new Color("0d1d30"));
         seoul?.Fill(new Color("0d1d30"));
@@ -107,6 +185,44 @@ public partial class Main
                     bay.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
                 if (harbour != null && column is 1 or 3 && rows[count].Id=="hong-kong")
                     harbour.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
+                if (strip != null && column is 1 or 3 && rows[count].Id=="las-vegas")
+                {
+                    strip.BlitRect(pixels,new Rect2I(0,42,1872,596),new Vector2I(0,600*(column/2)));
+                    // Compare the beam with the sky beside it, using the same snapped
+                    // coordinates as the shader. Test the cap and the sky above the art.
+                    var material = (ShaderMaterial)Canvas.Backdrop.Material;
+                    var layout = material.GetShaderParameter("layout_px").AsVector4();
+                    float dx = material.GetShaderParameter("shift_x").AsVector4().Z;
+                    int ScreenX(int pixel) => Mathf.FloorToInt((layout.X*.5f+(pixel+.5f-1280+dx)*layout.W)*scale.X);
+                    int ScreenY(int height) => Mathf.FloorToInt((layout.Z-(height+13.5f)*layout.W)*scale.Y);
+                    // The STRAT's red beacon is 25 pixels above the old plate.
+                    var tip = pixels.GetPixel(ScreenX(2178),ScreenY(345));
+                    Check(tip.R>tip.B+.1f,"STRAT antenna missing in "+name);
+                    // Each beam must start above its own string. Compare with
+                    // the half-pitch gap next to it, independent of hue.
+                    foreach (int stringX in new[] { 1404,1408,1412,1416,1420,1424 })
+                    {
+                        int beamY = ScreenY(198+15);
+                        var ray = pixels.GetPixel(ScreenX(stringX),beamY);
+                        var gap = pixels.GetPixel(ScreenX(stringX+2),beamY);
+                        float gain = ray.R+ray.G+ray.B-gap.R-gap.G-gap.B;
+                        Check(column==1 ? Mathf.Abs(gain)<.12f : gain>.38f,"Hard Rock beam at "+stringX+" in "+name);
+                    }
+                    int x = ScreenX(558);
+                    foreach (int rise in new[] { 1, 60, 270 })
+                    {
+                        int y = ScreenY(105+rise);
+                        float beam = pixels.GetPixel(x,y).B-pixels.GetPixel(x+20,y).B;
+                        Check(column==1 ? beam<.1f : beam>.13f,"Luxor beam at "+rise+" pixels in "+name);
+                    }
+                }
+                if (pixels.GetWidth()==1872)
+                {
+                    pixels.Crop(1872,638);
+                    pixels.Resize(418,142,Image.Interpolation.Lanczos);
+                    gallery!.BlitRect(pixels,new Rect2I(0,0,418,142),new Vector2I(192+422*column,89+164*count));
+                    return;
+                }
                 pixels.Resize(418,200,Image.Interpolation.Lanczos);
                 gallery!.BlitRect(pixels,new Rect2I(0,0,418,160),new Vector2I(192+422*column,80+164*count));
             }
@@ -134,6 +250,7 @@ public partial class Main
         if (capture) Canvas.Hide(); // Leave only the district visible in the comparison sheet.
         foreach (var p in rows)
         {
+            if (capture && p.Id=="las-vegas") { window.Size = new(1872,940); await Layout(); }
             Session = new GameSession(Catalog,_rules,_locations,p.Id);
             Canvas.ResetView();
             Canvas.ChangeZoom(.77f / Canvas.Zoom,new Vector2(Canvas.Size.X * .492f,Canvas.Size.Y*.8f));
@@ -167,6 +284,28 @@ public partial class Main
                 }
                 await Shot(p.Id+"-"+label,true);
             }
+            if (capture && p.Id=="las-vegas")
+            {
+                await CheckDisplay("sphere",flags.Contains("--sphere-reel"),new(1185,502,208,136),4,
+                    new Rect2I(65,38,77,59));
+                await CheckDisplay("resorts-world",flags.Contains("--resorts-reel"),new(1457,404,224,240),3,
+                    new Rect2I(15,66,95,76),new Rect2I(199,40,17,85));
+                // Sample each string separately so one dead string cannot hide
+                // behind its neighbours. The final crop covers the bass wing.
+                await CheckDisplay("hard-rock",flags.Contains("--hard-rock-reel"),new(978,364,184,280),3,
+                    new Rect2I(82,63,1,80),new Rect2I(86,63,1,80),new Rect2I(90,63,1,80),
+                    new Rect2I(94,63,1,80),new Rect2I(98,63,1,80),new Rect2I(102,63,1,80),
+                    new Rect2I(45,169,32,50));
+                window.Size = new(1672,940); await Layout();
+                _analyticsSidebar.Show(); _analyticsProperty.Show(); Canvas.Show();
+                Canvas.ResetView(); Refresh(); await Layout();
+                await Shot("las-vegas-game");
+                Canvas.Pan(new Vector2(-Canvas.Zoom*6080,0)); await Layout();
+                await Shot("las-vegas-north");
+                Canvas.ChangeZoom(.15f/Canvas.Zoom); await Layout();
+                await Shot("las-vegas-overview");
+                _analyticsSidebar.Hide(); _analyticsProperty.Hide(); Canvas.Hide();
+            }
             count++;
             GD.Print($"SCENERY_PROFILE {p.Id} · 4 phases, saved sunset and night");
         }
@@ -177,6 +316,7 @@ public partial class Main
         if (newYork != null) Check(newYork.SavePng("res://artifacts/scenery-new-york.png")==Error.Ok,"New York output");
         if (bay != null) Check(bay.SavePng("res://artifacts/scenery-bay.png")==Error.Ok,"Golden Gate output");
         if (harbour != null) Check(harbour.SavePng("res://artifacts/scenery-hong-kong.png")==Error.Ok,"Hong Kong output");
+        if (strip != null) Check(strip.SavePng("res://artifacts/scenery-las-vegas.png")==Error.Ok,"Las Vegas output");
         if (!pilot) Check(count == _locations.Locations.Count,"Missing art");
         Check(Canvas.Backdrop.GetParent().GetChildren().Count(n => n.Name == "DistrictScenery") == 1
             && Canvas.Backdrop.Material == shared,"Repeated loads accumulated scenery controls");

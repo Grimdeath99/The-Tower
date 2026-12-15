@@ -78,6 +78,8 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         Check(JsonNode.DeepEquals(old["world"], Node(game.Serialize())["world"]), "Retail migration changed historical money or construction.");
         Check(JsonNode.DeepEquals(old["transport"], TransportPersistenceCases.LegacyTransportProjection(Node(game.Serialize())["transport"]!)), "Retail migration moved passengers or altered physical routes.");
         Check(JsonNode.DeepEquals(old["management"]!["ownership"], Node(game.Serialize())["management"]!["ownership"]), "Retail migration changed an existing ownership agreement.");
+        Check(JsonNode.DeepEquals(old["management"]!["businesses"]!["tenants"], Node(game.Serialize())["management"]!["businesses"]!["tenants"]),
+            "Loading a legacy district changed household members or agreed rents.");
         foreach (var saved in old["management"]!["businesses"]!["foodOrders"]!.AsArray().OfType<JsonObject>())
         {
             var restored = Order(Node(game.Serialize()), saved["id"]!.GetValue<long>()).DeepClone().AsObject();

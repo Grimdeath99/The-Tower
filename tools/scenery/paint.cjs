@@ -14,6 +14,15 @@ class Pixels {
         this.base=new Uint32Array(width*height);
         this.mask=new Uint32Array(width*height);
     }
+    padTop(rows) {
+        const offset=rows*this.width;
+        this.height+=rows;
+        for (const channel of ['base','mask']) {
+            const old=this[channel];
+            this[channel]=new Uint32Array(this.width*this.height);
+            this[channel].set(old,offset);
+        }
+    }
     r(x,y,w,h,hex) {
         const a=Math.max(0,Math.round(x)),b=Math.min(this.width,Math.round(x+w));
         const bottom=Math.min(this.height,Math.round(y+h));
@@ -82,4 +91,4 @@ function png(path,layers,channel='base') {
         chunk('IDAT',zlib.deflateSync(scan,{level:9})),chunk('IEND',Buffer.alloc(0))]);
     if(!fs.existsSync(path)||!data.equals(fs.readFileSync(path))) fs.writeFileSync(path,data);
 }
-module.exports={Pixels,png};
+module.exports={Pixels,png,word,chunk};

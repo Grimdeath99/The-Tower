@@ -55,6 +55,21 @@ public partial class Main
                 Roof(2,ink); Roof(3,bright);
                 foreach (int x in new[] {2,10,18}) Fill(x,x == 10 ? 10 : 6,1,9);
                 Stroke(2,14,10,18); Stroke(10,18,18,14); Stroke(3,13,9,16,shade); break;
+            case "residential":
+                // Apartment block with a gabled entrance in front.
+                Outline(8, 2, 10, 16);
+                Fill(7, 1, 12, 2, bright);
+                foreach (int y in new[] { 4, 8, 12 })
+                {
+                    Fill(14, y, 2, 2, bright);
+                    if (y == 4) Fill(10, y, 2, 2, shade);
+                }
+                Fill(7, 8, 3, 10, Colors.Transparent);
+                Stroke(1, 13, 7, 7, bright); Stroke(7, 7, 13, 13, bright);
+                Fill(3, 12, 1, 6); Fill(11, 12, 1, 6);
+                Fill(6, 13, 3, 5, shade); Fill(7, 14, 1, 1, bright);
+                Fill(1, 17, 18, 1);
+                break;
             case "storefront":
                 // Striped awning, display window and recessed door on the same grid as the build rail.
                 Outline(3, 7, 14, 11);

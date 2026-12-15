@@ -4,7 +4,7 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-RetailExpansion-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [32 shops and prices](docs/SHOPS.md) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Residential-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Residential](docs/RESIDENTIAL.md) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
@@ -25,7 +25,7 @@ All locations offer **256 buildable bays**. Pan with the middle mouse button or 
 - **Lobby** comes first. On an empty foundation, press **L**, choose **1 Floor**, **2 Floors** or **3 Floors**, and drag along **G**. Extend using the same height. A lobby unlocks upper floors and basements. [Lobby guide and verification](docs/LOBBY_CONSTRUCTION.md)
 - **Floor** is available under **Build → Rooms** or with **F**. Drag across a supported level in either direction and release to buy just the new bays. A click buys one bay. **Escape** cancels a held drag. [Floor construction and test notes](docs/FLOOR_CONSTRUCTION.md)
 - **Build → Transport** lets you click a lower landing for stairs or an escalator, drag vertically for an elevator and edit a shaft at either end. New extensions start with their additional stops disabled. [Controls and test scene](docs/TRANSPORT_PLACEMENT.md)
-- **Build** groups construction into Rooms, Shops, Transport, Utilities, Leisure, Services and Decor. Open **Shops** for 32 stores in seven groups. Search by merchandise or sort by rank, size and cost. **Blueprint** lets you price a plan and undo placements before buying.
+- **Build** groups construction into Rooms, Shops, Residential, Transport, Utilities, Leisure, Services and Decor. **Residential** or **H** opens the two housing cards. Open **Shops** for 32 stores in seven groups. Search by merchandise or sort by rank, size and cost. **Blueprint** lets you price a plan and undo placements before buying.
 - **Inspect** an office to see occupancy, agreed rent, tenant satisfaction, maintenance and operating status. Switch tabs for its tenants, transactions and room details. **Alerts** opens the current complaints.
 - **Manage** brings together staffing, demand, finances, permits and saves. Offices and homes have leases, shops and cafés earn sales, and hotels need clean rooms for their next guests.
 - **Find and follow** an existing room or tenant with the footer search. Click a result or press **Enter** for the first match. In the cutaway, click a moving passenger to inspect their journey. Elevator capacity, stops, transfers and repairs affect that journey.
@@ -123,6 +123,7 @@ An upper-floor office earns rent after workers actually arrive. A staffed cafe s
 | Complete stairs / directed escalator | Choose under Transport construction, then click the lower landing |
 | New elevator / extent edit | Vertical drag; Edit shaft extent uses existing top/bottom handles |
 | Select overlapping objects | Inspect room / Inspect transport / Remove transport |
+| All facilities / Residential | R / H |
 | Floor / inspect / demolish tool | F / V / X |
 | Cancel tool | Escape or right click |
 | Pause / resume | Space |

@@ -12,7 +12,7 @@ const notes={
     dubai:['Creek Harbour','Downtown Dubai · Burj Khalifa · Emirates Towers · Museum of the Future'],
     'abu-dhabi':['Corniche from the marina','Etihad Towers · coastal high-rises · Emirates Palace'],
     'hong-kong':['Victoria Harbour · Wan Chai to West Kowloon','Central Plaza · Bank of China Tower · Two IFC · International Commerce Centre'],
-    'las-vegas':['The Strip from the east','Pyramid · lattice tower · High Roller · Sphere · Stratosphere'],
+    'las-vegas':['The Strip from the east','Mandalay Bay · Luxor · MGM Grand · Planet Hollywood · Cosmopolitan · Paris · Caesars Palace · Hard Rock · Venetian · Sphere · Wynn · Resorts World · Fontainebleau · The STRAT'],
     'san-francisco':['San Francisco Bay from the Pacific','Golden Gate Bridge · Angel Island · Alcatraz · Coit Tower · Fort Point'],
     'new-york':['Midtown from Queens','Empire State Building · Chrysler Building · Billionaires’ Row · Central Park Tower'],
     chicago:['Lake Michigan','Willis Tower · riverfront · Navy Pier · John Hancock Center'],
@@ -43,8 +43,8 @@ button,select{background:#112840;color:#d9edff;border:1px solid #3b5873;border-r
 button[aria-pressed=true],button:hover,select:hover{background:#205183;border-color:#65c7ec;color:white}
 button:focus-visible,select:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 #window{overflow:auto;line-height:0;border:1px solid #355670;max-height:70vh;background:#20313b}
-#window img{display:block;width:100%;margin-bottom:-9.48%;image-rendering:pixelated}
-#window.actual img{width:1672px;margin-bottom:-158px}
+#window img{display:block;width:100%;margin-bottom:var(--trim,-9.48%);image-rendering:pixelated}
+#window.actual img{width:max-content;margin-bottom:-158px}
 footer{padding:10px 0 16px;color:#a6c6df}footer b{font:24px Jersey;color:#ebf5ff}
 p,details{color:#98b3cd;margin:10px 0;font-size:14px}pre{white-space:pre-wrap}summary{cursor:pointer}
 @media(max-width:700px){main{padding-top:6px}header{font-size:18px}button,select{font-size:19px;padding:7px}nav{gap:4px}#window{max-height:60vh}}
@@ -73,6 +73,7 @@ function show(){
   field('features').textContent=features;
   hours.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===time)));
   field('shot').alt=name+' · '+hours[time].textContent;
+  field('shot').style.setProperty('--trim',name==='Las Vegas'?'-8.44%':'-9.48%');
   field('shot').src=frames[time];
 }
 function move(step){city=(city+step+data.length)%data.length;show()}

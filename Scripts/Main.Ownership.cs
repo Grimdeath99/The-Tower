@@ -67,7 +67,7 @@ public partial class Main
         if (_roomList.GetChildren().OfType<Button>().Count() != 1) throw new Exception("Catalogue search did not filter the stable condo ID.");
         _search.Text = "";
         _search.EmitSignal(LineEdit.SignalName.TextChanged, _search.Text);
-        var homesIndex = Enumerable.Range(0, _catalogueCategory.ItemCount).Single(i => _catalogueCategory.GetItemText(i) == "Homes");
+        var homesIndex = Enumerable.Range(0, _catalogueCategory.ItemCount).Single(i => _catalogueCategory.GetItemText(i) == "Residential");
         _catalogueCategory.Select(homesIndex); RefreshRoomList();
         if (_roomList.GetChildren().OfType<Button>().Any(b => Catalog.Get(b.Name.ToString()).Category != "Homes"))
             throw new Exception("Catalogue category filter returned a different category.");

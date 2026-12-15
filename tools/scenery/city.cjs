@@ -187,6 +187,10 @@ module.exports = function city(id,far,mid,seed) {
       }
       if(id==='dubai') h=min(h,[48,28,21][depth])
       if(id==='abu-dhabi') h=min(h,[53,29,20][depth])
+      if(id==='las-vegas' && t>310 && t<2260) {
+        if(depth===2) { x+=w;continue }
+        h=min(h,depth===0?54:24)
+      }
       if(id==='hong-kong') {
         if((depth===2 && t>884 && t<1828)||(t>1509 && t<1576)) { x+=w;continue }
         h=min(h,[93,64,21][depth])
@@ -320,4 +324,9 @@ module.exports = function city(id,far,mid,seed) {
     mid.light(x,314,2,1,lamp(),.25)
   }
   waterfront.shore(id,mid)
+  // The STRAT's mast extends 25 rows above the normal city plate.
+  if(id==='las-vegas') {
+    mid.padTop(32)
+    require('./strat.cjs')(mid,2178,mid.height)
+  }
 }

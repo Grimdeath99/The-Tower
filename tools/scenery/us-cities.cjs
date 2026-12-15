@@ -327,174 +327,86 @@ module.exports = function usCities(id,far,mid,seed) {
     }
   }
 
-  // West across the valley, south Strip at left. The distant STRAT is
-  // intentionally smaller in projection than a foreground hotel would be.
+  // Looking west, south Strip at left. The resorts share one elevation grid.
+  // Shorten inter-property distances, keeping distant buildings one plane back.
   function vegas() {
+    const {ft,sign}=require('./vegas-scale.cjs')
     const pink='ff6299',violet='b389ff'
     function hotel(x,y,w,c,trim,kind='ribs') {
       slab(far,x,y,w,c,kind)
       lit(far,x,y,w,2,c[4],trim)
       for(const u of [x,x+w-2]) lit(far,u,y,2,B-y,c[3],trim)
     }
-    function wing(x,y,w,c,curve) {
-      // Sweeping bronze hotel ribbons arc across the north Strip.
-      for(let i=0;i<w;i++) {
-        const h=R(curve*sin(PI*i/w)),u=x+i
-        const stripe=abs(i/w-.3)<.12
-        for(let j=y+h;j<B;j++) {
-          const n=j-y-h
-          const a=(i<w*.6?2:1)+(stripe?1:0)
-          far.r(u,j,1,1,n%5?c[a]:c[4])
-          if(n%5===0) far.light(u,j,1,1,i%12?'db8049':gold,.31)
-          if(n%5===2&&roll()<.38) far.light(u,j,1,1,lamp(),.54)
-        }
-        lit(far,u,y+h,1,3,c[4],gold)
+    // Twin stepped glass wings of the Luxor Hotel.
+    for(const [x,dir] of [[550,-1],[594,1]]) {
+      for(let j=0;j<5;j++) {
+        const u=x+(dir<0?-42:0)+dir*j*8,v=251-j*6
+        slab(far,u,v,42,basalt)
+        lit(far,u,v,42,1,'7696b3','ada6e7')
+        lit(far,u+(dir<0?41:0),v,1,B-v,'8a90a1','9088c6')
       }
     }
-    // Mandalay gold glass, Luxor's dark pyramid, then the blue towers
-    // and off-axis facades of CityCenter.
-    hotel(661,160,91,amber,gold)
-    hotel(750,188,42,amber,gold)
-    for(let i=0;i<130;i++) {
-      const w=R(i*.83)
-      p.r(785-w,190+i,w*2+1,1,i%3?'383655':'5e5272')
-      p.r(785-w,190+i,w+R(i*.27),1,i%3?'64527a':'90738a')
-      if(i%4===0) for(let d=-w+2;d<w;d+=4) if(roll()<.44) p.light(785+d,190+i,2,1,lamp(),.43)
-      lit(p,785-w,190+i,1,1,'f7c581',gold)
-      lit(p,785+w,190+i,1,1,'cb8666','ff8542')
+    // CityCenter. Pairs of gold leaning towers in front of cool steel.
+    hotel(663,184,68,slate,violet,'glass')
+    hotel(697,172,46,teal,blue,'glass')
+    hotel(736,162,43,steel,ice,'glass')
+    hotel(751,171,45,slate,blue,'glass')
+    for(let j=210;j<B;j++) {
+      const d=R((j-210)*.09)
+      row(far,709-d,j,21,sand,j)
+      row(far,733+d,j,23,amber,j)
     }
-    lit(p,784,188,3,3,'fff8c7',ice)
-    hotel(835,138,54,slate,violet,'glass')
-    hotel(877,153,49,teal,blue,'glass')
-    hotel(912,111,46,steel,ice,'glass')
-    hotel(956,124,39,steel,blue,'glass')
-    for(let j=178;j<B;j++) {
-      const d=R((j-178)*.12)
-      row(far,860-d,j,25,steel,j)
-      row(far,889+d,j,27,teal,j)
-    }
-    // Bellagio's curved cream wings with a raised central pavilion.
-    for(let i=-66;i<=66;i++) {
-      const u=955+i,v=182+R(13*sin(abs(i)*PI/82))
-      p.r(u,v,1,B-v,sand[3])
-      for(let j=v+8;j<B;j+=5) {
-        p.r(u,j,1,3,i%4?'946763':'bd8b69')
-        if(i%4&&roll()<.55) p.light(u,j,1,2,lamp(),.38)
+    // Bellagio and the blue mansard roof of Paris Las Vegas.
+    for(let i=-54;i<=54;i++) {
+      const u=1030+i,v=207+R(10*sin(abs(i)*PI/70))
+      far.r(u,v,1,B-v,sand[3])
+      for(let j=v+8;j<B;j+=4) {
+        far.r(u,j,1,2,i%4?'946763':'bd8b69')
+        if(i%4&&roll()<.55) far.light(u,j,1,1,lamp(),.38)
       }
-      lit(p,u,v,1,2,sand[4],gold)
-      lit(p,u,v+5,1,1,sand[2],'f2914b')
+      lit(far,u,v,1,2,sand[4],gold)
+      lit(far,u,v+5,1,1,sand[2],'f2914b')
     }
-    for(const [x,v,w] of [[889,181,13],[946,164,18],[1006,182,14]]) {
-      slab(p,x,v,w,sand,'ribs')
-      p.poly([[x-1,v],[x+w/2,v-7],[x+w+1,v]],'967161')
-      lit(p,x-1,v,w+2,2,sand[4],gold)
+    for(const x of [977,1022,1071]) {
+      const v=x===1022?195:206
+      slab(far,x,v,16,sand,'ribs')
+      far.poly([[x-1,v],[x+8,v-6],[x+16,v]],'967161')
+      lit(far,x-1,v,18,2,sand[4],gold)
     }
-    // Paris hotel with mansard roof, then the Eiffel replica in front.
-    hotel(1053,168,77,stone,pink)
-    far.r(1053,152,77,18,'504b6b')
-    for(let x=1056;x<1130;x+=8) {
-      far.poly([[x-2,163],[x+1,157],[x+4,163]],'c49b81')
-      lit(far,x,162,3,4,'edb58a',gold)
+    hotel(1382,244,72,steel,blue)
+    hotel(1436,254,64,slate,violet)
+    hotel(1612,221,68,steel,ice,'glass')
+    hotel(1846,226,73,teal,blue,'glass')
+    hotel(1901,211,55,slate,pink)
+    hotel(1938,223,56,warm,gold)
+
+    wheel(1348,B-ft(550)+81,78,28,pink)
+    const tx=1041
+    require('./paris-las-vegas.cjs')(p,1121,B)
+    require('./paris-eiffel.cjs')(p,tx,B)
+
+    // Draw the deep wings first. Only the ends of the lower podiums
+    // should tuck behind their neighbours. Keep every hotel crown readable.
+    require('./mandalay-bay.cjs')(p,436,B)
+    require('./planet-hollywood.cjs')(p,817,B)
+    require('./mgm-grand.cjs')(p,689,B)
+    require('./luxor.cjs')(p,558,B)
+    require('./cosmopolitan.cjs')(p,943,B)
+    require('./hard-rock.cjs')(p,1414,B)
+    require('./caesars-palace.cjs')(p,1268,B)
+    require('./venetian.cjs')(p,1567,B)
+    require('./wynn.cjs')(p,1757,B,true)
+    require('./wynn.cjs')(p,1713,B)
+    require('./fontainebleau.cjs')(p,2072,B)
+    require('./resorts-world.cjs')(p,1913,B)
+
+    // Fountain fans under the lattice tower and the Sphere's aurora.
+    for(let i=-7;i<=6;i++) {
+      const v=R(298-20*(.55+.45*cos(i*.84)))
+      thread(p,tx+3*i,314,tx+4*i,v,'fff6d8',ice)
+      thread(p,tx-1+3*i,314,tx-1+4*i,v+5,'b4dde3',blue)
     }
-    lit(far,1053,152,77,1,'ffdaa4',pink)
-    const tx=1032
-    const radius=y=>R(2+47*((y-109)/211)**2.65)
-    const width=y=>2+floor((y-109)/23)
-    for(const d of [-1,1]) {
-      for(let j=109;j<B;j++) {
-        const w=width(j),u=tx+d*radius(j)
-        p.r(u-(w>>1),j,w,1,'864353')
-        lit(p,u-(w>>1),j,1,1,'ffc580',gold)
-        lit(p,u+(w>>1),j,1,1,'b15a42','ee7d29')
-        if(j%6===0&&j<314) p.line(u-(w>>1),j,tx+d*radius(j+6)+(w>>1),j+6,'ef9853')
-      }
-      for(let j=129;j<239;j+=12) {
-        const a=tx+d*radius(j),b=tx-d*radius(j+12)
-        p.line(a,j,b,j+12,'ad6043')
-        thread(p,a,j,b,j+12,'f1a353','ff9b37',3)
-      }
-    }
-    for(let i=-30;i<=30;i++) {
-      const y=275+R((i/30)**2*20)
-      lit(p,tx+i,y,1,3,'b15733',gold)
-    }
-    for(const [v,w] of [[111,12],[226,28],[262,50]]) {
-      p.r(tx-w/2,v,w,7,'924553')
-      lit(p,tx-w/2,v,w,2,'ffc275',gold)
-      lit(p,tx-w/2,v+5,w,1,'f5ae5d','ffa040')
-    }
-    aerial(p,tx,97,111)
-    // Paris balloon with copper ribs and blue enamel.
-    p.r(1089,235,5,85,'653d66')
-    p.oval(1091,224,20,22,'3d3f85')
-    for(let j=-20;j<=20;j++) {
-      const r=Math.sqrt(400-j*j)
-      for(const i of [-.9,-.6,0,.6,.9]) lit(p,1091+r*i,224+j,1,1,'e8a063',gold)
-    }
-    for(const v of [216,232]) lit(p,1072,v,39,2,'e97580',pink)
-    // Caesars' marble arcades, behind the High Roller.
-    for(const [x,v,w] of [[1128,180,51],[1179,164,58],[1237,199,62]]) {
-      hotel(x,v,w,stone,gold,'brick')
-      for(let u=x;u<x+w;u+=7) far.r(u,v,2,320-v,'f3dcc3')
-      lit(far,x-1,v,w+2,3,'f9d6a5',gold)
-      lit(far,x-1,v+12,w+2,2,'ffe0b9','ff9552')
-    }
-    wheel(1207,208,87,28,pink)
-    // Venetian and Palazzo towers with a brick campanile.
-    hotel(1301,159,62,sand,gold)
-    hotel(1360,135,81,stone,'fff0bc')
-    hotel(1382,126,37,stone,'ffcc7b')
-    slab(p,1310,214,21,warm,'ribs')
-    p.r(1308,195,25,20,'f2d3ab')
-    for(let i=1310;i<1331;i+=5) lit(p,i,197,3,14,'75575a',gold)
-    p.poly([[1306,195],[1320,162],[1334,195]],'57958c')
-    p.poly([[1306,195],[1320,162],[1321,195]],'90ba9e')
-    lit(p,1320,158,1,7,'deb879',gold)
-    wing(1451,121,102,warm,-13)
-    wing(1555,99,88,amber,12)
-    hotel(1624,161,56,slate,pink)
-    // The Sphere is a globe of individually addressable LED tiles. Draw
-    // an original aurora flowing across the curved display, with a dark rim.
-    const palette=['352250','4d3b88','584dc2','357ede','57dce0','eee58d','feac6e','ff6989','c33b93']
-    for(let y=-61;y<=61;y++) {
-      const r=R(Math.sqrt(61*61-y*y))
-      for(let x=-r;x<=r;x++) {
-        const z=Math.sqrt(max(0,61*61-x*x-y*y))
-        const f=.47+.23*sin(.069*x+.052*z)+.27*cos(y*.092+.046*z)
-        const i=R(f*8)
-        const c=palette[z<11?0:z<22?max(1,i-3):i]
-        const u=1410+x,v=252+y
-        p.r(u,v,1,1,(x+2*y)%4===0?'57395b':c)
-        if((x+y)%3!==0) p.light(u,v,1,1,c,.92)
-      }
-    }
-    // STRAT observation pod and antenna at the far north end.
-    aerial(p,1734,62,107)
-    for(let y=116;y<B;y++) {
-      const w=R(5+11*((y-116)/204)**3)
-      p.r(1734-w,y,2*w,1,'9e7e80')
-      p.r(1734-w,y,w,1,'ffdeb3')
-      lit(p,1735,y,1,1,'a46369',pink)
-    }
-    for(const [v,w] of [[96,10],[101,19],[106,29],[111,38],[116,32],[121,24],[126,15]]) {
-      p.r(1734-(w>>1),v,w,5,'704b69')
-      lit(p,1734-(w>>1),v,w,2,'fbc39f',v%2?pink:gold)
-    }
-    // Streetfront fountain jets and lit marquees.
-    for(let i=-12;i<=12;i+=2) {
-      const v=R(274-24*(.55+.45*cos(i*.78)))
-      thread(p,950+4*i,298,950+5*i,v,'fff6d8',ice)
-      thread(p,949+4*i,298,949+5*i,v+5,'b4dde3',blue,3)
-    }
-    for(const [u,w,c] of [[829,49,blue],[1032,52,pink],[1109,49,gold],[1283,79,pink],[1503,113,gold],[1671,74,blue]]) {
-      p.r(u,268,w,52,'704561')
-      for(let j=0;j<4;j++) lit(p,u,268+j*5,w,2,'f19476',j%2?c:'ffdd99',.95)
-      for(let i=2;i<w;i+=4) lit(p,u+i,266,2,2,'ffedc8',ice)
-      for(let i=3;i<w-3;i+=8) {
-        lit(p,u+i,288,5,23,'896070',c,.57)
-        p.r(u+i+1,290,3,21,'412f4e')
-      }
-    }
+    require('./sphere.cjs')(p,1633,B)
   }
 
   if(id==='new-york') manhattan()

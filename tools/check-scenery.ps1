@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string] $GodotPath, [switch] $Headless, [switch] $Performance, [switch] $Pilot, [switch] $ImportAssets)
+param([string] $GodotPath, [switch] $Headless, [switch] $Performance, [switch] $Pilot, [switch] $ImportAssets, [switch] $SphereReel, [switch] $ResortsReel, [switch] $HardRockReel)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $t = . (Join-Path $PSScriptRoot 'setup.ps1') -GodotPath $GodotPath
@@ -22,6 +22,9 @@ try {
         $flags += '--scenery-smoke'
         if (!$Headless) { $flags += '--scenery-captures' }
         if ($Pilot) { $flags += '--scenery-pilot' }
+        if ($ResortsReel) { $flags += '--resorts-reel' }
+        if ($SphereReel) { $flags += '--sphere-reel' }
+        if ($HardRockReel) { $flags += '--hard-rock-reel' }
     }
     $result = Invoke-VerticalDistrictProcess -Executable $t.GodotPath -WorkingDirectory $t.RepositoryRoot -Arguments $flags -TimeoutSeconds 180
     Write-Host $result.StandardOutput

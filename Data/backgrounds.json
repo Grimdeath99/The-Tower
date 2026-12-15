@@ -423,7 +423,7 @@
     },
     {
       "id": "las-vegas",
-      "framingHeight": 300,
+      "framingHeight": 366, "headroom": 32,
       "fleet": 10, "keepLeft": false, "crossing": 0,
       "seed": 107,
       "sky": "8c95c1",
@@ -439,14 +439,14 @@
       "clouds": 0.6,
       "traffic": 0.87,
       "lights": 1.36,
-      "trees": 0.63,
+      "trees": 0.49,
       "birds": false,
       "heat": true,
       "wind": 1.28,
       "weather": ["Clear", "Clear", "Clear", "Partly", "Haze"],
       "weatherHours": 6,
       "transition": 0.38,
-      "depthX": [0.037, 0.067, 0.116, 0.198],
+      "depthX": [0.051, 0.166, 0.286, 0.323],
       "depthY": [0.74, 0.83, 1, 1]
     },
     {

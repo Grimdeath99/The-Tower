@@ -20,6 +20,71 @@ In a tower, press **P** and choose **Settings → Backgrounds**. Changes preview
 
 All three background switches start on. **Visible water or transport in the scenery grants no building rights.** Functional docks and boat arrivals still require an eligible Hawaii waterfront site. Subway access follows the existing network and plot rules. Decorative boats, buses and taxis have no passengers, income or routing cost.
 
+## Las Vegas Strip
+
+![The Strip from Mandalay Bay to the STRAT at midday and night](scenery-las-vegas.png)
+
+Look west toward the Spring Mountains. The [Strip runs from south to north](https://investor.caesars.com/static-files/7f508a60-1d48-426e-9ca6-ce58ac8ad1a0#page=79), left to right in this view. Start at the gold glass of Mandalay Bay, then look for the black pyramid. At dusk, [Luxor’s beam](https://gforceiec.com/luxor_beam.php) brightens above its cap. With parallax on, hold the middle mouse button and drag left to travel from the [south end](scenery-las-vegas-game.png) to the [north end](scenery-las-vegas-north.png). Zoom all the way out for a [panorama](scenery-las-vegas-overview.png). Press **Home** to return to your tower.
+
+![Fourteen pixel art landmarks at a common scale with their roof heights in feet](scenery-las-vegas-scale.png)
+
+All fourteen landmarks share a baseline and a scale of **30 art pixels per 100 feet**. Each roof height rounds once to the nearest pixel. Both rows of the diagram show the actual sprites enlarged 2× without the foreground. The game shortens the blocks between properties. Projected wing widths, viewing angles and some setbacks are estimates.
+
+| Landmark | Architectural height | Art pixels | Details to look for |
+|---|---:|---:|---|
+| [Mandalay Bay](https://www.skyscrapercenter.com/building/mandalay-bay-hotel-casino/4148) | 480 ft | 144 | [Reflective gold wings](https://mandalaybay.mgmresorts.com/en.html), bright roof band and palm-lined podium. |
+| [Luxor](https://www.skyscrapercenter.com/building/luxor-pyramid/13708) | 350 ft | 105 | [646 ft base](https://mathprojects.com/wp-content/uploads/2012/04/luxor.pdf#page=2) spanning 194 pixels, dark glass, [striped Sphinx and vertical obelisk sign](https://www.bigbustours.com/en/las-vegas/las-vegas-landmarks-the-luxor-hotel). |
+| [MGM Grand](https://www.skyscrapercenter.com/building/mgm-grand-resort-casino/14041) | 293 ft | 88 | Emerald wings up to [280 ft](https://filecache.mediaroom.com/mr5mr_mgmresorts/180290/download/MGM_Grand_Fact_Sheet_1-24-25.pdf#page=1), a raised sign and the [bronze lion on its pedestal](https://www.mgmresorts.com/en/faq.html). |
+| [Planet Hollywood](https://www.skyscrapercenter.com/building/planet-hollywood-las-vegas/10646) | 390 ft | 117 | [The main hotel](https://newsroom.caesars.com/media-resources/property-fact-sheets/default.aspx) with a folded central corner and curved wings. |
+| The Cosmopolitan | 604 ft each | 181 each | [Chelsea](https://www.skyscrapercenter.com/building/wd/2177) and [Boulevard](https://www.skyscrapercenter.com/building/wd/2178) have different balcony bands and penthouses. Both parapets reach the same height. |
+| [Paris Las Vegas](https://www.skyscrapercenter.com/building/paris-las-vegas/10645) | 368 / 541 ft | 110 / 162 | Blue mansard roof, [half-scale Eiffel Tower](https://www.toureiffel.paris/en/the-monument/great-world-tours), [viewing deck and balloon marquee](https://lasvegasauthority.com/en/attractions/paris-las-vegas-eiffel-tower). |
+| [Caesars Palace](https://www.skyscrapercenter.com/complex/581) | 365 / 435 / 350 ft | 110 / 131 / 105 | Augustus, Palace and Octavius towers behind the curved Colosseum and entrance columns. |
+| [Hard Rock Las Vegas](https://www.skyscrapercenter.com/complex/6483) | 660 / 335 ft | 198 / 101 | Blue Guitar Tower, [six animated strings](#hard-rock-guitar-tower-light-show) and part of the lower West Tower on the former Mirage site. |
+| [The Venetian and Palazzo](https://www.skyscrapercenter.com/complex/511) | 475 / 642 ft | 143 / 193 | Two hotel crowns behind the arcades. The 315 ft Campanile rises 95 pixels to its golden finial. |
+| [Sphere](https://www.severud.com/icons/sphere/) | 366 ft | 110 | The 516 ft diameter spans 155 pixels at the equator. The [LED shell](https://populous.com/preview/sphere) curves into a glazed entrance at street level. |
+| [Wynn](https://www.skyscrapercenter.com/las-vegas/wynn-las-vegas/2074) | 614 ft | 184 | Gold lines follow the curved [bronze glass](https://enclos.com/project/wynn-las-vegas/). [Encore](https://www.skyscrapercenter.com/building/encore/1901) rises behind it to 631 ft, or 189 pixels. |
+| [Resorts World](https://www.skyscrapercenter.com/building/resorts-world-las-vegas-tower-i/16752) | 674 ft | 202 | Bowed bronze glass, illuminated red edges and [paired animated displays](#resorts-world-light-show) measuring 340 × 294 ft and 64 × 300 ft. |
+| [Fontainebleau](https://www.skyscrapercenter.com/building/fontainebleau-las-vegas/1199) | 735 ft | 221 | A white parapet and [curved blue glass](https://www.fontainebleaulasvegas.com/uploads/2025/07/Sales-Brochure-December-2024-Update_20250716.pdf#page=42). |
+| [The STRAT](https://www.prweb.com/releases/stratosphere_tower_to_welcome_40_millionth_tower_visitor/prweb11743537.htm) | 1,149 ft | 345 | Splayed legs span 210 ft at ground level. The circular pod spans 160 ft, with the [observatory at 866 ft and mast starting at 921 ft](https://cppwind.com/wp-content/uploads/2019/08/StratosphereTower.pdf). |
+
+### Hard Rock Guitar Tower light show
+
+Look between Caesars Palace and The Venetian. Each of the six strings lights in sequence. Watch a wave travel out from the bridge, the amber equalizer climb the hotel floors, then pink hearts spread across the glass. The edge lights and entrance canopy follow the same colours. At dusk, the strings continue into the sky as six beams. The three original patterns use the [planned lighting features](https://www.lasvegasadvisor.com/question/hard-rock-guitar-tower/) as inspiration.
+
+[Watch the 30-second loop](scenery-hard-rock.png) in a browser. Each act takes ten seconds at normal speed. The show follows the game clock, so pause holds the current frame and loading a save resumes it. **Reduced motion** or disabling **Ambient animation** keeps the facade lighting steady and turns off the beams. Guest windows still follow the day and night cycle.
+
+![Animated strings, facade and beams at Hard Rock Las Vegas](scenery-hard-rock.png)
+
+### The Sphere light show
+
+Look between The Venetian and Wynn. The curved display cycles through a rotating Earth, a blinking eye, neon ribbons and a smiling face that winks. The four original animations crossfade every ten game minutes. A full cycle lasts 40 seconds at normal speed. Open the [animated preview](scenery-sphere.png) in a browser to watch a loop captured in Godot.
+
+![A 40-second loop of the Sphere display](scenery-sphere.png)
+
+Pause to freeze the current frame. Changing the game speed changes the animation speed. Loading a saved tower restores its place in the loop. Turn **Ambient animation** off or **Reduced motion** on for a still aurora instead.
+
+### Resorts World light show
+
+Look between Wynn and Fontainebleau on the north Strip. The hotel stands **202 pixels** tall. The [west wall](https://www.reviewjournal.com/business/casinos-gaming/resorts-world-las-vegas-activates-100k-square-foot-led-screen-2068061/) spans 102 × 88 pixels, with 780 openings for hotel windows. A 19 × 90 pixel display wraps the red end of the Conrad wing. The [resort’s LED guide](https://www.rwlasvegas.com/wp-content/uploads/2025/03/CCW-00054-Update-Convention-Branding-Guide.pdf#page=3) gives the panel dimensions. The glass between the wings reflects the larger show.
+
+[Watch the 30-second loop](scenery-resorts-world.png) in a browser. A gold fan opens beneath the moon, koi circle a lotus and fireworks bloom over a miniature Strip. Each scene lasts ten seconds at normal speed. The corner screen and the entrance marquee follow the same clock. Pause freezes the displays and loading a save resumes the show in place. Turn **Ambient animation** off or **Reduced motion** on for a still fan.
+
+![Three synchronized shows on the two Resorts World towers](scenery-resorts-world.png)
+
+### Design and verification
+
+**Hard Rock** depicts the finished design. The [structural engineer reported topping out in May 2026](https://www.desimone.com/newsroom/hard-rock-las-vegas-tops-out). The game lights the facade at night even though the [resort opening is planned for 2027](https://www.alhi.com/listing/hard-rock-hotel-%26-casino-las-vegas/3943/).
+
+Run `node tools/scenery/las-vegas-guide.cjs` to rebuild the diagram and check the roof heights, visible facades, guitar strings, screen dimensions and lighting. Godot checks the Luxor beam and all six guitar beams at midday and night. It checks each show for movement, still mode, pause and save recovery.
+
+To record a loop from the viewport, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check-scenery.ps1` with one or more switches below. Then run the matching encoder to produce a looping animated PNG at 12 frames per second.
+
+| Landmark | Capture switch | Encoder | Frames |
+|---|---|---|---:|
+| Hard Rock Las Vegas | `-HardRockReel` | `node tools/scenery/hard-rock-preview.cjs` | 360 |
+| Sphere | `-SphereReel` | `node tools/scenery/sphere-preview.cjs` | 480 |
+| Resorts World | `-ResortsReel` | `node tools/scenery/resorts-world-preview.cjs` | 360 |
+
 ## Hong Kong and Victoria Harbour
 
 ![Hong Kong in the rain at midday and with harbour reflections at night](scenery-hong-kong.png)
@@ -117,7 +182,7 @@ These original side-on compositions combine recognizable structures and terrain 
 | Shanghai | [Lujiazui](https://www.shanghaitourism.org/lujiazui-pudong-skyline/) across the Huangpu, stacked observation spheres, a twisting glass tower, barges and promenade lamps. |
 | Hong Kong | [Victoria Harbour](#hong-kong-and-victoria-harbour) from Wan Chai to West Kowloon, Central Plaza, Bank of China Tower, Two IFC, ICC, [green-and-white ferries](https://www.discoverhongkong.com/eng/place-to-go/travel.guide-star-ferry-pier.html) and [red taxis](https://www.td.gov.hk/en/transport_in_hong_kong/public_transport/taxi/details_of_taxi_operating_areas_/). |
 | Beijing | [Guomao from the southeast](https://commons.wikimedia.org/wiki/File:Skyline_of_Beijing_CBD_from_the_southeast_(20210907074131).jpg), low western ridges, the [CCTV loop](https://www.oma.com/projects/cctv-headquarters) and the flared top of [China Zun](https://www.kpf.com/project/citic-tower-china-zun). |
-| Las Vegas | From the east, the [Strip](https://www.visitlasvegas.com/experience/post/the-strip-the-vegas-way/) with a high observation wheel, illuminated sphere, pyramid, lattice spire and fictional signs against a desert ridge. |
+| Las Vegas | [The Strip](#las-vegas-strip) from the east, with fourteen landmarks from Mandalay Bay to the STRAT against the Spring Mountains. Look for the High Roller, the Guitar Tower light show, the illuminated Sphere and the twin Resorts World displays. |
 | San Francisco | [Golden Gate Bridge and the bay](#golden-gate-bridge-and-san-francisco-bay), the Marin Headlands, Alcatraz, Angel Island, the Financial District and a [bay catamaran](https://www.goldengate.org/ferry/fleet-status/). |
 | Chicago | From [Lake Michigan](https://commons.wikimedia.org/wiki/File:Chicago_skyline_labelled.jpg), Navy Pier, [Willis Tower](https://www.architecture.org/online-resources/buildings-of-chicago/willis-tower), twin antennas, cross bracing, rounded balconies and a [sail on Lake Michigan](https://www.choosechicago.com/listing/tall-ship-windy-2/). |
 
@@ -138,7 +203,7 @@ The Godot 4.7.2 .NET project uses GL Compatibility. The tower camera projects a 
 5. For new geography, register the skyline in `tools/scenery/city.cjs`. The regional compositions are in `waterfronts.cjs`, `east-cities.cjs`, `us-cities.cjs` and `gulf-island.cjs`. Draw terrain and street in `nature.cjs` and local vehicles in `traffic.cjs`. Set a unique `fleet` slot from 0 to 16, `keepLeft` for the lane direction and `crossing` for the fraction of the water band where the hull travels. Use 0 for no vessel. A water route needs at least 24 water pixels.
 6. Rebuild after changing artwork or the visual seed. Use `node tools/scenery/build.cjs` for all locations or append an ID such as `tokyo`. Node uses built-in modules only. Add each new PNG pair to `export_presets.cfg`. Import and test with the commands below.
 
-**Asset format and provenance.** The 27 PNGs are original pixel art drawn with the included Node sources and the rasterizer in `paint.cjs`. No source photographs, downloaded sprites or third-party game artwork are embedded. Each 2560 × 1032 city has a matching `-lights.png`. Terrain occupies rows 0–319, distant architecture 320–639, middle architecture 640–959 and the street 960–1031. Mask RGB is the lit colour. Positive alpha sets the switch-on threshold and values at or above 0.899 designate signs. Near lights follow the street lighting curve. `ambient.png` contains clouds, trees, palms and fleets. A missing city texture falls back to the horizon colour and fails the scenery test. **No missing or provisional artwork remains for the 13 playable locations.**
+**Asset format and provenance.** The 29 PNGs are original pixel art drawn with the included Node sources and the rasterizer in `paint.cjs`. No source photographs, downloaded sprites or third-party game artwork are embedded. Each city atlas has a matching `-lights.png`. Each atlas is 2,560 pixels wide. Terrain occupies rows 0–319 and distant architecture 320–639. The main skyline has 320 rows plus any extra rows specified by `headroom`, followed by 72 street rows. Las Vegas adds 32 rows for the STRAT’s mast, bringing its total atlas height to 1,064 pixels. The other atlases are 1,032 pixels tall. Mask RGB is the lit colour. Positive alpha sets the switch-on threshold and values at or above 0.899 designate signs. Inside the Guitar Tower, alpha values 242–248 out of 255 identify the canopy, frets, glass, glow, strings, rim and horizontal lights. Las Vegas reserves alpha 250/255 for the Sphere screen. At alpha 249/255, the red and green channels address a pixel in the Resorts World animation and blue controls its brightness. The 2,420 × 1,620 reel packs 20 columns and 18 rows of paired frames. A separate 512 × 256 Earth texture supplies the globe’s coastlines. Near lights follow the street lighting curve. `ambient.png` contains clouds, trees, palms and fleets. A missing city texture falls back to the horizon colour and fails the scenery test. **No missing or provisional artwork remains for the 13 playable locations.**
 
 ## Reproduce the checks
 

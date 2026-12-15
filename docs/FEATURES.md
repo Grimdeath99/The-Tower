@@ -111,7 +111,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 
 | Action | How it works |
 |---|---|
-| Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
+| Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Residential**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
 | Build a shop | Choose **Build → Shops → Corner Shop**. The store opens at rank 1 and costs $17,000 for four bays on one level. Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
 | Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
@@ -119,6 +119,8 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | Inspect overlapping objects | Use **Inspect room** or **Inspect transport** in the transport tool list. Rooms, shafts and stair landings retain separate selections. |
 | [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
 | Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
+
+Open [**Build → Residential**](RESIDENTIAL.md) or press **H** to compare Studio Apartment and Condominium. The cards list your build cost and upkeep separately from the asking rent or sale price. Both homes unlock at rank 1. Selecting a card starts a preview. **Esc** cancels the preview and a second **Esc** returns to the categories.
 
 Browse [32 shops in seven groups](SHOPS.md). Search by name or merchandise, sort by rank, cost or width, and check **Manage → Orders** to follow customers or pay for a late shift. The card reports your budget separately from the conditions at the cursor. An available shop still needs a clear, supported footprint and customers need a route from the lobby. **Rooms** lists the same shops in the full catalogue. Cafés remain under **Leisure**.
 

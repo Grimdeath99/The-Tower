@@ -7,7 +7,7 @@ internal sealed record SceneryProfile(string Id, int Seed, string Sky, string Ho
     string Dusk, string Violet, string Sea, float Sunrise, float Sunset, float Water, bool Palms,
     float Clouds, float Traffic, float Lights, float Trees, bool Birds, bool Heat, float Wind,
     string[] Weather, int WeatherHours, float Transition, float[] DepthX, float[] DepthY,
-    int FramingHeight, int Fleet, bool KeepLeft, float Crossing, int[]? Bridge = null)
+    int FramingHeight, int Fleet, bool KeepLeft, float Crossing, int[]? Bridge = null, int Headroom = 0)
 {
     internal Color Zenith { get; } = new(Sky);
     internal Color Distance { get; } = new(Horizon);
@@ -54,7 +54,7 @@ internal sealed record SceneryCatalog(int Version, DaylightKey[] Phases, Scenery
                 last = hour;
             }
             if (p.Weather.Length == 0 || p.WeatherHours is < 1 or > 24 || p.Transition is <= 0 or > 1 ||
-                p.FramingHeight is < 1 or > 454 || p.Fleet is < 0 or > 16 || p.Crossing is < 0 or > 1 || p.Crossing > 0 && p.Water < 24 ||
+                p.Headroom is < 0 or > 48 || p.FramingHeight is < 1 or > 454 || p.Fleet is < 0 or > 16 || p.Crossing is < 0 or > 1 || p.Crossing > 0 && p.Water < 24 ||
                 p.Bridge is { Length: not 3 } || p.DepthX.Length != 4 || p.DepthY.Length != 4 || p.Wind is <= 0 or > 100 || p.Trees <= 0 || p.Water is < 0 or > 120 ||
                 p.Weather.Any(name => !Weather.ContainsKey(name)))
                 throw new InvalidDataException("Invalid scenery parameters for " + p.Id);

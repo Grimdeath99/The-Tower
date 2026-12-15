@@ -60,7 +60,7 @@ public partial class Main
     {
         _draft.Clear();
         _draftWorld = null;
-        RefreshShopBudget();
+        RefreshCardBudget();
         _draftOrigin = null;
         _planBar.Visible = false;
         _planStart.Disabled = false;
@@ -77,7 +77,7 @@ public partial class Main
 
     private void UpdateBlueprintControls()
     {
-        RefreshShopBudget();
+        RefreshCardBudget();
         var total = _draft.Sum(p => p.Cost);
         _planPrice.Text = $"Blueprint   ·   {_draft.Count} items   ·   {ExactMoney(total)}";
         _planCommit.Disabled = _planUndo.Disabled = _draft.Count == 0;

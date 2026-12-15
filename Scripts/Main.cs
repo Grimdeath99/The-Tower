@@ -234,15 +234,15 @@ public partial class Main : Control
     }
     private void RefreshRoomList()
     {
-        _shopStates.Clear();
+        _cardStates.Clear();
         foreach (var child in _roomList.GetChildren()) { _roomList.RemoveChild(child); child.QueueFree(); }
         foreach (var d in FilteredCatalogue())
         {
             if (d.Id == "lobby" && string.IsNullOrWhiteSpace(_search.Text)) continue;
             var gate = CatalogueGate(d);
-            if (_sidebarCategory == "Shops")
+            if (UsesCards)
             {
-                _roomList.AddChild(ShopCard(d, gate));
+                _roomList.AddChild(CatalogueCard(d, gate));
                 continue;
             }
             var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
@@ -258,7 +258,7 @@ public partial class Main : Control
             b.Name = d.Id;
             _roomList.AddChild(b);
         }
-        if (ShopsOpen && ActiveTool == "room" && InSidebarCategory(Catalog.Get(ActiveDefinition)) &&
+        if (CardCatalogueOpen && ActiveTool == "room" && InSidebarCategory(Catalog.Get(ActiveDefinition)) &&
             !_roomList.GetChildren().OfType<Button>().Any(b => b.Name == ActiveDefinition))
         {
             // A filtered-out card must not leave an invisible placement tool armed.
@@ -269,6 +269,7 @@ public partial class Main : Control
         if (_roomList.GetChildCount() == 0)
             _roomList.AddChild(Wrap(_sidebarCategory == "Shops"
                 ? "No matching shops. Clear your search or change the filters."
+                : _sidebarCategory == "Residential" ? "No matching homes. Clear your search or change the filters."
                 : "No matching facilities.", 14, Muted));
     }
     public void SetTool(string tool, string? definition = null)
@@ -488,6 +489,11 @@ public partial class Main : Control
             {
                 await CaptureShopGallery();
                 GD.Print("SHOP_GALLERY_PASS");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--residential-smoke"))
+            {
+                await VerifyResidential();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))

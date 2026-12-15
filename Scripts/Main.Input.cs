@@ -33,7 +33,7 @@ public partial class Main
         if (key.Keycode == Key.Escape)
         {
             if (ActiveTool != "select") SetTool("select");
-            else if (ShopsOpen) ShowSidebarHome(false);
+            else if (CardCatalogueOpen) ShowSidebarHome(false);
             else OpenPauseMenu();
             return true;
         }
@@ -46,7 +46,7 @@ public partial class Main
             case "lobby_1": ChooseLobbyHeight(1); break;
             case "lobby_2": ChooseLobbyHeight(2); break;
             case "lobby_3": ChooseLobbyHeight(3); break;
-            case "cancel" when ShopsOpen && ActiveTool == "select": ShowSidebarHome(false); break;
+            case "cancel" when CardCatalogueOpen && ActiveTool == "select": ShowSidebarHome(false); break;
             case "inspect": case "cancel": SetTool("select"); break;
             case "demolish": SetTool("demolish"); break;
             case "reset_view": Canvas.ResetView(); break;
@@ -64,7 +64,7 @@ public partial class Main
             case "speed_4": SwitchSpeed(4); break;
             case "save": SaveManual(); break;
             case "load": OpenSaveMenu(); break;
-            case "rooms": case "transport": case "utilities": case "leisure": case "services": case "decor":
+            case "rooms": case "residential": case "transport": case "utilities": case "leisure": case "services": case "decor":
                 SetTool("select");
                 ShowBuildCategory(SidebarCategories.First(c => c.Name.Equals(action, StringComparison.OrdinalIgnoreCase)).Name);
                 break;

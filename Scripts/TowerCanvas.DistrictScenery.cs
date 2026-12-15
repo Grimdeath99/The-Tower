@@ -15,7 +15,7 @@ public partial class TowerCanvas
     private ShaderMaterial? _environment;
     private bool _platesReady;
     private (string Location, string Site, long Time, Vector2 Size, Vector2 Pan, float Zoom,
-        PlayerPrefs Prefs, bool Static, bool Hidden)? _projection;
+        PlayerPrefs Prefs, bool Static, bool Hidden, Vector2 Margins)? _projection;
 
     internal void CreateScenery(Control stage)
     {
@@ -50,12 +50,17 @@ public partial class TowerCanvas
         ActiveProfile = profile;
         _platesReady = false;
         if (_environment == null) return;
-        var art = Plate(profile.Id);
-        var mask = Plate(profile.Id + "-lights");
+        var art = Plate(profile.Id,h:1032+profile.Headroom);
+        var mask = Plate(profile.Id + "-lights",h:1032+profile.Headroom);
         _environment.SetShaderParameter("golden_gate",profile.Id=="san-francisco");
+        _environment.SetShaderParameter("luxor_tip",profile.Id=="las-vegas" ? new Vector2(558,215) : Vector2.Zero);
         _environment.SetShaderParameter("plates",art == null ? default(Variant) : art);
         _environment.SetShaderParameter("emission_map",mask == null ? default(Variant) : mask);
-        _platesReady = art != null && mask != null;
+        var globe = profile.Id=="las-vegas" ? Plate("sphere-earth",512,256) : null;
+        _environment.SetShaderParameter("sphere_earth",globe == null ? default(Variant) : globe);
+        var reel = profile.Id=="las-vegas" ? Plate("resorts-world",2420,1620) : null;
+        _environment.SetShaderParameter("resorts_reel",reel == null ? default(Variant) : reel);
+        _platesReady = art != null && mask != null && (profile.Id!="las-vegas" || (globe!=null && reel!=null));
         Backdrop.Material = _platesReady ? _environment : null;
         if (!_platesReady) GD.PushWarning("Using sky colour only. Missing district artwork for " + profile.Id);
     }
@@ -68,12 +73,27 @@ public partial class TowerCanvas
         return local is >= 21660 and < 64800 ? 24 : local / 900 % 24;
     }
 
+    // Four ten-minute programmes. Integer reduction keeps the loop stable
+    // over long saves and through midnight. The still mode uses the atlas.
+    internal static float SphereShow(long seconds, bool motion) =>
+        motion ? (seconds % 2400 + 120) % 2400 / 600f : -1f;
+
+    // Three 10-minute shows. Both signs and the reflection share a frame.
+    internal static int ResortsFrame(long seconds, bool motion) =>
+        motion ? (int)(seconds % 1800 / 5) : 0;
+
+    // Each act spans ten game minutes. Reduce the long clock before
+    // conversion so a saved tower keeps accurate timing over many years.
+    internal static float GuitarShow(long seconds, bool motion) =>
+        motion ? seconds % 1800 / 600f : -1f;
+
     internal void SynchronizeScenery()
     {
         var game = OwnerGame.Session;
         if (game == null || Backdrop == null) return;
         var prefs = OwnerGame.EnvironmentPreferences;
-        var state = (game.LocationId,game.SiteId,game.Tick,Size,_pan,Zoom,prefs,SceneryEffectsDisabled,SceneryHidden);
+        var margins = game.LocationId == "las-vegas" ? new Vector2(RailLeft,Size.X-RailRight) : Vector2.Zero;
+        var state = (game.LocationId,game.SiteId,game.Tick,Size,_pan,Zoom,prefs,SceneryEffectsDisabled,SceneryHidden,margins);
         if (_projection == state) return;
         _projection = state;
         var id = game.LocationId == "civic-center" ? "beijing" : game.LocationId;
@@ -102,6 +122,20 @@ public partial class TowerCanvas
         if (p.Id == "san-francisco" && p.Bridge is [var north,var south,_])
             focus = (north + south) * .5f - 1280;
         float dx = parallax ? _pan.X / Zoom * .49f : 0;
+        // Street view starts at Mandalay Bay and follows the parcel north.
+        // Leave the native texel grid intact at normal zoom. At overview zoom
+        // fit the entire panorama, even with camera parallax switched off.
+        if (p.Id == "las-vegas")
+        {
+            float width = Math.Max(1,Size.X - margins.X - margins.Y);
+            float fitStrip = width / 1872;
+            float street = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.76f,Zoom));
+            float target = Mathf.Lerp(fitStrip,Math.Max(1,fitStrip),street);
+            scale = Math.Min(scale,target * Mathf.Max(1,Mathf.Sqrt(Zoom / 1.15f)));
+            float left = parallax ? Math.Max(0,936 - width * .5f / scale) : 0;
+            focus = (margins.Y - margins.X) * .5f / scale - left;
+            dx *= street;
+        }
         float dy = parallax ? Mathf.Clamp(_pan.Y / scale,-45,72) : 0;
         Vector4 Layer(float[] v) => new(v[0],v[1],v[2],v[3]);
         var material = _environment!;
@@ -125,6 +159,10 @@ public partial class TowerCanvas
         material.SetShaderParameter("bridge",p.Bridge is [var first, var end, var y] ? new Vector3(first,end,y) : Vector3.Zero);
         material.SetShaderParameter("fleet",new Vector3(p.Fleet,p.KeepLeft ? 1 : 0,p.Crossing));
         material.SetShaderParameter("plaza_quarter",p.Id=="hong-kong" ? PlazaQuarter(game.Tick+game.ClockOriginSeconds) : -1f);
+        material.SetShaderParameter("sphere_show",p.Id=="las-vegas" ? SphereShow(game.Tick+game.ClockOriginSeconds,movement) : -1f);
+        material.SetShaderParameter("resorts_frame",p.Id=="las-vegas" ? ResortsFrame(game.Tick+game.ClockOriginSeconds,movement) : -1);
+        material.SetShaderParameter("guitar",p.Id=="las-vegas"
+            ? new Vector3(1414,122,GuitarShow(game.Tick+game.ClockOriginSeconds,movement)) : Vector3.Zero);
         material.SetShaderParameter("noise_key",(float)(seed % 541));
     }
 

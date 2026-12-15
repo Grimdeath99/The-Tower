@@ -197,9 +197,9 @@ function regionalTerrain(id,p,seed,band) {
         break;
     case 'las-vegas':
         // The Spring Mountains rise in long shoulders above a flat valley.
-        band([[0,52],[183,85],[372,98],[492,134],[598,118],[662,117],[823,78],[861,93],[916,117],[943,120],[972,110],[999,113],[1056,93],[1131,114],[1159,127],[1190,138],[1211,136],[1274,120],[1407,99],[1583,87],[1714,109],[1925,96],[2112,121],[2358,75],[W,52]],
+        band([[0,52],[183,85],[372,98],[492,134],[598,133],[662,145],[737,130],[790,116],[823,119],[861,147],[916,166],[943,178],[972,159],[999,165],[1056,133],[1131,146],[1159,162],[1190,173],[1211,169],[1274,134],[1320,146],[1366,129],[1407,122],[1454,113],[1570,161],[1629,149],[1661,151],[1714,129],[1820,109],[1925,146],[2112,121],[2358,75],[W,52]],
             '916f92 a0809b b1899d c498a1 d6a5a1',{fold:1.04,grit:.9,fan:1173});
-        band([[0,12],[162,37],[345,31],[577,66],[758,44],[829,47],[935,39],[989,48],[1003,59],[1027,61],[1043,66],[1059,58],[1127,51],[1240,66],[1397,38],[1535,69],[1764,37],[2198,51],[W,12]],
+        band([[0,12],[162,37],[345,31],[577,66],[758,64],[829,79],[935,68],[989,48],[1003,59],[1027,61],[1043,66],[1059,58],[1127,51],[1240,66],[1397,38],[1535,69],[1764,37],[2198,51],[W,12]],
             '936d7b b78082 ca9288 e5a589 ecb68f',{grit:.57});
         plain(p,seed,19,'d9a080 e9b488 a78366',0);
         break;
@@ -363,7 +363,9 @@ function shore(id,p,seed) {
     function planter(x,w) {
         const high = r()<.2;
         for(let j=2;j<w-2;j+=3) {
-            const h=2+Math.floor(r(high ? 11 : 6)), x1=x+j;
+            const x1=x+j;
+            const low=style==='marquee' && x1>667 && x1<710;
+            const h=2+Math.floor(r(low ? 1 : high ? 11 : 6));
             p.r(x1-2,55-h,5,h,plant[0]);
             p.oval(x1,55-h,3,3,plant[1]);
             p.oval(x1-1,54-h,2,2,plant[2]);
@@ -467,7 +469,8 @@ function shore(id,p,seed) {
             for(let d=0;d<32;d+=3) p.line(x+d,35,x+11+d*.39,28,'747580');
             p.r(x+10,25,15,2,'a89465');bench(x+9);break;
         case 'las-vegas':
-            // Tall illuminated blade. The light mask follows the same sign.
+            // Keep the tall sign out of the entrance to Paris and Planet Hollywood.
+            if ((x>780 && x<838) || (x>1050 && x<1125) || (x>1380 && x<1438)) x+=43;
             p.r(x+4,20,3,38,dark);p.r(x+1,22,9,26,'722e4e');
             p.r(x,22,11,1,'efb655');p.r(x,48,11,1,'efb655');
             for(let d=26;d<45;d+=5) {
@@ -503,7 +506,10 @@ function shore(id,p,seed) {
     const frontage=[];
     for(let x=8;x<W-74;x+=Math.floor(85+r(90))) {
         const detail = r();
-        if ((x>865 && x<1115) || detail<.22) {
+        // Leave the Luxor obelisk and MGM's bronze lion clear at street zoom.
+        if (style==='marquee' && ((x>463 && x<593) || (x>642 && x<711))) {
+            planter(x,23);
+        } else if ((x>865 && x<1115) || detail<.22) {
             frontage.push(x);
             streetCue(x);
         } else if (detail<.3) {

@@ -11,7 +11,7 @@ const folder=path.join(__dirname,'../../Assets/Scenery');
 fs.mkdirSync(folder,{recursive:true});
 const targets=process.argv.slice(2);
 if(targets.some(id=>!ids.includes(id))) throw Error('Unknown location in '+targets.join(', '));
-for(const {id,seed,water,framingHeight} of profiles){
+for(const {id,seed,water,framingHeight,headroom=0} of profiles){
     if(targets.length && !targets.includes(id)) continue;
     const land=new Pixels(2560,320),far=new Pixels(2560,320),mid=new Pixels(2560,320),near=new Pixels(2560,72);
     terrain(id,land,seed);
@@ -20,7 +20,8 @@ for(const {id,seed,water,framingHeight} of profiles){
     const layers=[land,far,mid,near];
     if(layers.some(p=>!p.base.some(Boolean)) || !far.mask.some(Boolean) && !mid.mask.some(Boolean))
         throw Error('Incomplete artwork: '+id);
-    const tip=Math.floor(Math.min(far.base.findIndex(Boolean),mid.base.findIndex(Boolean))/2560);
+    if(mid.height!==320+headroom) throw Error('Headroom mismatch for '+id);
+    const tip=Math.min(Math.floor(far.base.findIndex(Boolean)/far.width),Math.floor(mid.base.findIndex(Boolean)/mid.width)-headroom);
     if(framingHeight<334+water-tip) throw Error('Increase framingHeight to at least '+(334+water-tip)+' for '+id);
     for(const layer of layers) {
         if(layer.mask.some((v,i)=>v!==0 && !layer.base[i])) throw Error('Detached lights in '+id);
@@ -28,6 +29,12 @@ for(const {id,seed,water,framingHeight} of profiles){
     png(path.join(folder,id+'.png'),layers);
     png(path.join(folder,id+'-lights.png'),layers,'mask');
     console.log(id, 'pixels per band',...layers.map(p=>p.base.reduce((n,v)=>n+(v!==0),0)));
+}
+if(!targets.length || targets.includes('las-vegas')) {
+    png(path.join(folder,'resorts-world.png'),[require('./resorts-reel.cjs')()]);
+    const globe=new Pixels(512,256);
+    require('./sphere-earth.cjs')(globe);
+    png(path.join(folder,'sphere-earth.png'),[globe]);
 }
 const atlas=new Pixels(1024,256);
 sprites(atlas);

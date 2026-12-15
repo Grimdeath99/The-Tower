@@ -6,18 +6,18 @@ namespace VerticalDistrict.Game;
 public partial class Main
 {
     private OptionButton _catalogueCategory = null!, _catalogueFilter = null!, _catalogueEntry = null!;
-    private OptionButton _shopGroup = null!, _shopSort = null!;
+    private OptionButton _shopGroup = null!, _homeTenure = null!, _catalogueSort = null!;
     private AcceptDialog _catalogueDialog = null!;
     private RichTextLabel _catalogueText = null!;
     private string _catalogueContext = "";
-    private readonly List<(FacilityDefinition Definition, Label State)> _shopStates = [];
+    private readonly List<(FacilityDefinition Definition, Label State)> _cardStates = [];
 
     private void RefreshCatalogueUnlocks()
     {
         var context = $"{World.Rank}:{Session.LocationId}:{Session.SiteId}";
         if (context == _catalogueContext)
         {
-            RefreshShopBudget();
+            RefreshCardBudget();
             return;
         }
         _catalogueContext = context; RefreshRoomList();
@@ -28,23 +28,27 @@ public partial class Main
     {
         _catalogueCategory = new OptionButton { FitToLongestItem = false, ClipText = true };
         _catalogueCategory.AddItem("All categories");
-        foreach (var category in Catalog.Definitions.Select(d => d.Category).Distinct().Order()) _catalogueCategory.AddItem(category);
+        foreach (var category in Catalog.Definitions.Select(CatalogueGroup).Distinct().Order()) _catalogueCategory.AddItem(category);
         _catalogueCategory.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueCategory);
         _catalogueFilter = new OptionButton { FitToLongestItem = false, ClipText = true };
         foreach (var filter in new[] { "All facilities", "Unlocked here", "Management models" }) _catalogueFilter.AddItem(filter);
         _catalogueFilter.ItemSelected += _ => RefreshRoomList(); body.AddChild(_catalogueFilter);
-        _shopSort = ShopSelector("ShopOrder", "Sort by rank", ["Sort by name", "Lowest cost first", "Fewest bays first"]);
-        body.AddChild(_shopSort);
-        body.AddChild(Button("Facility guide", () =>
+        _homeTenure = CatalogueSelector("HomeTenure", "All homes", ["Rentals", "Condominiums"]);
+        body.AddChild(_homeTenure);
+        _catalogueSort = CatalogueSelector("ShopOrder", "Sort by rank", ["Sort by name", "Lowest cost first", "Fewest bays first"]);
+        body.AddChild(_catalogueSort);
+        var guide = Button("Facility guide", () =>
         {
-            var id = ShopsOpen && !InSidebarCategory(Catalog.Get(ActiveDefinition))
+            var id = CardCatalogueOpen && !_roomList.HasNode(ActiveDefinition)
                 ? (FilteredCatalogue().FirstOrDefault() ?? Catalog.Definitions.FirstOrDefault(InSidebarCategory))?.Id
                 : ActiveDefinition;
             if (id != null) OpenCatalogueEntry(id);
-        }, "Costs, capacity, access, unlocks and current operating coverage."));
+        }, "Costs, capacity, access, unlocks and current operating coverage.");
+        guide.FocusMode = FocusModeEnum.All;
+        body.AddChild(guide);
     }
 
-    private OptionButton ShopSelector(string name, string first, IEnumerable<string> options)
+    private OptionButton CatalogueSelector(string name, string first, IEnumerable<string> options)
     {
         var picker = new OptionButton
         {
@@ -64,28 +68,32 @@ public partial class Main
     private static string ShopRole(FacilityDefinition d) => d.Id == "shop"
         ? "Fast checkout for quick essentials and small impulse baskets." : d.Description;
 
-    private static string ShopTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ');
+    private static string SearchTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ');
 
     private IEnumerable<FacilityDefinition> FilteredCatalogue()
     {
         bool shops = _sidebarCategory == "Shops";
-        string[] words = ShopTerms(_search.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] words = SearchTerms(_search.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool Matches(FacilityDefinition d)
         {
             if (!InSidebarCategory(d)) return false;
             if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
-            if (_catalogueCategory.Selected > 0 && d.Category != _catalogueCategory.GetItemText(_catalogueCategory.Selected)) return false;
+            if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
+                d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
+            if (!UsesCards && _catalogueCategory.Selected > 0 && CatalogueGroup(d) != _catalogueCategory.GetItemText(_catalogueCategory.Selected)) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
-            if (_catalogueFilter.Selected == 2 && (shops ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
+            if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
             if (words.Length == 0) return true;
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
+            if (IsHousing(d)) terms += " Residential housing " +
+                (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale");
             if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
-            terms = ShopTerms(terms);
+            terms = SearchTerms(terms);
             return words.All(word => terms.Contains(word, StringComparison.OrdinalIgnoreCase));
         }
         var results = Catalog.Definitions.Where(Matches);
-        if (!shops) return results;
-        return _shopSort.Selected switch
+        if (!UsesCards) return results;
+        return _catalogueSort.Selected switch
         {
             1 => results.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
             2 => results.OrderBy(d => d.CostMinor),
@@ -94,13 +102,13 @@ public partial class Main
         };
     }
 
-    // Retail cards are ordinary room buttons. Their name is still the catalogue ID
+    // Shop and home cards are ordinary room buttons. Their name is still the catalogue ID
     // used by SetTool, the blueprint planner, inspection and the construction ledger.
-    private Button ShopCard(FacilityDefinition d, string gate)
+    private Button CatalogueCard(FacilityDefinition d, string gate)
     {
         var card = Button("", () =>
         {
-            if (!ShopsOpen) return;
+            if (!CardCatalogueOpen || !InSidebarCategory(d)) return;
             if (CatalogueGate(d).Length != 0) { OpenCatalogueEntry(d.Id); return; }
             SetTool("room", d.Id);
         }, CatalogueDescription(d));
@@ -118,7 +126,8 @@ public partial class Main
         focus.DrawCenter = false;
         card.AddThemeStyleboxOverride("focus", focus);
 
-        var body = Column(4);
+        bool home = IsHousing(d);
+        var body = Column(home ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
@@ -139,23 +148,39 @@ public partial class Main
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(name);
         body.AddChild(title);
-        body.AddChild(Wrap($"{ExactMoney(d.CostMinor)}   ·   {d.Width} × {d.Height}", 15, new Color("a5eac5")));
         var rule = _rules.For(d.Id)!;
-        body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day  ·  {rule.Staff} staff", 13, Muted));
-        if (d.Shop is { } shop)
+        if (home)
         {
+            string model = rule.Model == "Home" ? "Rental" : "Ownership";
+            body.AddChild(Wrap($"{model}  ·  {rule.Capacity} residents", 14, Accent));
+            body.AddChild(Wrap($"Build {ExactMoney(d.CostMinor)}  ·  {d.Width} × {d.Height}", 15, new Color("a5eac5")));
+            body.AddChild(Wrap(HousingPrice(d), 14));
+            body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 13, Muted));
+            body.AddChild(Wrap("Clear floor · Lobby access", 13, Muted));
+        }
+        else if (d.Shop is { } shop)
+        {
+            body.AddChild(Wrap($"{ExactMoney(d.CostMinor)}   ·   {d.Width} × {d.Height}", 15, new Color("a5eac5")));
+            body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day  ·  {rule.Staff} staff", 13, Muted));
             body.AddChild(Wrap($"{shop.Basket}  ·  {shop.Need.Capitalize()}", 14, Accent));
             body.AddChild(Wrap(ShopRole(d), 13, Muted));
         }
         var state = Wrap("", 14);
         state.Name = "Availability";
         body.AddChild(state);
-        _shopStates.Add((d, state));
-        UpdateShopState(state, d, gate);
+        _cardStates.Add((d, state));
+        UpdateCardState(state, d, gate);
         return card;
     }
 
-    private void UpdateShopState(Label state, FacilityDefinition d, string gate)
+    private string HousingPrice(FacilityDefinition d)
+    {
+        var rule = _rules.For(d.Id)!;
+        return rule.Model == "Home" ? $"Asking rent {ExactMoney(rule.PriceMinor)}/day"
+            : $"For sale at {ExactMoney(rule.PriceMinor)}";
+    }
+
+    private void UpdateCardState(Label state, FacilityDefinition d, string gate)
     {
         bool affordable = BuildingSession.World.CashMinor >= d.CostMinor;
         var text = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}  ·  " + (affordable ? "Available" : "Insufficient funds");
@@ -164,11 +189,11 @@ public partial class Main
         state.AddThemeColorOverride("font_color", gate.Length == 0 && affordable ? Accent : new Color("ffcb83"));
     }
 
-    private void RefreshShopBudget()
+    private void RefreshCardBudget()
     {
-        if (!ShopsOpen) return;
-        foreach (var (definition, state) in _shopStates)
-            UpdateShopState(state, definition, CatalogueGate(definition));
+        if (!CardCatalogueOpen) return;
+        foreach (var (definition, state) in _cardStates)
+            UpdateCardState(state, definition, CatalogueGate(definition));
     }
 
     private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service";
@@ -206,6 +231,18 @@ public partial class Main
     {
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
+        if (IsHousing(d))
+        {
+            string policy = rule.Model == "Home"
+                ? $"Rental apartment. The household agrees to daily rent for a {_rules.Management.LeaseDays}-day lease."
+                : "Owner-occupied home. The buyer pays once on arrival. No rent is due. Reacquisition refunds the recorded purchase price.";
+            return $"{d.Name} · {d.Id}\nResidential · {rule.Capacity} residents\n{policy}\n\n" +
+                $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} floor\n" +
+                (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Clear, supported space and sufficient funds required.") +
+                $"\nEntrance at the leftmost bay.\n\nOPERATE\n{HousingPrice(d)}\nDaily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
+                $"Residents need a route from a ground lobby. The home needs utility capacity and upkeep.\n\n" +
+                $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
+        }
         var coverage = d.Id == "public-restroom" ? "Supports cafés within six bays on the same floor while clean, open and accessible. The service raises demand by up to 12 points." : ModelCoverage(rule.Model);
         if (d.Shop is { } shop)
             coverage = $"{shop.Group} · {shop.Basket} · {shop.Need.Capitalize()}\n{ShopRole(d)}\n{coverage}\n" +
@@ -256,7 +293,10 @@ public partial class Main
         body.AddChild(Button("Select for construction", () => {
             var d = Catalog.Definitions[_catalogueEntry.Selected]; var gate = CatalogueGate(d);
             if (gate.Length > 0) { SetStatus(gate); return; }
-            _catalogueDialog.Hide(); SetTool("room", d.Id);
+            _catalogueDialog.Hide();
+            if (IsHousing(d) && (_sidebarCategory != "Residential" || !_roomList.HasNode(d.Id)))
+                ShowBuildCategory("Residential");
+            SetTool("room", d.Id);
         }));
     }
 

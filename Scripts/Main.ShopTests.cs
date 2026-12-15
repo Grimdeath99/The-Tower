@@ -75,10 +75,10 @@ public partial class Main
         Search("notebooks");
         Check(Entries().Contains("stationery"), "Tag search lost stationery.");
         Search("");
-        Choose(_shopSort, 2);
+        Choose(_catalogueSort, 2);
         var costs = _roomList.GetChildren().OfType<Button>().Select(b => Catalog.Get(b.Name.ToString()).CostMinor).ToArray();
         Check(costs.SequenceEqual(costs.Order()), "Construction cost order.");
-        Choose(_shopSort, 0);
+        Choose(_catalogueSort, 0);
         var normalSize = _interfaceTextSize;
         ApplyInterfaceTextSize(20);
         await Layout();

@@ -9,6 +9,7 @@ public partial class Main
     [
         ("Rooms", "cube", "All facilities\nFloors, lobby"),
         ("Shops", "storefront", "Retail stores"),
+        ("Residential", "residential", "Apartments,\ncondominiums"),
         ("Transport", "lift", "Lifts, stairs,\nescalators"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
         ("Leisure", "cup", "Cafés, cinema,\nevents"),
@@ -19,7 +20,7 @@ public partial class Main
     private VBoxContainer _sidebarHome = null!, _sidebarManage = null!, _sidebarPalette = null!;
     private VBoxContainer _sidebarStructure = null!, _sidebarTransport = null!, _sidebarSiteTools = null!;
     private ScrollContainer _sidebarScroll = null!;
-    private Button _sidebarBuildTab = null!, _sidebarManageTab = null!;
+    private Button _sidebarBuildTab = null!, _sidebarManageTab = null!, _categoryBack = null!;
     private Label _sidebarPaletteTitle = null!;
     private string _sidebarCategory = "Rooms";
     private readonly Dictionary<string, (Button Row, ColorRect Marker, TextureRect Icon, PanelContainer Tile)> _sidebarChoices = new();
@@ -111,7 +112,8 @@ public partial class Main
         var row = Button("", () => { SetTool("select"); ShowBuildCategory(category); }, $"Open {category.ToLowerInvariant()} construction tools");
         row.Name = category + "Category";
         row.FocusMode = FocusModeEnum.All;
-        row.CustomMinimumSize = new Vector2(0, 88);
+        row.AccessibilityName = category;
+        row.CustomMinimumSize = new Vector2(0, 80);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _sidebarHome.AddChild(row);
         var line = new ColorRect { Color = new Color("47c8ff"), AnchorBottom = 1, OffsetRight = 3,
@@ -140,6 +142,10 @@ public partial class Main
         var note = Wrap(content, 13, new Color("b8c5d5"));
         note.AddThemeConstantOverride("line_spacing", 0);
         captions.AddChild(note);
+        // Fit all eight rows at the design size. Let longer or scaled captions
+        // grow inside SidebarScroll, above the fixed demolition button.
+        body.MinimumSizeChanged += () => row.CustomMinimumSize =
+            new Vector2(0, Math.Max(80, body.GetCombinedMinimumSize().Y + 10));
         _sidebarChoices.Add(category, (row, line, icon, tile));
     }
 
@@ -163,7 +169,9 @@ public partial class Main
 
     private void ShowSidebarHome(bool manage)
     {
-        if (ShopsOpen) SetTool("select");
+        bool leavingCards = CardCatalogueOpen;
+        if (leavingCards || (ActiveTool == "room" && IsHousing(Catalog.Get(ActiveDefinition))))
+            SetTool("select");
         _sidebarHome.Visible = !manage;
         _sidebarManage.GetParent<Control>().Visible = manage;
         _sidebarPalette.GetParent<Control>().Visible = false;
@@ -172,15 +180,16 @@ public partial class Main
         RefreshSidebarSelection();
         _sidebarScroll.ScrollVertical = 0;
         if (manage) OpenManage(); else CloseManage();
+        if (leavingCards && !manage) _sidebarChoices[_sidebarCategory].Row.GrabFocus();
     }
 
     private void BuildSidebarPalette()
     {
-        var back = Button("‹   All building tools", () => ShowSidebarHome(false));
-        back.Name = "BackToCategories";
-        back.FocusMode = FocusModeEnum.All;
-        back.ClipText = true;
-        _sidebarPalette.AddChild(back);
+        _categoryBack = Button("‹   All building tools", () => ShowSidebarHome(false));
+        _categoryBack.Name = "BackToCategories";
+        _categoryBack.FocusMode = FocusModeEnum.All;
+        _categoryBack.ClipText = true;
+        _sidebarPalette.AddChild(_categoryBack);
         _sidebarPaletteTitle = Heading("Rooms", 23);
         _sidebarPalette.AddChild(_sidebarPaletteTitle);
         _sidebarStructure = Column(4);
@@ -195,7 +204,7 @@ public partial class Main
         _search = new LineEdit { Name = "FacilitySearch", PlaceholderText = "Search facilities…", ClearButtonEnabled = true };
         _search.TextChanged += _ => RefreshRoomList();
         _sidebarPalette.AddChild(_search);
-        _shopGroup = ShopSelector("ShopGroup", "All shop groups",
+        _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
             Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
         _sidebarPalette.AddChild(_shopGroup);
         var filters = Column(4);
@@ -219,6 +228,14 @@ public partial class Main
         _sidebarPalette.AddChild(_roomList);
     }
 
+    private static bool IsHousing(FacilityDefinition d) =>
+        d.Category == "Homes" && d.Operations.Model is "Home" or "Condo";
+
+    // "Homes" is the persisted content category. Only the Build UI uses the
+    // Residential label. Rooms is the existing searchable all-facilities view.
+    private static string CatalogueGroup(FacilityDefinition d) => IsHousing(d) ? "Residential" : d.Category;
+    private bool UsesCards => _sidebarCategory is "Shops" or "Residential";
+    private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
     private void ShowRoomsPalette() => ShowBuildCategory("Rooms");
@@ -226,16 +243,29 @@ public partial class Main
     private void ShowBuildCategory(string category)
     {
         CloseManage();
+        if (category == "Homes") category = "Residential";
+        if (CardCatalogueOpen && _sidebarCategory != category && ActiveTool == "room" && !IsLobbyTool)
+            SetTool("select");
         _sidebarCategory = category;
-        _sidebarPaletteTitle.Text = category == "Shops" ? "SHOPS" : category;
-        _search.PlaceholderText = category == "Shops" ? "Search name or tag…" : "Search facilities…";
-        _shopGroup.Visible = _shopSort.Visible = category == "Shops";
-        _catalogueCategory.Visible = category != "Shops";
-        _catalogueFilter.SetItemText(0, category == "Shops" ? "All ranks" : "All facilities");
-        _catalogueFilter.SetItemText(2, category == "Shops" ? "Locked shops" : "Management models");
+        _sidebarPaletteTitle.Text = UsesCards ? category.ToUpperInvariant() : category;
+        _search.PlaceholderText = category switch
+        {
+            "Shops" => "Search name or tag…",
+            "Residential" => "Search homes…",
+            _ => "Search facilities…"
+        };
+        _shopGroup.Visible = category == "Shops";
+        _homeTenure.Visible = category == "Residential";
+        _homeTenure.Select(0);
+        _homeTenure.TooltipText = "";
+        _catalogueSort.Visible = UsesCards;
+        _catalogueSort.TooltipText = "";
+        _catalogueCategory.Visible = !UsesCards;
+        _catalogueFilter.SetItemText(0, UsesCards ? "All ranks" : "All facilities");
+        _catalogueFilter.SetItemText(2, category == "Residential" ? "Locked homes" : category == "Shops" ? "Locked shops" : "Management models");
         _shopGroup.Select(0);
         _shopGroup.TooltipText = "";
-        _shopSort.Select(0);
+        _catalogueSort.Select(0);
         _sidebarStructure.Visible = category == "Rooms";
         _sidebarTransport.Visible = category == "Transport";
         _sidebarSiteTools.Visible = category == "Rooms";
@@ -249,11 +279,13 @@ public partial class Main
         _search.Clear();
         RefreshRoomList();
         _sidebarScroll.ScrollVertical = 0;
+        if (UsesCards) _categoryBack.GrabFocus();
     }
 
     private bool InSidebarCategory(FacilityDefinition d) => _sidebarCategory switch
     {
         "Shops" => d.Operations.Model == "Shop",
+        "Residential" => IsHousing(d),
         "Transport" => d.Id is "parking" or "subway" or "dock",
         "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
         "Leisure" => d.Id is "cafe" or "cinema" or "event-hall",

@@ -40,6 +40,7 @@ internal static class DistrictInput
         new("lobby_3", "Lobby · 3 floors", Key.Key3, Context: Scope.Lobby),
         new("demolish", "Demolish", Key.X),
         new("rooms", "Open Rooms", Key.R),
+        new("residential", "Open Residential", Key.H),
         new("transport", "Open Transport", Key.T),
         new("utilities", "Open Utilities", Key.U),
         new("leisure", "Open Leisure", Key.B),

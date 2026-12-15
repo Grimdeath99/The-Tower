@@ -1,5 +1,49 @@
 # Vertical District project status
 
+## 2026-12-15 · Residential construction
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Residential-Windows-x64.zip) · [Player guide](RESIDENTIAL.md) · [Category](residential-home.png) · [Cards](residential-catalogue.png) · [Compact layout](residential-compact.png) · [Placement](residential-preview.png)
+
+**Build → Residential** opens the two existing housing cards. **H** is rebindable and respects older overrides. **Rooms** still searches all construction definitions, while **Services** retains hotel rooms. The menu presents the existing Homes category as Residential. The underlying `studio` and `condo` definitions, their Home and Condo operating models, the balance and the save format are unchanged.
+
+The rendered integration pass covered the 1672 × 940 and 960 × 540 layouts, larger text, keyboard navigation, tenure and rank filters, global search, preview cancellation, input isolation, budget checks, legal and invalid placements, inspection and demolition. Both homes start at rank 1, so a locked-only filter returns no results. A legacy district with three studio leases and an owned condominium retained its construction, cash, tenants, agreed prices and ownership.
+
+The standard verification script passed the solution build, all 439 checks across seven test suites and nine Godot scenes. The Windows export passed its checks including the new Residential test. All 266 files in the ZIP matched the tested copies. The ZIP is 170,231,646 bytes with SHA-256 `1CE81582F06C56716255765EF166D6F21526797574BF90137BB1EB300054CA5E`.
+
+## 2026-12-15 · Hard Rock Las Vegas
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-HardRock-Windows-x64.zip) · [Watch the guitar](scenery-hard-rock.png) · [Night skyline](scenery-las-vegas-north.png) · [Controls and recording](BACKGROUNDS.md#hard-rock-guitar-tower-light-show)
+
+The Guitar Tower plays three original shows on its existing 198-pixel facade. Ripples spread from the bridge, the equalizer rises across the floors and neon hearts move across the glass. The six strings continue into the sky at dusk. The entrance canopy and rim match each show. The 30-second loop uses the game clock. Reduced motion or disabling ambient animation keeps the facade steady and turns off the beams.
+
+Godot checked each string and the bass wing across all three shows, the six beams at noon and night, pause, still mode, saves and reloads. All 360 preview frames matched the viewport at 3× magnification. Every other city’s panel in the comparison sheet matched its previous pixels. All 29 source textures and the scale diagram reproduced byte for byte.
+
+The Windows export passed construction, shops, Analytics, Manage, scenery, title and settings checks. All 261 archived files matched their tested copies. The ZIP is 168,966,425 bytes with SHA-256 `DFBCFC63E2E44E61D72876B6C1DA44564560361F5EAF87C5D74080F9BDB5A990`.
+
+## 2026-12-15 · Resorts World Las Vegas
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-ResortsWorld-Windows-x64.zip) · [Watch the shows](scenery-resorts-world.png) · [Dimensions and controls](BACKGROUNDS.md#resorts-world-light-show) · [Compare landmarks](scenery-las-vegas-scale.png)
+
+The 202-pixel hotel now has two curved wings, a red corner column and a stepped entrance. The wider silhouette moves the drawing two pixels left and Fontainebleau 14 pixels right. The west screen spans 102 × 88 pixels with 780 window openings. The east screen spans 19 × 90 pixels. The marquee and glass reflection follow the two screens through a folding fan, swimming koi and fireworks. The loop takes 30 seconds at normal speed and freezes on the fan with reduced motion.
+
+Godot checked both screens in all three shows, pause, still mode, saves and reloads. All 360 preview frames matched the viewport pixels at 3× magnification. The scenery checks passed in all 13 cities. The 12 other cities matched their earlier gallery images. All 29 source textures and the scale diagram reproduced byte for byte.
+
+The exported Windows game passed checks for construction, shops, Analytics, Manage, scenery, title and settings. All 260 files in the ZIP matched the tested copies. The ZIP is 154,285,178 bytes and its SHA-256 is `D98B43F74ACA4A23DE87A0E0CFDBC5B61DF2FC4ADAD794BC5BD46572FBC9C3C3`.
+
+## 2026-12-15 · Las Vegas Strip
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-LasVegas-Windows-x64.zip) · [Sphere animation](scenery-sphere.png) · [Day and night](scenery-las-vegas.png) · [Height comparison](scenery-las-vegas-scale.png) · [Street view](scenery-las-vegas-game.png) · [North end](scenery-las-vegas-north.png) · [Guide and sources](BACKGROUNDS.md#las-vegas-strip)
+
+Fourteen Strip landmarks share one vertical scale. The view moves from Mandalay Bay to the STRAT as the player pans along the 256-bay parcel. The artwork includes Paris Las Vegas, its Eiffel Tower replica and balloon, Luxor’s night beam and the finished design of Hard Rock’s Guitar Tower. The main Las Vegas artwork has 32 extra rows to fit the STRAT’s mast. The map and building rules are unchanged.
+
+The 155 × 110 pixel Sphere between The Venetian and Wynn plays four shows in a 40-second loop at normal speed. The animation uses the game clock so it pauses and reloads in place. Reduced motion or switching off ambient animation gives it a still aurora.
+
+`node tools/scenery/las-vegas-guide.cjs` checked 19 heights, visible facades and lighting, the Luxor base, the STRAT’s base and pod, and the Sphere screen. All 28 source textures and the diagram reproduced byte for byte. Godot rendered 52 city views and checked the STRAT beacon and Luxor beam at midday and night. Every other city’s panel in the comparison sheet matched its previous pixels. The offline gallery matched the saved captures and passed its selector, phase and keyboard navigation checks.
+
+Godot verified movement in all four Sphere shows, still mode, pause and save recovery. All 480 frames of the animated preview decoded to the corresponding viewport pixels at 3× magnification.
+
+The exported Windows game passed construction, shops, Analytics, Manage, scenery, title and settings checks. All 259 archived files matched their tested copies. The ZIP is 149,237,269 bytes and its SHA-256 is `7558D50C84EA86F29E65EC3D8B4FDCE8A0E20E59CAF1327DD50DD7AFA8325F28`.
+
 ## 2026-12-15 · Shops expansion
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-RetailExpansion-Windows-x64.zip) · [Retail guide, prices and tests](SHOPS.md) · [All 32 interiors](shops-gallery.png) · [Bookshop in play](shops-books.png)
