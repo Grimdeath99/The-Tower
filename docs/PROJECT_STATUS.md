@@ -1,6 +1,14 @@
 # Vertical District project status
 
-## 2026-12-15 · Restaurants and cafés
+## 2026-12-15 · Dedicated Restaurants & Cafés menu
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Dining-Menu-Windows-x64.zip) · [Player guide](DINING.md) · [Build menu](dining-home.png) · [All venues](dining-all.png) · [Compact menu](dining-menu-compact.png)
+
+**Build → Restaurants & Cafés** (**N**) sits directly below **Shops**. The **All**, **Restaurants** and **Cafés** tabs list 32, 20 and 12 venues respectively before filtering. The tabs share a search and show counts for the current search and rank filter. Choosing a dining result in **Rooms** opens the matching tab and focuses the card. Selecting the unlocked card starts a preview.
+
+**Leisure** (**B**) contains the Screening Room and Event Hall. The original **Corner Cafe** remains searchable and buildable through **Rooms**.
+
+## 2026-12-15 · Restaurants and cafés (original release)
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Dining-Windows-x64.zip) · [Matching source](../artifacts/VerticalDistrict-Dining-Source.zip) · [Player guide](DINING.md) · [Venue IDs, menus, art and tuning](DINING_CATALOGUE.md) · [Illustrated directory](dining-gallery.png)
 

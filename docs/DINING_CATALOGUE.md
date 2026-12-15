@@ -1,10 +1,10 @@
 # Vertical District · Dining catalogue
 
-Open **Build → Leisure** to find **Restaurants** and **Cafés & Coffee Shops**. The first menu item in each row is the default. Changing the selected offering or asking price affects future orders in that room. An accepted order keeps its quoted price.
+Open [**Build → Restaurants & Cafés**](DINING.md) or press **N**. Browse **All (32)** or choose **Restaurants (20)** or **Cafés (12)**. The first menu item in each row is the default. Changing the selected offering or asking price affects future orders in that room. An accepted order keeps its quoted price.
 
 ## Registry audit
 
-The original **Corner Cafe** (`cafe`) offers a classic menu at $18 and a lunch menu at $27. It retains its four bays, eight customer places, two staff, 08:00–22:00 hours and existing service queue. Its two menus and service model differ from the new venues with dedicated equipment, timed kitchen starts and seat assignments. All 32 proposals add a distinct choice, including the Neighbourhood Coffee Shop with sixteen seats and pickup service.
+The original **Corner Cafe** (`cafe`) in **Build → Rooms** offers a classic menu at $18 and a lunch menu at $27. It retains its four bays, eight customer places, two staff, 08:00–22:00 hours and existing service queue. The 32 venues below have dedicated equipment, timed kitchen starts and seat assignments. The Neighbourhood Coffee Shop, for example, offers sixteen seats and pickup service.
 
 The retail Bakery Shop, packaged groceries and Gourmet Gift Shop stay in Shops. Guest accommodation stays in Hotel. Residents and hotel guests can visit public dining venues. All 13 locations share these definitions, menus, hours and rank gates.
 
@@ -43,7 +43,7 @@ The $27 Corner Cafe lunch anchors all prices. Each menu charge is 2,700 cents ti
 | Skyline Brasserie | Added | `skyline-brasserie` | Herb roast dinner · 215 · $58.05 | Wild mushroom risotto · 185 · $49.95 |
 | Chef’s Tasting Room | Added | `chefs-tasting-room` | Seasonal tasting menu · 340 · $91.80 | Garden tasting menu · 300 · $81 |
 
-### Cafés & Coffee Shops
+### Cafés
 
 | Venue | Outcome | Room and art ID | Default · index · price | Alternative · index · price |
 |---|---|---|---|---|

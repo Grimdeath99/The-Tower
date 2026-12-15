@@ -9,11 +9,12 @@ public partial class Main
     [
         ("Rooms", "cube", "Search all\nFloors, lobby"),
         ("Shops", "storefront", "Retail stores"),
+        (DiningCategory, "dining", ""),
         ("Residential", "residential", "Apartments,\ncondominiums"),
         ("Hotel", "bed", "Guest rooms"),
         ("Transport", "lift", "Lifts, stairs,\nescalators"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
-        ("Leisure", "cup", "Restaurants, cafés,\ncinema, events"),
+        ("Leisure", "film", "Cinema, events"),
         ("Services", "service", "Cleaning, repairs,\nsecurity"),
         ("Decor", "plant", "Atriums,\nbillboards")
     ];
@@ -121,7 +122,8 @@ public partial class Main
         row.Name = category + "Category";
         row.FocusMode = FocusModeEnum.All;
         row.AccessibilityName = category;
-        row.CustomMinimumSize = new Vector2(0, 72);
+        const int rowHeight = 64;
+        row.CustomMinimumSize = new Vector2(0, rowHeight);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _sidebarHome.AddChild(row);
         var line = new ColorRect { Color = new Color("47c8ff"), AnchorBottom = 1, OffsetRight = 3,
@@ -133,7 +135,7 @@ public partial class Main
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         body.OffsetLeft = 10;
         body.OffsetRight = -6;
-        var tile = new PanelContainer { CustomMinimumSize = new Vector2(56, 60), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        var tile = new PanelContainer { CustomMinimumSize = new Vector2(56, 54), SizeFlagsVertical = SizeFlags.ShrinkCenter,
             MouseFilter = MouseFilterEnum.Ignore };
         var icon = new TextureRect { Name = "Pictogram", CustomMinimumSize = new Vector2(42, 42),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -146,14 +148,20 @@ public partial class Main
         captions.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         captions.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(captions);
-        captions.AddChild(Heading(category, 22));
-        var note = Wrap(content, 13, new Color("b8c5d5"));
-        note.AddThemeConstantOverride("line_spacing", 0);
-        captions.AddChild(note);
-        // Fit all nine rows at the design size. Let longer or scaled captions
+        var heading = Heading(category, 22);
+        heading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        heading.AddThemeConstantOverride("line_spacing", 0);
+        captions.AddChild(heading);
+        if (content.Length != 0)
+        {
+            var note = Wrap(content, 13, new Color("b8c5d5"));
+            note.AddThemeConstantOverride("line_spacing", 0);
+            captions.AddChild(note);
+        }
+        // Fit all ten rows at the design size. Let longer or scaled captions
         // grow inside SidebarScroll, above the fixed demolition button.
         body.MinimumSizeChanged += () => row.CustomMinimumSize =
-            new Vector2(0, Math.Max(72, body.GetCombinedMinimumSize().Y + 10));
+            new Vector2(0, Math.Max(rowHeight, body.GetCombinedMinimumSize().Y + 4));
         _sidebarChoices.Add(category, (row, line, icon, tile));
     }
 
@@ -199,6 +207,8 @@ public partial class Main
         _categoryBack.ClipText = true;
         _sidebarPalette.AddChild(_categoryBack);
         _sidebarPaletteTitle = Heading("Rooms", 23);
+        _sidebarPaletteTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _sidebarPaletteTitle.AddThemeConstantOverride("line_spacing", 0);
         _sidebarPalette.AddChild(_sidebarPaletteTitle);
         _sidebarStructure = Column(4);
         _sidebarPalette.AddChild(_sidebarStructure);
@@ -215,9 +225,7 @@ public partial class Main
         _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
             Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
         _sidebarPalette.AddChild(_shopGroup);
-        _leisureGroup = CatalogueSelector("LeisureGroup", "All leisure",
-            ["Restaurants", "Cafés & Coffee Shops", "Other leisure"]);
-        _sidebarPalette.AddChild(_leisureGroup);
+        _sidebarPalette.AddChild(BuildDiningTabs());
         _homeTenure = CatalogueSelector("HomeTenure", "All", ["Rentals", "Condominiums"]);
         _sidebarPalette.AddChild(_homeTenure);
         var filters = Column(4);
@@ -250,8 +258,8 @@ public partial class Main
     private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel";
 
     private static string CatalogueGroup(FacilityDefinition d) =>
-        IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel" or "Leisure";
+        IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : d.Category;
+    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure";
     private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -260,8 +268,11 @@ public partial class Main
     private void ShowBuildCategory(string category)
     {
         CloseManage();
+        // Old Leisure links can contain just the group name or its filter key.
+        var diningFilter = DiningFilterKey(category);
+        if (diningFilter != null) category = DiningCategory;
         category = category switch { "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
-        if (CardCatalogueOpen && _sidebarCategory != category && ActiveTool == "room" && !IsLobbyTool)
+        if (CardCatalogueOpen && (_sidebarCategory != category || category == DiningCategory) && ActiveTool == "room" && !IsLobbyTool)
             SetTool("select");
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = UsesCards ? category.ToUpperInvariant() : category;
@@ -270,13 +281,13 @@ public partial class Main
             "Shops" => "Search name or tag…",
             "Residential" => "Search homes, features…",
             "Hotel" => "Search guest rooms…",
-            "Leisure" => "Name or dish…",
+            DiningCategory => "Name, dish or service…",
+            "Leisure" => "Search leisure…",
             _ => "Search facilities…"
         };
         _shopGroup.Visible = category == "Shops";
-        _leisureGroup.Visible = category == "Leisure";
-        _leisureGroup.Select(0);
-        _leisureGroup.TooltipText = "";
+        _diningTabBar.Visible = category == DiningCategory;
+        _diningFilter = diningFilter ?? "all";
         _homeTenure.Visible = category == "Residential";
         _homeTenure.Select(0);
         _homeTenure.TooltipText = "";
@@ -290,7 +301,7 @@ public partial class Main
         _catalogueFilter.SetItemText(2, category switch
         {
             "Hotel" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
-            "Leisure" => "Locked venues",
+            DiningCategory or "Leisure" => "Locked venues",
             _ => "Management models"
         });
         _shopGroup.Select(0);
@@ -319,7 +330,8 @@ public partial class Main
         "Hotel" => IsHotel(d),
         "Transport" => d.Id is "parking" or "subway" or "dock",
         "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
-        "Leisure" => d.Dining != null || d.Id is "cafe" or "cinema" or "event-hall",
+        DiningCategory => d.Dining != null,
+        "Leisure" => d.Id is "cinema" or "event-hall",
         "Services" => d.Id is "service-room" or "security-room" or "public-restroom",
         "Decor" => d.Id is "atrium" or "billboard",
         _ => true
@@ -329,8 +341,26 @@ public partial class Main
     private void FocusBuildEntry(string category, string id)
     {
         SetTool("select");
+        if (Catalog.TryGet(id, out var facility) && facility != null)
+        {
+            if (facility.Dining is { } venue) category = venue.Group;
+            else if (id == "cafe") category = "Rooms";
+        }
         ShowBuildCategory(category);
-        _roomList.GetNodeOrNull<Button>(id)?.GrabFocus();
+        var card = _roomList.GetNodeOrNull<Button>(id);
+        if (card == null) return;
+        card.GrabFocus();
+        _ = RevealBuildCard(card);
+    }
+
+    private async Task RevealBuildCard(Button card)
+    {
+        // Wait for wrapping and card heights to settle after the scrollbar appears.
+        var tree = GetTree();
+        await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(card) && card.IsInsideTree() && card.HasFocus())
+            _sidebarScroll.EnsureControlVisible(card);
     }
 
     private Control HotelSupportPanel()

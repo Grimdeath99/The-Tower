@@ -67,6 +67,10 @@ public partial class Main
             case "hotel":
                 FocusBuildEntry("Hotel", "hotel-room");
                 break;
+            case "dining":
+                SetTool("select");
+                ShowBuildCategory(DiningCategory);
+                break;
             case "rooms": case "residential": case "transport": case "utilities": case "leisure": case "services": case "decor":
                 SetTool("select");
                 ShowBuildCategory(SidebarCategories.First(c => c.Name.Equals(action, StringComparison.OrdinalIgnoreCase)).Name);

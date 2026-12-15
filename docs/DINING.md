@@ -1,8 +1,16 @@
-# Restaurants and cafés
+# Restaurants & Cafés
 
-Open **Build → Leisure** or press **B**. Pick **Restaurants** for 20 meal venues or **Cafés & Coffee Shops** for 12 drink, breakfast and dessert venues. **All leisure** also has the original Corner Cafe, cinema and event hall. Search for a venue, a dish, `cafe`, `coffee shop`, `boba` or `takeaway`. Clear the group selector to search all of Leisure.
+Open **Build → Restaurants & Cafés** just below **Shops**, or press **N**. Start with **All (32)**, then choose **Restaurants (20)** for meals or **Cafés (12)** for coffee, breakfast and desserts.
 
-[Browse all 32 interiors](dining-gallery.png) · [Restaurant cards](dining-restaurants.png) · [Café cards](dining-cafes.png) · [All 64 prices and build costs](DINING_CATALOGUE.md)
+[Build menu](dining-home.png) · [All venues](dining-all.png) · [Compact menu](dining-menu-compact.png) · [Browse all 32 interiors](dining-gallery.png) · [All 64 prices and build costs](DINING_CATALOGUE.md)
+
+## Find a venue
+
+Search by name, dish or service. Try `boba` to find the Bubble Tea Shop or `takeaway` to compare menus across both tabs. Switching tabs keeps your search. The counts update as you type or change the rank filter. If a tab has no matches, choose **Show all venues** to clear the filters and see all 32.
+
+You can also search the full catalogue in **Build → Rooms**. Try `espresso kiosk`. Click the result to open **Cafés** and focus the Espresso Kiosk card. Click that card to preview the room. Browsing costs nothing. You pay when you place it on a valid floor.
+
+The original **Corner Cafe** is still available in **Build → Rooms**, with its classic and lunch offers. **Leisure** (**B**) contains the Screening Room and Event Hall.
 
 ![Pizza Kitchen at lunchtime with offices and other dining venues above](dining-closeup.png)
 
@@ -16,9 +24,9 @@ Open **Build → Leisure** or press **B**. Pick **Restaurants** for 20 meal venu
 | Sit-down lunches and takeaway | **Pizza Kitchen**, rank 3 | One oven starts an order every two minutes. Three pizzas can be cooking at once. More tables cannot make the oven faster. |
 | A destination for high-budget visitors | **Chef’s Tasting Room**, rank 7 | Twelve seats with 90-minute cycles support about eight guests per hour. The seasonal menu costs $91.80 per guest for all courses together. |
 
-Use **Catalogue filters → Facility guide** to compare the two offers before building. Select an unlocked card and point at a clear, supported floor. **Esc** cancels a preview. A legal placement charges once. Start upper floors with a lobby on G. Staff, utilities, a usable entrance, service access and a return route matter once the venue opens.
+Use **Catalogue filters → Facility guide** to compare the two offers before building. To build upstairs, start with a lobby on G. Select an unlocked card and point at a clear, supported floor. **Esc** cancels the preview. Staff, utilities, a usable entrance, service access and a return route matter once the venue opens.
 
-The **Bakery Shop** in Shops sells merchandise. The **Patisserie Café** in Leisure serves a pastry and drink together. Public dining remains in Leisure even when hotel guests use it. The original Corner Cafe keeps its existing classic and lunch offers.
+For packaged goods, choose **Shops → Bakery Shop**. For a pastry and drink served together, choose **Restaurants & Cafés → Cafés → Patisserie Café**. Hotel guests can visit these public venues too.
 
 ## Follow an order
 
@@ -34,7 +42,7 @@ Choose a venue in **Manage → Orders** to change its offering, asking price or 
 
 **Dining report** opens **Analytics → Dining** for this venue. Switch to all dining venues to compare today’s totals. A paid order can appear before its handoff. Average wait runs from joining the queue through handoff. Seat use is a current reading. Pickup-only rooms show **N/A**. Gross sales are receipts. Operating contribution includes the operating costs posted so far, so wages and upkeep count when billed.
 
-[Manage orders](dining-orders.png) · [Dining report](dining-report.png) · [Compact layout](dining-compact.png) · [Lunch in the tower](dining-street.png) · [Analytics definitions](ANALYTICS.md)
+[Manage orders](dining-orders.png) · [Dining report](dining-report.png) · [Lunch in the tower](dining-street.png) · [Analytics definitions](ANALYTICS.md)
 
 ## Scope and compatibility
 

@@ -16,10 +16,10 @@ public partial class Main
         {
             for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
-        async Task Escape()
+        async Task Press(Key key)
         {
             foreach (bool down in new[] { true, false })
-                GetViewport().PushInput(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = down }, true);
+                GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }, true);
             await Layout();
         }
         bool capture = OS.GetCmdlineUserArgs().Contains("--dining-captures");
@@ -45,6 +45,22 @@ public partial class Main
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).Order().ToArray();
         static string Labels(Control parent) =>
             string.Join(" ", parent.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
+        async Task CaptureMenu(string key)
+        {
+            await Layout();
+            _sidebarScroll.ScrollVertical = 0;
+            await Capture(key);
+        }
+        async Task CheckLink(string id, string filter)
+        {
+            await Layout();
+            Check(_sidebarCategory == DiningCategory && _diningFilter == filter && _search.Text.Length == 0 &&
+                ActiveTool == "select" && Card(id).HasFocus() &&
+                _sidebarScroll.GetGlobalRect().Intersects(Card(id).GetGlobalRect()),
+                $"Link {id} opened {_sidebarCategory}/{_diningFilter}, tool {ActiveTool}, search '{_search.Text}', " +
+                $"focus {GetViewport().GuiGetFocusOwner()?.Name}, scroll {_sidebarScroll.ScrollVertical}, " +
+                $"card {_roomList.GetNodeOrNull<Button>(id)?.GetGlobalRect()}");
+        }
 
         _runner.SetSpeed(0);
         ShowSidebarHome(false);
@@ -52,11 +68,42 @@ public partial class Main
         if (capture) SaveDiningGallery();
         Check(venues.Length == 32, "Expected 32 new dining options.");
         var original = Session.Serialize();
+        var window = GetWindow();
+        var previousSize = window.Size;
+        var row = _sidebarChoices[DiningCategory].Row;
+        await CaptureMenu("home");
+        Check(row.IsVisibleInTree() && _sidebarChoices[DiningCategory].Icon.Texture != null &&
+            row.GetParent() == _sidebarChoices["Shops"].Row.GetParent() &&
+            _sidebarChoices.OrderBy(pair => pair.Value.Row.GetIndex()).Select(pair => pair.Key).SequenceEqual(
+                new[] { "Rooms", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
+            "Build categories, order or dining icon.");
+        await ClickPlacementControl(row);
+        Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && _search.Text.Length == 0 &&
+            _diningTabs.Count == 3 && _diningTabs.Values.All(tab => tab.IsVisibleInTree()) &&
+            Entries().SequenceEqual(venues.Select(d => d.Id).Order()), "Dining home or duplicate venues.");
+        await CaptureMenu("all");
+        var savedKeys = DistrictInput.Normalize("rooms=N,None");
+        Check(DistrictInput.Get(savedKeys, "rooms", 0) == Key.N &&
+            DistrictInput.Get(savedKeys, "dining", 0) != Key.N, "Existing N binding displaced.");
+        await Press(Key.B);
+        Check(_sidebarCategory == "Leisure" && Entries().Length == 2, "Leisure shortcut.");
+        await Press(Key.N);
+        Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && Entries().Length == 32 &&
+            ActiveTool == "select", "Dining shortcut.");
+        var oldTextSize = _interfaceTextSize;
+        ApplyInterfaceTextSize(20);
         await Layout();
-        await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        Check(_leisureGroup.IsVisibleInTree() && _leisureGroup.Selected == 0 &&
-            Entries().SequenceEqual(venues.Select(d => d.Id).Concat(["cafe","cinema","event-hall"]).Order()),
-            "Leisure routing or duplicates.");
+        Check(_diningTabs.Values.All(tab => _sidebarScroll.GetGlobalRect().Encloses(tab.GetGlobalRect())),
+            "Enlarged tab labels overflow.");
+        ApplyInterfaceTextSize(oldTextSize);
+        await Layout();
+        if (capture)
+        {
+            window.Size = new(960, 540);
+            await CaptureMenu("menu-compact");
+            window.Size = previousSize;
+            await Layout();
+        }
         foreach (var d in venues)
         {
             var rule = _rules.For(d.Id)!;
@@ -70,17 +117,15 @@ public partial class Main
             Check(_rules.ProductsForFacility(d.Id).Count == 2 &&
                 _rules.ProductsForFacility(d.Id).All(p => CatalogueDescription(d).Contains(p.Name)), "Menu " + d.Id);
         }
-        foreach (int i in new[] { 1, 2 })
+        foreach (var (filter, group, count) in new[] { ("restaurants", "Restaurants", 20), ("cafes", "Cafés & Coffee Shops", 12) })
         {
-            Choose(_leisureGroup,i);
-            var group = _leisureGroup.GetItemText(i);
-            Check(Entries().Length == (i == 1 ? 20 : 12) &&
+            await ClickPlacementControl(_diningTabs[filter]);
+            Check(_diningFilter == filter && Entries().Length == count &&
                 Entries().SequenceEqual(venues.Where(d => d.Dining!.Group == group).Select(d => d.Id).Order()), group);
-            await Capture(i == 1 ? "restaurants" : "cafes");
+            await CaptureMenu(filter);
         }
-        Choose(_leisureGroup,3);
-        Check(Entries().SequenceEqual(new[] { "cafe","cinema","event-hall" }), "Legacy Leisure content.");
-        Choose(_leisureGroup,0);
+        await ClickPlacementControl(_diningTabs["all"]);
+        Check(Entries().Length == 32 && _diningFilter == "all", "All tab.");
         foreach (var (term, id) in new[] { ("cafe", "patisserie-cafe"), ("café", "patisserie-cafe"),
             ("coffee shop", "neighbourhood-coffee-shop"), ("boba", "bubble-tea-shop"), ("takeaway", "espresso-kiosk"),
             ("crêpe", "crepe-cafe"), ("margherita", "pizza-kitchen"), ("Chef's Tasting Room", "chefs-tasting-room") })
@@ -88,7 +133,22 @@ public partial class Main
             Search(term);
             Check(Entries().Contains(id), "Search " + term);
         }
+        foreach (var (filter, count, targetId, targetFilter) in new[] {
+            ("restaurants", 20, "bubble-tea-shop", "cafes"), ("cafes", 12, "pizza-kitchen", "restaurants") })
+        {
+            ShowBuildCategory(filter);
+            Check(_sidebarCategory == DiningCategory && _diningFilter == filter && _search.Text.Length == 0 &&
+                Entries().Length == count && ActiveTool == "select", "Legacy filter " + filter);
+            Search("no results expected");
+            FocusBuildEntry("Leisure", targetId);
+            await CheckLink(targetId, targetFilter);
+        }
+        FocusBuildEntry("Leisure", "cinema");
+        await Layout();
+        Check(_sidebarCategory == "Leisure" && Entries().SequenceEqual(new[] { "cinema", "event-hall" }) &&
+            Card("cinema").HasFocus() && ActiveTool == "select", "Legacy Leisure link.");
         ShowBuildCategory("Rooms");
+        Check(Entries().Contains("cafe") && Entries().All(id => Catalog.Get(id).Dining == null), "Corner Cafe in Rooms.");
         Search("Bakery Shop");
         Check(Entries().Contains("bakery-shop") && !Entries().Contains("patisserie-cafe"), "Retail bakery search.");
         ShowBuildCategory("Shops");
@@ -97,6 +157,9 @@ public partial class Main
         ShowBuildCategory("Rooms");
         Search("Patisserie Cafe");
         Check(Entries().Contains("patisserie-cafe") && !Entries().Contains("bakery-shop"), "Global café search.");
+        await Layout();
+        await ClickPlacementControl(Card("patisserie-cafe"));
+        await CheckLink("patisserie-cafe", "cafes");
         Check(Session.Serialize() == original, "Browsing mutated the game.");
 
         StartSite(false);
@@ -104,7 +167,7 @@ public partial class Main
         FramePlacement(12,0);
         Refresh();
         var before = Session.Serialize();
-        ShowBuildCategory("Leisure");
+        ShowBuildCategory(DiningCategory);
         Choose(_catalogueFilter,2);
         Check(Card("chefs-tasting-room").FindChild("Availability",true,false) is Label reason &&
             reason.Text.Contains("Requires rank 7") && !Entries().Contains("espresso-kiosk"), "Rank gate.");
@@ -112,17 +175,34 @@ public partial class Main
         Check(_catalogueDialog.Visible && ActiveTool == "select", "Locked preview.");
         _catalogueDialog.Hide();
         Choose(_catalogueFilter,0);
+        ShowBuildCategory("Rooms");
         Search("espresso kiosk");
         await Layout();
         await ClickPlacementControl(Card("espresso-kiosk"));
+        await CheckLink("espresso-kiosk", "cafes");
+        await ClickPlacementControl(Card("espresso-kiosk"));
         Check(ActiveTool == "room" && ActiveDefinition == "espresso-kiosk" && !PreviewAt(2,0).Success &&
             !PreviewAt(12,1).Success && PreviewAt(12,0).Success && Session.Serialize() == before, "Preview.");
-        await Escape();
+        await Press(Key.Escape);
         Check(ActiveTool == "select" && Session.Serialize() == before, "Cancel preview.");
+        Search("espresso kiosk");
         await ClickPlacementControl(Card("espresso-kiosk"));
-        Choose(_leisureGroup,1);
-        Check(Entries().Length == 0 && ActiveTool == "select" && Session.Serialize() == before, "Hidden preview.");
-        Choose(_leisureGroup,2);
+        await ClickPlacementControl(_diningTabs["restaurants"]);
+        Check(_search.Text == "espresso kiosk" && Entries().Length == 0 && _search.ClearButtonEnabled &&
+            _diningTabs["all"].Text.EndsWith("\n1") && _diningTabs["restaurants"].Text.EndsWith("\n0") &&
+            _diningTabs["cafes"].Text.EndsWith("\n1") &&
+            ActiveTool == "select" && Session.Serialize() == before, "Hidden preview or lost search.");
+        await ClickPlacementControl(_diningTabs["cafes"]);
+        Check(_search.Text == "espresso kiosk" && Entries().Contains("espresso-kiosk"), "Search retention.");
+        await ClickPlacementControl(Card("espresso-kiosk"));
+        await ClickPlacementControl(_categoryBack);
+        Check(_sidebarHome.IsVisibleInTree() && ActiveTool == "select" && Session.Serialize() == before, "Back left preview active.");
+        await ClickPlacementControl(row);
+        Check(_diningFilter == "all" && _search.Text.Length == 0 && Entries().Length == 32, "Reopen did not reset dining.");
+        await ClickPlacementControl(Card("espresso-kiosk"));
+        ShowBuildCategory("Shops");
+        Check(ActiveTool == "select" && Session.Serialize() == before, "Category switch left preview active.");
+        ShowBuildCategory("cafes");
         await ClickPlacementControl(Card("espresso-kiosk"));
         var cash = World.CashMinor;
         int ledger = World.Ledger.Count;
@@ -136,7 +216,7 @@ public partial class Main
         Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
         Check(Session.BuildLobby(0,0,6,1).Success, "Sandbox lobby.");
         ResetSessionView();
-        ShowBuildCategory("Leisure");
+        ShowBuildCategory(DiningCategory);
         foreach (var d in venues)
         {
             Card(d.Id).EmitSignal(BaseButton.SignalName.Pressed);
@@ -209,10 +289,9 @@ public partial class Main
         FramePlacement(17,1);
         Canvas.VerifyOccupantAnchors();
         ClickAt(10,0);
-        ShowBuildCategory("Leisure");
-        Choose(_leisureGroup,1);
+        ShowBuildCategory("restaurants");
         Search("pizza");
-        await Capture("street");
+        await CaptureMenu("street");
         Canvas.ChangeZoom(2.4f / Canvas.Zoom);
         FramePlacement(13,1);
         await Capture("closeup");
@@ -234,8 +313,6 @@ public partial class Main
         await Layout();
         Check(_diningRoom == null && Labels(_analyticsBody).Contains(FinanceMoney(report.GrossMinor)), "All venues.");
         await Capture("report");
-        var window = GetWindow();
-        var previousSize = window.Size;
         if (capture) window.Size = new(960,540);
         await Layout();
         Check(_analyticsBody.GetCombinedMinimumSize().X <= _analyticsScroll.Size.X + 1, "Analytics width.");

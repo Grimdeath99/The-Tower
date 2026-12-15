@@ -246,10 +246,16 @@ public partial class Main : Control
                 continue;
             }
             var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
-                () => { if (gate.Length == 0) SetTool("room", d.Id); else OpenCatalogueEntry(d.Id); }, CatalogueDescription(d));
+                () =>
+                {
+                    if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
+                    else if (gate.Length == 0) SetTool("room", d.Id);
+                    else OpenCatalogueEntry(d.Id);
+                }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = FocusModeEnum.All;
-            b.Icon = d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
+            b.Icon = d.Dining != null ? HudIcon("dining", 22) :
+                d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
             b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -273,13 +279,22 @@ public partial class Main : Control
             string empty = _sidebarCategory switch
             {
                 "Hotel" => "No matching guest rooms. Clear your search or change the filters.",
-                "Leisure" => "No matching venues. Clear your search or try All leisure.",
+                DiningCategory => "No matches in this tab. Try another tab or clear the filters.",
+                "Leisure" => "No matching venues. Clear your search or change the filters.",
                 "Residential" when _favoriteHomesOnly.ButtonPressed => "No matching favorites. Turn off Favorites only to see all homes.",
                 "Residential" => "No matching homes. Clear your search or change the filters.",
                 "Shops" => "No matching shops. Clear your search or change the filters.",
                 _ => "No matching facilities."
             };
             _roomList.AddChild(Wrap(empty, 14, Muted));
+            if (_sidebarCategory == DiningCategory)
+            {
+                var reset = Button("Show all venues", () => ShowBuildCategory(DiningCategory));
+                reset.FocusMode = FocusModeEnum.All;
+                var actions = Column(0);
+                actions.AddChild(reset);
+                _roomList.AddChild(actions);
+            }
         }
     }
     public void SetTool(string tool, string? definition = null)
@@ -300,7 +315,7 @@ public partial class Main : Control
         if (tool == "room" && definition != null)
         {
             var facility = Catalog.Get(definition);
-            string? category = IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? "Leisure"
+            string? category = IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
                 FocusBuildEntry(category, definition);

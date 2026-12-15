@@ -7,7 +7,6 @@ public partial class Main
 {
     private OptionButton _catalogueCategory = null!, _catalogueFilter = null!, _catalogueEntry = null!;
     private OptionButton _shopGroup = null!, _homeTenure = null!, _catalogueSort = null!;
-    private OptionButton _leisureGroup = null!;
     private AcceptDialog _catalogueDialog = null!;
     private RichTextLabel _catalogueText = null!;
     private string _catalogueContext = "";
@@ -103,8 +102,6 @@ public partial class Main
         {
             if (!InSidebarCategory(d)) return false;
             if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
-            if (_sidebarCategory == "Leisure" && _leisureGroup.Selected > 0 &&
-                (d.Dining?.Group ?? "Other leisure") != _leisureGroup.GetItemText(_leisureGroup.Selected)) return false;
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
             if (_sidebarCategory == "Residential" && _favoriteHomesOnly.ButtonPressed && !_favoriteHomes.Contains(d.Id)) return false;
@@ -123,7 +120,8 @@ public partial class Main
             if (d.Dining is { } venue)
             {
                 terms += $" {venue.Group} {venue.Mode} {venue.Need} {string.Join(' ', venue.Tags)}";
-                if (venue.Mode is "Mixed" or "Pickup") terms += " takeaway pickup";
+                if (venue.Mode is "Mixed" or "Pickup") terms += " takeaway take away pickup";
+                if (venue.Mode is "Table" or "Counter") terms += " service";
                 foreach (var item in _rules.ProductsForFacility(d.Id)) terms += " " + item.Name;
             }
             terms = SearchTerms(terms);
@@ -131,6 +129,7 @@ public partial class Main
         }
         var results = Catalog.Definitions.Where(Matches);
         if (!UsesCards) return results;
+        if (_sidebarCategory == DiningCategory) results = FilterDining(results);
         return _catalogueSort.Selected switch
         {
             1 => results.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
@@ -191,8 +190,8 @@ public partial class Main
         if (home) title.AddChild(HomeFavoriteButton(d));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
-        if (_sidebarCategory == "Leisure")
-            LeisureCard(body, d, rule);
+        if (_sidebarCategory is DiningCategory or "Leisure")
+            VenueCard(body, d, rule);
         else if (hotel)
         {
             body.AddChild(Wrap(StaySummary(d), 14, Accent));

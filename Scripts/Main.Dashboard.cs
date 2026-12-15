@@ -356,8 +356,12 @@ public partial class Main
         await Click(_sidebarManageTab);
         if (!_sidebarManage.IsVisibleInTree()) throw new InvalidOperationException("Manage tab failed.");
         await Click(_sidebarBuildTab);
-        await Click(_sidebarChoices["Leisure"].Row);
-        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 3 + Catalog.Definitions.Count(d => d.Dining != null))
+        await ClickPlacementControl(_sidebarChoices[DiningCategory].Row);
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != Catalog.Definitions.Count(d => d.Dining != null))
+            throw new InvalidOperationException("Dining tools unavailable.");
+        await ClickPlacementControl(_categoryBack);
+        await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 2 || !_roomList.HasNode("cinema") || !_roomList.HasNode("event-hall"))
             throw new InvalidOperationException("Leisure tools unavailable.");
         await Click(_views["Satisfaction"]);
         if (Overlay != "Satisfaction") throw new InvalidOperationException("Satisfaction overlay failed.");

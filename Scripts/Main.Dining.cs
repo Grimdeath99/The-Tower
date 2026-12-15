@@ -6,6 +6,57 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
+    private const string DiningCategory = "Restaurants & Cafés";
+    private BoxContainer _diningTabBar = null!;
+    private readonly Dictionary<string, Button> _diningTabs = new();
+    private string _diningFilter = "all";
+
+    private static string? DiningFilterKey(string group) => SearchTerms(group).ToLowerInvariant() switch
+    {
+        "restaurants" => "restaurants",
+        "cafes" or "cafes & coffee shops" => "cafes",
+        _ => null
+    };
+
+    private Control BuildDiningTabs()
+    {
+        _diningTabBar = new BoxContainer { Name = "DiningTabs", Visible = false };
+        _diningTabBar.AddThemeConstantOverride("separation", 0);
+        foreach (var (key, title) in new[] { ("all", "All"), ("restaurants", "Restaurants"), ("cafes", "Cafés") })
+        {
+            var tab = SidebarTab(title, () =>
+            {
+                if (_diningFilter == key) return;
+                if (ActiveTool == "room") SetTool("select");
+                _diningFilter = key;
+                RefreshRoomList();
+                _sidebarScroll.ScrollVertical = 0;
+            });
+            tab.Name = key;
+            tab.AccessibilityName = Tr(title);
+            tab.AddThemeFontSizeOverride("font_size", 13);
+            tab.SizeFlagsStretchRatio = key == "restaurants" ? 2.2f : key == "cafes" ? 1.4f : 1;
+            _diningTabs.Add(key, tab);
+            _diningTabBar.AddChild(tab);
+        }
+        return _diningTabBar;
+    }
+
+    private IEnumerable<FacilityDefinition> FilterDining(IEnumerable<FacilityDefinition> matches)
+    {
+        // All tabs share one set of results after applying the search and rank filters.
+        var venues = matches.DistinctBy(d => d.Id)
+            .Select(d => (Room: d, Key: DiningFilterKey(d.Dining!.Group)))
+            .Where(item => item.Key != null).ToArray();
+        foreach (var (key, tab) in _diningTabs)
+        {
+            int count = key == "all" ? venues.Length : venues.Count(item => item.Key == key);
+            tab.Text = $"{tab.AccessibilityName}\n{count}";
+            HighlightSidebarTab(tab, key == _diningFilter);
+        }
+        return venues.Where(item => _diningFilter == "all" || item.Key == _diningFilter).Select(item => item.Room);
+    }
+
     private static string DiningSeats(DiningProfile venue) => venue.Mode switch
     {
         "Pickup" => "Takeaway only",
@@ -16,7 +67,7 @@ public partial class Main
 
     private static string PrepTime(int seconds) => seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds} s";
 
-    private void LeisureCard(VBoxContainer body, FacilityDefinition d, BusinessRule rule)
+    private void VenueCard(VBoxContainer body, FacilityDefinition d, BusinessRule rule)
     {
         body.AddChild(Wrap($"Build {ExactMoney(d.CostMinor)}  ·  {d.Width} × {d.Height}", 15, new Color("a5eac5")));
         body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 13, Muted));
@@ -31,7 +82,6 @@ public partial class Main
             body.AddChild(Wrap($"{rule.Capacity} places", 14, Accent));
             body.AddChild(Wrap(d.Id switch
             {
-                "cafe" => "Choose a classic menu or a lunch special.",
                 "cinema" => "Choose a film and sell screening tickets.",
                 _ => "Schedule events for groups of visitors."
             }, 13, Muted));
@@ -177,7 +227,7 @@ public partial class Main
         }
 
         Note("Covers restaurants and cafés with a preparation queue. Corner Cafe keeps its original sales report in Manage.");
-        if (rooms.Length == 0) { Note("Open Build → Leisure to add a restaurant or café."); return; }
+        if (rooms.Length == 0) { Note($"Open Build → {DiningCategory} to add a restaurant or café."); return; }
         int skip = Pages("Kitchens", rooms.Length, false);
         foreach (var room in rooms.Skip(skip).Take(10))
         {

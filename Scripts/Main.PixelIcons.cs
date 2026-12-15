@@ -117,6 +117,23 @@ public partial class Main
             case "bolt":
                 for (int i=0;i<10;i++) Fill(10-i/2,1+i,5,1);
                 Fill(5,9,11,2); for (int i=0;i<8;i++) Fill(10-i/3,11+i,Math.Max(1,5-i/2),1); break;
+            case "dining":
+                // Fork and a steaming cup on a saucer.
+                for (int x = 1; x <= 5; x += 2) Fill(x, 2, 1, 5, bright);
+                Fill(1, 7, 5, 1); Fill(2, 8, 3, 1);
+                Fill(3, 9, 1, 9); Fill(4, 12, 1, 6, shade);
+                Outline(14, 9, 5, 4);
+                Fill(7, 8, 9, 5); Fill(8, 13, 7, 1); Fill(9, 14, 5, 1, shade);
+                Fill(7, 8, 9, 1, bright); Fill(14, 9, 2, 4, shade);
+                Fill(6, 16, 12, 1, bright); Fill(8, 17, 8, 1, shade);
+                foreach (int x in new[] { 9, 12 }) { Fill(x, 4, 1, 2); Fill(x+1, 2, 1, 2, bright); }
+                break;
+            case "film":
+                Outline(1, 3, 18, 14);
+                Fill(2, 4, 16, 2, shade); Fill(2, 14, 16, 2, shade);
+                for (int x = 3; x <= 15; x += 4) { Fill(x, 4, 2, 1, bright); Fill(x, 15, 2, 1, bright); }
+                Triangle(8, 6, 4);
+                break;
             case "cup":
                 Outline(2,7,13,7); Outline(15,8,3,4); Fill(4,14,9,1);
                 Fill(2,16,14,1); Fill(6,3,1,3); Fill(10,2,1,3); break;
