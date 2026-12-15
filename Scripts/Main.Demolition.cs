@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core;
 using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
@@ -90,9 +91,14 @@ public partial class Main
 
     private void CommitDemolition(RoomDemolitionQuote offer)
     {
+        var host = World.Rooms.FirstOrDefault(r => r.Id == offer.RoomId);
+        bool remember = SimulationPaused && host != null &&
+            (DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
+        var before = remember ? Session.Serialize() : null;
         var result = Session.DemolishRoom(offer.RoomId, offer);
         if (result.Success)
         {
+            _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize());
             if (SelectedId == offer.RoomId) ClearEntitySelection();
             if (_facilityRoomId == offer.RoomId) _facilityRoomId = null;
             if (Managing) RefreshManage();

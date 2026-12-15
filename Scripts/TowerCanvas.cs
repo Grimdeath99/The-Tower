@@ -148,6 +148,7 @@ public partial class TowerCanvas : Control
     }
     public override void _Process(double delta)
     {
+        if (!OwnerGame.SimulationPaused && !OwnerGame.BlocksWorldInput && RoomMotion) _decorSeconds += delta;
         if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); CancelFloorDrag(); return; }
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || OwnerGame.AnalyticsFocused || OwnerGame.ManageFocused) return;
         bool useEdge = OwnerGame.Preferences.EdgeScroll && _hovering && GetWindow().HasFocus()
@@ -225,8 +226,8 @@ public partial class TowerCanvas : Control
             DrawRect(panel, C("102631"));
             DrawRect(panel, C(result.Success ? "8ed9bd" : "efa68c"), false, 1);
             Caption(panel.Position + new Vector2(12, 20), message, 12, C(result.Success ? "a5e8cd" : "ffd0bd"), panel.Size.X - 24);
-            var price = OwnerGame.ActiveTool == "room" ? OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition).CostMinor : 0;
-            Caption(panel.Position + new Vector2(12, 40), $"Floor {Main.FloorName(cell.Floor)}  ·  bay {cell.X + 1}" + (price > 0 ? "  ·  " + Main.Money(price) : "  ·  right click to cancel"), 12, C("93b2ba"));
+            var price = OwnerGame.ActiveTool == "piece" ? result.CostMinor : OwnerGame.ActiveTool == "room" ? OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition).CostMinor : 0;
+            Caption(panel.Position + new Vector2(12, 40), $"Floor {Main.FloorName(cell.Floor)}  ·  bay {cell.X + 1}" + (price > 0 ? "  ·  " + Main.ExactMoney(price) : "  ·  right click to cancel"), 12, C("93b2ba"));
         }
     }
     // The directory covers the normal world labels. Pin compact floor numbers to its edge.
@@ -327,6 +328,7 @@ public partial class TowerCanvas : Control
         if (!_hovering || OwnerGame.ActiveTool == "select") return;
         if (DrawTransportDraft()) return;
         var cell = Cell(_hover);
+        if (OwnerGame.ActiveTool == "piece") { DrawPieceGhost(cell.X, cell.Floor); return; }
         var validation = OwnerGame.PreviewAt(cell.X, cell.Floor);
         var x = cell.X * Bay;
         var y = -(cell.Floor + 1) * Story;
@@ -336,7 +338,7 @@ public partial class TowerCanvas : Control
         {
             var d = OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition);
             w = d.Width * Bay; h = d.Height * Story; y = -(cell.Floor + d.Height) * Story;
-            if (d.Operations.Model == "Shop" || d.Residential != null)
+            if (d.Operations.Model == "Shop" || d.Residential != null || DecorCatalog.IsRoom(d.Id))
                 DrawTexture(HandDrawnRoom(d), new(x + 2, y + 3), C(validation.Success ? "edffeacd" : "fa969472"));
         }
         if (OwnerGame.ActiveTool == "inspect-room" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)

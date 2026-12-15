@@ -44,7 +44,9 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(CondoOwnership) && p.Name == "purchaseBudgetMinor")
                     && !(type.Type == typeof(BusinessSnapshot) && p.Name == "dining")
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
-                    && !(type.Type == typeof(LedgerEntry) && p.Name is "addedFloorMask" or "addedLobbyMask"
+                    && !(type.Type == typeof(Outing) && p.Name == "decor")
+                    && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
+                    && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
                         or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId")
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
@@ -71,7 +73,11 @@ public sealed partial class GameSession
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { CivicCommutes = CivicCommuteHistory, TowerName = TowerName,
-            Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity),
+            Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
+            {
+                DecorVisits = _decorVisits.Count == 0 ? null : _decorVisits.Select(item =>
+                    new DecorAttendance(item.Key.Id, item.Key.IsPiece, item.Value)).ToArray()
+            },
             Analytics = new(1, CaptureTraffic(), CaptureConditions()) };
     public string Serialize() => JsonSerializer.Serialize(CaptureSnapshot(), SaveOptions);
     public static GameSession Deserialize(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations, string json)
@@ -239,6 +245,7 @@ public sealed partial class GameSession
                 if (person.IsDisplaced) session.ValidateDisplacement(person);
                 session._people.Add(person.Id, person);
             }
+            session.RestoreDecorPieces();
             session.RestoreOutings(save.Population);
             Require(transport.Journeys.All(j => session._people.ContainsKey(j.PersonId)), "Orphaned transport passenger.");
             foreach (var room in world.Rooms)

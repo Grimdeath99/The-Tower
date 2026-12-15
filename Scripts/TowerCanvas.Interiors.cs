@@ -13,6 +13,8 @@ public partial class TowerCanvas
         var room = view.Room;
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+        if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id,
+            view.State == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
         int style = definition.Residential != null || room.DefinitionId is "hotel-room" or "shop" or "office"
             ? (int)((room.Id + room.Floor * 7 + 300) % 3) : 0;
         bool bare = view.State == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
@@ -22,6 +24,7 @@ public partial class TowerCanvas
 
     private Texture2D Interior(FacilityDefinition definition, bool bare, int style, bool bedDown = false)
     {
+        if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id, 0);
         if (definition.Residential != null)
             return Art($"home-{definition.Id}-{style}-{bedDown}", definition.Width * Bay - 3,
                 definition.Height * Story - 8, p => PaintHome(p, HomePlanFor(definition), style, bedDown));
@@ -45,6 +48,7 @@ public partial class TowerCanvas
         if (definition.Residential != null)
             for (int level = 0; level < definition.Height; level++)
                 DrawDiningAssembly(view, x, y + Story * level, w, Story - 8);
+        DrawPieces(this, view, Vector2.Zero);
         DrawRoomDetails(this, x, y, w, h, view);
         DrawRect(new Rect2(x, y, w, 2), new Color("12171b90"));
         DrawRect(new Rect2(x + w - 1, y + 1, 1, h - 1), C("17191b"));

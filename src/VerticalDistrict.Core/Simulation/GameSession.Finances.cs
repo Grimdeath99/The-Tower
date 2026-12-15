@@ -23,9 +23,10 @@ public static class FinanceClassification
     public static FinancialFlowKind Classify(string category, long amountMinor) => category switch
     {
         "Construction.Floor" or "Construction.Room" or "Construction.Lobby" or "Construction.LobbyExtension"
+            or "Decor.Install" or "Decor.Restore"
             or "Transport.Construction" or "Condo.Buyback" or "Maintenance.Insulation"
             when amountMinor <= 0 => FinancialFlowKind.CapitalSpending,
-        "Demolition.Floor" or "Demolition.Room" or "Sales.Condo"
+        "Demolition.Floor" or "Demolition.Room" or "Sales.Condo" or "Decor.Remove" or "Decor.Return"
             when amountMinor >= 0 => FinancialFlowKind.CapitalReceipt,
         "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
             or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
@@ -70,7 +71,7 @@ public sealed partial class GameSession
         .Where(r => _operations.ContainsKey(r.Id) && Rules.For(r.DefinitionId) != null)
         .SelectMany(r => new[]
         {
-            new ScheduledBill(r.Id, "Operations.FacilityUpkeep", -Rules.For(r.DefinitionId)!.UpkeepMinor,
+            new ScheduledBill(r.Id, "Operations.FacilityUpkeep", -Rules.For(r.DefinitionId)!.UpkeepMinor - PieceUpkeep(r.Id),
                 day, dueTick),
             new ScheduledBill(r.Id, "Operations.Wages", checked(-Rules.For(r.DefinitionId)!.StaffSalaryMinor * _operations[r.Id].Staff),
                 day, dueTick)

@@ -27,7 +27,8 @@ public sealed class SimulationRules
     public required long EscalatorCostMinor { get; init; }
     public required long EventPreparationCostMinor { get; init; }
     public required long RepairCostMinor { get; init; }
-    public required BusinessRule[] Businesses { get; init; }
+    private BusinessRule[] _businesses = [];
+    public required BusinessRule[] Businesses { get => _businesses; init => _businesses = value; }
     public required PromotionRule[] Promotions { get; init; }
     public ManagementRules Management { get; init; } = new();
     // Keep prior rules fingerprints stable. New sessions persist this tuning with their wallets.
@@ -55,6 +56,11 @@ public sealed class SimulationRules
             || rules.MaxStepsPerFrame is < 1 or > 3600 || rules.ElevatorCostMinor < 0 || rules.StairCostMinor < 0 || rules.EscalatorCostMinor < 0 || rules.EventPreparationCostMinor < 0 || rules.RepairCostMinor < 0
             || rules.Businesses == null || rules.Promotions == null || rules.Promotions.Length != 6)
             throw new ContentValidationException("Invalid simulation timing, costs, or progression rules.");
+        // Add the compiled public-space rules only for catalogues containing that collection.
+        // Serialized rules already contain the expanded rows.
+        if (catalog.TryGet(DecorCatalog.Rooms[0].Id, out _) &&
+            !rules.Businesses.Any(b => b?.Id != null && DecorCatalog.IsRoom(b.Id)))
+            rules._businesses = [.. rules.Businesses, .. DecorCatalog.Rooms.Select(DecorCatalog.Rule)];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {

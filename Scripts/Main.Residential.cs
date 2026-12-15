@@ -53,6 +53,7 @@ public partial class Main
     {
         _favoriteHomesPath = Path.Combine(settingsPath == null ? _saveDirectory :
             Path.GetDirectoryName(ProjectSettings.GlobalizePath(settingsPath))!, "residential-favorites.txt");
+        LoadDecorFavorites();
         _favoriteHomes.Clear();
         try
         {
@@ -66,7 +67,10 @@ public partial class Main
         }
     }
 
-    private Button HomeFavoriteButton(FacilityDefinition d)
+    private Button HomeFavoriteButton(FacilityDefinition d) =>
+        FavoriteStar(d.Id, d.Name, _favoriteHomes, _favoriteHomesPath, _favoriteHomesOnly);
+
+    private Button FavoriteStar(string id, string name, HashSet<string> favorites, string path, Button only)
     {
         var star = new Button
         {
@@ -77,26 +81,26 @@ public partial class Main
         {
             star.SetPressedNoSignal(selected);
             star.Icon = HudIcon("star", 17, selected ? Gold : "7691ab");
-            star.AccessibilityName = selected ? $"Remove {d.Name} from favorites" : $"Add {d.Name} to favorites";
+            star.AccessibilityName = selected ? $"Remove {name} from favorites" : $"Add {name} to favorites";
             DistrictHints.Set(star, star.AccessibilityName);
         }
-        Reflect(_favoriteHomes.Contains(d.Id));
+        Reflect(favorites.Contains(id));
         star.Toggled += selected =>
         {
-            if (selected) _favoriteHomes.Add(d.Id);
-            else _favoriteHomes.Remove(d.Id);
+            if (selected) favorites.Add(id);
+            else favorites.Remove(id);
             Reflect(selected);
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(_favoriteHomesPath)!);
-                File.WriteAllLines(_favoriteHomesPath + ".tmp", _favoriteHomes.Order(StringComparer.Ordinal));
-                File.Move(_favoriteHomesPath + ".tmp", _favoriteHomesPath, true);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllLines(path + ".tmp", favorites.Order(StringComparer.Ordinal));
+                File.Move(path + ".tmp", path, true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 SetStatus("Favorites changed for this session only. " + e.Message);
             }
-            if (!selected && _favoriteHomesOnly.ButtonPressed) RefreshRoomList();
+            if (!selected && only.ButtonPressed) RefreshRoomList();
         };
         return star;
     }

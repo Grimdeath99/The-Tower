@@ -5,8 +5,9 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    // Keep the 52 captures identifiable when the comparison sheet is viewed on its own.
-    private async Task SaveSceneryGallery(Image captures, SceneryProfile[] rows)
+    private delegate void SceneryCaption(string text,int x,int y,int size,string ink);
+
+    private async Task SaveCaptionedSheet(Image captures, string file, Action<SceneryCaption> annotate)
     {
         var sheet = new SubViewport
         {
@@ -23,22 +24,67 @@ public partial class Main
             label.AddThemeColorOverride("font_color",new Color(ink));
             sheet.AddChild(label);
         }
-        Caption("VERTICAL",16,11,30,"cbebff");
-        Caption("DISTRICT",16,36,30,"79d9ff");
-        string[] labels = ["Morning   08:12","Midday   12:30","Local sunset","Night   22:00"];
-        for (int i=0;i<labels.Length;i++)
-            Caption(labels[i],208+i*422,24,31,new[]{"bbddfa","fff1b1","ffad80","bcbfff"}[i]);
-        for (int i=0;i<rows.Length;i++)
-        {
-            int y = 80+i*164;
-            Caption((i+1).ToString("00"),16,y+47,22,"77bbeb");
-            Caption(_locations.Get(rows[i].Id).Name,16,y+70,27,"e5f3ff");
-        }
+        annotate(Caption);
         await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         using var image = sheet.GetTexture().GetImage();
-        string file = rows.Length == 3 ? "scenery-pilot.png" : "scenery-gallery.png";
         if (image.SavePng("res://artifacts/"+file)!=Error.Ok) throw new IOException("Gallery output");
         sheet.QueueFree();
+    }
+
+    // Keep the 52 captures identifiable when the comparison sheet is viewed on its own.
+    private Task SaveSceneryGallery(Image captures, SceneryProfile[] rows)
+    {
+        string file = rows.Length == 3 ? "scenery-pilot.png" : "scenery-gallery.png";
+        return SaveCaptionedSheet(captures,file,Caption =>
+        {
+            Caption("VERTICAL",16,11,30,"cbebff");
+            Caption("DISTRICT",16,36,30,"79d9ff");
+            string[] labels = ["Morning   08:12","Midday   12:30","Local sunset","Night   22:00"];
+            for (int i=0;i<labels.Length;i++)
+                Caption(labels[i],208+i*422,24,31,new[]{"bbddfa","fff1b1","ffad80","bcbfff"}[i]);
+            for (int i=0;i<rows.Length;i++)
+            {
+                int y = 80+i*164;
+                Caption((i+1).ToString("00"),16,y+47,22,"77bbeb");
+                Caption(_locations.Get(rows[i].Id).Name,16,y+70,27,"e5f3ff");
+            }
+        });
+    }
+
+    // Use the two actual in-game renders with the foreground and shader intact.
+    // Every close-up is enlarged by the same integer factor.
+    private async Task SaveResortGallery(Image strip,int edge)
+    {
+        (string Name,string Height,int Left,int Width)[] resorts = [
+            ("Excalibur","261 FT",307,143),
+            ("New York-New York","529 FT",450,199),
+            ("Rio Las Vegas","423 / 242 FT",999,134),
+            ("Treasure Island","368 FT",1587,108),
+            ("SAHARA Las Vegas","254 / 151 FT",2351,122)
+        ];
+        const int pad = 4, title = 40, height = 196;
+        int width = pad + resorts.Sum(r => r.Width+pad);
+        using var details = Image.CreateEmpty(width,title+2*(height+pad),false,Image.Format.Rgb8);
+        details.Fill(new Color("0d1d30"));
+        int x = pad;
+        foreach (var resort in resorts)
+        {
+            for (int i=0;i<2;i++)
+                details.BlitRect(strip,new Rect2I(resort.Left-edge,400+i*600,resort.Width,height),
+                    new Vector2I(x,title+i*(height+pad)));
+            x += resort.Width+pad;
+        }
+        details.Resize(width*2,details.GetHeight()*2,Image.Interpolation.Nearest);
+        await SaveCaptionedSheet(details,"scenery-las-vegas-resorts.png",caption =>
+        {
+            int u = pad*2;
+            foreach (var resort in resorts)
+            {
+                caption(resort.Name,u+6,7,30,"e5f3ff");
+                caption(resort.Height,u+6,43,22,"77bbeb");
+                u += (resort.Width+pad)*2;
+            }
+        });
     }
 
     // Record a full display cycle from the Las Vegas viewport. At normal
@@ -150,7 +196,9 @@ public partial class Main
         bay?.Fill(new Color("0d1d30"));
         using var harbour = capture && !pilot ? Image.CreateEmpty(1672,1280,false,Image.Format.Rgb8) : null;
         harbour?.Fill(new Color("0d1d30"));
-        using var strip = capture && !pilot ? Image.CreateEmpty(1872,1196,false,Image.Format.Rgb8) : null;
+        const int stripWidth = TowerCanvas.StripWidth;
+        const int stripEdge = (2560-stripWidth)/2;
+        using var strip = capture && !pilot ? Image.CreateEmpty(stripWidth,1196,false,Image.Format.Rgb8) : null;
         strip?.Fill(new Color("0d1d30"));
         newYork?.Fill(new Color("0d1d30"));
         shanghai?.Fill(new Color("0d1d30"));
@@ -187,20 +235,22 @@ public partial class Main
                     harbour.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
                 if (strip != null && column is 1 or 3 && rows[count].Id=="las-vegas")
                 {
-                    strip.BlitRect(pixels,new Rect2I(0,42,1872,596),new Vector2I(0,600*(column/2)));
+                    strip.BlitRect(pixels,new Rect2I(0,42,stripWidth,596),new Vector2I(0,600*(column/2)));
                     // Compare the beam with the sky beside it, using the same snapped
                     // coordinates as the shader. Test the cap and the sky above the art.
                     var material = (ShaderMaterial)Canvas.Backdrop.Material;
                     var layout = material.GetShaderParameter("layout_px").AsVector4();
                     float dx = material.GetShaderParameter("shift_x").AsVector4().Z;
+                    Check(pixels.GetWidth()==stripWidth && Mathf.IsEqualApprox(layout.W,1f)
+                        && Mathf.Abs(dx)<.5f,"Strip projection no longer aligned to the native grid");
                     int ScreenX(int pixel) => Mathf.FloorToInt((layout.X*.5f+(pixel+.5f-1280+dx)*layout.W)*scale.X);
                     int ScreenY(int height) => Mathf.FloorToInt((layout.Z-(height+13.5f)*layout.W)*scale.Y);
                     // The STRAT's red beacon is 25 pixels above the old plate.
-                    var tip = pixels.GetPixel(ScreenX(2178),ScreenY(345));
+                    var tip = pixels.GetPixel(ScreenX(TowerCanvas.StratX),ScreenY(345));
                     Check(tip.R>tip.B+.1f,"STRAT antenna missing in "+name);
                     // Each beam must start above its own string. Compare with
                     // the half-pitch gap next to it, independent of hue.
-                    foreach (int stringX in new[] { 1404,1408,1412,1416,1420,1424 })
+                    for (int stringX = TowerCanvas.GuitarX - 10; stringX <= TowerCanvas.GuitarX + 10; stringX += 4)
                     {
                         int beamY = ScreenY(198+15);
                         var ray = pixels.GetPixel(ScreenX(stringX),beamY);
@@ -208,7 +258,7 @@ public partial class Main
                         float gain = ray.R+ray.G+ray.B-gap.R-gap.G-gap.B;
                         Check(column==1 ? Mathf.Abs(gain)<.12f : gain>.38f,"Hard Rock beam at "+stringX+" in "+name);
                     }
-                    int x = ScreenX(558);
+                    int x = ScreenX(TowerCanvas.LuxorX);
                     foreach (int rise in new[] { 1, 60, 270 })
                     {
                         int y = ScreenY(105+rise);
@@ -216,11 +266,12 @@ public partial class Main
                         Check(column==1 ? beam<.1f : beam>.13f,"Luxor beam at "+rise+" pixels in "+name);
                     }
                 }
-                if (pixels.GetWidth()==1872)
+                if (rows[count].Id=="las-vegas")
                 {
-                    pixels.Crop(1872,638);
-                    pixels.Resize(418,142,Image.Interpolation.Lanczos);
-                    gallery!.BlitRect(pixels,new Rect2I(0,0,418,142),new Vector2I(192+422*column,89+164*count));
+                    pixels.Crop(stripWidth,638);
+                    const int height = (418*638+stripWidth/2)/stripWidth;
+                    pixels.Resize(418,height,Image.Interpolation.Lanczos);
+                    gallery!.BlitRect(pixels,new Rect2I(0,0,418,height),new Vector2I(192+422*column,80+(160-height)/2+164*count));
                     return;
                 }
                 pixels.Resize(418,200,Image.Interpolation.Lanczos);
@@ -250,7 +301,7 @@ public partial class Main
         if (capture) Canvas.Hide(); // Leave only the district visible in the comparison sheet.
         foreach (var p in rows)
         {
-            if (capture && p.Id=="las-vegas") { window.Size = new(1872,940); await Layout(); }
+            if (capture && p.Id=="las-vegas") { window.Size = new(stripWidth,940); await Layout(); }
             Session = new GameSession(Catalog,_rules,_locations,p.Id);
             Canvas.ResetView();
             Canvas.ChangeZoom(.77f / Canvas.Zoom,new Vector2(Canvas.Size.X * .492f,Canvas.Size.Y*.8f));
@@ -286,13 +337,13 @@ public partial class Main
             }
             if (capture && p.Id=="las-vegas")
             {
-                await CheckDisplay("sphere",flags.Contains("--sphere-reel"),new(1185,502,208,136),4,
+                await CheckDisplay("sphere",flags.Contains("--sphere-reel"),new(TowerCanvas.SphereX-stripEdge-104,502,208,136),4,
                     new Rect2I(65,38,77,59));
-                await CheckDisplay("resorts-world",flags.Contains("--resorts-reel"),new(1457,404,224,240),3,
+                await CheckDisplay("resorts-world",flags.Contains("--resorts-reel"),new(TowerCanvas.ResortsX-stripEdge-112,404,224,240),3,
                     new Rect2I(15,66,95,76),new Rect2I(199,40,17,85));
                 // Sample each string separately so one dead string cannot hide
                 // behind its neighbours. The final crop covers the bass wing.
-                await CheckDisplay("hard-rock",flags.Contains("--hard-rock-reel"),new(978,364,184,280),3,
+                await CheckDisplay("hard-rock",flags.Contains("--hard-rock-reel"),new(TowerCanvas.GuitarX-stripEdge-92,364,184,280),3,
                     new Rect2I(82,63,1,80),new Rect2I(86,63,1,80),new Rect2I(90,63,1,80),
                     new Rect2I(94,63,1,80),new Rect2I(98,63,1,80),new Rect2I(102,63,1,80),
                     new Rect2I(45,169,32,50));
@@ -316,7 +367,11 @@ public partial class Main
         if (newYork != null) Check(newYork.SavePng("res://artifacts/scenery-new-york.png")==Error.Ok,"New York output");
         if (bay != null) Check(bay.SavePng("res://artifacts/scenery-bay.png")==Error.Ok,"Golden Gate output");
         if (harbour != null) Check(harbour.SavePng("res://artifacts/scenery-hong-kong.png")==Error.Ok,"Hong Kong output");
-        if (strip != null) Check(strip.SavePng("res://artifacts/scenery-las-vegas.png")==Error.Ok,"Las Vegas output");
+        if (strip != null)
+        {
+            Check(strip.SavePng("res://artifacts/scenery-las-vegas.png")==Error.Ok,"Las Vegas output");
+            await SaveResortGallery(strip,stripEdge);
+        }
         if (!pilot) Check(count == _locations.Locations.Count,"Missing art");
         Check(Canvas.Backdrop.GetParent().GetChildren().Count(n => n.Name == "DistrictScenery") == 1
             && Canvas.Backdrop.Material == shared,"Repeated loads accumulated scenery controls");

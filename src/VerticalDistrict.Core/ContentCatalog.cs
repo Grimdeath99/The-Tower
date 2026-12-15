@@ -235,6 +235,14 @@ public sealed class ContentCatalog
                 facility.CostMinor, facility.MinimumRank, facility.ColorHex!, facility.Description!, planned, facility.Provenance!,
                 facility.Shop, facility.Dining, facility.Residential));
         }
+        if (data.IncludeDecorRooms)
+        {
+            foreach (var room in DecorCatalog.Rooms)
+            {
+                Require(ids.Add(room.Id), $"Duplicate facility ID '{room.Id}'.");
+                facilities.Add(DecorCatalog.Facility(room));
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -259,7 +267,8 @@ public sealed class ContentCatalog
     }
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
-        long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants);
+        long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
+        bool IncludeDecorRooms = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

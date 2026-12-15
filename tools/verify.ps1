@@ -28,7 +28,7 @@ try {
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
         $flags = @("--$Scenario-smoke")
-        if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -60,8 +60,9 @@ try {
     Invoke-VerticalDistrictSceneCheck -Scenario 'shops' -LogName 'shops-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'residential' -LogName 'residential-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'dining' -LogName 'dining-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'decor' -LogName 'decor-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'hotel' -LogName 'hotel-smoke.log'
-    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings, Analytics, Manage, scenery, room, shop, residential, dining and hotel scenes.'
+    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings, Analytics, Manage, scenery, room, shop, residential, dining, decor and hotel scenes.'
 }
 finally {
     Pop-Location

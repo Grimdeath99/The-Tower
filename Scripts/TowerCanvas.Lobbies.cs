@@ -16,8 +16,9 @@ public partial class TowerCanvas
     {
         int height = OwnerGame.World.RoomHeight(room);
         var style = OwnerGame.Catalog.GetLobby(height).VisualId;
-        return Art($"entrance-{style}-{height}-{bays}-{entrance}", bays * Bay, height * Story - 6,
-            p => PaintLobby(p, bays, style, entrance));
+        bool furnished = OwnerGame.Session.PiecesFor(room.Id).Any();
+        return Art($"entrance-{style}-{height}-{bays}-{entrance}-{furnished}", bays * Bay, height * Story - 6,
+            p => PaintLobby(p, bays, style, entrance, furnished));
     }
 
     private void DrawLobby(RoomInstance room, RoomPresentation view)
@@ -47,11 +48,12 @@ public partial class TowerCanvas
             DrawTexture(texture, new Vector2(section * Bay, y), RoomLight(view));
             if (section == first) DrawRoomDetails(this, x, y, w, texture.GetHeight(), view);
         }
+        DrawPieces(this, view, Vector2.Zero);
         if (OwnerGame.SelectedId == room.Id)
             DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);
     }
 
-    internal static void PaintLobby(PixelArt p, int bays, string style, bool entrance = true)
+    internal static void PaintLobby(PixelArt p, int bays, string style, bool entrance = true, bool furnished = false)
     {
         bool grand = style == "grand", compact = style == "compact";
         int w = p.Width, h = p.Height;
@@ -88,6 +90,7 @@ public partial class TowerCanvas
                         p.R(start, y, span, 1, "f3c079");
                     }
                 }
+                if (furnished) continue;
                 int lights = Math.Min(grand ? 7 : 3, Math.Max(1, (width - 13) / 26 * 2 + 1));
                 int pitch = Math.Min(grand ? 16 : 21, (width - 20) / lights);
                 for (int k = -lights / 2; k <= lights / 2; k++)
@@ -118,10 +121,11 @@ public partial class TowerCanvas
             if (bays == 1) return;
             int deskBay = bays >= 5 ? 2 : 1;
             int deskBays = bays >= 4 ? 2 : 1;
-            if (deskBay == 2) LobbyTree(p, Bay + Bay / 2, foot, !compact);
+            if (deskBay == 2 && !furnished) LobbyTree(p, Bay + Bay / 2, foot, !compact);
             LobbyReception(p, deskBay * Bay + 4, foot, deskBays * Bay - 8);
             seating = deskBay + deskBays;
         }
+        if (furnished) return;
         for (int n = seating; n < bays; n++)
         {
             int center = n * Bay + Bay / 2;

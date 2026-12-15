@@ -72,8 +72,15 @@ public sealed partial class GameSession
             };
             departures = charges.Sum(charge => charge.Amount);
         }
-        var confirm = affected.Length != 0 || HasDemolitionObligations(id);
+        var attached = PiecesFor(id).ToArray();
+        long furnishingRefund = attached.Sum(PieceRefund);
+        if (attached.Length > 0 && (World.Ledger.Count >= int.MaxValue - attached.Length
+            || World.CashMinor > long.MaxValue - furnishingRefund + check.CostMinor))
+            return Block("Combined room and decoration salvage exceeds the supported accounting range.");
+        var confirm = attached.Length > 0 || affected.Length != 0 || HasDemolitionObligations(id);
         var detail = DescribeDemolitionObligations(id);
+        if (attached.Length > 0)
+            detail = (detail + $" Remove {attached.Length} attached piece(s) and recover 50% of their cost.").Trim();
         if (parked.Length > 0)
             detail = (detail + $" Collect ${(departures / 100m).ToString("N2", CultureInfo.InvariantCulture)} in final parking fees.").Trim();
         if (affected.Length != 0)
@@ -92,7 +99,8 @@ public sealed partial class GameSession
                 or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving).Select(o => $"{o.Id}/{o.Status}")),
             string.Join(",", _serviceTasks.Values.Where(t => (t.RoomId == id || t.DepotRoomId == id) && !ServiceTaskIsTerminal(t))
                 .Select(t => $"{t.Id}/{t.Status}"))) : "";
-        return new(id, name, check with { CostMinor = check.CostMinor - departures }, detail, confirm)
+        if (attached.Length > 0) scope += "|" + string.Join<DecorPiece>(",", attached);
+        return new(id, name, check with { CostMinor = check.CostMinor - departures - furnishingRefund }, detail, confirm)
             { Scope = scope, DepartureMinor = departures };
     }
 
@@ -113,12 +121,19 @@ public sealed partial class GameSession
         var current = PrepareDemolition(id, out var movePeople, out var settleParking);
         var check = ValidateConsent(current, accepted);
         if (!check.Success) return check;
-        // The construction transaction owns the only salvage posting. All dependent work below
-        // is synchronous, does not take another payment and does not advance the simulation.
+        // The accepted quote preflights every element of this synchronous batch.
         settleParking();
+        foreach (var piece in PiecesFor(id))
+        {
+            var sale = World.ApplyOperatingTransaction(PieceRefund(piece), Tick, "Decor.Remove", id,
+                $"Salvaged {DecorCatalog.Get(piece.DefinitionId).Name} #{piece.Id} with its host.", piece);
+            if (!sale.Success) throw new InvalidOperationException(sale.Message);
+        }
         var result = World.DemolishRoom(id);
         if (!result.Success) return result;
         movePeople();
+        ForgetDecorVisits(id);
+        ResolveDecorAttachments(id);
         ResolveDemolitionObligations(id);
         _operations.Remove(id);
         SynchronizeSatisfaction();

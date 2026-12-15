@@ -29,6 +29,8 @@ public sealed partial class GameSession
     {
         var quote = World.QuoteLobby(floor, first, lastExclusive, height);
         if (!quote.Check.Success || quote.NoChange) return quote;
+        if (BlockedLobbyExtension(quote) is { } reason)
+            return quote with { Check = quote.Check with { Success = false, Message = reason } };
         foreach (var (left, end) in ConstructionWorld.Runs(quote.Added))
         {
             var placement = Transport.ValidateRoomFootprint(left, floor, end - left, height);
@@ -61,7 +63,7 @@ public sealed partial class GameSession
         // The upper row is private. Only the lower door needs public access, in both
         // directions even when the tower uses one-way escalators. Structural replay
         // stays independent of routes that may have changed since construction.
-        if (d.Residential != null && d.Height > 1 &&
+        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id)) &&
             (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
                 || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
             return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
@@ -115,6 +117,7 @@ public sealed partial class GameSession
         if (open && (OwnershipFor(id)?.Status == CondoOwnershipStatus.Evacuating || OwnershipAwaitingExit(id)))
             return new(false, "Wait for the prior household to physically leave before reopening this unit.");
         SetOp(op with { Open = open });
+        if (!open) CancelDecorBreaks(id);
         if (!open) { CloseBusiness(id); CloseOwnershipOffer(id); CancelDepotServiceTasks(id); }
         if (!open) Notice("Facility closed. Existing occupants will leave by their physical routes; prepaid guests retain their completed stay charge.");
         return new(true, open ? "Facility reopened." : "Facility closed; arrivals stopped and departures requested.");

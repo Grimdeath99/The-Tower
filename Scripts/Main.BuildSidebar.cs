@@ -16,7 +16,7 @@ public partial class Main
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
         ("Leisure", "film", "Cinema, events"),
         ("Services", "service", "Cleaning, repairs,\nsecurity"),
-        ("Decor", "plant", "Atriums,\nbillboards")
+        ("Decor", "plant", "Rooms, pieces")
     ];
 
     private VBoxContainer _sidebarHome = null!, _sidebarManage = null!, _sidebarPalette = null!;
@@ -186,7 +186,7 @@ public partial class Main
     private void ShowSidebarHome(bool manage)
     {
         bool leavingCards = CardCatalogueOpen;
-        if (leavingCards || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
+        if (leavingCards || ActiveTool is "piece" or "pick-piece" || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
             SetTool("select");
         _sidebarHome.Visible = !manage;
         _sidebarManage.GetParent<Control>().Visible = manage;
@@ -221,7 +221,9 @@ public partial class Main
         _sidebarPalette.AddChild(_sidebarTransport);
         _search = new LineEdit { Name = "FacilitySearch", PlaceholderText = "Search facilities…", ClearButtonEnabled = true };
         _search.TextChanged += _ => RefreshRoomList();
+        _sidebarPalette.AddChild(BuildDecorTabs());
         _sidebarPalette.AddChild(_search);
+        _sidebarPalette.AddChild(BuildDecorFilters());
         _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
             Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
         _sidebarPalette.AddChild(_shopGroup);
@@ -230,6 +232,8 @@ public partial class Main
         _sidebarPalette.AddChild(_homeTenure);
         var filters = Column(4);
         var filterButton = Button("Catalogue filters", () => filters.Visible = !filters.Visible);
+        _ordinaryFilters = filters;
+        _ordinaryFilterButton = filterButton;
         filterButton.FocusMode = FocusModeEnum.All;
         filterButton.ToggleMode = true;
         _sidebarPalette.AddChild(filterButton);
@@ -259,7 +263,7 @@ public partial class Main
 
     private static string CatalogueGroup(FacilityDefinition d) =>
         IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : d.Category;
-    private bool UsesCards => _sidebarCategory is "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure";
+    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure";
     private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -270,6 +274,7 @@ public partial class Main
         CloseManage();
         // Old Leisure links can contain just the group name or its filter key.
         var diningFilter = DiningFilterKey(category);
+        if (ActiveTool is "piece" or "pick-piece") SetTool("select");
         if (diningFilter != null) category = DiningCategory;
         category = category switch { "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
         if (CardCatalogueOpen && (_sidebarCategory != category || category == DiningCategory) && ActiveTool == "room" && !IsLobbyTool)
@@ -285,6 +290,7 @@ public partial class Main
             "Leisure" => "Search leisure…",
             _ => "Search facilities…"
         };
+        SetDecorVisibility(category == "Decor");
         _shopGroup.Visible = category == "Shops";
         _diningTabBar.Visible = category == DiningCategory;
         _diningFilter = diningFilter ?? "all";
@@ -333,7 +339,7 @@ public partial class Main
         DiningCategory => d.Dining != null,
         "Leisure" => d.Id is "cinema" or "event-hall",
         "Services" => d.Id is "service-room" or "security-room" or "public-restroom",
-        "Decor" => d.Id is "atrium" or "billboard",
+        "Decor" => DecorCatalog.IsRoom(d.Id) || d.Id is "atrium" or "billboard",
         _ => true
     };
 
@@ -344,6 +350,7 @@ public partial class Main
         if (Catalog.TryGet(id, out var facility) && facility != null)
         {
             if (facility.Dining is { } venue) category = venue.Group;
+            else if (DecorCatalog.IsRoom(id)) category = "Decor";
             else if (id == "cafe") category = "Rooms";
         }
         ShowBuildCategory(category);

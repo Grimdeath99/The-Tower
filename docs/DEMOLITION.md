@@ -39,7 +39,7 @@ People keep their IDs and physical positions. Walkers finish the current step, s
 - **Unpaid period.** Settle the outstanding invoice first. Demolition cannot erase a bill or use anticipated salvage to finance a buyback.
 - **Changed offer.** A stale offer cannot remove a new tenant, a changed stay or a replacement room. Review again. Repeating an old command gives no second payment.
 
-There is no drag eraser, demolition queue or financial undo. A canceled or rejected command leaves the current tower unchanged.
+For a [Decor](DECOR.md) room or a furnished lobby or atrium, pause before demolition. **Build → Decor → Undo** can restore that removal immediately, before any other change. To remove an individual decoration, use **Decor → Inspect → Remove**. A canceled or rejected command leaves the current tower unchanged.
 
 ## Test tower and evidence
 

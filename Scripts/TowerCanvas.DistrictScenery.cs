@@ -1,10 +1,14 @@
 using Godot;
+using VerticalDistrict.Core;
 
 namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
     internal const string SceneryRoot = "res://Assets/Scenery/";
+    // Native plate coordinates from tools/scenery/vegas-scale.cjs.
+    internal const int StripWidth = 2496, LuxorX = 237, GuitarX = 1523,
+        SphereX = 1843, ResortsX = 2123, StratX = 2495;
     internal SceneryCatalog Backgrounds { get; private set; } = null!;
     internal SceneryProfile? ActiveProfile { get; private set; }
     internal SceneryFrame CurrentSky { get; private set; }
@@ -53,7 +57,8 @@ public partial class TowerCanvas
         var art = Plate(profile.Id,h:1032+profile.Headroom);
         var mask = Plate(profile.Id + "-lights",h:1032+profile.Headroom);
         _environment.SetShaderParameter("golden_gate",profile.Id=="san-francisco");
-        _environment.SetShaderParameter("luxor_tip",profile.Id=="las-vegas" ? new Vector2(558,215) : Vector2.Zero);
+        _environment.SetShaderParameter("luxor_tip",profile.Id=="las-vegas" ? new Vector2(LuxorX,215) : Vector2.Zero);
+        _environment.SetShaderParameter("strip_displays",new Vector2(SphereX,ResortsX));
         _environment.SetShaderParameter("plates",art == null ? default(Variant) : art);
         _environment.SetShaderParameter("emission_map",mask == null ? default(Variant) : mask);
         var globe = profile.Id=="las-vegas" ? Plate("sphere-earth",512,256) : null;
@@ -128,13 +133,16 @@ public partial class TowerCanvas
         if (p.Id == "las-vegas")
         {
             float width = Math.Max(1,Size.X - margins.X - margins.Y);
-            float fitStrip = width / 1872;
+            float fitStrip = width / StripWidth;
             float street = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.76f,Zoom));
             float target = Mathf.Lerp(fitStrip,Math.Max(1,fitStrip),street);
             scale = Math.Min(scale,target * Mathf.Max(1,Mathf.Sqrt(Zoom / 1.15f)));
-            float left = parallax ? Math.Max(0,936 - width * .5f / scale) : 0;
+            float left = parallax && p.DepthX[2]>0 ? Math.Max(0,(StripWidth - width / scale) * .5f) : 0;
             focus = (margins.Y - margins.X) * .5f / scale - left;
-            dx *= street;
+            // Map the first and last buildable spans to the ends of the Strip.
+            // Limit overscroll to the plain scenery beyond the two end hotels.
+            float travel = Math.Max(1,OwnerGame.World.SiteWidth - ConstructionWorld.LegacyWidth) * Bay * Zoom;
+            dx = left>0 ? -Mathf.Clamp(-_pan.X / travel,0,1) * 2 * left / p.DepthX[2] : 0;
         }
         float dy = parallax ? Mathf.Clamp(_pan.Y / scale,-45,72) : 0;
         Vector4 Layer(float[] v) => new(v[0],v[1],v[2],v[3]);
@@ -162,7 +170,7 @@ public partial class TowerCanvas
         material.SetShaderParameter("sphere_show",p.Id=="las-vegas" ? SphereShow(game.Tick+game.ClockOriginSeconds,movement) : -1f);
         material.SetShaderParameter("resorts_frame",p.Id=="las-vegas" ? ResortsFrame(game.Tick+game.ClockOriginSeconds,movement) : -1);
         material.SetShaderParameter("guitar",p.Id=="las-vegas"
-            ? new Vector3(1414,122,GuitarShow(game.Tick+game.ClockOriginSeconds,movement)) : Vector3.Zero);
+            ? new Vector3(GuitarX,122,GuitarShow(game.Tick+game.ClockOriginSeconds,movement)) : Vector3.Zero);
         material.SetShaderParameter("noise_key",(float)(seed % 541));
     }
 

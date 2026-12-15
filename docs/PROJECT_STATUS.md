@@ -1,5 +1,45 @@
 # Vertical District project status
 
+## 2026-12-15 · Five more Las Vegas resorts
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Strip-Windows-x64.zip) · [Day and night close-ups](scenery-las-vegas-resorts.png) · [Panorama](scenery-las-vegas.png) · [Height references](BACKGROUNDS.md#las-vegas-strip)
+
+Excalibur, New York-New York, Rio, Treasure Island and SAHARA join the Las Vegas background. Their main roofs use the same 30 pixels per 100 feet as the other resorts. Widths and spacing are estimates for this view. The panorama now spans 2,496 pixels. The camera follows the buildable site from south to north, and overview zoom fits both ends between the sidebars. Existing saves use the new art automatically.
+
+To rebuild the plates, run `node tools/scenery/build.cjs las-vegas`. Run `node tools/scenery/las-vegas-guide.cjs` to check the roof heights and visible faces against the day and light maps. The Godot scenery check in `tools/check-scenery.ps1 -ImportAssets` produces the four lighting phases, close-ups and live camera views.
+
+## 2026-12-15 · Decor rooms and pieces
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Decor-Windows-x64.zip) · [Player guide](DECOR.md) · [All 72 designs](decor-gallery.png) · [Rooms](decor-rooms.png) · [Pieces](decor-pieces.png)
+
+**Build → Decor** (**O**) now has 24 furnished rooms in four groups and 48 individual pieces in six groups. The original Double-height Atrium and Billboard Studio keep their existing IDs and prices under **Rooms → Original tools**. The design grid maps one bay and one level to one tower bay and one floor. The tower uses 27 × 64 pixels per cell and indexes its 250 above-ground levels from G through 249. A three-level room fits from 247 through 249.
+
+### Implementation
+
+| Area | Source and behavior |
+|---|---|
+| Catalogue | `DecorCatalog.cs` defines both collections, dimensions, ranks, visitor capacities and prices. The main construction catalogue enables the collection. Only the 24 rooms have independent public operations. |
+| Construction and billing | `GameSession.DecorPieces.cs`, `GameSession.DecorPersistence.cs` and the construction, transport, finance and demolition validators handle layer clearance, utility states, sign targets and paid edits. A host pays one maintenance bill including its pieces. |
+| Visits | `GameSession.DecorVisits.cs` integrates breaks with existing schedules and routing. A reserved place becomes occupied on arrival. Returning guests keep their original destination. Free visits add no sales. |
+| Build and inspection | `Main.Decor.cs`, `Main.DecorInspector.cs`, the shared Build sidebar, property panel and catalogue connect cards, rank requirements, favorites, previews and layer selection. |
+| Artwork | `Scripts/DecorArt*.cs` and `TowerCanvas.Decor.cs` generate and cache the original art. The separate demo packs were unavailable. The engine draws current actors at each seat or standing position. |
+| Verification | `DecorPieceCases.cs`, `DecorVisitCases.cs`, persistence migration tests, `Main.DecorTests.cs` and the verify and Windows export scripts exercise the editor project and exported executable. |
+
+### Compatibility and measurement
+
+An earlier inventory fingerprint selects its historical room and business rules. Existing towers gain the new Build catalogue with no automatic purchases. An equipped tower reconstructs its pieces from paid ledger events and checks the references on every active outing. Installation undo expires when time moves. Demolition undo for a public room or furnished host requires a paused tower and an unchanged post-removal state. Multi-level rooms use the existing instant build command and need supporting slabs throughout.
+
+The solution built with zero warnings and zero errors. All 472 cases in the seven standard test suites and all 12 Godot scene checks passed. The exported executable also passed the Decor scenario.
+
+The rendered test ran in Godot 4.7.2 .NET at 1672 × 940 with 88 rooms and 84 people. Each run advanced 1,200 logical seconds in a fixed 30 Hz loop. All four final serialized towers matched. The drawing runs include frame waits, so these wall times describe this test machine and frame counts.
+
+| Speed | Frames | Drawing skipped | Drawing enabled |
+|---|---:|---:|---:|
+| 1× | 600 | 253 ms | 4,997 ms |
+| 4× | 150 | 174 ms | 1,228 ms |
+
+The matching management test counted 44 completed arrivals. The rendered art check found 72 unique images, 55 room seats, 111 standing points and 15 furniture seats. It checked the 24 moving interiors, the four-frame loops of 10 pieces and the 12 powered items in both states.
+
 ## 2026-12-15 · Dedicated Restaurants & Cafés menu
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Dining-Menu-Windows-x64.zip) · [Player guide](DINING.md) · [Build menu](dining-home.png) · [All venues](dining-all.png) · [Compact menu](dining-menu-compact.png)

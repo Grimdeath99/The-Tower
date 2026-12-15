@@ -469,8 +469,6 @@ function shore(id,p,seed) {
             for(let d=0;d<32;d+=3) p.line(x+d,35,x+11+d*.39,28,'747580');
             p.r(x+10,25,15,2,'a89465');bench(x+9);break;
         case 'las-vegas':
-            // Keep the tall sign out of the entrance to Paris and Planet Hollywood.
-            if ((x>780 && x<838) || (x>1050 && x<1125) || (x>1380 && x<1438)) x+=43;
             p.r(x+4,20,3,38,dark);p.r(x+1,22,9,26,'722e4e');
             p.r(x,22,11,1,'efb655');p.r(x,48,11,1,'efb655');
             for(let d=26;d<45;d+=5) {
@@ -503,11 +501,20 @@ function shore(id,p,seed) {
     }
 
     // Sparser alternates use the same local materials.
+    // Reserve the low foreground at the resort entrances for planters. This
+    // keeps the castle, Liberty, the ship and the SAHARA pylon in view.
+    const clear=[];
+    if (style==='marquee') {
+        const {strip:v}=require('./vegas-scale.cjs');
+        for (const [centre,radius] of [[v.luxor,62],[v.excalibur,65],[v.newYork,88],
+            [v.mgm,28],[v.hollywood,31],[v.rio,58],[v.eiffel,33],[v.paris,29],
+            [v.guitar,32],[v.treasure,44],[v.sahara,56]])
+            clear.push([centre-radius,centre+radius]);
+    }
     const frontage=[];
     for(let x=8;x<W-74;x+=Math.floor(85+r(90))) {
         const detail = r();
-        // Leave the Luxor obelisk and MGM's bronze lion clear at street zoom.
-        if (style==='marquee' && ((x>463 && x<593) || (x>642 && x<711))) {
+        if (clear.some(([a,b])=>x+37>=a && x-2<=b)) {
             planter(x,23);
         } else if ((x>865 && x<1115) || detail<.22) {
             frontage.push(x);

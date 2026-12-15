@@ -66,7 +66,7 @@ public partial class Main
     }
 
     private void ClearEntitySelection()
-    { SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; SelectedConnection = null; }
+    { SelectedPieceId = null; SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; SelectedConnection = null; }
 
     private void LocateSelectedPerson()
     {
@@ -254,6 +254,8 @@ public partial class Main
 
     private void ResetSessionView()
     {
+        _removedRoom = null;
+        _signShowing = null;
         _hiddenShafts.Clear();
         _shownBank = null;
         ClearBlueprint();

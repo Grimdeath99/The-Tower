@@ -9,6 +9,7 @@ uniform sampler2D sprites : source_color, filter_nearest, repeat_disable;
 uniform sampler2D sphere_earth : source_color, filter_nearest, repeat_disable;
 uniform sampler2D resorts_reel : source_color, filter_nearest, repeat_disable;
 uniform int resorts_frame = -1; // 20 x 18 paired frames, 0 is also the still
+uniform vec2 strip_displays; // Sphere and Resorts World centres on the city plate
 uniform float sphere_show = -1.; // 0..4, negative for the still aurora
 uniform vec3 guitar; // Neck position in plate pixels, then show time. Negative time holds the still lights.
 uniform vec4 layout_px;   // logical size, projected ground, pixels per art texel
@@ -111,7 +112,7 @@ vec3 sky_layer(vec2 pt,float altitude) {
 // The central landmark is never repeated or stretched, even on panoramic screens.
 float plate_x(float x) {
     float edge=max(0.,abs(x)-1280.);
-    float margin=luxor_tip.y>0.?288.:640.;
+    float margin=luxor_tip.y>0.?32.:640.;
     float spill=margin-abs(mod(edge,2.*margin)-margin);
     return floor(x>=1280. ? 2559.-spill : (x< -1280. ? max(0.,spill-1.) : x+1280.));
 }
@@ -294,8 +295,8 @@ vec3 paint(vec3 under,float x,float y,float band,float haze) {
     vec3 color=art.rgb*shade;
     color=mix(color,sky_bottom.rgb,clamp(haze,0.,.77));
     bool plaza=band==640. && plaza_quarter>=0.;
-    bool screen=band==640. && sphere_show>=0. && abs(pixel.x-1633.)<=77. && y>=210.;
-    bool resort=band==640. && resorts_frame>=0 && abs(pixel.x-1913.)<=106. && y>=118.;
+    bool screen=band==640. && sphere_show>=0. && abs(pixel.x-strip_displays.x)<=77. && y>=210.;
+    bool resort=band==640. && resorts_frame>=0 && abs(pixel.x-strip_displays.y)<=106. && y>=118.;
     bool rock=band==640. && guitar.y>0. && abs(pixel.x-guitar.x)<=78. && y>=guitar.y;
     if (rock || resort || screen || lighting.x>.001 || lighting.z>.001 || (plaza && plaza_quarter<24.)) {
         vec4 mask=texture(emission_map,uv);
@@ -317,7 +318,7 @@ vec3 paint(vec3 under,float x,float y,float band,float haze) {
             return mix(display,sky_bottom.rgb,clamp(.12*atmosphere.x+haze,0.,.48));
         }
         if(screen && tag==250.) {
-            vec3 display=exosphere(vec2(pixel.x-1633.,floor(y)-287.));
+            vec3 display=exosphere(vec2(pixel.x-strip_displays.x,floor(y)-287.));
             return mix(display,sky_bottom.rgb,clamp(.05*atmosphere.x+haze,0.,.45));
         }
         if (mask.a>0.) {

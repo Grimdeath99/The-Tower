@@ -7,6 +7,16 @@ public sealed record PlacementFootprint(PlacementChannel Channel, int X, int Flo
 
 public sealed partial class TransportSystem
 {
+    // The host game may reserve narrower spaces inside lobbies than a tenant footprint.
+    internal Func<PlacementFootprint, bool>? ConflictsWithDecor { get; set; }
+
+    internal bool OverlapsInstallation(int x, int floor, int width, int height)
+    {
+        var rect = new PlacementFootprint(PlacementChannel.TenantRoom, x, floor, width, height);
+        return _banks.Values.Any(b => FootprintsFor(b.Definition).Any(part => Intersects(rect, part)))
+            || _stairs.Any(s => FootprintsFor(s).Any(part => Intersects(rect, part)));
+    }
+
     private static TransportFamily Family(BankDefinition bank) => bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
     private static TransportFamily Family(StairDefinition connection) => connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator;
     private int[] LandingsFor(BankDefinition bank) => bank.Landings ??
@@ -118,6 +128,8 @@ public sealed partial class TransportSystem
         {
             if (part.X < 0 || part.Width <= 0 || part.X > _world.SiteWidth - part.Width)
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
+            if (ConflictsWithDecor?.Invoke(part) == true)
+                return Fail("Move the decoration out of the installation or landing first.");
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {

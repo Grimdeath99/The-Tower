@@ -12,4 +12,12 @@ function sign(p,cx,y,text,body,glow) {
     if(glow) p.light(x,v,w,h,glow,.26)
   } },Math.round(cx-text.length*2+1),Math.round(y),text,body)
 }
-module.exports={ft,sign}
+// Horizontal anchors in the 2560-pixel city plate. The outer 32 pixels at
+// each end are reserved for the shader's reflected background extension.
+const strip={
+  mandalay:115, luxor:237, excalibur:398, newYork:549, mgm:682, hollywood:810,
+  cosmo:936, rio:1063, eiffel:1150, paris:1230, caesars:1377, guitar:1523,
+  treasure:1644, venetian:1777, sphere:1843, wynn:1923, encore:1967,
+  resorts:2123, fontainebleau:2282, sahara:2409, strat:2495
+}
+module.exports={ft,sign,strip}

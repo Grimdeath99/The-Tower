@@ -79,6 +79,8 @@ public partial class TowerCanvas
         out Vector2 position, out PersonPose pose, out bool left)
     {
         var room = view.Room;
+        if (OwnerGame.Session.DecorMarkerFor(person.Id) is { } marker && marker.RoomId == room.Id)
+            return DecorPost(room, marker, out position, out pose, out left);
         int width = OwnerGame.Session.World.RoomWidth(room) * Bay - 3;
         int x, inset = 8;
         position = default;

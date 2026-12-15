@@ -33,6 +33,16 @@ internal static class RoomPresentationCases
                 x += catalog.Get("utility-room").Width;
                 extraPlants++;
             }
+            // Adding a plant can lower utilization below the busy threshold. Keep
+            // this fixture above it without changing the game's staffing rules.
+            int slots = (extraPlants + 1) * plantCapacity;
+            int busyLoad = (slots * RoomVisualProfile.For("utility-room").BusyPercent + 99) / 100;
+            int extraLoads = Math.Max(0, municipal + busyLoad - catalog.Definitions.Count - extraPlants);
+            for (int i = 0; i < extraLoads; i++)
+            {
+                Must(game.World.BuildRoom("office", x, 0));
+                x += catalog.Get("office").Width;
+            }
             var ids = new Dictionary<string, long>();
             foreach (var def in catalog.Definitions.OrderBy(d => d.Height))
             {
@@ -52,7 +62,7 @@ internal static class RoomPresentationCases
             game.SynchronizeConstruction();
             var before = game.Serialize();
             var all = game.RoomPresentations;
-            Check(all.Count == catalog.Definitions.Count + extraPlants, "Missing presentation.");
+            Check(all.Count == catalog.Definitions.Count + extraPlants + extraLoads, "Missing presentation.");
             foreach (var (name, id) in ids)
             {
                 var room = all[id];

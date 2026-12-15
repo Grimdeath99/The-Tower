@@ -42,6 +42,7 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
             or "florist" or "pet-supplies" or "music-records" or "jewelry-store"
             or "watch-boutique" or "designer-fashion" or "gourmet-gifts" => new(RoomActivityPolicy.Counter),
         "cinema" or "event-hall" => new(RoomActivityPolicy.Audience, BusyPercent: 60, RetainPercent: 45),
+        _ when DecorCatalog.IsRoom(definitionId) => new(RoomActivityPolicy.Audience),
         "parking" => new(RoomActivityPolicy.Parking, BusyPercent: 80, RetainPercent: 65),
         "atrium" or "lobby" => new(RoomActivityPolicy.Circulation),
         // A terminal admits up to four travellers per batch.

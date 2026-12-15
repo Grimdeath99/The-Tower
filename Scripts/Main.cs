@@ -236,6 +236,7 @@ public partial class Main : Control
     {
         _cardStates.Clear();
         foreach (var child in _roomList.GetChildren()) { _roomList.RemoveChild(child); child.QueueFree(); }
+        if (_sidebarCategory == "Decor") { RefreshDecorList(); return; }
         foreach (var d in FilteredCatalogue())
         {
             if (d.Id == "lobby" && string.IsNullOrWhiteSpace(_search.Text)) continue;
@@ -248,7 +249,8 @@ public partial class Main : Control
             var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () =>
                 {
-                    if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
+                    if (DecorCatalog.IsRoom(d.Id)) FocusBuildEntry("Decor", d.Id);
+                    else if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
                     else if (gate.Length == 0) SetTool("room", d.Id);
                     else OpenCatalogueEntry(d.Id);
                 }, CatalogueDescription(d));
@@ -315,7 +317,7 @@ public partial class Main : Control
         if (tool == "room" && definition != null)
         {
             var facility = Catalog.Get(definition);
-            string? category = IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? DiningCategory
+            string? category = DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
                 FocusBuildEntry(category, definition);
@@ -323,20 +325,24 @@ public partial class Main : Control
         ReleaseSearchFocus();
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
+        if (tool != "piece") _movingPiece = null;
         ActiveTool = tool;
         if (definition != null) ActiveDefinition = definition;
         if (IsLobbyTool && !_sidebarStructure.IsVisibleInTree()) ShowRoomsPalette();
         RefreshLobbyControls();
         foreach (var entry in _toolButtons) entry.Value.SetPressedNoSignal(entry.Key == tool);
-        foreach (var child in _roomList.GetChildren()) if (child is Button { ToggleMode: true } b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition);
+        foreach (var child in _roomList.GetChildren()) if (child is Button { ToggleMode: true } b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition || tool == "piece" && b.Name == PieceDefinition);
         var transportChoice = Array.FindIndex(ConstructionTools, choice => choice.Tool == tool);
         _toolPanel.Visible = !IsLobbyTool && tool is not ("select" or "floor" or "demolish");
-        _toolLabel.Text = tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant()
+        _toolLabel.Text = tool == "piece" ? (_movingPiece.HasValue ? "MOVE  /  " : "PLACE  /  ") + DecorCatalog.Get(PieceDefinition).Name.ToUpperInvariant()
+            : tool == "pick-piece" ? "INSPECT DECOR" : tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant()
             : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant() : tool.ToUpperInvariant();
         if (tool == "select") _statusPanel.Hide();
         else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
         else if (IsLobbyTool) SetStatus($"{LobbyHeight}-floor lobby   ·   Drag along G. Change height with {BoundKey("lobby_1")}, {BoundKey("lobby_2")} or {BoundKey("lobby_3")}. Escape cancels.");
         else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
+            "piece" => "Click a free bay in a lobby or Double-height Atrium. Right click to cancel.",
+            "pick-piece" => "Click a furnished bay. Repeat to select a different layer.",
             "room" when Catalog.Get(ActiveDefinition) is { Residential: not null } home =>
                 $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
                 (home.Height == 2 ? "Place the lower entrance. Keep the floor above clear." : "Choose a clear, supported floor."),
@@ -366,6 +372,8 @@ public partial class Main : Control
         {
             "floor" => BuildingSession.QuoteFloorSpan(floor, x, x + 1).Check,
             "room" when IsLobbyTool => BuildingSession.QuoteLobby(floor, x, x + 1, LobbyHeight).Check,
+            "piece" => PiecePreview(x, floor).Check,
+            "pick-piece" => new(PiecesAt(x, floor).Any(), "Inspect furniture at this bay."),
             "room" => RoomBuildPreview(x, floor),
             "inspect-room" => RoomAt(x, floor) is { } room ? new(true, $"Inspect {Catalog.Get(room.DefinitionId).Name} #{room.Id}.")
                 : new(false, "No room at this location."),
@@ -382,6 +390,9 @@ public partial class Main : Control
             return;
         }
         _search.ReleaseFocus();
+        if (ActiveTool == "piece") { PlaceDecorPiece(x, floor); return; }
+        if (!Managing && ActiveTool is "select" or "pick-piece" && PickDecorPiece(x, floor)) return;
+        SelectedPieceId = null;
         if (ActiveTool == "floor") { CommitFloor(floor, x, x == int.MaxValue ? x : x + 1); return; }
         if (IsLobbyTool) { CommitLobby(floor, x, x == int.MaxValue ? x : x + 1, LobbyHeight); return; }
         if (_draftWorld != null && ActiveTool == "room") { StageBlueprint(new("room", ActiveDefinition, x, floor)); return; }
@@ -428,6 +439,7 @@ public partial class Main : Control
     private void Refresh()
     {
         RefreshCatalogueUnlocks();
+        RefreshDecorTools();
         RefreshCivicGuide();
         _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
@@ -527,6 +539,11 @@ public partial class Main : Control
             {
                 await CaptureShopGallery();
                 GD.Print("SHOP_GALLERY_PASS");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--decor-smoke"))
+            {
+                await VerifyDecor();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--dining-smoke"))

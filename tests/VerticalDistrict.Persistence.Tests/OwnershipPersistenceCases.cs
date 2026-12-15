@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-decor games preserve the existing paid tower and no phantom pieces", DecorMigration),
         ("Pre-residential rental and owned homes keep people, terms and receipts across both loads", ResidentialMigration),
         ("A genuine schema-four condo sale migrates its paid price, residents, and physical journeys", MigrateSoldCondo),
         ("A genuine legacy owned condo without physical residents recovers a durable household", MigrateOutsideHousehold),
@@ -23,6 +24,28 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
 
+    private void DecorMigration()
+    {
+        var game = new GameSession(catalog, rules, locations);
+        Must(game.BuildLobby(0, 0, 10, 2));
+        Must(game.BuildRoom("office", 13, 0));
+        Must(game.BuildRoom("espresso-kiosk", 18, 0));
+        game.Advance(1200);
+        var original = JsonNode.Parse(game.Serialize())!.AsObject();
+        var prior = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        CatalogueMigration.BeforeDecor(prior);
+        Check(prior["businesses"]!.AsArray().Count == 112, "Incorrect pre-decor registry.");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(prior, SimulationRules.JsonOptions);
+        original["rulesFingerprint"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        original["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(catalog, beforeDecor: true);
+        var restored = Read(original.ToJsonString());
+        Check(restored.DecorPieces.Count == 0 && restored.Serialize() == game.Serialize(),
+            "Opening a furnished-room capable game changed a previous save.");
+        Must(restored.BuildPiece("oak-bench", 6, 0));
+        var again = Read(restored.Serialize());
+        Check(again.DecorPieces.Count == 1 && again.Serialize() == restored.Serialize(), "Furniture lost after migration.");
+    }
+
     private void ResidentialMigration()
     {
         var game = new GameSession(catalog, rules, locations);
@@ -34,6 +57,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         var original = JsonNode.Parse(game.Serialize())!.AsObject();
         // Recreate the 81-room inventory independently of the runtime's rule projection.
         var prior = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!.AsObject();
+        CatalogueMigration.BeforeDecor(prior);
         var businesses = prior["businesses"]!.AsArray();
         foreach (var b in businesses.OfType<JsonObject>().Where(b =>
             (string?)b["model"] is "Home" or "Condo" && (string?)b["id"] is not ("studio" or "condo")).ToArray())

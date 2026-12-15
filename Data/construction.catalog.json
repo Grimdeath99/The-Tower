@@ -1,5 +1,6 @@
 {
     "schemaVersion":  1,
+    "includeDecorRooms": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,

@@ -49,6 +49,10 @@ public sealed record LedgerEntry(
     public int? LobbyHeight { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LobbyVariantId { get; init; }
+    // Piece edits belong to one parent room. Replay payloads keep the decoration's
+    // stable identity separate from EntityId, which links finances to the parent.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Simulation.DecorPiece? Decor { get; init; }
 }
 
 /// <summary>
@@ -189,11 +193,15 @@ public sealed partial class ConstructionWorld
     /// <summary>Posts an operating receipt or expense without invalidating structural routes.</summary>
     public CommandResult ApplyOperatingTransaction(long amountMinor, long timestampTicks, string category,
         long? entityId, string description)
+        => ApplyOperatingTransaction(amountMinor, timestampTicks, category, entityId, description, null);
+
+    internal CommandResult ApplyOperatingTransaction(long amountMinor, long timestampTicks, string category,
+        long? entityId, string description, Simulation.DecorPiece? decor)
     {
         var valid = ValidateOperatingTransaction(amountMinor, timestampTicks, category, entityId, description);
         if (!valid.Success) return valid;
         var transaction = new LedgerEntry(checked(_commandSequence + 1), timestampTicks, category, entityId,
-            null, amountMinor, checked(CashMinor + amountMinor), description);
+            null, amountMinor, checked(CashMinor + amountMinor), description) { Decor = decor };
         Commit(transaction, structuralChange: false);
         return new CommandResult(true, description, EntityId: entityId);
     }

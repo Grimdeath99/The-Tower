@@ -76,7 +76,10 @@ public sealed partial class GameSession
 
     public RoomOperation? OperationFor(long id) => _operations.GetValueOrDefault(id);
     public int Occupancy(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff" && p.Activity is PersonActivity.Visiting or PersonActivity.WaitingForService or PersonActivity.BeingServed);
-    public int ReservedCapacity(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff" && p.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded))
+    public int ReservedCapacity(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff"
+        && p.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded)
+        // A rider may still be completing a leg after a seat has already been removed.
+        && (p.Activity != PersonActivity.Arriving || OutingFor(p.Id) is not { Purpose: "Decor", Returning: false, Decor: null }))
         + _outings.Values.Count(o => o.OriginRoomId == roomId && (!o.Returning || _people[o.PersonId].Activity == PersonActivity.Stranded));
     private RoomInstance? Room(long id) => World.Rooms.FirstOrDefault(r => r.Id == id);
     private RoomInstance? Entrance => World.Rooms.FirstOrDefault(r => r.DefinitionId == "lobby" && r.Floor == 0 && _operations.GetValueOrDefault(r.Id)?.Open == true);

@@ -5,7 +5,7 @@ const assert=require('node:assert/strict')
 const path=require('node:path')
 const {Pixels,png}=require('./paint.cjs')
 const {letter,enlarge}=require('./elevation.cjs')
-const {ft}=require('./vegas-scale.cjs')
+const {ft,strip}=require('./vegas-scale.cjs')
 const {seed}=require('../../Data/backgrounds.json').profiles.find(p=>p.id==='las-vegas')
 const far=new Pixels(2560,320), mid=new Pixels(2560,320)
 require('./city.cjs')('las-vegas',far,mid,seed)
@@ -15,23 +15,31 @@ const navy='122439', cyan='74d3eb', white='edf9fa', rule='4a6a87'
 // Module, name, diagram centre, centre on the painted plate, roof checks.
 // The last two numbers delimit the exposed face between overlapping wings.
 const south=[
-  ['mandalay-bay','MANDALAY BAY',112,436,[[-66,480]],-82,24],
-  ['luxor','LUXOR',308,558,[[0,350]],-97,96],
-  ['mgm-grand','MGM GRAND',510,689,[[0,293]],-33,77],
-  ['planet-hollywood','PLANET HOLLYWOOD',680,817,[[2,390]],-50,62],
-  ['cosmopolitan','COSMOPOLITAN',842,943,[[-32,604],[30,604]],-63,63],
-  ['paris-las-vegas','PARIS LAS VEGAS',1069,1121,[[12,368]],-22,65],
-  ['paris-eiffel','EIFFEL TOWER',970,1041,[[0,541]],-31,55],
-  ['caesars-palace','CAESARS PALACE',1221,1268,[[-46,365],[0,435],[54,350]],-81,81]
+  ['mandalay-bay','MANDALAY BAY',112,strip.mandalay,[[-66,480]],-82,24],
+  ['luxor','LUXOR',308,strip.luxor,[[0,350]],-97,96],
+  ['mgm-grand','MGM GRAND',510,strip.mgm,[[0,293]],-33,77],
+  ['planet-hollywood','PLANET HOLLYWOOD',680,strip.hollywood,[[2,390]],-50,62],
+  ['cosmopolitan','COSMOPOLITAN',842,strip.cosmo,[[-32,604],[30,604]],-63,63],
+  ['paris-las-vegas','PARIS LAS VEGAS',1069,strip.paris,[[12,368]],-22,65],
+  ['paris-eiffel','EIFFEL TOWER',970,strip.eiffel,[[0,541]],-31,55],
+  ['caesars-palace','CAESARS PALACE',1221,strip.caesars,[[-46,365],[0,435],[54,350]],-81,81]
 ]
 const north=[
-  ['hard-rock','HARD ROCK',109,1414,[[0,660]],-64,66],
-  ['venetian','VENETIAN / PALAZZO',314,1567,[[-32,475],[45,642]],-86,65],
-  ['sphere','SPHERE',510,1633,[[0,366]],-77,77],
-  ['wynn','WYNN',701,1713,[[-80,614]],-80,80],
-  ['resorts-world','RESORTS WORLD',901,1913,[[86,674]],-106,105],
-  ['fontainebleau','FONTAINEBLEAU',1098,2072,[[-39,735]],-52,69],
-  ['strat','THE STRAT',1245,2178,[[0,1149]],-31,31]
+  ['hard-rock','HARD ROCK',109,strip.guitar,[[0,660]],-64,66],
+  ['venetian','VENETIAN / PALAZZO',314,strip.venetian,[[-32,475],[45,642]],-86,65],
+  ['sphere','SPHERE',510,strip.sphere,[[0,366]],-77,77],
+  ['wynn','WYNN',701,strip.wynn,[[-80,614]],-80,80],
+  ['resorts-world','RESORTS WORLD',901,strip.resorts,[[86,674]],-106,105],
+  ['fontainebleau','FONTAINEBLEAU',1098,strip.fontainebleau,[[-39,735]],-52,69],
+  ['strat','THE STRAT',1245,strip.strat,[[0,1149]],-31,31]
+]
+
+const resorts=[
+  ['excalibur','EXCALIBUR',147,strip.excalibur,[[-46,261],[46,261]],-63,51],
+  ['new-york-new-york','NEW YORK-NEW YORK',408,strip.newYork,[[-40,529]],-99,99],
+  ['rio','RIO LAS VEGAS',684,strip.rio,[[-47,423],[42,242]],-63,54],
+  ['treasure-island','TREASURE ISLAND',941,strip.treasure,[[0,368]],-42,46],
+  ['sahara','SAHARA LAS VEGAS',1183,strip.sahara,[[-20,254],[10,254],[51,151]],-57,54]
 ]
 
 function stripSection(title,ground,skyline) {
@@ -58,7 +66,7 @@ function stripSection(title,ground,skyline) {
     assert(!resort.mask.some((light,k)=>light&&!resort.base[k]))
     if(file==='luxor') {
       assert.equal(resort.base.slice(-width).filter(Boolean).length,ft(646))
-      assert.equal(mid.mask[(mid.height-ft(350))*mid.width+558],resort.mask[tip*width+cx])
+      assert.equal(mid.mask[(mid.height-ft(350))*mid.width+strip.luxor],resort.mask[tip*width+cx])
     }
     if(file==='hard-rock') {
       // The six strings must run uninterrupted all the way to the bridge.
@@ -111,9 +119,9 @@ function stripSection(title,ground,skyline) {
       plate.base[k]=resort.base[k]
       if(x<cx+left || x>cx+right || v>=ground-6) continue
       if(file==='paris-eiffel' && v>=ground-43 && x<cx+32) continue
-      if(v>=ground-ft(366) && ['venetian','wynn'].includes(file) && Math.abs(worldX+x-cx-1633)<=77) continue
+      if(v>=ground-ft(366) && ['venetian','wynn'].includes(file) && Math.abs(worldX+x-cx-strip.sphere)<=77) continue
       const dest=(v-ground+mid.height)*mid.width+worldX+x-cx
-      assert.equal(mid.base[dest],resort.base[k],name+' facade obscured')
+      assert.equal(mid.base[dest],resort.base[k],name+' facade obscured at '+(x-cx)+', '+(ground-v))
       assert.equal(mid.mask[dest],resort.mask[k],name+' light obscured')
     }
     const heights=new Set()
@@ -127,13 +135,16 @@ function stripSection(title,ground,skyline) {
       console.log(name,offset,height,'ft',ground-top,'px')
       if(heights.has(height)) continue
       heights.add(height)
-      const x=cx+(file==='cosmopolitan'?0:offset)
+      const matching=roofs.filter(r=>r[1]===height).map(r=>r[0])
+      const x=cx+Math.round((matching[0]+matching.at(-1))*.5)
       const y=file==='caesars-palace'&&offset?top-20:top-16
-      plate.r(x-16,y,33,11,navy)
-      centre(x,y+3,height+' FT',white)
-      if(file==='cosmopolitan') {
-        plate.r(x-32,top-3,63,1,rule)
-        for(const dx of [-32,30]) plate.r(x+dx,top-3,1,3,rule)
+      // Keep the low Blanca label clear of the taller adjacent tower.
+      const labelX=file==='sahara' && height===151?x+12:x
+      plate.r(labelX-16,y,33,11,navy)
+      centre(labelX,y+3,height+' FT',white)
+      if(matching.length>1) {
+        plate.r(cx+matching[0],top-3,matching.at(-1)-matching[0]+1,1,rule)
+        for(const dx of matching) plate.r(cx+dx,top-3,1,3,rule)
         plate.r(x,y+11,1,2,rule)
       } else plate.r(x,y+11,1,top-y-11,rule)
     }
@@ -145,5 +156,6 @@ function stripSection(title,ground,skyline) {
 }
 png(path.join(__dirname,'../../docs/scenery-las-vegas-scale.png'),[
   stripSection('LAS VEGAS   /   SOUTH AND CENTRAL STRIP',244,south),
-  stripSection('LAS VEGAS   /   NORTH STRIP',400,north)
+  stripSection('LAS VEGAS   /   NORTH STRIP',400,north),
+  stripSection('LAS VEGAS   /   RESORTS FROM SOUTH TO NORTH',218,resorts)
 ])

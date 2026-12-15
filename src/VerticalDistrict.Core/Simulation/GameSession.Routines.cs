@@ -5,15 +5,24 @@ namespace VerticalDistrict.Core.Simulation;
 // RoomId on a person points to their current destination. The original room retains
 // its assignment and the original end of the shift, night or stay during an outing.
 public sealed record Outing(long PersonId, long OriginRoomId, long DestinationRoomId,
-    string Purpose, long ResumeUntil, bool Returning, long? OrderId, long StartedAt);
+    string Purpose, long ResumeUntil, bool Returning, long? OrderId, long StartedAt)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DecorMarker? Decor { get; init; }
+}
 
 public sealed partial class GameSession
 {
     private readonly SortedDictionary<long, Outing> _outings = new();
     public Outing? OutingFor(long personId) => _outings.GetValueOrDefault(personId);
     private long AssignmentRoom(PersonState person) => OutingFor(person.Id)?.OriginRoomId ?? person.RoomId;
-    public int FacilityCapacity(long id) => Room(id) is not { } room ? 0 :
-        room.DefinitionId == "public-restroom" ? CurrentTuning.RestroomCapacity : Rules.For(room.DefinitionId)!.Capacity;
+    public int FacilityCapacity(long id) => Room(id)?.DefinitionId switch
+    {
+        null => 0,
+        "public-restroom" => CurrentTuning.RestroomCapacity,
+        "lobby" or "atrium" => PiecesFor(id).Sum(p => DecorCatalog.Get(p.DefinitionId).Seats),
+        var type => Rules.For(type)!.Capacity
+    };
 
     private string? ScheduledNeed(string role) => role switch
     {
@@ -82,6 +91,7 @@ public sealed partial class GameSession
                 break;
             }
         }
+        ScheduleDecorBreaks();
     }
 
     private void DetachOrder(long personId)
@@ -93,6 +103,8 @@ public sealed partial class GameSession
 
     private void ReturnFromOuting(PersonState person, Outing outing, Action? planned = null)
     {
+        // A seat is released even when a blocked passenger has to retry their return.
+        if (outing.Decor != null) outing = outing with { Decor = null };
         var origin = Room(outing.OriginRoomId)!;
         var redirect = planned ?? Transport.PrepareDiversion(person.Id, origin.Floor, origin.X);
         DetachOrder(person.Id);
@@ -118,7 +130,7 @@ public sealed partial class GameSession
             TenantForPerson(person.Id)?.Status is TenancyStatus.Departing or TenancyStatus.Ended)
         {
             DetachOrder(person.Id);
-            if (journey.State == JourneyState.Riding) { _outings[person.Id] = outing with { OrderId = null }; return; }
+            if (journey.State == JourneyState.Riding) { _outings[person.Id] = outing with { OrderId = null, Decor = null }; return; }
             _outings.Remove(person.Id);
             BeginLeave(person with { RoomId = outing.OriginRoomId,
                 Activity = person.Role == "Driver" ? PersonActivity.Visiting : person.Activity });
@@ -136,6 +148,11 @@ public sealed partial class GameSession
             Activity = Activity with { Reached = Activity.Reached + 1 };
             _outings.Remove(person.Id);
             _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = outing.ResumeUntil };
+            return;
+        }
+        if (outing.Purpose == "Decor")
+        {
+            ResolveDecorBreak(person, outing, journey);
             return;
         }
         if (!_operations[person.RoomId].Open || (outing.Purpose != "Restroom" &&

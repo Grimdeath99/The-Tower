@@ -330,7 +330,7 @@ module.exports = function usCities(id,far,mid,seed) {
   // Looking west, south Strip at left. The resorts share one elevation grid.
   // Shorten inter-property distances, keeping distant buildings one plane back.
   function vegas() {
-    const {ft,sign}=require('./vegas-scale.cjs')
+    const {ft,strip}=require('./vegas-scale.cjs')
     const pink='ff6299',violet='b389ff'
     function hotel(x,y,w,c,trim,kind='ribs') {
       slab(far,x,y,w,c,kind)
@@ -338,7 +338,7 @@ module.exports = function usCities(id,far,mid,seed) {
       for(const u of [x,x+w-2]) lit(far,u,y,2,B-y,c[3],trim)
     }
     // Twin stepped glass wings of the Luxor Hotel.
-    for(const [x,dir] of [[550,-1],[594,1]]) {
+    for(const [x,dir] of [[strip.luxor-8,-1],[strip.luxor+36,1]]) {
       for(let j=0;j<5;j++) {
         const u=x+(dir<0?-42:0)+dir*j*8,v=251-j*6
         slab(far,u,v,42,basalt)
@@ -347,18 +347,18 @@ module.exports = function usCities(id,far,mid,seed) {
       }
     }
     // CityCenter. Pairs of gold leaning towers in front of cool steel.
-    hotel(663,184,68,slate,violet,'glass')
-    hotel(697,172,46,teal,blue,'glass')
-    hotel(736,162,43,steel,ice,'glass')
-    hotel(751,171,45,slate,blue,'glass')
+    hotel(656,184,68,slate,violet,'glass')
+    hotel(690,172,46,teal,blue,'glass')
+    hotel(729,162,43,steel,ice,'glass')
+    hotel(744,171,45,slate,blue,'glass')
     for(let j=210;j<B;j++) {
       const d=R((j-210)*.09)
-      row(far,709-d,j,21,sand,j)
-      row(far,733+d,j,23,amber,j)
+      row(far,702-d,j,21,sand,j)
+      row(far,726+d,j,23,amber,j)
     }
     // Bellagio and the blue mansard roof of Paris Las Vegas.
     for(let i=-54;i<=54;i++) {
-      const u=1030+i,v=207+R(10*sin(abs(i)*PI/70))
+      const u=1139+i,v=207+R(10*sin(abs(i)*PI/70))
       far.r(u,v,1,B-v,sand[3])
       for(let j=v+8;j<B;j+=4) {
         far.r(u,j,1,2,i%4?'946763':'bd8b69')
@@ -367,38 +367,42 @@ module.exports = function usCities(id,far,mid,seed) {
       lit(far,u,v,1,2,sand[4],gold)
       lit(far,u,v+5,1,1,sand[2],'f2914b')
     }
-    for(const x of [977,1022,1071]) {
-      const v=x===1022?195:206
+    for(const x of [1086,1131,1180]) {
+      const v=x===1131?195:206
       slab(far,x,v,16,sand,'ribs')
       far.poly([[x-1,v],[x+8,v-6],[x+16,v]],'967161')
       lit(far,x-1,v,18,2,sand[4],gold)
     }
-    hotel(1382,244,72,steel,blue)
-    hotel(1436,254,64,slate,violet)
-    hotel(1612,221,68,steel,ice,'glass')
-    hotel(1846,226,73,teal,blue,'glass')
-    hotel(1901,211,55,slate,pink)
-    hotel(1938,223,56,warm,gold)
+    hotel(1491,244,72,steel,blue)
+    hotel(1545,254,64,slate,violet)
+    hotel(1822,221,68,steel,ice,'glass')
+    hotel(2056,226,73,teal,blue,'glass')
+    hotel(2111,211,55,slate,pink)
+    hotel(2148,223,56,warm,gold)
 
-    wheel(1348,B-ft(550)+81,78,28,pink)
-    const tx=1041
-    require('./paris-las-vegas.cjs')(p,1121,B)
+    wheel(1457,B-ft(550)+81,78,28,pink)
+    const tx=strip.eiffel
+    // Paint the off-Strip Rio and recessed wings first. The overlapping
+    // podiums preserve the skyline at a common scale across the full plate.
+    require('./rio.cjs')(p,strip.rio,B)
+    require('./paris-las-vegas.cjs')(p,strip.paris,B)
     require('./paris-eiffel.cjs')(p,tx,B)
-
-    // Draw the deep wings first. Only the ends of the lower podiums
-    // should tuck behind their neighbours. Keep every hotel crown readable.
-    require('./mandalay-bay.cjs')(p,436,B)
-    require('./planet-hollywood.cjs')(p,817,B)
-    require('./mgm-grand.cjs')(p,689,B)
-    require('./luxor.cjs')(p,558,B)
-    require('./cosmopolitan.cjs')(p,943,B)
-    require('./hard-rock.cjs')(p,1414,B)
-    require('./caesars-palace.cjs')(p,1268,B)
-    require('./venetian.cjs')(p,1567,B)
-    require('./wynn.cjs')(p,1757,B,true)
-    require('./wynn.cjs')(p,1713,B)
-    require('./fontainebleau.cjs')(p,2072,B)
-    require('./resorts-world.cjs')(p,1913,B)
+    require('./mandalay-bay.cjs')(p,strip.mandalay,B)
+    require('./planet-hollywood.cjs')(p,strip.hollywood,B)
+    require('./mgm-grand.cjs')(p,strip.mgm,B)
+    require('./excalibur.cjs')(p,strip.excalibur,B)
+    require('./new-york-new-york.cjs')(p,strip.newYork,B)
+    require('./luxor.cjs')(p,strip.luxor,B)
+    require('./cosmopolitan.cjs')(p,strip.cosmo,B)
+    require('./treasure-island.cjs')(p,strip.treasure,B)
+    require('./hard-rock.cjs')(p,strip.guitar,B)
+    require('./caesars-palace.cjs')(p,strip.caesars,B)
+    require('./venetian.cjs')(p,strip.venetian,B)
+    require('./wynn.cjs')(p,strip.encore,B,true)
+    require('./wynn.cjs')(p,strip.wynn,B)
+    require('./sahara.cjs')(p,strip.sahara,B)
+    require('./fontainebleau.cjs')(p,strip.fontainebleau,B)
+    require('./resorts-world.cjs')(p,strip.resorts,B)
 
     // Fountain fans under the lattice tower and the Sphere's aurora.
     for(let i=-7;i<=6;i++) {
@@ -406,7 +410,7 @@ module.exports = function usCities(id,far,mid,seed) {
       thread(p,tx+3*i,314,tx+4*i,v,'fff6d8',ice)
       thread(p,tx-1+3*i,314,tx-1+4*i,v+5,'b4dde3',blue)
     }
-    require('./sphere.cjs')(p,1633,B)
+    require('./sphere.cjs')(p,strip.sphere,B)
   }
 
   if(id==='new-york') manhattan()

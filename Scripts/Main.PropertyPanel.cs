@@ -124,6 +124,7 @@ public partial class Main
         {
             if (_propertyView != null) Canvas.DrawRoomPortrait(_propertyPhoto, _propertyView);
         };
+        content.AddChild(BuildPieceInspector());
         content.AddChild(_propertyPhoto);
         var identity = new HBoxContainer { CustomMinimumSize = new Vector2(0, 55) };
         _propertyTenantRow = identity;
@@ -265,6 +266,7 @@ public partial class Main
     {
         RefreshElevatorControls();
         var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
+        RefreshPieceInspector(room);
         if (_propertyLastRoom != room?.Id)
         {
             _propertyLastRoom = room?.Id;
@@ -355,7 +357,15 @@ public partial class Main
             int pct = view.Capacity > 0 && (view.StaffInside == 0 || IsHousing(definition)) ? count * 100 / view.Capacity : -1;
             SetPropertyMetric(0, IsHousing(definition) ? "At home" : "In room",
                 IsHousing(definition) ? WithCapacity(count, view.Capacity) : InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
-            if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Agreed rent",
+            if (DecorCatalog.IsRoom(definition.Id))
+            {
+                var use = Session.DecorUseFor(room.Id);
+                SetPropertyMetric(0, "In room", $"{use.Occupied} / {rule.Capacity}", use.Occupied * 100 / rule.Capacity);
+                SetPropertyMetric(1, "Upkeep", ExactMoney(rule.UpkeepMinor), note: "/ day");
+            }
+            else if (Session.PiecesFor(room.Id).Any())
+                SetPropertyMetric(1, "Decor upkeep", ExactMoney(Session.PieceUpkeep(room.Id)), note: "/ day");
+            else if (leaseRoom) SetPropertyMetric(1, tenant == null ? "Asking Rent" : "Agreed rent",
                 ExactMoney(tenant?.AgreedRentMinor ?? op.PriceMinor), note: "/ day");
             else if (rule.Model == "Condo") SetPropertyMetric(1, deed == null ? "Asking price" : "Agreed sale",
                 ExactMoney(deed?.AgreedPriceMinor ?? op.PriceMinor), note: "once");
@@ -363,7 +373,12 @@ public partial class Main
                 .Where(e => e.EntityId == room.Id && FinanceClassification.Classify(e.Category, e.AmountMinor) == FinancialFlowKind.OperatingRevenue)
                 .Sum(e => e.AmountMinor)));
             int satisfaction = Session.DemandFor(room.Id).Satisfaction;
-            SetPropertyMetric(2, "Satisfaction", $"{satisfaction} / 100", satisfaction);
+            if (DecorCatalog.IsRoom(definition.Id))
+            {
+                var use = Session.DecorUseFor(room.Id);
+                SetPropertyMetric(2, "Free seats", $"{use.AvailableSeats} / {DecorCatalog.Get(definition.Id).Seats}", note: use.Visits == 1 ? "1 visit" : $"{use.Visits} visits");
+            }
+            else SetPropertyMetric(2, "Satisfaction", $"{satisfaction} / 100", satisfaction);
             SetPropertyMetric(3, "Maintenance", $"{op.Condition}%", op.Condition);
             bool attention = view.ClosureReason.Length > 0 || view.State is RoomVisualState.Dirty or RoomVisualState.Maintenance;
             SetPropertyMetric(4, "Status", view.Label,

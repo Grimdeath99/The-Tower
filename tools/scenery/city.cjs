@@ -187,7 +187,7 @@ module.exports = function city(id,far,mid,seed) {
       }
       if(id==='dubai') h=min(h,[48,28,21][depth])
       if(id==='abu-dhabi') h=min(h,[53,29,20][depth])
-      if(id==='las-vegas' && t>310 && t<2260) {
+      if(id==='las-vegas') {
         if(depth===2) { x+=w;continue }
         h=min(h,depth===0?54:24)
       }
@@ -327,6 +327,6 @@ module.exports = function city(id,far,mid,seed) {
   // The STRAT's mast extends 25 rows above the normal city plate.
   if(id==='las-vegas') {
     mid.padTop(32)
-    require('./strat.cjs')(mid,2178,mid.height)
+    require('./strat.cjs')(mid,require('./vegas-scale.cjs').strip.strat,mid.height)
   }
 }

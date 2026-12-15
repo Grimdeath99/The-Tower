@@ -70,7 +70,8 @@ public sealed partial class GameSession
                 var rule = Rules.For(room.DefinitionId)!;
                 var valid = obligation.Category switch
                 {
-                    "Operations.FacilityUpkeep" => rule.UpkeepMinor > 0 && obligation.AmountMinor == -rule.UpkeepMinor,
+                    "Operations.FacilityUpkeep" => obligation.AmountMinor < 0
+                        && obligation.AmountMinor == -rule.UpkeepMinor - PieceUpkeep(room.Id),
                     "Operations.Wages" => rule.StaffSalaryMinor > 0 && obligation.AmountMinor < 0
                         && obligation.AmountMinor >= checked(-20 * rule.StaffSalaryMinor)
                         && obligation.AmountMinor % rule.StaffSalaryMinor == 0,

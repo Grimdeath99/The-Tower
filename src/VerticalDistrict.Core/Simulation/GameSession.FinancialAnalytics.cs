@@ -138,7 +138,7 @@ public sealed partial class GameSession
         is FinancialFlowKind.OperatingRevenue or FinancialFlowKind.OperatingExpense;
 
     private static long? FinanceRoomId(LedgerEntry e) =>
-        FinanceClassification.IsBusinessPosting(e.Category) || e.Category is "Construction.Room" or
+        e.Decor != null || FinanceClassification.IsBusinessPosting(e.Category) || e.Category is "Construction.Room" or
             "Construction.Lobby" or "Construction.LobbyExtension" or "Demolition.Room" ? e.EntityId : null;
 
     // Demolished facilities have no live room record. Their stable ID, original

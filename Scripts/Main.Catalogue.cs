@@ -105,12 +105,13 @@ public partial class Main
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
             if (_sidebarCategory == "Residential" && _favoriteHomesOnly.ButtonPressed && !_favoriteHomes.Contains(d.Id)) return false;
-            if (browseRooms && (IsHotel(d) || d.Dining != null)) return false;
+            if (browseRooms && (IsHotel(d) || d.Dining != null || DecorCatalog.IsRoom(d.Id))) return false;
             if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
             if (words.Length == 0) return true;
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
+            if (DecorCatalog.IsRoom(d.Id)) terms += " " + DecorCatalog.Get(d.Id).Group + " " + d.Description;
             if (IsHotel(d)) terms += " guest rooms accommodation booking nightly";
             if (IsHousing(d)) terms += " Residential housing " +
                 (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale") +
@@ -220,6 +221,11 @@ public partial class Main
             body.AddChild(Wrap($"{shop.Basket}  ·  {shop.Need.Capitalize()}", 14, Accent));
             body.AddChild(Wrap(ShopRole(d), 13, Muted));
         }
+        else if (_sidebarCategory == "Decor")
+        {
+            body.AddChild(Wrap($"Build {ExactMoney(d.CostMinor)}  ·  {d.Width} × {d.Height}", 14, Accent));
+            body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)} / day", 13, Muted));
+        }
         var state = Wrap("", 14);
         state.Name = "Availability";
         body.AddChild(state);
@@ -294,6 +300,15 @@ public partial class Main
     {
         var rule = _rules.For(d.Id)!;
         var gate = CatalogueGate(d);
+        if (DecorCatalog.IsRoom(d.Id))
+        {
+            var design = DecorCatalog.Get(d.Id);
+            return $"{d.Name}  ·  {design.Group}\n{d.Description}\n\n" +
+                $"Build {ExactMoney(design.CostMinor)}   ·   Upkeep {ExactMoney(design.UpkeepMinor)} / day\n" +
+                $"{d.Width} bays × {d.Height} floors   ·   Rank {d.MinimumRank}\n" +
+                $"{design.Capacity} places including {design.Seats} seats. No admission charge.\n" +
+                "Keep a route between the lobby and the bottom-left bay. Upper levels are reserved for the interior.";
+        }
         if (d.Dining != null) return DiningGuide(d, rule, gate);
         if (IsHotel(d))
         {
