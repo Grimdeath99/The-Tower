@@ -376,9 +376,9 @@ module.exports = function usCities(id,far,mid,seed) {
     hotel(1491,244,72,steel,blue)
     hotel(1545,254,64,slate,violet)
     hotel(1822,221,68,steel,ice,'glass')
-    hotel(2056,226,73,teal,blue,'glass')
-    hotel(2111,211,55,slate,pink)
-    hotel(2148,223,56,warm,gold)
+    hotel(2120,226,73,teal,blue,'glass')
+    hotel(2175,211,55,slate,pink)
+    hotel(2212,223,56,warm,gold)
 
     wheel(1457,B-ft(550)+81,78,28,pink)
     const tx=strip.eiffel
@@ -399,9 +399,10 @@ module.exports = function usCities(id,far,mid,seed) {
     require('./caesars-palace.cjs')(p,strip.caesars,B)
     require('./venetian.cjs')(p,strip.venetian,B)
     require('./wynn.cjs')(p,strip.encore,B,true)
+    require('./trump-international.cjs')(p,strip.trump,B)
     require('./wynn.cjs')(p,strip.wynn,B)
-    require('./sahara.cjs')(p,strip.sahara,B)
     require('./fontainebleau.cjs')(p,strip.fontainebleau,B)
+    require('./sahara.cjs')(p,strip.sahara,B)
     require('./resorts-world.cjs')(p,strip.resorts,B)
 
     // Fountain fans under the lattice tower and the Sphere's aurora.

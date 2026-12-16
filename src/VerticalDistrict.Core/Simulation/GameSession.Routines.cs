@@ -150,6 +150,7 @@ public sealed partial class GameSession
             _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = outing.ResumeUntil };
             return;
         }
+        if (outing.Purpose == "Leisure") { ReturnFromOuting(person, outing); return; }
         if (outing.Purpose == "Decor")
         {
             ResolveDecorBreak(person, outing, journey);

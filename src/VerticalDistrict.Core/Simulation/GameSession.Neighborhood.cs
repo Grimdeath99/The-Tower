@@ -31,7 +31,7 @@ public sealed partial class GameSession
     // Measure between occupied frontages. A two-storey atrium can border a room on either storey.
     private NeighborhoodImpact AssessNeighborhood(RoomInstance target, string model)
     {
-        var sensitiveToNoise = CanInsulateModel(model);
+        var sensitiveToNoise = CanInsulateModel(model) || target.DefinitionId == "yoga-studio";
         if (model != "Office" && !sensitiveToNoise) return default;
 
         NearbyInfluence amenity = default, noise = default;
@@ -55,7 +55,7 @@ public sealed partial class GameSession
             };
             var disturbance = sensitiveToNoise ? sourceModel switch
             {
-                "Cinema" or "Event" when Occupancy(source.Id) > 0 => 2 * definition.Operations.Noise,
+                "Cinema" or "Event" or "Leisure" when Occupancy(source.Id) > 0 => 2 * definition.Operations.Noise,
                 "Utility" or "Parking" or "Terminal" => definition.Operations.Noise,
                 "Food" => definition.Operations.Noise / 2,
                 _ => 0

@@ -5,4 +5,8 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../vd_leisure/catalogue.json" LogicalName="vd_leisure/catalogue.json" />
+    <EmbeddedResource Include="../../vd_services/catalogue.json" LogicalName="vd_services/catalogue.json" />
+  </ItemGroup>
 </Project>

@@ -35,6 +35,7 @@ public partial class Main
         ScaleInterfaceBranch(this);
         // Stack the three dining tabs when enlarged labels no longer fit side by side.
         _diningTabBar.Vertical = _interfaceTextSize > DesignTextSize;
+        _serviceGroups.Columns = _leisureGroups.Columns = _interfaceTextSize > 16 ? 1 : 2;
         FitHudText();
         _roomFinder.PlaceholderText = _interfaceTextSize > 17 ? "Find a room…" : "Search rooms, tenants…";
         _propertyPhoto.CustomMinimumSize = new Vector2(0, _interfaceTextSize > 17 ? 118 : 128);

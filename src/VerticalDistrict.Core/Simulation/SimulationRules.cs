@@ -61,6 +61,12 @@ public sealed class SimulationRules
         if (catalog.TryGet(DecorCatalog.Rooms[0].Id, out _) &&
             !rules.Businesses.Any(b => b?.Id != null && DecorCatalog.IsRoom(b.Id)))
             rules._businesses = [.. rules.Businesses, .. DecorCatalog.Rooms.Select(DecorCatalog.Rule)];
+        if (catalog.TryGet(LeisureCatalog.Venues[0].Id, out _) &&
+            !rules.Businesses.Any(b => b?.Model == "Leisure"))
+            rules._businesses = [.. rules.Businesses, .. LeisureCatalog.Venues.Select(LeisureCatalog.Rule)];
+        if (catalog.Definitions.Any(d => d.Service is { IsLegacy: false }) &&
+            !rules.Businesses.Any(b => b?.Model is "PublicService" or "Operations"))
+            rules._businesses = [.. rules.Businesses, .. ServiceCatalog.Rooms.Where(d => !d.IsLegacy).Select(ServiceCatalog.Rule)];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {
@@ -79,6 +85,10 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: operating model '{b.Model}' requires positive capacity.");
             if (facility.Residential != null && b.Capacity != facility.Operations.Capacity)
                 throw new ContentValidationException($"{b.Id}: residential capacity must agree with the sleeping plan.");
+            if (facility.Leisure is { } venue && b != LeisureCatalog.Rule(venue))
+                throw new ContentValidationException($"{b.Id}: conflicting Leisure admission or staffing rules.");
+            if (facility.Service is { IsLegacy: false } service && b != ServiceCatalog.Rule(service))
+                throw new ContentValidationException($"{b.Id}: conflicting Services prices or operating rules.");
             if (b.PriceMinor is < 0 or > 100_000_000 || b.UpkeepMinor is < 0 or > 100_000_000
                 || b.StaffSalaryMinor is < 0 or > 100_000_000)
                 throw new ContentValidationException($"{b.Id}: price, daily upkeep and per-staff daily salary must be between 0 and 100000000 minor units.");
@@ -87,7 +97,7 @@ public sealed class SimulationRules
             if (b.OpenHour is < 0 or > 23 || b.CloseHour is < 1 or > 24 || b.CloseHour <= b.OpenHour)
                 throw new ContentValidationException($"{b.Id}: opening hours must define a positive same-day interval within 00:00-24:00.");
             if (b.VisitSeconds is < 1 or > 604800 || b.ArrivalIntervalSeconds is < 30 or > 86400
-                || b.StayDays is < 1 or > 30 || b.ServiceSeconds is < 1 or > 3600)
+                || b.StayDays is < 1 or > 30 || b.ServiceSeconds < 1 || b.ServiceSeconds > 3600 && b.Model != "PublicService")
                 throw new ContentValidationException($"{b.Id}: visit (1-604800s), arrivals (30-86400s), stay (1-30 days) or service (1-3600s) duration is out of range.");
         }
         foreach (var facility in catalog.Definitions)

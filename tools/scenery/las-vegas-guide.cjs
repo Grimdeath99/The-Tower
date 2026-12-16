@@ -5,9 +5,9 @@ const assert=require('node:assert/strict')
 const path=require('node:path')
 const {Pixels,png}=require('./paint.cjs')
 const {letter,enlarge}=require('./elevation.cjs')
-const {ft,strip}=require('./vegas-scale.cjs')
+const {ft,strip,plateWidth}=require('./vegas-scale.cjs')
 const {seed}=require('../../Data/backgrounds.json').profiles.find(p=>p.id==='las-vegas')
-const far=new Pixels(2560,320), mid=new Pixels(2560,320)
+const far=new Pixels(plateWidth,320), mid=new Pixels(plateWidth,320)
 require('./city.cjs')('las-vegas',far,mid,seed)
 
 const width=1330
@@ -30,16 +30,17 @@ const north=[
   ['sphere','SPHERE',510,strip.sphere,[[0,366]],-77,77],
   ['wynn','WYNN',701,strip.wynn,[[-80,614]],-80,80],
   ['resorts-world','RESORTS WORLD',901,strip.resorts,[[86,674]],-106,105],
-  ['fontainebleau','FONTAINEBLEAU',1098,strip.fontainebleau,[[-39,735]],-52,69],
+  ['fontainebleau','FONTAINEBLEAU',1098,strip.fontainebleau,[[-7,735]],-64,63],
   ['strat','THE STRAT',1245,strip.strat,[[0,1149]],-31,31]
 ]
 
 const resorts=[
-  ['excalibur','EXCALIBUR',147,strip.excalibur,[[-46,261],[46,261]],-63,51],
-  ['new-york-new-york','NEW YORK-NEW YORK',408,strip.newYork,[[-40,529]],-99,99],
-  ['rio','RIO LAS VEGAS',684,strip.rio,[[-47,423],[42,242]],-63,54],
-  ['treasure-island','TREASURE ISLAND',941,strip.treasure,[[0,368]],-42,46],
-  ['sahara','SAHARA LAS VEGAS',1183,strip.sahara,[[-20,254],[10,254],[51,151]],-57,54]
+  ['excalibur','EXCALIBUR',132,strip.excalibur,[[-46,261],[46,261]],-63,51],
+  ['new-york-new-york','NEW YORK-NEW YORK',368,strip.newYork,[[-40,529]],-99,99],
+  ['rio','RIO LAS VEGAS',607,strip.rio,[[-47,423],[42,242]],-63,54],
+  ['treasure-island','TREASURE ISLAND',826,strip.treasure,[[0,368]],-42,46],
+  ['trump-international','TRUMP INTERNATIONAL',1020,strip.trump,[[10,622]],-38,37],
+  ['sahara','SAHARA LAS VEGAS',1206,strip.sahara,[[-20,254],[10,254],[51,151]],-57,54]
 ]
 
 function stripSection(title,ground,skyline) {
@@ -64,6 +65,24 @@ function stripSection(title,ground,skyline) {
     const tip=Math.floor(resort.base.findIndex(Boolean)/width)
     assert.equal(ground-tip,ft(Math.max(...roofs.map(r=>r[1]))))
     assert(!resort.mask.some((light,k)=>light&&!resort.base[k]))
+    if(file==='fontainebleau') {
+      // Check the projected width both above and below the mechanical level.
+      for(const row of [42,102,148]) {
+        const start=(tip+row)*width
+        assert.equal(resort.base.slice(start,start+width).filter(Boolean).length,ft(427))
+      }
+      // At the high point, the first window mullion starts at the 707 ft datum.
+      const firstWindow=(ground-ft(707))*width+cx-7
+      assert.equal(resort.mask[firstWindow-width]>>>24,Math.round(255*.33))
+      assert.equal(resort.mask[firstWindow]>>>24,Math.round(255*.26))
+      assert(!resort.mask.some(v=>(v>>>24)>=242),'Unexpected LED show tag')
+    }
+    if(file==='trump-international') {
+      // The stepped 276 × 116 ft outline projects to about 76 px at 45 degrees.
+      const slab=(tip+14)*width
+      assert.equal(resort.base.slice(slab,slab+width).filter(Boolean).length,76)
+      assert(!resort.mask.some(v=>(v>>>24)>=242),'Unexpected display tag in gold glass')
+    }
     if(file==='luxor') {
       assert.equal(resort.base.slice(-width).filter(Boolean).length,ft(646))
       assert.equal(mid.mask[(mid.height-ft(350))*mid.width+strip.luxor],resort.mask[tip*width+cx])
@@ -118,6 +137,8 @@ function stripSection(title,ground,skyline) {
       const x=k%width,v=Math.floor(k/width)
       plate.base[k]=resort.base[k]
       if(x<cx+left || x>cx+right || v>=ground-6) continue
+      // The SAHARA pylon stands in front of the bottom right corner.
+      if(file==='fontainebleau' && ((v>=ground-51 && x>=cx+59) || (v>=ground-18 && x>=cx+52))) continue
       if(file==='paris-eiffel' && v>=ground-43 && x<cx+32) continue
       if(v>=ground-ft(366) && ['venetian','wynn'].includes(file) && Math.abs(worldX+x-cx-strip.sphere)<=77) continue
       const dest=(v-ground+mid.height)*mid.width+worldX+x-cx

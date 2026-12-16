@@ -35,7 +35,7 @@ module.exports = function city(id,far,mid,seed) {
   const [shade,sky,sun,neon,ice] = colours.split(' ')
   const ink = mix(shade,'162139',.25)
   const {round: R, sin, cos, PI, abs, max, min} = Math
-  const W = 2560, B = 320
+  const W = mid.width, B = 320
   let state = 0x96a20fd3
   for (const c of id + '/' + seed) state = Math.imul(state ^ c.charCodeAt(0),16777619)
   function random() {

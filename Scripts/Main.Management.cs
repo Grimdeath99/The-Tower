@@ -61,6 +61,7 @@ public partial class Main
         BuildFinancesDialog();
         BuildManagementLoopDialog();
         BuildCatalogueDialog();
+        BuildLeisurePreview();
         _facility = Dialog("Facility operations", new Vector2I(650, 650), out _facilityBody);
         _saves = Dialog("Saved districts", new Vector2I(620, 540), out _saveBody);
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
@@ -106,7 +107,8 @@ public partial class Main
         controls.Visible = priceControls.Visible || staffControls.Visible;
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
         var price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
-        priceControls.AddChild(Wrap(definition.Shop != null ? "Basket price for new orders" :
+        priceControls.AddChild(Wrap(definition.Leisure != null ? "Ticket price for new reservations" :
+            definition.Shop != null ? "Basket price for new orders" :
             definition.Operations.Model == "Condo" ? "Asking sale price (accepted offers keep their price)" :
             definition.Operations.Model == "Home" ? "Daily asking rent for new or renewing leases" :
             "Price / rent / contract amount", 14)); priceControls.AddChild(price);
@@ -140,6 +142,22 @@ public partial class Main
         {
             if (allowed.Contains(RoomEdit.Offering)) BuildOfferingControls(id, room.DefinitionId, price);
             _facilityBody.MoveChild(_facilityLiveText, _facilityBody.GetChildCount() - 1);
+        }
+        if (definition.Leisure is { Scheduled: true } v && Session.LeisureFor(id) is { } report)
+        {
+            var times = new OptionButton { FocusMode = FocusModeEnum.All };
+            for (int delay = 0; delay <= 30; delay += 5)
+                times.AddItem($"First start  ·  {FirstStart(v, delay)}");
+            times.Select(report.ScheduleOffsetMinutes / 5);
+            times.ItemSelected += index =>
+            {
+                var result = Session.SetLeisureOffset(id, (int)index * 5);
+                if (!result.Success && Session.LeisureFor(id) is { } latest)
+                    times.Select(latest.ScheduleOffsetMinutes / 5);
+                ApplyOperation(result);
+            };
+            _facilityBody.AddChild(times);
+            _facilityBody.AddChild(Wrap("Change start times when bookings, visits and resets have ended.", 14, Muted));
         }
         if (room.DefinitionId == "cinema")
         {
@@ -228,7 +246,9 @@ public partial class Main
     }
     public override void _Process(double delta)
     {
-        if (!_initialized || SettingsActive || _demolitionConfirm.Visible) return;
+        // Manual cutaways hold the tower clock. Closing, cancelling and Live all
+        // release the same hold without changing either selected or resume speed.
+        if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible) return;
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);

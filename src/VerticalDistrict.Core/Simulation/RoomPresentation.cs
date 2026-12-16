@@ -3,7 +3,7 @@ namespace VerticalDistrict.Core.Simulation;
 // Only the primary cutaway treatment. None of these values is a simulation command.
 // ConstructionWorld commits a finished room in one transaction, with no build job.
 public enum RoomVisualState { Quiet, SomePeople, Busy, Active, Vacant, Closed, Reserved, Dirty, Cleaning, Maintenance }
-public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly }
+public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly, Leisure }
 public enum RoomVacancyPolicy { None, Lease, Ownership, HotelInventory }
 
 /// <summary>Presentation tuning only. Capacity and hours always come from live simulation rules.</summary>
@@ -42,6 +42,7 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
             or "florist" or "pet-supplies" or "music-records" or "jewelry-store"
             or "watch-boutique" or "designer-fashion" or "gourmet-gifts" => new(RoomActivityPolicy.Counter),
         "cinema" or "event-hall" => new(RoomActivityPolicy.Audience, BusyPercent: 60, RetainPercent: 45),
+        _ when LeisureCatalog.IsVenue(definitionId) => new(RoomActivityPolicy.Leisure),
         _ when DecorCatalog.IsRoom(definitionId) => new(RoomActivityPolicy.Audience),
         "parking" => new(RoomActivityPolicy.Parking, BusyPercent: 80, RetainPercent: 65),
         "atrium" or "lobby" => new(RoomActivityPolicy.Circulation),
@@ -58,6 +59,11 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
     public RoomVisualState ResolveActivity(int visitors, int staff, int capacity, int waiting,
         int workload, int workCapacity, bool wasBusy)
     {
+        // A booked seat, waiting guest or member of staff is not a paid participant.
+        // Match live admissions exactly, even just after a whole audience has left.
+        if (Activity == RoomActivityPolicy.Leisure)
+            return visitors == 0 ? RoomVisualState.Quiet
+                : capacity > 0 && 3L * visitors >= 2L * capacity ? RoomVisualState.Busy : RoomVisualState.SomePeople;
         int threshold = wasBusy ? RetainPercent : BusyPercent;
         static bool AtThreshold(int count, int limit, int percent)
             => limit > 0 && count > 0 && count * 100L >= limit * (long)percent;

@@ -92,7 +92,7 @@ public partial class Main
         "Transport.Construction" => "Transport construction", "Condo.Buyback" => "Condominium repurchase",
         "Sales.Condo" => "Condominium sale", "Lease.Office" => "Office rent", "Lease.Home" => "Residential rent",
         "Sales.Food" => "Food purchases", "Sales.Shop" => "Shop purchases", "Sales.Hotel" => "Hotel stays",
-        "Sales.Cinema" => "Cinema admissions", "Sales.Event" => "Event admissions", "Parking.Departure" => "Parking stays",
+        "Sales.Services" => "Service fees", "Sales.Leisure" => "Leisure tickets", "Sales.Cinema" => "Cinema admissions", "Sales.Event" => "Event admissions", "Parking.Departure" => "Parking stays",
         "Advertising.Contract" => "Advertising contracts", "Operations.Upkeep" => "Upkeep and wages (imported)",
         "Operations.FacilityUpkeep" => "Facility upkeep", "Operations.Wages" => "Staff wages",
         "Operations.Ingredients" => "Food ingredients", "Operations.Goods" => "Cost of goods sold",

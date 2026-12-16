@@ -57,16 +57,20 @@ public sealed partial class GameSession
         var d = World.Catalog.Get(id);
         for (int level = floor; level < floor + d.Height; level++)
         {
+            if (d.Leisure != null && Transport.OverlapsInstallation(x, level, d.Width, 1))
+                return new(false, $"Floor {level}. Keep all Leisure levels clear of shafts, stairs and landings.", result.CostMinor);
             var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
             if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
         }
         // The upper row is private. Only the lower door needs public access, in both
         // directions even when the tower uses one-way escalators. Structural replay
         // stays independent of routes that may have changed since construction.
-        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id)) &&
+        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || d.Leisure != null) &&
             (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
                 || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
             return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
+        if (d.Leisure != null && World.Rooms.Count >= UtilityCapacity)
+            return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
         if (id == "subway")
         {
             if (floor >= 0) return new(false, "Subway concourses must be underground.");
@@ -108,7 +112,9 @@ public sealed partial class GameSession
     {
         if (!_operations.TryGetValue(id, out var op) || staff is < 0 or > 20) return new(false, "Staff must be between 0 and 20.");
         if (staff < _people.Values.Count(p => p.RoomId == id && p.Role == "Staff")) return new(false, "Wait for routed service workers to return before reducing this allocation.");
-        SetOp(op with { Staff = staff }); return new(true, "Staff allocation updated; salaries are charged daily.");
+        SetOp(op with { Staff = staff });
+        if (_leisure.ContainsKey(id) && staff < Rules.For(Room(id)!.DefinitionId)!.Staff) CancelLeisure(id);
+        return new(true, "Staff allocation updated; salaries are charged daily.");
     }
     public CommandResult SetOpen(long id, bool open)
     {
@@ -117,7 +123,7 @@ public sealed partial class GameSession
         if (open && (OwnershipFor(id)?.Status == CondoOwnershipStatus.Evacuating || OwnershipAwaitingExit(id)))
             return new(false, "Wait for the prior household to physically leave before reopening this unit.");
         SetOp(op with { Open = open });
-        if (!open) CancelDecorBreaks(id);
+        if (!open) { CancelDecorBreaks(id); CancelLeisure(id); }
         if (!open) { CloseBusiness(id); CloseOwnershipOffer(id); CancelDepotServiceTasks(id); }
         if (!open) Notice("Facility closed. Existing occupants will leave by their physical routes; prepaid guests retain their completed stay charge.");
         return new(true, open ? "Facility reopened." : "Facility closed; arrivals stopped and departures requested.");

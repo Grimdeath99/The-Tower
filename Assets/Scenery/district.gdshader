@@ -111,10 +111,12 @@ vec3 sky_layer(vec2 pt,float altitude) {
 // Beyond the oversized painted span, reflect only the generic edge district.
 // The central landmark is never repeated or stretched, even on panoramic screens.
 float plate_x(float x) {
-    float edge=max(0.,abs(x)-1280.);
+    float span=float(textureSize(plates,0).x);
+    float center=span*.5;
+    float edge=max(0.,abs(x)-center);
     float margin=luxor_tip.y>0.?32.:640.;
     float spill=margin-abs(mod(edge,2.*margin)-margin);
-    return floor(x>=1280. ? 2559.-spill : (x< -1280. ? max(0.,spill-1.) : x+1280.));
+    return floor(x>=center ? span-1.-spill : (x< -center ? max(0.,spill-1.) : x+center));
 }
 
 // The Exosphere is sampled in its own art pixels. z is the depth of the
@@ -555,7 +557,14 @@ vec3 street(vec3 col,float x,float y) {
         c+=vec3(.52,.3,.11)*lighting.y*max(0.,1.-dist*.085)*.47;
     }
     float size=(flora.y>.5?.79:.69)*(.63+n*.45);
-    float tx=(mod(x,pitch)-pitch*.5)/size;
+    // The panorama and the north end of the camera pan put different palms
+    // in front of Fontainebleau. Keep the fronds above the entrance letters.
+    float offset=0.;
+    if (luxor_tip.y>0. && (cell==5. || cell==6.)) {
+        offset=cell==5. ? 30. : 38.;
+        size=.84;
+    }
+    float tx=(mod(x,pitch)-pitch*.5-offset)/size;
     float ty=(y-59.)/size;
     if (ty>=-96. && ty<0. && abs(tx)<40. && (quality>0 || n>.4)) {
         float force=sin(phase.x+cell*3.)+.35*sin(phase.z+cell);

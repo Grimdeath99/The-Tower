@@ -9,7 +9,7 @@ public partial class TowerCanvas
     private enum PersonPose
     {
         Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Eat, AwaitPlate, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair,
-        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker
+        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf
     }
 
     // Local x coordinates in PaintInterior's native pixels. The first seats are the
@@ -79,6 +79,8 @@ public partial class TowerCanvas
         out Vector2 position, out PersonPose pose, out bool left)
     {
         var room = view.Room;
+        if (person.Activity != PersonActivity.Working && LeisureCatalog.IsVenue(room.DefinitionId))
+            return LeisurePost(view, person, out position, out pose, out left);
         if (OwnerGame.Session.DecorMarkerFor(person.Id) is { } marker && marker.RoomId == room.Id)
             return DecorPost(room, marker, out position, out pose, out left);
         int width = OwnerGame.Session.World.RoomWidth(room) * Bay - 3;

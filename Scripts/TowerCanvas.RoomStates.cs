@@ -96,7 +96,8 @@ public partial class TowerCanvas
         float t = Mathf.Clamp((now - pose.Since) / 20f, 0, 1);
         if (closed || pose.Opening && t < 1)
         {
-            bool gate = view.Profile.Activity == RoomActivityPolicy.Counter || room.DefinitionId is "cinema" or "event-hall"
+            bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||
+                room.DefinitionId is "cinema" or "event-hall"
                 or "subway" or "dock" or "parking" or "service-room";
             if (gate)
             {

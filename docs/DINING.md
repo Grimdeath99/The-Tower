@@ -10,7 +10,7 @@ Search by name, dish or service. Try `boba` to find the Bubble Tea Shop or `take
 
 You can also search the full catalogue in **Build → Rooms**. Try `espresso kiosk`. Click the result to open **Cafés** and focus the Espresso Kiosk card. Click that card to preview the room. Browsing costs nothing. You pay when you place it on a valid floor.
 
-The original **Corner Cafe** is still available in **Build → Rooms**, with its classic and lunch offers. **Leisure** (**B**) contains the Screening Room and Event Hall.
+The original **Corner Cafe** is still available in **Build → Rooms**, with its classic and lunch offers. [**Leisure**](LEISURE.md) (**B**) has 24 ticketed venues plus the original Screening Room and Event Hall under Classic.
 
 ![Pizza Kitchen at lunchtime with offices and other dining venues above](dining-closeup.png)
 

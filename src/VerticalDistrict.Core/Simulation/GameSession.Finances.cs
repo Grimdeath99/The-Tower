@@ -29,7 +29,7 @@ public static class FinanceClassification
         "Demolition.Floor" or "Demolition.Room" or "Sales.Condo" or "Decor.Remove" or "Decor.Return"
             when amountMinor >= 0 => FinancialFlowKind.CapitalReceipt,
         "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
-            or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
+            or "Sales.Leisure" or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
             when amountMinor >= 0 => FinancialFlowKind.OperatingRevenue,
         "Operations.Upkeep" or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Maintenance.Repair" or "Maintenance.Cleaning"
             or "Operations.Goods" or "Operations.Ingredients" or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
@@ -38,7 +38,7 @@ public static class FinanceClassification
 
     internal static bool IsBusinessPosting(string category) => category is "Condo.Buyback" or "Sales.Condo"
         or "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
-        or "Sales.Event" or "Parking.Departure" or "Advertising.Contract" or "Operations.Upkeep"
+        or "Sales.Leisure" or "Sales.Event" or "Parking.Departure" or "Advertising.Contract" or "Operations.Upkeep"
         or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Operations.Goods" or "Operations.Ingredients"
         or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
 }

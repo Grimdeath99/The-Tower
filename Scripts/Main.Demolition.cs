@@ -7,12 +7,20 @@ namespace VerticalDistrict.Game;
 public partial class Main
 {
     private ConfirmationDialog _demolitionConfirm = null!;
+    private Button _leisureUndo = null!;
     private Label _removalTitle = null!, _removalDetail = null!, _removalCash = null!;
     private (GameSession Session, RoomDemolitionQuote Offer)? _pendingDemolition;
 
     // Always reachable, including while browsing the long room and transport palettes.
     private void BuildDemolitionButton(Container bar)
     {
+        _leisureUndo = Button("Undo room removal", UndoLeisure,
+            "Restore the complete venue, tickets and ledger before changing the tower or restarting time.");
+        _leisureUndo.Name = "UndoLeisure";
+        _leisureUndo.FocusMode = FocusModeEnum.All;
+        _leisureUndo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _leisureUndo.Visible = false;
+        bar.AddChild(_leisureUndo);
         AddTool(bar, "demolish", "Demolish", "Point at a room to see its complete footprint and salvage.");
         var tool = _toolButtons["demolish"];
         tool.Name = "DemolishRoom";
@@ -92,13 +100,14 @@ public partial class Main
     private void CommitDemolition(RoomDemolitionQuote offer)
     {
         var host = World.Rooms.FirstOrDefault(r => r.Id == offer.RoomId);
+        bool venue = host != null && (IsLeisure(Catalog.Get(host.DefinitionId)) || ServiceCatalog.IsRoom(host.DefinitionId));
         bool remember = SimulationPaused && host != null &&
-            (DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
+            (venue || DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
         var before = remember ? Session.Serialize() : null;
         var result = Session.DemolishRoom(offer.RoomId, offer);
         if (result.Success)
         {
-            _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize());
+            _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize(), venue);
             if (SelectedId == offer.RoomId) ClearEntitySelection();
             if (_facilityRoomId == offer.RoomId) _facilityRoomId = null;
             if (Managing) RefreshManage();

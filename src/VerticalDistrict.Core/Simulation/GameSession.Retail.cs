@@ -84,6 +84,7 @@ public sealed partial class GameSession
     private void UpdateCustomerDemand()
     {
         DiningRush();
+        LeisureCustomer();
         foreach (var model in new[] { "Food", "Shop" })
         {
             var cursor = _customerDemand[model];

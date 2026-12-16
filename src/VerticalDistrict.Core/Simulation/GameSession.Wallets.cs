@@ -31,6 +31,7 @@ public sealed partial class GameSession
     // use these funds. Cancelling the order/booking releases it without a treasury entry.
     private long CommittedFunds(long id)
     {
+        if (_visits.TryGetValue(id, out var visit) && visit.Receipt == null) return visit.PriceMinor;
         if (FoodForPerson(id) is { Status: FoodOrderStatus.Traveling or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving } order)
             return checked(order.AgreedPriceMinor + (_wallets.GetValueOrDefault(id)?.AdmissionQuoteMinor ?? 0));
         if (BookingForPerson(id) is { Status: HotelBookingStatus.Reserved } booking)
@@ -44,7 +45,7 @@ public sealed partial class GameSession
     private bool CanAffordVisit(long personId, RoomInstance room)
     {
         var rule = Rules.For(room.DefinitionId)!;
-        if (rule.Model is not ("Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event")) return true;
+        if (rule.Model is not ("Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure")) return true;
         var price = _operations[room.Id].PriceMinor;
         if (rule.Model == "Hotel") price = checked(price * rule.StayDays);
         if (!_wallets.TryGetValue(personId, out var wallet))
@@ -172,7 +173,7 @@ public sealed partial class GameSession
                 Require(seq > last && seq <= World.Ledger.Count, "Invalid or repeated wallet receipt.");
                 var entry = World.Ledger[(int)seq - 1];
                 Require(entry.AmountMinor >= 0 && entry.AmountMinor <= balance &&
-                    entry.Category is "Sales.Shop" or "Sales.Food" or "Sales.Hotel" or "Sales.Event" or "Sales.Cinema" or "Parking.Departure"
+                    entry.Category is "Sales.Shop" or "Sales.Food" or "Sales.Hotel" or "Sales.Event" or "Sales.Cinema" or "Sales.Leisure" or "Parking.Departure"
                     && (entry.Description.Contains($"#{id}:", StringComparison.Ordinal) || entry.Description.EndsWith($"#{id}.", StringComparison.Ordinal)),
                     "Wallet payment has no matching person or receipt.");
                 balance -= entry.AmountMinor;

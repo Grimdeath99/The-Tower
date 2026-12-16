@@ -95,7 +95,7 @@ public partial class Main
         _activityIssue.Visible = !string.IsNullOrWhiteSpace(totals.LastBlock);
         _activityIssue.Text = "Last blocked journey  ·  " + totals.LastBlock;
         var rooms = World.Rooms.Where(r => _rules.For(r.DefinitionId)?.Model is
-            "Shop" or "Food" or "Home" or "Office" or "Condo" or "Hotel" or "Cinema" or "Event" or "Parking").ToArray();
+            "Shop" or "Food" or "Home" or "Office" or "Condo" or "Hotel" or "Cinema" or "Event" or "Leisure" or "Parking").ToArray();
         if (rooms.Length == 0)
         {
             _activityRooms.Text = "Build a ground lobby and an accessible business or residence to attract people.";
@@ -105,7 +105,7 @@ public partial class Main
         {
             string status = Session.OperatingWarning(r.Id);
             bool open = status == "Operating";
-            if (open && _rules.For(r.DefinitionId)?.Model is ("Shop" or "Food" or "Hotel" or "Cinema" or "Event" or "Parking")
+            if (open && _rules.For(r.DefinitionId)?.Model is ("Shop" or "Food" or "Hotel" or "Cinema" or "Event" or "Leisure" or "Parking")
                 && !Session.AffordableForVisitor(r.Id)) status = "Above the visitor budget";
             return (r.Id, Status: status, Open: open);
         }).ToArray();
@@ -226,11 +226,16 @@ public partial class Main
             $"{assignment}Places reserved including occupants {Session.ReservedCapacity(id)}",
             $"Cleanliness {op.Cleanliness}% · condition {op.Condition}% · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%",
             $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
+        if (Session.LeisureFor(id) is { } leisure)
+        {
+            lines[1] = $"{leisure.Status}  ·  {WithCapacity(leisure.Occupied, leisure.Capacity)} admitted\n" + LeisurePulse(leisure);
+            lines.Add(LeisureTotals(leisure).TrimEnd());
+        }
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
         if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
-        lines.Add(RoomDemandNote(id));
+        if (rule.Model != "Leisure") lines.Add(RoomDemandNote(id));
         if (Session.ServiceTaskForRoom(id) is { } task) lines.Add(ServiceTaskLine(task));
-        if (rule.Model != "Shop" && rule.Model != "Food")
+        if (rule.Model is not ("Shop" or "Food" or "Leisure"))
             lines.Add($"Cash received {FinanceMoney(op.GrossRevenueMinor)}  ·  cash paid {FinanceMoney(op.CostsMinor)}");
         if (Session.TenantFor(id) is { } tenant)
             lines.Add($"Tenant #{tenant.Id} · {tenant.Status} · {tenant.MemberIds.Length} members\nAgreed daily rent {FinanceMoney(tenant.AgreedRentMinor)} · renewal Day {tenant.RenewalDay}\nLast physical occupancy Day {tenant.LastOccupiedDay} · last paid Day {tenant.LastPaidDay}" + (tenant.DepartureReason.Length > 0 ? "\n" + tenant.DepartureReason : ""));

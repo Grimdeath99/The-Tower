@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-leisure Screening Room keeps film, ticket price, position and the original ledger", LeisureMigration),
         ("Pre-decor games preserve the existing paid tower and no phantom pieces", DecorMigration),
         ("Pre-residential rental and owned homes keep people, terms and receipts across both loads", ResidentialMigration),
         ("A genuine schema-four condo sale migrates its paid price, residents, and physical journeys", MigrateSoldCondo),
@@ -23,6 +24,24 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void LeisureMigration()
+    {
+        // Produced by the previous 136-definition build, including a two-level lobby.
+        var old = Fixture("schema10-before-leisure.json");
+        var game = Read(old);
+        Equal(243570000L, game.World.CashMinor);
+        Equal(3, game.World.Ledger.Count);
+        Equal(new RoomInstance(2, "cinema", 12, 0), game.World.Rooms.Single(r => r.Id == 2));
+        Check(game.OperationFor(2) is { PriceMinor: 3400, Film: 1 }, "Legacy cinema edits were lost.");
+        Equal("reading-lounge", game.World.Rooms.Single(r => r.Id == 3).DefinitionId);
+        Equal(ContentFingerprint.ForLobbyCatalog(catalog, beforeLeisure: true),
+            JsonNode.Parse(old)!["world"]!["contentFingerprint"]!.GetValue<string>());
+        Must(game.BuildRoom("karaoke-room", 5, 0));
+        var current = game.Serialize();
+        Equal(current, Read(current).Serialize());
+        Reject(current, root => root["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(catalog, beforeLeisure: true));
+    }
 
     private void DecorMigration()
     {

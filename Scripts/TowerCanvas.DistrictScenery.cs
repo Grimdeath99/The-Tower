@@ -7,8 +7,9 @@ public partial class TowerCanvas
 {
     internal const string SceneryRoot = "res://Assets/Scenery/";
     // Native plate coordinates from tools/scenery/vegas-scale.cjs.
-    internal const int StripWidth = 2496, LuxorX = 237, GuitarX = 1523,
-        SphereX = 1843, ResortsX = 2123, StratX = 2495;
+    internal const int StripWidth = 2560, StripEdge = 32, StripPlateWidth = StripWidth+2*StripEdge,
+        LuxorX = 237, GuitarX = 1523,
+        SphereX = 1843, TrumpX = 2042, ResortsX = 2187, FontainebleauX = 2357, StratX = 2559;
     internal SceneryCatalog Backgrounds { get; private set; } = null!;
     internal SceneryProfile? ActiveProfile { get; private set; }
     internal SceneryFrame CurrentSky { get; private set; }
@@ -54,8 +55,9 @@ public partial class TowerCanvas
         ActiveProfile = profile;
         _platesReady = false;
         if (_environment == null) return;
-        var art = Plate(profile.Id,h:1032+profile.Headroom);
-        var mask = Plate(profile.Id + "-lights",h:1032+profile.Headroom);
+        int width = profile.Id=="las-vegas" ? StripPlateWidth : 2560;
+        var art = Plate(profile.Id,width,1032+profile.Headroom);
+        var mask = Plate(profile.Id + "-lights",width,1032+profile.Headroom);
         _environment.SetShaderParameter("golden_gate",profile.Id=="san-francisco");
         _environment.SetShaderParameter("luxor_tip",profile.Id=="las-vegas" ? new Vector2(LuxorX,215) : Vector2.Zero);
         _environment.SetShaderParameter("strip_displays",new Vector2(SphereX,ResortsX));

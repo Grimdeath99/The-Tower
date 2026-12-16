@@ -13,8 +13,8 @@ public partial class TowerCanvas
     internal sealed class PixelArt(int width, int height) : IDisposable
     {
         private readonly Image _image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
-        public int Width { get; } = width;
-        public int Height { get; } = height;
+        public int Width { get; private set; } = width;
+        public int Height { get; private set; } = height;
 
         public void R(int x, int y, int w, int h, string color)
         {
@@ -55,6 +55,14 @@ public partial class TowerCanvas
         }
 
         public ImageTexture Finish() => ImageTexture.CreateFromImage(_image);
+        // Project a completed cutaway before the first upload. Animated
+        // fixtures never require a synchronous GPU readback in play.
+        internal void Resize(int targetWidth, int targetHeight)
+        {
+            _image.Resize(targetWidth, targetHeight, Image.Interpolation.Nearest);
+            Width = targetWidth;
+            Height = targetHeight;
+        }
         public void Dispose() => _image.Dispose();
     }
 

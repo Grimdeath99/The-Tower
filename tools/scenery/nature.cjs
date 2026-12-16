@@ -2,10 +2,10 @@
 
 // Original pixel scenery for Vertical District. At build time only, rasterize
 // painted contours and small cut-paper shapes into independent daylight layers.
-// Heights are pixels above the waterline. The starting view centers on x=1280.
+// Heights are pixels above the waterline. Each location supplies its own plate width.
 module.exports = { terrain, shore, sprites };
 
-const W = 2560, BASE = 320;
+const BASE = 320;
 const ramp = s => s.split(' ');
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 function random(seed) {
@@ -24,6 +24,7 @@ function noise(seed) {
 // A single uninterrupted ridge. Long crests and notches are placed by hand.
 // Shorter folds fan out down the hillside, east faces in cooler shadow.
 function ridge(p, seed, points, paint, { grit = 1, fold = 1, fan = 0, cap = 330 } = {}) {
+    const W = p.width;
     const n = noise(seed), palette = ramp(paint);
     const heights = new Float32Array(W);
     let i = 1;
@@ -61,6 +62,7 @@ function ridge(p, seed, points, paint, { grit = 1, fold = 1, fan = 0, cap = 330 
 // Lake Michigan remains level. The small variations are tree canopies or
 // distant structures. Preserve an unbroken horizon under the moving layers.
 function plain(p,seed,base,colours,treeLine) {
+    const W = p.width;
     const [far,coast,leaf] = ramp(colours), r=random(seed*7), n=noise(seed);
     p.r(0,320-base,W,base,far);
     p.r(0,320-Math.ceil(base*.52),W,Math.ceil(base*.52),coast);
@@ -73,6 +75,7 @@ function plain(p,seed,base,colours,treeLine) {
 }
 
 function terrain(id,p,seed) {
+    const W = p.width;
     const band = (knots,colors,style) => ridge(p,seed+=193,knots,colors,style);
     switch (id) {
     case 'tokyo':
@@ -152,6 +155,7 @@ function district(p,seed,ground,clusters,coastal) {
 }
 
 function regionalTerrain(id,p,seed,band) {
+    const W = p.width;
     switch (id) {
     case 'osaka':
         // Long, low Ikoma ridge behind the level Osaka basin.
@@ -311,6 +315,7 @@ const street = {
 };
 
 function shore(id,p,seed) {
+    const W = p.width;
     const r = random(seed+781);
     const [colors,growth,style] = street[id];
     const [lip,stone,dark,trim,flower] = ramp(colors);
@@ -508,7 +513,7 @@ function shore(id,p,seed) {
         const {strip:v}=require('./vegas-scale.cjs');
         for (const [centre,radius] of [[v.luxor,62],[v.excalibur,65],[v.newYork,88],
             [v.mgm,28],[v.hollywood,31],[v.rio,58],[v.eiffel,33],[v.paris,29],
-            [v.guitar,32],[v.treasure,44],[v.sahara,56]])
+            [v.guitar,32],[v.treasure,44],[v.trump,38],[v.fontainebleau,63],[v.sahara,56],[v.strat,31]])
             clear.push([centre-radius,centre+radius]);
     }
     const frontage=[];

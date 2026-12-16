@@ -11,7 +11,7 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
-    internal bool SimulationPaused => _runner.Speed == 0;
+    internal bool SimulationPaused => _runner.Speed == 0 || _leisurePreviewDialog?.Visible == true;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
     public string ActiveTool { get; private set; } = "select";
@@ -246,17 +246,19 @@ public partial class Main : Control
                 _roomList.AddChild(CatalogueCard(d, gate));
                 continue;
             }
-            var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
+            var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Service?.Name ?? d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () =>
                 {
                     if (DecorCatalog.IsRoom(d.Id)) FocusBuildEntry("Decor", d.Id);
                     else if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
+                    else if (IsServiceRoom(d)) FocusBuildEntry("Services", d.Id);
+                    else if (IsLeisure(d)) FocusBuildEntry("Leisure", d.Id);
                     else if (gate.Length == 0) SetTool("room", d.Id);
                     else OpenCatalogueEntry(d.Id);
                 }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = FocusModeEnum.All;
-            b.Icon = d.Dining != null ? HudIcon("dining", 22) :
+            b.Icon = d.Service is { } service ? HudIcon(ServiceMark(service).Icon, 22, ServiceMark(service).Ink) : IsLeisure(d) ? HudIcon("film", 22) : d.Dining != null ? HudIcon("dining", 22) :
                 d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
@@ -282,16 +284,18 @@ public partial class Main : Control
             {
                 "Hotel" => "No matching guest rooms. Clear your search or change the filters.",
                 DiningCategory => "No matches in this tab. Try another tab or clear the filters.",
-                "Leisure" => "No matching venues. Clear your search or change the filters.",
+                "Services" when _favoriteServicesOnly.ButtonPressed => "No matching favorites. Star a service or turn off Favorites only.",
+                "Leisure" when _favoriteLeisureOnly.ButtonPressed => "No matching favorites. Star a venue or turn off Favorites only.",
+                "Leisure" or "Services" => "No matches in this group. Try All or clear the filters.",
                 "Residential" when _favoriteHomesOnly.ButtonPressed => "No matching favorites. Turn off Favorites only to see all homes.",
                 "Residential" => "No matching homes. Clear your search or change the filters.",
                 "Shops" => "No matching shops. Clear your search or change the filters.",
                 _ => "No matching facilities."
             };
             _roomList.AddChild(Wrap(empty, 14, Muted));
-            if (_sidebarCategory == DiningCategory)
+            if (_sidebarCategory is DiningCategory or "Leisure" or "Services")
             {
-                var reset = Button("Show all venues", () => ShowBuildCategory(DiningCategory));
+                var reset = Button(_sidebarCategory == "Services" ? "All services" : "Show all venues", () => ShowBuildCategory(_sidebarCategory));
                 reset.FocusMode = FocusModeEnum.All;
                 var actions = Column(0);
                 actions.AddChild(reset);
@@ -316,8 +320,9 @@ public partial class Main : Control
         // Route before arming placement, since switching pages cancels a preview.
         if (tool == "room" && definition != null)
         {
+            if (!Catalog.TryGet(definition, out _) && (LeisureCatalog.ResolvePackId(definition) ?? ServiceCatalog.ResolvePackId(definition)) is { } canonical) definition = canonical;
             var facility = Catalog.Get(definition);
-            string? category = DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : facility.Dining != null ? DiningCategory
+            string? category = DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
                 FocusBuildEntry(category, definition);
@@ -335,7 +340,7 @@ public partial class Main : Control
         var transportChoice = Array.FindIndex(ConstructionTools, choice => choice.Tool == tool);
         _toolPanel.Visible = !IsLobbyTool && tool is not ("select" or "floor" or "demolish");
         _toolLabel.Text = tool == "piece" ? (_movingPiece.HasValue ? "MOVE  /  " : "PLACE  /  ") + DecorCatalog.Get(PieceDefinition).Name.ToUpperInvariant()
-            : tool == "pick-piece" ? "INSPECT DECOR" : tool == "room" ? "BUILD  /  " + Catalog.Get(ActiveDefinition).Name.ToUpperInvariant()
+            : tool == "pick-piece" ? "INSPECT DECOR" : tool == "room" ? "BUILD  /  " + (Catalog.Get(ActiveDefinition).Service?.Name ?? Catalog.Get(ActiveDefinition).Name).ToUpperInvariant()
             : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant() : tool.ToUpperInvariant();
         if (tool == "select") _statusPanel.Hide();
         else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
@@ -343,6 +348,11 @@ public partial class Main : Control
         else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
             "piece" => "Click a free bay in a lobby or Double-height Atrium. Right click to cancel.",
             "pick-piece" => "Click a furnished bay. Repeat to select a different layer.",
+            "room" when Catalog.Get(ActiveDefinition).Service is { } service =>
+                $"{service.Width} × {service.Height}  ·  {ExactMoney(service.CostMinor)}  ·  Bottom-left entrance. " + ServiceTradeoff(service),
+            "room" when Catalog.Get(ActiveDefinition).Leisure is { } venue =>
+                $"{venue.Width} × {venue.Height}  ·  {ExactMoney(venue.CostMinor)}  ·  Place the bottom-left entrance. " +
+                (venue.Height == 1 ? "Leave room for the line." : $"Keep all {venue.Height} levels clear."),
             "room" when Catalog.Get(ActiveDefinition) is { Residential: not null } home =>
                 $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
                 (home.Height == 2 ? "Place the lower entrance. Keep the floor above clear." : "Choose a clear, supported floor."),
@@ -440,6 +450,7 @@ public partial class Main : Control
     {
         RefreshCatalogueUnlocks();
         RefreshDecorTools();
+        _leisureUndo.Visible = SimulationPaused && !IsPlanning && CanUndoRoom && _removedRoom is { Venue: true };
         RefreshCivicGuide();
         _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
@@ -544,6 +555,11 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--decor-smoke"))
             {
                 await VerifyDecor();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--leisure-smoke"))
+            {
+                await LeisureSmoke();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--dining-smoke"))

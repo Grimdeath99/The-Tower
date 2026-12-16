@@ -13,7 +13,8 @@ const targets=process.argv.slice(2);
 if(targets.some(id=>!ids.includes(id))) throw Error('Unknown location in '+targets.join(', '));
 for(const {id,seed,water,framingHeight,headroom=0} of profiles){
     if(targets.length && !targets.includes(id)) continue;
-    const land=new Pixels(2560,320),far=new Pixels(2560,320),mid=new Pixels(2560,320),near=new Pixels(2560,72);
+    const width=id==='las-vegas'?require('./vegas-scale.cjs').plateWidth:2560;
+    const land=new Pixels(width,320),far=new Pixels(width,320),mid=new Pixels(width,320),near=new Pixels(width,72);
     terrain(id,land,seed);
     city(id,far,mid,seed);
     shore(id,near,seed);

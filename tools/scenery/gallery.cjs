@@ -12,7 +12,7 @@ const notes={
     dubai:['Creek Harbour','Downtown Dubai · Burj Khalifa · Emirates Towers · Museum of the Future'],
     'abu-dhabi':['Corniche from the marina','Etihad Towers · coastal high-rises · Emirates Palace'],
     'hong-kong':['Victoria Harbour · Wan Chai to West Kowloon','Central Plaza · Bank of China Tower · Two IFC · International Commerce Centre'],
-    'las-vegas':['The Strip from the east','Mandalay Bay · Luxor · Excalibur · New York-New York · MGM Grand · Planet Hollywood · Cosmopolitan · Rio · Paris · Caesars Palace · Hard Rock · Treasure Island · Venetian · Sphere · Wynn · Resorts World · Fontainebleau · SAHARA · The STRAT'],
+    'las-vegas':['The Strip from the east','Mandalay Bay · Luxor · Excalibur · New York-New York · MGM Grand · Planet Hollywood · Cosmopolitan · Rio · Paris · Caesars Palace · Hard Rock · Treasure Island · Venetian · Sphere · Wynn · Trump International · Resorts World · Fontainebleau · SAHARA · The STRAT'],
     'san-francisco':['San Francisco Bay from the Pacific','Golden Gate Bridge · Angel Island · Alcatraz · Coit Tower · Fort Point'],
     'new-york':['Midtown from Queens','Empire State Building · Chrysler Building · Billionaires’ Row · Central Park Tower'],
     chicago:['Lake Michigan','Willis Tower · riverfront · Navy Pier · John Hancock Center'],
@@ -73,7 +73,7 @@ function show(){
   field('features').textContent=features;
   hours.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===time)));
   field('shot').alt=name+' · '+hours[time].textContent;
-  field('shot').style.setProperty('--trim',name==='Las Vegas'?'-6.33%':'-9.48%');
+  field('shot').style.setProperty('--trim',name==='Las Vegas'?'-6.17%':'-9.48%');
   field('shot').src=frames[time];
 }
 function move(step){city=(city+step+data.length)%data.length;show()}

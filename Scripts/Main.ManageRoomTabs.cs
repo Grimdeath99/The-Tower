@@ -246,6 +246,8 @@ public partial class Main
 
     private void RoomPayments(VBoxContainer body, long id, BusinessRule rule, RoomOperation op)
     {
+        if (Session.LeisureFor(id) is { } now)
+            body.AddChild(Surface(Wrap(LeisureTotals(now).TrimEnd(), 15, Ink), "10243a", 9, 6));
         var entries = DetailPostings(id);
         var obligations = Session.PendingBills.SelectMany(b => b.Obligations).Where(o => o.RoomId == id).ToArray();
         body.AddChild(Heading($"Open billing day  ·  {DistrictDate(Session.Billing.LastSettledDay + 1)}", 23));

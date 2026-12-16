@@ -53,6 +53,7 @@ public sealed partial class GameSession
             foreach (var returnHome in returns) returnHome();
             foreach (var (person, redirect) in plans)
             {
+                ReleasePlace(person.Id);
                 if (_outings.Remove(person.Id)) DetachOrder(person.Id);
                 redirect();
                 _people[person.Id] = person;

@@ -55,7 +55,7 @@ public partial class Main
             "Office" or "Home" => Session.TenantFor(id)?.Status is TenancyStatus.Active or TenancyStatus.Notice
                 ? "Set renewal offer" : "Set asking rent",
             "Condo" => "Set sale price", "Hotel" => "Set nightly rate", "Parking" => "Set parking fee",
-            "Cinema" or "Event" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
+            "Cinema" or "Event" or "Leisure" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
         },
         RoomEdit.Offering => model == "Food" ? "Change menu" : "Change product",
         RoomEdit.Open => Session.OperationFor(id)?.Open == true ? "Close room" : "Reopen room",
@@ -200,7 +200,7 @@ public partial class Main
         "Hotel" => "Nightly rate for new reservations. Booked guests keep their rate.",
         "Advertising" => "Daily amount on future eligible billboard bills. Existing obligations stay fixed.",
         "Parking" => "New arrivals use the new fee. Drivers pay their agreed fee on departure.",
-        "Event" or "Cinema" => "Price per new admission. Existing quotes stay fixed.",
+        "Event" or "Cinema" or "Leisure" => "Price per new admission. Existing quotes stay fixed.",
         "Shop" => "A higher price can put this shop beyond a visitor’s budget. Existing orders keep their price. The cost of goods follows the suggested price.",
         _ => "Price for new purchases. Accepted orders keep their price."
     };
@@ -212,6 +212,7 @@ public partial class Main
             "Office" or "Home" when Session.TenantFor(id) is { } t =>
                 $"Closing also ends lease #{t.Id} and releases {t.MemberIds.Length} assignments after departure.",
             "Food" or "Shop" => "Unpaid orders are cancelled. Completed payments stay recorded.",
+            "Leisure" => "Reservations are released without charge. Paid guests leave and their tickets stay on the ledger.",
             "Hotel" => "Unpaid reservations are cancelled. Completed stay charges are retained.",
             "Condo" => "An accepted offer awaiting purchase will be cancelled.",
             "Service" => "Dispatched crew assignments are cancelled and work can be reassigned.",

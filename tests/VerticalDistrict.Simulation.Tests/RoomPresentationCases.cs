@@ -94,6 +94,22 @@ internal static class RoomPresentationCases
                 "Demolition leaked a room or rewrote an already returned snapshot.");
         }));
 
+        cases.Add(("Leisure: all 24 visual states follow the exact paid audience threshold", () =>
+        {
+            foreach (var venue in LeisureCatalog.Venues)
+            {
+                var profile = RoomVisualProfile.For(venue.Id);
+                for (int guests = 0; guests <= venue.Capacity; guests++)
+                {
+                    var expected = guests == 0 ? RoomVisualState.Quiet
+                        : guests >= Math.Ceiling(venue.Capacity * 2m / 3) ? RoomVisualState.Busy : RoomVisualState.SomePeople;
+                    foreach (bool wasBusy in new[] { false, true })
+                        Check(profile.ResolveActivity(guests, venue.Staff, venue.Capacity, venue.Capacity, 0, 0, wasBusy)
+                            == expected, $"{venue.Name}: wrong display for {guests} admitted guests.");
+                }
+            }
+        }));
+
         cases.Add(("Room presentation: crowd hysteresis, small capacities and queue-only demand", () =>
         {
             var office = RoomVisualProfile.For("office");

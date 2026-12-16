@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core;
 using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
@@ -40,9 +41,9 @@ public partial class TowerCanvas
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
             if (journey.State == JourneyState.Riding && focus != person.Id) continue;
             var position = new Vector2((float)((journey.X + .5) * Bay), (float)(-journey.DrawFloor * Story - 7));
-            // An arrived household member can be one storey above the public entrance.
+            // A rider at the top of a Sky Wheel can be two storeys above the public entrance.
             if (focus != person.Id && (position.Y < viewport.Position.Y ||
-                position.Y > viewport.End.Y + (journey.State == JourneyState.Arrived ? Story : 0))) continue;
+                position.Y > viewport.End.Y + (journey.State == JourneyState.Arrived ? 2 * Story : 0))) continue;
             bool left = journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { } next && next.ToX < next.FromX;
             var pose = journey.State == JourneyState.Walking ? PersonPose.Walk :
                 journey.State == JourneyState.Waiting ? PersonPose.Wait : PersonPose.Stand;
@@ -61,8 +62,9 @@ public partial class TowerCanvas
             // Walking, riding and changing floors always belong to transport. A contract,
             // a reservation or an assigned service destination cannot move somebody inside.
             if (journey.State == JourneyState.Arrived &&
-                person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working &&
-                OwnerGame.Session.RoomForPerson(person.Id) is { } room)
+                OwnerGame.Session.RoomForPerson(person.Id) is { } room &&
+                (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working ||
+                person.Activity == PersonActivity.Arriving && room.OutsideQueue != 0 && LeisureCatalog.IsVenue(room.Room.DefinitionId)))
             {
                 int start = room.Room.X * Bay;
                 int end = start + OwnerGame.Session.World.RoomWidth(room.Room) * Bay;

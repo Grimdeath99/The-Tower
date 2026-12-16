@@ -168,7 +168,11 @@ public sealed partial class GameSession
             Require(terminal ? order.FinishedAt >= order.CreatedAt && order.FinishedAt <= Tick : order.FinishedAt == 0,
                 "Food order completion time disagrees with its status.");
             _people.TryGetValue(order.PersonId, out var person);
-            var attached = !order.MemberVisit || OutingFor(order.PersonId)?.OrderId == order.Id;
+            // A completed shopper keeps the receipt when continuing to a ticketed venue.
+            bool continued = !order.MemberVisit && order.Status == FoodOrderStatus.Completed
+                && person is { Role: "Customer" or "Tourist" } && (person.IsDisplaced ||
+                    _leisure.ContainsKey(person.RoomId)) && Rules.For(Room(order.RoomId)!.DefinitionId)!.Model == "Shop";
+            var attached = !order.MemberVisit ? !continued : OutingFor(order.PersonId)?.OrderId == order.Id;
             Require(!attached || person == null ? terminal : person.RoomId == order.RoomId &&
                 (order.MemberVisit ? person.Role is "Worker" or "Resident" or "Owner" or "Guest" or "Driver" : person.Role is "Customer" or "Tourist"),
                 "Food order references the wrong customer or has lost an active customer.");

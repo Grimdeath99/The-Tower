@@ -114,7 +114,7 @@ public sealed partial class GameSession
                         _walkable.Add((room.Floor, bay), room.Id);
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
                     room.X, [room.Floor], TransportActivity.Public)
-                    || game.World.Catalog.Get(room.DefinitionId).Residential != null
+                    || (game.World.Catalog.Get(room.DefinitionId).Residential != null || LeisureCatalog.IsVenue(room.DefinitionId))
                     && !game.Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X)) continue;
                 _connected.Add(room.Id);
                 if (room.DefinitionId == "utility-room" && game.OperationFor(room.Id) is { Open: true, Staff: > 0 })
@@ -149,6 +149,12 @@ public sealed partial class GameSession
                 long id = p.RoomId;
                 if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
                     id = jobSite;
+                else if (p.Activity == PersonActivity.Arriving &&
+                    game._visits.TryGetValue(p.Id, out var booking) && booking.ArrivedAt != null && booking.Receipt == null)
+                {
+                    id = booking.RoomId;
+                    outside = true;
+                }
                 else if (p.Activity is not (PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService))
                 {
                     // Travellers contribute only on actual public walking surfaces. Never use a
@@ -156,6 +162,10 @@ public sealed partial class GameSession
                     if (!game.Transport.TryGetCorridorBay(p.Id, out var bay) || !_walkable.TryGetValue(bay, out id)) continue;
                 }
                 if (!_rooms.ContainsKey(id)) continue;
+                // A hold only reserves a place. Pending arrivals wait on the
+                // apron. Only a paid guest earns an interior marker.
+                if (!outside && p.Activity != PersonActivity.Working && LeisureCatalog.IsVenue(_rooms[id].DefinitionId)
+                    && !game.LeisureSlotFor(p.Id).HasValue) continue;
                 _atRoom.Add(p.Id, id);
                 var target = outside ? _waiting : _inside;
                 if (!target.TryGetValue(id, out var people)) target[id] = people = [];
@@ -187,7 +197,7 @@ public sealed partial class GameSession
             bool connected = _connected.Contains(id);
             // Hotel hours constrain new bookings. A checked-in guest still has a room overnight.
             string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
-                !connected ? "No route from a ground lobby" :
+                !connected ? LeisureCatalog.IsVenue(room.DefinitionId) ? "No round trip to a ground lobby" : "No route from a ground lobby" :
                 game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
 
             var occupants = Freeze(_inside.GetValueOrDefault(id));

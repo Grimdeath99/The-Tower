@@ -12,7 +12,9 @@ public sealed record FacilityDefinition(
     PlannedOperations Operations, ContentProvenance Provenance,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShopProfile? Shop = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiningProfile? Dining = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeisureVenue? Leisure = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null);
 
 /// <summary>One furnishing per bay. Level zero contains the only public entrance.</summary>
 public sealed record ResidentialProfile(string[] LevelsBottomFirst, string[] Preferences)
@@ -108,11 +110,13 @@ public sealed class ContentCatalog
         ? Ranks[rank - 1] : throw new ArgumentOutOfRangeException(nameof(rank), "Rank must be between 1 and 7.");
 
     internal static bool IsSupportedOperatingModel(string? model) => model is
-        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Condo"
-        or "Advertising" or "Parking" or "Service" or "Utility" or "Security" or "Public" or "Terminal";
+        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "Condo"
+        or "Advertising" or "Parking" or "Service" or "Utility" or "Security" or "Public" or "Terminal"
+        or "PublicService" or "Operations";
 
     internal static bool RequiresOccupantCapacity(string? model) => model is
-        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Condo" or "Parking" or "Terminal";
+        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "Condo" or "Parking" or "Terminal"
+        or "PublicService" or "Operations";
 
     public static ContentCatalog Load(string json)
     {
@@ -175,6 +179,10 @@ public sealed class ContentCatalog
                 && !string.IsNullOrWhiteSpace(operation.AccessRule) && !string.IsNullOrWhiteSpace(operation.PricingNotes),
                 $"{label}: operating model, opening hours, access rule, and pricing notes are required.");
             Require(IsSupportedOperatingModel(operation.Model), $"{label}: unsupported operating model '{operation.Model}'. Add its runtime implementation before registering content.");
+            Require(operation.Model != "Leisure" && !LeisureCatalog.IsVenue(label),
+                $"{label}: register Leisure venues through the bundled catalogue only.");
+            Require(operation.Model is not ("PublicService" or "Operations") && ServiceCatalog.Find(label) is not { IsLegacy: false },
+                $"{label}: register Services facilities through the bundled catalogue only.");
             Require(operation.DailyUpkeepMinor >= 0 && operation.Capacity >= 0 && operation.StaffRequired >= 0
                 && operation.Noise is >= 0 and <= 100, $"{label}: invalid planned operating ranges.");
             Require(!RequiresOccupantCapacity(operation.Model) || operation.Capacity > 0,
@@ -243,6 +251,36 @@ public sealed class ContentCatalog
                 facilities.Add(DecorCatalog.Facility(room));
             }
         }
+        if (data.IncludeLeisure)
+        {
+            foreach (var venue in LeisureCatalog.Venues)
+            {
+                Require(ids.Add(venue.Id), $"Duplicate facility ID '{venue.Id}'.");
+                facilities.Add(LeisureCatalog.Facility(venue));
+            }
+        }
+        if (data.IncludeServices)
+        {
+            foreach (var service in ServiceCatalog.Rooms)
+            {
+                if (service.IsLegacy)
+                {
+                    // Existing ledger descriptions, construction prices, security coverage,
+                    // service speeds and payroll still come from the original definition.
+                    int index = facilities.FindIndex(f => f.Id == service.Id);
+                    Require(index >= 0, $"Missing original facility for {service.Name}.");
+                    var original = facilities[index];
+                    Require(original.Width == service.Width && original.Height == service.Height
+                        && original.MinimumRank == service.Rank && original.CostMinor == service.CostMinor
+                        && original.Operations.DailyUpkeepMinor == service.UpkeepMinor,
+                        $"{service.Id}: service profile conflicts with the original footprint or balance.");
+                    facilities[index] = original with { Service = service };
+                    continue;
+                }
+                Require(ids.Add(service.Id), $"Duplicate facility ID '{service.Id}'.");
+                facilities.Add(ServiceCatalog.Facility(service));
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -268,7 +306,7 @@ public sealed class ContentCatalog
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
-        bool IncludeDecorRooms = false);
+        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

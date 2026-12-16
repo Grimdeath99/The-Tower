@@ -88,6 +88,8 @@ public sealed partial class GameSession
                 ? "1 person will reroute." : $"{affected.Length} people will reroute.");
         if (World.Catalog.Get(room.DefinitionId) is { Residential: not null, Height: 2 })
             detail = ("Remove both levels of this home. Keep both floors. " + detail).TrimEnd();
+        if (_leisure.ContainsKey(id) && World.RoomHeight(room) > 1)
+            detail = ($"Remove all {World.RoomHeight(room)} levels of this venue. Keep the floor slabs. " + detail).TrimEnd();
         if (detail.Length == 0)
             detail = room.DefinitionId == "lobby" ? "Remove the entire lobby. Existing slabs stay." : "Remove the entire room. Keep the floor.";
 
@@ -132,6 +134,8 @@ public sealed partial class GameSession
         var result = World.DemolishRoom(id);
         if (!result.Success) return result;
         movePeople();
+        foreach (var t in _visits.Values.Where(t => t.RoomId == id).ToArray()) _visits.Remove(t.PersonId);
+        _leisure.Remove(id);
         ForgetDecorVisits(id);
         ResolveDecorAttachments(id);
         ResolveDemolitionObligations(id);

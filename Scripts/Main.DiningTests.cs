@@ -86,7 +86,7 @@ public partial class Main
         Check(DistrictInput.Get(savedKeys, "rooms", 0) == Key.N &&
             DistrictInput.Get(savedKeys, "dining", 0) != Key.N, "Existing N binding displaced.");
         await Press(Key.B);
-        Check(_sidebarCategory == "Leisure" && Entries().Length == 2, "Leisure shortcut.");
+        Check(_sidebarCategory == "Leisure" && Entries().Length == 26 && Entries().Contains("cinema") && Entries().Contains("event-hall"), "Leisure shortcut.");
         await Press(Key.N);
         Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && Entries().Length == 32 &&
             ActiveTool == "select", "Dining shortcut.");

@@ -52,7 +52,7 @@ public partial class TowerCanvas
         int ticksPerFrame = pose switch
         {
             PersonPose.Walk => 4,
-            PersonPose.Type or PersonPose.Wash or PersonPose.Keys or PersonPose.Cycle => 9,
+            PersonPose.Type or PersonPose.Wash or PersonPose.Keys or PersonPose.Cycle or PersonPose.Play or PersonPose.Dance => 9,
             PersonPose.Sweep or PersonPose.Repair => 16,
             PersonPose.Read or PersonPose.Wait or PersonPose.Watch => 50,
             _ => 26
@@ -140,7 +140,7 @@ public partial class TowerCanvas
             return;
         }
         bool seated = pose is PersonPose.Type or PersonPose.Read or PersonPose.Dine or PersonPose.Eat or PersonPose.AwaitPlate
-            or PersonPose.Watch or PersonPose.Keys or PersonPose.Cycle;
+            or PersonPose.Watch or PersonPose.Keys or PersonPose.Cycle or PersonPose.Play;
         int swing = frame == 1 ? 1 : frame == 3 ? -1 : 0;
         int shoulder = (seated ? 14 : 10) + variant % 3;
         int hip = seated ? 22 : 18;
@@ -178,7 +178,7 @@ public partial class TowerCanvas
         }
         else
         {
-            int stride = pose == PersonPose.Walk ? swing * 2 : 0;
+            int stride = pose is PersonPose.Walk or PersonPose.Dance or PersonPose.Climb ? swing * 2 : 0;
             p.R(4, 18, 7, 4, PersonInk); p.R(4 - stride, 22, 3, 5, "282d4b");
             p.R(8, 18, 3, 5, "44547f"); p.R(8 + stride, 22, 3, 5, "44547f");
             p.R(4 - stride, 27, 4, 2, PersonInk); p.R(8 + stride, 27, 5, 2, PersonInk);
@@ -198,6 +198,51 @@ public partial class TowerCanvas
         }
         switch (pose)
         {
+            case PersonPose.Stretch:
+            case PersonPose.Dance:
+            case PersonPose.Climb:
+                int raised = pose == PersonPose.Stretch ? 2 : 6 + swing * 3;
+                int other = pose == PersonPose.Stretch ? 2 : 6 - swing * 3;
+                p.Line(4, shoulder, 1, other, coat);
+                p.R(0, other, 2, 2, skin);
+                Reach(13, raised);
+                break;
+            case PersonPose.Weights:
+                int liftY = shoulder - 2 + swing * 3;
+                p.R(8, liftY, 8, 2, "c4d2ec");
+                p.R(8, liftY - 2, 2, 6, PersonInk);
+                p.R(14, liftY - 2, 2, 6, PersonInk);
+                Reach(11, liftY);
+                break;
+            case PersonPose.Racquet:
+                int smash = 5 + swing * 3;
+                p.Line(11, 12, 14, smash, "ffd550");
+                p.Oval(13, smash, 2, 2, "b9ffe5");
+                p.R(13, smash - 1, 1, 3, "5dbacd");
+                Reach(11, 11);
+                break;
+            case PersonPose.Pool:
+                p.Line(2, 7 + swing, 15, 17 + swing, "ffde89");
+                Reach(11, 14 + swing);
+                break;
+            case PersonPose.Bowl:
+                p.Oval(12, 19 + swing * 3, 3, 3, "563a91");
+                p.R(12, 17 + swing * 3, 2, 1, "bf95eb");
+                Reach(10, 16 + swing * 3);
+                break;
+            case PersonPose.Sing:
+                p.Line(11, 13, 14, 8 + swing, PersonInk);
+                p.Oval(13, 8 + swing, 2, 2, "89bed3");
+                Reach(11, 12);
+                break;
+            case PersonPose.Golf:
+                p.Line(10, 14, 13 + swing, 27, "cae2ee");
+                p.R(12 + swing, 26, 3, 2, PersonInk);
+                Reach(10, 14);
+                break;
+            case PersonPose.Play:
+                Reach(13 + swing, 17 + frame % 2);
+                break;
             case PersonPose.Keys:
                 Reach(13 + swing, 13 + frame % 2);
                 break;

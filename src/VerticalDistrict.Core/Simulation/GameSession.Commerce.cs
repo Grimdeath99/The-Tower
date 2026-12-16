@@ -265,7 +265,7 @@ public sealed partial class GameSession
         if (orders > 0) consequences.Add(orders == 1 ? "Cancel 1 unpaid order." : $"Cancel {orders} unpaid orders.");
         if (OperationFor(roomId)?.EventPrepared == true)
             consequences.Add("Cancel the scheduled event. Preparation costs stay paid.");
-        else if (Room(roomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Cinema" or "Event"
+        else if (Room(roomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Cinema" or "Event" or "Leisure"
             && ReservedCapacity(roomId) > 0)
             consequences.Add("End the show. Keep completed admissions only.");
         if (ServiceTaskForRoom(roomId) != null) consequences.Add("Cancel service here at no charge.");

@@ -325,13 +325,15 @@ public partial class Main
             "Hotel" => ("service","d6b3fd"), "Service" => ("wrench","97c4ed"), "Shop" => ("storefront","fca699"),
             "Food" => ("cup","ffd69b"), "Parking" => ("bus","85ddee"), "Utility" => ("bolt",Gold), _ => ("cube",Blue)
         };
+        var venue = row.Model == "Leisure" ? Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Leisure : null;
+        if (venue != null) (icon, tint) = LeisureMark(venue);
         if (row.Model == "Shop" && Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Shop is { } shop)
             line.AddChild(ShopMark(shop.Icon,ScaledTextSize(22)));
         else line.AddChild(Glyph(icon,ScaledTextSize(22),tint));
         var names = Column(0);
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill; names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         var main = Text(row.Name,15,active ? Accent : Ink); main.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        string meta = row.Name == row.Facility ? row.Category : row.Facility;
+        string meta = venue?.Group ?? (row.Name == row.Facility ? row.Category : row.Facility);
         string metric = _directoryQuery.Sort.TrimStart('-') switch
         {
             "Condition" => $" · {row.Condition}%", "Cleanliness" => $" · {row.Cleanliness}%",

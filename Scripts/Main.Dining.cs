@@ -79,7 +79,8 @@ public partial class Main
         }
         else
         {
-            body.AddChild(Wrap($"{rule.Capacity} places", 14, Accent));
+            body.AddChild(Wrap($"Classic  ·  {rule.Capacity} places", 14, Accent));
+            body.AddChild(Wrap($"{ExactMoney(rule.PriceMinor)} ticket  ·  {rule.VisitSeconds / 60} min", 13, Muted));
             body.AddChild(Wrap(d.Id switch
             {
                 "cinema" => "Choose a film and sell screening tickets.",

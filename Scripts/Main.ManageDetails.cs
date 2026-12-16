@@ -24,7 +24,7 @@ public partial class Main
         {
             "Office" or "Home" => tenant == null ? "Terms" : "Lease",
             "Condo" => "Owners", "Hotel" => "Booking", "Food" or "Shop" => "Orders",
-            "Service" => "Crew", _ => "Activity"
+            "Service" => "Crew", "Leisure" => "Tickets", _ => "Activity"
         };
         string[] tabs = ["Overview", context, "Money", "Service"];
         if (_roomDetailSelection != id || !tabs.Contains(_roomDetailTab))
@@ -57,6 +57,7 @@ public partial class Main
             case "Booking": RoomBooking(body, id, op); break;
             case "Orders": RoomOrders(body, room, rule, op); break;
             case "Crew": RoomCrew(body, id); break;
+            case "Tickets": LeisureTickets(body, room, rule, op); break;
             case "Activity": RoomOperations(body, room, rule, op); break;
             case "Money": RoomPayments(body, id, rule, op); break;
             case "Service": RoomService(body, row, op, task); break;
@@ -70,7 +71,7 @@ public partial class Main
         {
             "Office" => "office", "Home" or "Condo" => "home", "Food" => "cup",
             "Shop" => "storefront", "Utility" => "bolt", "Terminal" or "Parking" => "bus",
-            "Service" or "Security" => "wrench", "Public" => "district", _ => "service"
+            "Leisure" => "film", "Service" or "Security" => "wrench", "Public" => "district", _ => "service"
         };
         var view = Session.PresentationFor(id);
         string status = row.Model switch
@@ -100,7 +101,9 @@ public partial class Main
         var identity = Row(10);
         var definition = Catalog.Get(view.Room.DefinitionId);
         var profile = definition.Shop;
-        var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), "87daff");
+        string markTint = "87daff";
+        if (definition.Leisure is { } venue) (icon, markTint) = LeisureMark(venue);
+        var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), markTint);
         var emblem = PropertyFrame(symbol, "133759", "386f98", 2, 9, 8);
         emblem.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(emblem);
@@ -110,7 +113,7 @@ public partial class Main
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
-        text.AddChild(Wrap(definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
+        text.AddChild(Wrap(definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
         string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
@@ -232,6 +235,16 @@ public partial class Main
                     Fact("Agreed nightly rate", FinanceMoney(booking.AgreedNightlyPriceMinor), "status");
                 Fact("Housekeeping", op.Dirty ? "Due" : $"{op.Cleanliness}% clean", "wrench");
                 break;
+            case "Leisure" when Session.LeisureFor(id) is { } report:
+                Fact("Admitted guests", WithCapacity(report.Occupied, report.Capacity), "people");
+                Fact("Ticket price", FinanceMoney(op.PriceMinor), "dollar");
+                Fact("Session staff", WithCapacity(report.Staff, rule.Staff), "service");
+                Fact("Availability", $"{report.Available} bookable  ·  {report.Cleaning} cleaning", "wrench");
+                Fact("Reservations", $"{report.Reserved}  ·  {report.Waiting} at door", "status");
+                if (report.NextStartTick is long tick) Fact("Next start", LeisureTime(tick), "film");
+                metrics.AddChild(Wrap(report.Status == report.Reason ? report.Status : $"{report.Status}  ·  {report.Reason}",
+                    15, new Color(report.State == "closed" ? Gold : Green)));
+                break;
             case "Food" when Catalog.Get(room.DefinitionId).Dining is { } venue:
                 var kitchen = Session.DiningFor(id);
                 metrics.AddChild(Wrap(Session.ProductForRoom(id)!.Name, 17, Accent));
@@ -281,7 +294,7 @@ public partial class Main
         }
         if (rule.Model == "Shop")
             Fact("Trading hours today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00", "sun");
-        else if (rule.Model is "Food" or "Parking" or "Hotel" or "Cinema" or "Event" or "Terminal")
+        else if (rule.Model is "Food" or "Parking" or "Hotel" or "Cinema" or "Event" or "Leisure" or "Terminal")
             Fact(rule.Model == "Hotel" ? "Booking hours" : "Opening hours", RoomHours(rule), "sun");
         PropertyLine(metrics);
         RoomFact(metrics, "Room satisfaction", $"{row.Satisfaction} / 100", "smile", row.Satisfaction);
@@ -293,8 +306,8 @@ public partial class Main
         var secondary = Row(10);
         var preview = new TextureRect
         {
-            Texture = Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo"
+            Texture = rule.Model == "Leisure" ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure"
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore

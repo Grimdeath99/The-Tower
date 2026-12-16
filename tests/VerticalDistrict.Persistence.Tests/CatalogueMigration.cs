@@ -8,8 +8,17 @@ internal static class CatalogueMigration
 {
     // Reconstruct the frozen inventory independently of the runtime migration,
     // whose selection is based on the saved world fingerprint.
+    internal static void BeforeLeisure(JsonObject projected)
+    {
+        var businesses = projected["businesses"]!.AsArray();
+        foreach (var row in businesses.OfType<JsonObject>().Where(b =>
+            (string?)b["model"] is "Leisure" or "Operations" or "PublicService").ToArray())
+            businesses.Remove(row);
+    }
+
     internal static void BeforeDecor(JsonObject projected)
     {
+        BeforeLeisure(projected);
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>().Where(b => (string?)b["model"] == "Public"
             && (string?)b["id"] is not ("public-restroom" or "lobby" or "atrium")).ToArray())

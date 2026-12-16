@@ -1,11 +1,14 @@
 using System.Text.Json.Nodes;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
 
 public static partial class Program
 {
     static partial void RegisterCatalogueCases(List<(string Name, Action Run)> cases)
     {
+        cases.Add(("Leisure placement: all locations and sites preserve rank gates, lobby routes and narrow footprints", LeisureSites));
+        cases.Add(("Leisure placement: two-way entrance, upper volume, transport clearance and utility supply", LeisurePermits));
         cases.Add(("Catalogue: unsupported operating models and duplicate utility references identify the facility", () =>
         {
             CatalogueReject(() => ContentCatalog.Load(CatalogueEdit(root => CatalogueFacility(root, "shop")["operations"]!["model"] = "InventoryMagic")), "shop", "unsupported");
@@ -80,9 +83,9 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 136 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 182 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 136, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 182, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
@@ -147,6 +150,68 @@ public static partial class Program
                     $"{id}: {location}/{site}, floor {floor}, sandbox {sandbox} bypassed placement restrictions or mutated state.");
             }
         }));
+    }
+
+    private static void LeisureSites()
+    {
+        foreach (var location in Locations.Locations)
+        foreach (var site in location.Sites)
+        {
+            var game = new GameSession(Catalog, Rules, Locations, location.Id, site.Id);
+            Check(!game.BuildRoom("karaoke-room", 4, 0).Success, "Missing lobby permitted an admission route.");
+            Succeed(game.BuildLobby(0, 0, 4, 1));
+            long room = Build(game, "karaoke-room", 4, 0); // Bays 05 through 07.
+            Check(!game.BuildRoom("karaoke-room", 4, 0).Success && game.IsAccessible(room),
+                $"{location.Id}/{site.Id}: duplicate footprint or unreachable karaoke.");
+            Succeed(game.BuildFloorSpan(1, 0, 24));
+            Succeed(game.BuildFloorSpan(2, 0, 24));
+            foreach (var venue in LeisureCatalog.Venues)
+                Check(game.ValidateRoom(venue.Id, 10, 0).Success == (venue.Rank == 1),
+                    $"Incorrect rank 1 permit for {venue.Id} in {location.Id}/{site.Id}.");
+            Succeed(game.World.PromoteRank(7));
+            foreach (var venue in LeisureCatalog.Venues) Succeed(game.ValidateRoom(venue.Id, 10, 0));
+        }
+    }
+
+    private static void LeisurePermits()
+    {
+        var game = new GameSession(Catalog, Rules, Locations, sandbox: true);
+        Succeed(game.BuildLobby(0, 0, 4, 1));
+        for (int level = 1; level <= 4; level++) Succeed(game.BuildFloorSpan(level, 0, 44));
+        void Reject(string id, int x, int floor, string reason)
+        {
+            var before = game.Serialize();
+            var preview = game.ValidateRoom(id, x, floor);
+            Check(!preview.Success && preview.Message.Contains(reason, StringComparison.OrdinalIgnoreCase)
+                && !game.BuildRoom(id, x, floor).Success && before == game.Serialize(),
+                $"{id}: preview or commit should reject '{reason}' atomically, got '{preview.Message}'.");
+        }
+        const string wheel = "indoor-sky-wheel";
+        Reject(wheel, 8, 1, "both directions");
+        Succeed(game.Transport.BuildEscalator(0, 3, 1, Rules.EscalatorCostMinor));
+        Reject(wheel, 8, 1, "both directions");
+        Succeed(game.Transport.BuildStair(0, 6, Rules.StairCostMinor));
+        // Only the top level overlaps the transport fixtures.
+        Succeed(game.Transport.BuildStair(3, 17, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildEscalator(3, 26, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new(1, 35, 3, 4, [3, 4]), Rules.ElevatorCostMinor));
+        foreach (int bay in new[] { 17, 26, 35 }) Reject(wheel, bay, 1, "floor 3");
+        var id = Build(game, wheel, 8, 1);
+        Check(game.IsAccessible(id) && !game.Transport.CanReach(1, 8, 3, 8), "A ride became public transport.");
+        var previous = game.Serialize();
+        Check(!game.Transport.BuildStair(3, 9, Rules.StairCostMinor).Success
+            && !game.Transport.BuildEscalator(3, 10, 1, Rules.EscalatorCostMinor).Success
+            && !game.Transport.InstallBank(new BankDefinition(2, 11, 3, 4, [3, 4]), Rules.ElevatorCostMinor).Success
+            && game.Serialize() == previous, "A new installation cut through the existing wheel.");
+        Check(Restore(game).Serialize() == previous, "Valid transport and tall venue changed on load.");
+
+        game = NewGame();
+        Build(game, "lobby", 0, 0);
+        for (int n = 1; n < game.UtilityCapacity; n++) Build(game, "public-restroom", 6 + n * 2, 0);
+        Reject("photo-studio", 52, 0, "utility");
+        Build(game, "utility-room", 40, 0);
+        var studio = Build(game, "photo-studio", 52, 0);
+        Check(game.HasUtilities(studio), "Newly supplied attraction received no utility slot.");
     }
 
     private static JsonObject CatalogueFacility(JsonObject root, string id) => root["facilities"]!.AsArray()

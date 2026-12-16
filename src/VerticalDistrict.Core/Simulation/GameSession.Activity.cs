@@ -39,6 +39,7 @@ public sealed partial class GameSession
     {
         if (Room(id) is not { } room || OperationFor(id) is not { } op) return "Awaiting commissioning";
         var model = Rules.For(room.DefinitionId)!.Model;
+        if (model == "Leisure" && LeisureFor(id) is { } venue) return venue.Reason;
         var warning = OperatingWarning(id);
         if (warning == "Outside opening hours")
             return $"Opens at {Rules.For(room.DefinitionId)!.OpenHour:00}:00";

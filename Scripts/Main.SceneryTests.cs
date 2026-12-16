@@ -31,6 +31,13 @@ public partial class Main
         sheet.QueueFree();
     }
 
+    private static void CaptionSceneryPhases(SceneryCaption caption,int x,int y,int stride,int size)
+    {
+        string[] labels = ["Morning   08:12","Midday   12:30","Local sunset","Night   22:00"];
+        string[] colors = ["bbddfa","fff1b1","ffad80","bcbfff"];
+        for (int i=0;i<labels.Length;i++) caption(labels[i],x+i*stride,y,size,colors[i]);
+    }
+
     // Keep the 52 captures identifiable when the comparison sheet is viewed on its own.
     private Task SaveSceneryGallery(Image captures, SceneryProfile[] rows)
     {
@@ -39,9 +46,7 @@ public partial class Main
         {
             Caption("VERTICAL",16,11,30,"cbebff");
             Caption("DISTRICT",16,36,30,"79d9ff");
-            string[] labels = ["Morning   08:12","Midday   12:30","Local sunset","Night   22:00"];
-            for (int i=0;i<labels.Length;i++)
-                Caption(labels[i],208+i*422,24,31,new[]{"bbddfa","fff1b1","ffad80","bcbfff"}[i]);
+            CaptionSceneryPhases(Caption,208,24,422,31);
             for (int i=0;i<rows.Length;i++)
             {
                 int y = 80+i*164;
@@ -60,9 +65,10 @@ public partial class Main
             ("New York-New York","529 FT",450,199),
             ("Rio Las Vegas","423 / 242 FT",999,134),
             ("Treasure Island","368 FT",1587,108),
-            ("SAHARA Las Vegas","254 / 151 FT",2351,122)
+            ("Trump International","622 FT",TowerCanvas.TrumpX-55,110),
+            ("SAHARA Las Vegas","254 / 151 FT",2415,122)
         ];
-        const int pad = 4, title = 40, height = 196;
+        const int pad = 4, title = 40, height = 212;
         int width = pad + resorts.Sum(r => r.Width+pad);
         using var details = Image.CreateEmpty(width,title+2*(height+pad),false,Image.Format.Rgb8);
         details.Fill(new Color("0d1d30"));
@@ -70,7 +76,7 @@ public partial class Main
         foreach (var resort in resorts)
         {
             for (int i=0;i<2;i++)
-                details.BlitRect(strip,new Rect2I(resort.Left-edge,400+i*600,resort.Width,height),
+                details.BlitRect(strip,new Rect2I(resort.Left-edge,596-height+i*600,resort.Width,height),
                     new Vector2I(x,title+i*(height+pad)));
             x += resort.Width+pad;
         }
@@ -197,8 +203,13 @@ public partial class Main
         using var harbour = capture && !pilot ? Image.CreateEmpty(1672,1280,false,Image.Format.Rgb8) : null;
         harbour?.Fill(new Color("0d1d30"));
         const int stripWidth = TowerCanvas.StripWidth;
-        const int stripEdge = (2560-stripWidth)/2;
+        const int stripEdge = TowerCanvas.StripEdge;
         using var strip = capture && !pilot ? Image.CreateEmpty(stripWidth,1196,false,Image.Format.Rgb8) : null;
+        // Keep all four lighting phases on one native grid before enlarging.
+        const int hotelWidth = 128, hotelHeight = 252, gap = 4, title = 22;
+        using var fontainebleau = strip == null ? null : Image.CreateEmpty(
+            4*(hotelWidth+gap)+gap,title+hotelHeight+gap,false,Image.Format.Rgb8);
+        fontainebleau?.Fill(new Color("0d1d30"));
         strip?.Fill(new Color("0d1d30"));
         newYork?.Fill(new Color("0d1d30"));
         shanghai?.Fill(new Color("0d1d30"));
@@ -233,6 +244,9 @@ public partial class Main
                     bay.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
                 if (harbour != null && column is 1 or 3 && rows[count].Id=="hong-kong")
                     harbour.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
+                if (fontainebleau != null && rows[count].Id=="las-vegas")
+                    fontainebleau.BlitRect(pixels,new Rect2I(TowerCanvas.FontainebleauX-stripEdge-hotelWidth/2,
+                        638-hotelHeight,hotelWidth,hotelHeight),new Vector2I(gap+column*(hotelWidth+gap),title));
                 if (strip != null && column is 1 or 3 && rows[count].Id=="las-vegas")
                 {
                     strip.BlitRect(pixels,new Rect2I(0,42,stripWidth,596),new Vector2I(0,600*(column/2)));
@@ -243,8 +257,19 @@ public partial class Main
                     float dx = material.GetShaderParameter("shift_x").AsVector4().Z;
                     Check(pixels.GetWidth()==stripWidth && Mathf.IsEqualApprox(layout.W,1f)
                         && Mathf.Abs(dx)<.5f,"Strip projection no longer aligned to the native grid");
-                    int ScreenX(int pixel) => Mathf.FloorToInt((layout.X*.5f+(pixel+.5f-1280+dx)*layout.W)*scale.X);
+                    int ScreenX(int pixel) => Mathf.FloorToInt((layout.X*.5f+(pixel+.5f-TowerCanvas.StripPlateWidth*.5f+dx)*layout.W)*scale.X);
                     int ScreenY(int height) => Mathf.FloorToInt((layout.Z-(height+13.5f)*layout.W)*scale.Y);
+                    // The wraparound crown stays legible above the cobalt wing.
+                    var initial = pixels.GetPixel(ScreenX(TowerCanvas.FontainebleauX-5),ScreenY(217));
+                    var glass = pixels.GetPixel(ScreenX(TowerCanvas.FontainebleauX+38),ScreenY(184));
+                    var curved = pixels.GetPixel(ScreenX(TowerCanvas.FontainebleauX-44),ScreenY(184));
+                    Check(initial.R>.78f && initial.R>glass.R+.4f,"Fontainebleau roof sign in "+name);
+                    if (column==1) Check(curved.R>glass.R+.24f,"Fontainebleau reflection in "+name);
+                    // The T is dark on silver by day and backlit at night.
+                    int letterY = ScreenY(187-5);
+                    float letter = pixels.GetPixel(ScreenX(TowerCanvas.TrumpX-1),letterY).R;
+                    float silver = pixels.GetPixel(ScreenX(TowerCanvas.TrumpX-3),letterY).R;
+                    Check(column==1 ? silver-letter>.25f : letter-silver>.25f,"Trump crown contrast in "+name);
                     // The STRAT's red beacon is 25 pixels above the old plate.
                     var tip = pixels.GetPixel(ScreenX(TowerCanvas.StratX),ScreenY(345));
                     Check(tip.R>tip.B+.1f,"STRAT antenna missing in "+name);
@@ -371,6 +396,12 @@ public partial class Main
         {
             Check(strip.SavePng("res://artifacts/scenery-las-vegas.png")==Error.Ok,"Las Vegas output");
             await SaveResortGallery(strip,stripEdge);
+        }
+        if (fontainebleau != null)
+        {
+            fontainebleau.Resize(fontainebleau.GetWidth()*3,fontainebleau.GetHeight()*3,Image.Interpolation.Nearest);
+            await SaveCaptionedSheet(fontainebleau,"scenery-fontainebleau.png",caption =>
+                CaptionSceneryPhases(caption,20,13,(hotelWidth+gap)*3,34));
         }
         if (!pilot) Check(count == _locations.Locations.Count,"Missing art");
         Check(Canvas.Backdrop.GetParent().GetChildren().Count(n => n.Name == "DistrictScenery") == 1

@@ -1,0 +1,170 @@
+[
+  {
+    "id": "cardio-club", "name": "Cardio Club", "group": "Fitness", "rank": 1, "width": 4, "height": 1,
+    "capacity": 4, "staff": 1, "openHour": 6, "closeHour": 22,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 30, "resetMinutes": 5,
+    "priceMinor": 800, "costMinor": 135000, "upkeepMinor": 6000, "noise": 5,
+    "description": "Four treadmills draw brief visits before work and at lunch."
+  },
+  {
+    "id": "yoga-studio", "name": "Yoga Studio", "group": "Fitness", "rank": 1, "width": 4, "height": 1,
+    "capacity": 5, "staff": 1, "openHour": 7, "closeHour": 21,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 45, "resetMinutes": 15,
+    "priceMinor": 1000, "costMinor": 115000, "upkeepMinor": 6000, "noise": 2,
+    "description": "Five mats fill together for each class. Keep nearby noise low."
+  },
+  {
+    "id": "cycling-studio", "name": "Cycling Studio", "group": "Fitness", "rank": 2, "width": 5, "height": 1,
+    "capacity": 5, "staff": 1, "openHour": 7, "closeHour": 21,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 40, "resetMinutes": 20,
+    "priceMinor": 1400, "costMinor": 240000, "upkeepMinor": 9500, "noise": 7,
+    "description": "Coached cycling classes release a group just before the next class."
+  },
+  {
+    "id": "strength-gym", "name": "Strength Gym", "group": "Fitness", "rank": 2, "width": 5, "height": 1,
+    "capacity": 6, "staff": 2, "openHour": 6, "closeHour": 23,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 50, "resetMinutes": 5,
+    "priceMinor": 1300, "costMinor": 290000, "upkeepMinor": 11500, "noise": 8,
+    "description": "Independent workout stations keep arrivals spread throughout the day."
+  },
+  {
+    "id": "climbing-gym", "name": "Climbing Gym", "group": "Fitness", "rank": 3, "width": 5, "height": 2,
+    "capacity": 5, "staff": 2, "openHour": 9, "closeHour": 22,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 45, "resetMinutes": 10,
+    "priceMinor": 2100, "costMinor": 530000, "upkeepMinor": 14500, "noise": 7,
+    "description": "Five climbing lanes share a double-height wall. Each lane needs a reset."
+  },
+  {
+    "id": "badminton-court", "name": "Badminton Court", "group": "Fitness", "rank": 3, "width": 6, "height": 2,
+    "capacity": 4, "staff": 1, "openHour": 8, "closeHour": 22,
+    "scheduled": true, "minimumGuests": 2, "visitMinutes": 50, "resetMinutes": 10,
+    "priceMinor": 1700, "costMinor": 420000, "upkeepMinor": 8500, "noise": 6,
+    "description": "A court session needs at least two players. Four fill a doubles match."
+  },
+  {
+    "id": "video-arcade", "name": "Video Arcade", "group": "Games", "rank": 1, "width": 4, "height": 1,
+    "capacity": 4, "staff": 1, "openHour": 9, "closeHour": 23,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 20, "resetMinutes": 2,
+    "priceMinor": 600, "costMinor": 150000, "upkeepMinor": 7500, "noise": 8,
+    "description": "Four cabinets turn over quickly and suit short visits between errands."
+  },
+  {
+    "id": "board-game-room", "name": "Board Game Room", "group": "Games", "rank": 1, "width": 4, "height": 1,
+    "capacity": 4, "staff": 1, "openHour": 10, "closeHour": 22,
+    "scheduled": true, "minimumGuests": 2, "visitMinutes": 50, "resetMinutes": 10,
+    "priceMinor": 900, "costMinor": 95000, "upkeepMinor": 3900, "noise": 3,
+    "description": "A host pairs guests at two tables. A session requires at least two players."
+  },
+  {
+    "id": "billiards-hall", "name": "Billiards Hall", "group": "Games", "rank": 2, "width": 5, "height": 1,
+    "capacity": 6, "staff": 1, "openHour": 11, "closeHour": 24,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 45, "resetMinutes": 5,
+    "priceMinor": 1200, "costMinor": 220000, "upkeepMinor": 6800, "noise": 5,
+    "description": "Two tables give small groups somewhere to spend a longer evening break."
+  },
+  {
+    "id": "rhythm-arcade", "name": "Rhythm Arcade", "group": "Games", "rank": 2, "width": 5, "height": 1,
+    "capacity": 3, "staff": 1, "openHour": 10, "closeHour": 23,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 15, "resetMinutes": 3,
+    "priceMinor": 900, "costMinor": 235000, "upkeepMinor": 8000, "noise": 11,
+    "description": "Short rounds and three dance platforms create bursts of noise."
+  },
+  {
+    "id": "bowling-club", "name": "Bowling Club", "group": "Games", "rank": 3, "width": 6, "height": 1,
+    "capacity": 4, "staff": 2, "openHour": 10, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 50, "resetMinutes": 10,
+    "priceMinor": 1700, "costMinor": 405000, "upkeepMinor": 11200, "noise": 9,
+    "description": "Four players share a scheduled game on two compact lanes."
+  },
+  {
+    "id": "esports-arena", "name": "Esports Arena", "group": "Games", "rank": 5, "width": 7, "height": 2,
+    "capacity": 6, "staff": 3, "openHour": 12, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 2, "visitMinutes": 75, "resetMinutes": 15,
+    "priceMinor": 2800, "costMinor": 730000, "upkeepMinor": 19000, "noise": 10,
+    "description": "A six-player race event starts at fixed times and needs a reliable power supply."
+  },
+  {
+    "id": "karaoke-room", "name": "Karaoke Room", "group": "Shows", "rank": 1, "width": 3, "height": 1,
+    "capacity": 3, "staff": 1, "openHour": 11, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 30, "resetMinutes": 10,
+    "priceMinor": 1000, "costMinor": 115000, "upkeepMinor": 4700, "noise": 9,
+    "description": "Compact sing-along sessions combine a microphone with two side seats."
+  },
+  {
+    "id": "comedy-club", "name": "Comedy Club", "group": "Shows", "rank": 2, "width": 4, "height": 1,
+    "capacity": 6, "staff": 1, "openHour": 12, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 45, "resetMinutes": 15,
+    "priceMinor": 1300, "costMinor": 215000, "upkeepMinor": 7000, "noise": 7,
+    "description": "A small stage and six seats bring a regular evening audience."
+  },
+  {
+    "id": "multiplex-cinema", "name": "Cinema", "group": "Shows", "rank": 3, "width": 6, "height": 2,
+    "capacity": 10, "staff": 2, "openHour": 10, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 100, "resetMinutes": 20,
+    "priceMinor": 1600, "costMinor": 560000, "upkeepMinor": 15500, "noise": 10,
+    "description": "Ten seats fill when the feature starts. Plan for a crowd when the film ends."
+  },
+  {
+    "id": "jazz-club", "name": "Jazz Club", "group": "Shows", "rank": 4, "width": 5, "height": 2,
+    "capacity": 6, "staff": 2, "openHour": 14, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 60, "resetMinutes": 15,
+    "priceMinor": 2400, "costMinor": 560000, "upkeepMinor": 16000, "noise": 9,
+    "description": "Live sets fill a small audience section. Separate the stage from quiet rooms."
+  },
+  {
+    "id": "playhouse", "name": "Playhouse", "group": "Shows", "rank": 5, "width": 7, "height": 2,
+    "capacity": 12, "staff": 3, "openHour": 12, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 100, "resetMinutes": 20,
+    "priceMinor": 2900, "costMinor": 920000, "upkeepMinor": 23800, "noise": 8,
+    "description": "Twelve audience seats turn over together between performances."
+  },
+  {
+    "id": "grand-concert-hall", "name": "Grand Concert Hall", "group": "Shows", "rank": 7, "width": 8, "height": 3,
+    "capacity": 14, "staff": 5, "openHour": 13, "closeHour": 24,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 120, "resetMinutes": 30,
+    "priceMinor": 4800, "costMinor": 1810000, "upkeepMinor": 42000, "noise": 12,
+    "description": "Fourteen tickets per concert reward a spacious arrival route and clear exit."
+  },
+  {
+    "id": "photo-studio", "name": "Photo Studio", "group": "Attractions", "rank": 1, "width": 3, "height": 1,
+    "capacity": 2, "staff": 1, "openHour": 8, "closeHour": 22,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 10, "resetMinutes": 2,
+    "priceMinor": 500, "costMinor": 88000, "upkeepMinor": 3300, "noise": 2,
+    "description": "Two self-portrait booths offer a quick stop for shoppers and visitors."
+  },
+  {
+    "id": "mirror-maze", "name": "Mirror Maze", "group": "Attractions", "rank": 2, "width": 5, "height": 1,
+    "capacity": 5, "staff": 1, "openHour": 10, "closeHour": 22,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 25, "resetMinutes": 5,
+    "priceMinor": 1100, "costMinor": 260000, "upkeepMinor": 8800, "noise": 4,
+    "description": "Visitors explore colored mirror panels on individually timed visits."
+  },
+  {
+    "id": "mini-golf", "name": "Mini Golf", "group": "Attractions", "rank": 3, "width": 6, "height": 1,
+    "capacity": 6, "staff": 1, "openHour": 9, "closeHour": 23,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 35, "resetMinutes": 5,
+    "priceMinor": 1400, "costMinor": 320000, "upkeepMinor": 8800, "noise": 4,
+    "description": "Small windmills and bridges divide a short indoor putting course."
+  },
+  {
+    "id": "observation-deck", "name": "Observation Deck", "group": "Attractions", "rank": 4, "width": 6, "height": 2,
+    "capacity": 8, "staff": 2, "openHour": 8, "closeHour": 23,
+    "scheduled": false, "minimumGuests": 1, "visitMinutes": 30, "resetMinutes": 5,
+    "priceMinor": 1900, "costMinor": 550000, "upkeepMinor": 13700, "noise": 3,
+    "description": "Visitors use the viewing terrace and telescopes. A clear high-floor view helps demand."
+  },
+  {
+    "id": "planetarium", "name": "Planetarium", "group": "Attractions", "rank": 5, "width": 6, "height": 2,
+    "capacity": 10, "staff": 2, "openHour": 10, "closeHour": 22,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 45, "resetMinutes": 15,
+    "priceMinor": 2400, "costMinor": 760000, "upkeepMinor": 17500, "noise": 4,
+    "description": "A timed sky show uses a projection dome and ten audience seats."
+  },
+  {
+    "id": "indoor-sky-wheel", "name": "Indoor Sky Wheel", "group": "Attractions", "rank": 6, "width": 8, "height": 3,
+    "capacity": 8, "staff": 3, "openHour": 10, "closeHour": 23,
+    "scheduled": true, "minimumGuests": 1, "visitMinutes": 15, "resetMinutes": 5,
+    "priceMinor": 2500, "costMinor": 1280000, "upkeepMinor": 31000, "noise": 7,
+    "description": "Eight gondolas turn above the loading platform. Guests board and leave together."
+  }
+]

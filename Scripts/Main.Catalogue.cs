@@ -105,7 +105,9 @@ public partial class Main
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
             if (_sidebarCategory == "Residential" && _favoriteHomesOnly.ButtonPressed && !_favoriteHomes.Contains(d.Id)) return false;
-            if (browseRooms && (IsHotel(d) || d.Dining != null || DecorCatalog.IsRoom(d.Id))) return false;
+            if (_sidebarCategory == "Leisure" && _favoriteLeisureOnly.ButtonPressed && !_favoriteLeisure.Contains(d.Id)) return false;
+            if (_sidebarCategory == "Services" && _favoriteServicesOnly.ButtonPressed && !_favoriteServices.Contains(d.Id)) return false;
+            if (browseRooms && (IsHotel(d) || d.Dining != null || d.Leisure != null || d.Service != null || DecorCatalog.IsRoom(d.Id))) return false;
             if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
@@ -118,6 +120,9 @@ public partial class Main
                 (d.Id == "studio" ? " Studio Apartment" : "") + (d.Height == 2 ? " duplex two storey upstairs stair" : "") +
                 $" {d.Description} {string.Join(' ', d.Residential?.Preferences ?? [])}";
             if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
+            if (d.Service is { } service) terms += " " + ServiceTerms(service);
+            if (d.Leisure is { } activity) terms += " " + LeisureTerms(activity);
+            else if (IsLeisure(d)) terms += " Leisure Classic";
             if (d.Dining is { } venue)
             {
                 terms += $" {venue.Group} {venue.Mode} {venue.Need} {string.Join(' ', venue.Tags)}";
@@ -131,9 +136,11 @@ public partial class Main
         var results = Catalog.Definitions.Where(Matches);
         if (!UsesCards) return results;
         if (_sidebarCategory == DiningCategory) results = FilterDining(results);
+        if (_sidebarCategory == "Services") results = FilterServices(results);
+        if (_sidebarCategory == "Leisure") results = FilterLeisure(results);
         return _catalogueSort.Selected switch
         {
-            1 => results.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
+            1 => results.OrderBy(d => d.Service?.Name ?? d.Name, StringComparer.OrdinalIgnoreCase),
             2 => results.OrderBy(d => d.CostMinor),
             3 => results.OrderBy(d => d.Width),
             _ => results.OrderBy(d => d.MinimumRank)
@@ -151,7 +158,7 @@ public partial class Main
             SetTool("room", d.Id);
         }, CatalogueDescription(d));
         card.Name = d.Id;
-        card.AccessibilityName = d.Name;
+        card.AccessibilityName = d.Service?.Name ?? d.Name;
         card.Pressed += card.ReleaseFocus;
         card.FocusMode = FocusModeEnum.All;
         card.ToggleMode = gate.Length == 0;
@@ -165,7 +172,7 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        var body = Column(home ? 2 : 4);
+        var body = Column(home || d.Leisure != null || d.Service != null ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
@@ -177,21 +184,25 @@ public partial class Main
         var interior = PropertyPhoto(d.Id);
         body.AddChild(new TextureRect { Name = "Interior", Texture = interior,
             MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? 86 :
-                d.Dining != null ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
+                d.Dining != null || d.Leisure != null || d.Service != null ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
             TextureFilter = TextureFilterEnum.Nearest,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || d.Dining != null
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || d.Dining != null || d.Leisure != null || d.Service != null
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered });
         var title = Row(6);
         title.MouseFilter = MouseFilterEnum.Ignore;
         if (d.Shop is { } profile) title.AddChild(ShopMark(profile.Icon, 28));
-        var name = Heading(d.Name, 22);
+        var name = Heading(card.AccessibilityName, 22);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(name);
         if (home) title.AddChild(HomeFavoriteButton(d));
+        if (IsServiceRoom(d)) title.AddChild(FavoriteStar(d.Id, card.AccessibilityName, _favoriteServices, _favoriteServicesPath, _favoriteServicesOnly));
+        if (IsLeisure(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteLeisure, _favoriteLeisurePath, _favoriteLeisureOnly));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
-        if (_sidebarCategory is DiningCategory or "Leisure")
+        if (_sidebarCategory == "Services") ServiceCard(body, d, rule);
+        else if (d.Leisure is { } activity) LeisureCard(body, d, activity, rule);
+        else if (_sidebarCategory is DiningCategory or "Leisure")
             VenueCard(body, d, rule);
         else if (hotel)
         {
@@ -266,7 +277,7 @@ public partial class Main
             UpdateCardState(state, definition, CatalogueGate(definition));
     }
 
-    private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service";
+    private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service" or "Leisure" || d.Service != null;
 
     private string CatalogueGate(FacilityDefinition d)
     {
@@ -310,6 +321,8 @@ public partial class Main
                 "Keep a route between the lobby and the bottom-left bay. Upper levels are reserved for the interior.";
         }
         if (d.Dining != null) return DiningGuide(d, rule, gate);
+        if (d.Service is { } service) return ServiceGuide(service, rule, gate);
+        if (d.Leisure is { } venue) return LeisureGuide(venue, rule, gate);
         if (IsHotel(d))
         {
             var rank = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}";
@@ -319,7 +332,7 @@ public partial class Main
                 $"OPERATE\nNightly rate {ExactMoney(rule.PriceMinor)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
                 $"Booking hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00. The guest pays for the stay at check-in.\n" +
                 "Guests need a route from a ground lobby and a clean, open room with utilities. " +
-                "After checkout, a cleaner must reach the room from a staffed Service Room. " +
+                "After checkout, a cleaner must reach the room from a staffed Janitor Station. " +
                 "Inspect reservations and guest payments under Manage → Booking.\n\n" +
                 $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
         }
@@ -368,7 +381,7 @@ public partial class Main
         "Shop" => "Nearby homes and hotel rooms gain convenience while the shop can serve them.",
         "Public" when id == "public-restroom" => "Place on the café floor with at most six bays between the two frontages.",
         "Public" when id == "atrium" => "An accessible atrium improves convenience for nearby offices, homes and hotel rooms on both storeys.",
-        "Cinema" or "Event" => "Audience noise reaches nearby homes and hotel rooms while patrons occupy the venue. Leave space between entertainment and sleeping areas.",
+        "Cinema" or "Event" or "Leisure" => "Audience noise reaches nearby homes and hotel rooms while patrons occupy the venue. Leave space between entertainment and sleeping areas.",
         "Utility" or "Parking" or "Terminal" => "This facility creates noise while operating. A buffer of six empty bays or two floors clears the effect on nearby homes and hotel rooms.",
         "Home" or "Hotel" or "Condo" => "Place near shops, cafés or an atrium and allow space from noisy facilities. Facility controls show each source and offer acoustic insulation to halve incoming noise.",
         "Public" when id == "public-restroom" => "Provides restroom service to nearby cafés.",

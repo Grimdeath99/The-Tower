@@ -101,7 +101,7 @@ public partial class Main
             return (room == null ? null : _rules.For(room.DefinitionId)?.Model) switch
             {
                 "Home" or "Condo" => "At home", "Office" => "At work", "Food" => "Eating", "Shop" => "Browsing",
-                "Cinema" => "Watching a film", "Event" => "At event", "Hotel" => "Checked in", _ => "Visiting"
+                "Leisure" => "In activity", "Cinema" => "Watching a film", "Event" => "At event", "Hotel" => "Checked in", _ => "Visiting"
             };
         }
         journey ??= Session.Transport.JourneyFor(person.Id);
@@ -132,6 +132,8 @@ public partial class Main
         };
         if (p.Role == "Staff" && Session.ServiceTaskForRoom(target) is { } task && task.WorkerPersonId == p.Id)
             lines.Add(ServiceTaskLine(task));
+        if (Session.LeisureVisits.FirstOrDefault(t => t.PersonId == id) is { } visit)
+            lines.Add(LeisureVisitLine(visit));
         if (Session.ProductForRoom(p.RoomId) is { } product)
         {
             var orders = product.Model == "Food" ? Session.FoodOrders : Session.RetailOrders;

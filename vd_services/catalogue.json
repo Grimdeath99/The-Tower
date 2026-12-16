@@ -1,0 +1,170 @@
+[
+  {
+    "id": "first-aid-room", "name": "First Aid Room", "group": "Healthcare", "rank": 1, "width": 3, "height": 1,
+    "capacity": 2, "staff": 1, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 12, "queueLimit": 3,
+    "feeMinor": 0, "costMinor": 95000, "upkeepMinor": 4400, "noise": 2,
+    "description": "Free care at any hour. Two treatment stations fill quickly near a busy entrance."
+  },
+  {
+    "id": "dental-office", "name": "Dental Office", "group": "Healthcare", "rank": 3, "width": 4, "height": 1,
+    "capacity": 3, "staff": 2, "openHour": 8, "closeHour": 18,
+    "visitMinutes": 40, "queueLimit": 4,
+    "feeMinor": 2400, "costMinor": 320000, "upkeepMinor": 9200, "noise": 4,
+    "description": "Three chairs handle paid dental visits. Each appointment ties up a chair for forty minutes."
+  },
+  {
+    "id": "eye-clinic", "name": "Eye Clinic", "group": "Healthcare", "rank": 3, "width": 4, "height": 1,
+    "capacity": 3, "staff": 2, "openHour": 9, "closeHour": 19,
+    "visitMinutes": 25, "queueLimit": 4,
+    "feeMinor": 1700, "costMinor": 290000, "upkeepMinor": 8300, "noise": 2,
+    "description": "Short eye exams serve daytime visitors. Book early enough to finish before the clinic closes."
+  },
+  {
+    "id": "family-clinic", "name": "Family Clinic", "group": "Healthcare", "rank": 2, "width": 5, "height": 1,
+    "capacity": 5, "staff": 2, "openHour": 7, "closeHour": 21,
+    "visitMinutes": 30, "queueLimit": 6,
+    "feeMinor": 1400, "costMinor": 350000, "upkeepMinor": 12000, "noise": 3,
+    "description": "Five appointments can run together. Place the clinic near homes to reduce travel and leave space for the line."
+  },
+  {
+    "id": "physiotherapy", "name": "Physiotherapy", "group": "Healthcare", "rank": 4, "width": 5, "height": 1,
+    "capacity": 5, "staff": 2, "openHour": 7, "closeHour": 20,
+    "visitMinutes": 45, "queueLimit": 5,
+    "feeMinor": 2100, "costMinor": 430000, "upkeepMinor": 14500, "noise": 5,
+    "description": "Five therapy stations provide longer sessions. A full treatment needs forty-five minutes."
+  },
+  {
+    "id": "medical-center", "name": "Medical Center", "group": "Healthcare", "rank": 6, "width": 6, "height": 2,
+    "capacity": 10, "staff": 4, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 30, "queueLimit": 10,
+    "feeMinor": 1600, "costMinor": 1380000, "upkeepMinor": 41000, "noise": 4,
+    "description": "Two floors share ten places for paid checkups and free first aid. Overnight coverage needs four staff."
+  },
+  {
+    "id": "daycare", "name": "Daycare", "group": "Education", "rank": 2, "width": 5, "height": 1,
+    "capacity": 6, "staff": 2, "openHour": 7, "closeHour": 19,
+    "visitMinutes": 120, "queueLimit": 4,
+    "feeMinor": 2000, "costMinor": 255000, "upkeepMinor": 8400, "noise": 7,
+    "description": "Care blocks last two hours. Allow time for guardians to return for pickup."
+  },
+  {
+    "id": "tutoring-room", "name": "Tutoring Room", "group": "Education", "rank": 1, "width": 4, "height": 1,
+    "capacity": 5, "staff": 1, "openHour": 10, "closeHour": 21,
+    "visitMinutes": 45, "queueLimit": 4,
+    "feeMinor": 1000, "costMinor": 115000, "upkeepMinor": 4000, "noise": 3,
+    "description": "Five learners can share a tutor. Short lessons fit after school or before evening travel."
+  },
+  {
+    "id": "language-school", "name": "Language School", "group": "Education", "rank": 3, "width": 5, "height": 1,
+    "capacity": 7, "staff": 1, "openHour": 9, "closeHour": 22,
+    "visitMinutes": 60, "queueLimit": 6,
+    "feeMinor": 1600, "costMinor": 330000, "upkeepMinor": 9600, "noise": 4,
+    "description": "Seven seats serve hour-long classes. Late opening hours suit people leaving work."
+  },
+  {
+    "id": "computer-lab", "name": "Computer Lab", "group": "Education", "rank": 3, "width": 5, "height": 1,
+    "capacity": 6, "staff": 1, "openHour": 8, "closeHour": 22,
+    "visitMinutes": 30, "queueLimit": 4,
+    "feeMinor": 800, "costMinor": 310000, "upkeepMinor": 9800, "noise": 4,
+    "description": "Six computers serve half-hour study visits. Keep four waiting places clear near the entrance."
+  },
+  {
+    "id": "art-school", "name": "Art School", "group": "Education", "rank": 4, "width": 6, "height": 1,
+    "capacity": 8, "staff": 2, "openHour": 9, "closeHour": 20,
+    "visitMinutes": 75, "queueLimit": 5,
+    "feeMinor": 1900, "costMinor": 465000, "upkeepMinor": 13700, "noise": 5,
+    "description": "Eight learners share the studio. A seventy-five-minute lesson can keep the next group waiting."
+  },
+  {
+    "id": "continuing-education", "name": "Continuing Education", "group": "Education", "rank": 6, "width": 7, "height": 2,
+    "capacity": 16, "staff": 3, "openHour": 8, "closeHour": 22,
+    "visitMinutes": 60, "queueLimit": 10,
+    "feeMinor": 1800, "costMinor": 1220000, "upkeepMinor": 34400, "noise": 5,
+    "description": "Sixteen learners share two levels. Plan for a crowd beside the single entrance between classes."
+  },
+  {
+    "id": "information-desk", "name": "Information Desk", "group": "Convenience", "rank": 1, "width": 3, "height": 1,
+    "capacity": 2, "staff": 1, "openHour": 6, "closeHour": 23,
+    "visitMinutes": 5, "queueLimit": 4,
+    "feeMinor": 0, "costMinor": 68000, "upkeepMinor": 2700, "noise": 4,
+    "description": "Free wayfinding near a lobby helps people get around. Two desk places share one worker."
+  },
+  {
+    "id": "post-office", "name": "Post Office", "group": "Convenience", "rank": 2, "width": 4, "height": 1,
+    "capacity": 3, "staff": 2, "openHour": 8, "closeHour": 19,
+    "visitMinutes": 10, "queueLimit": 5,
+    "feeMinor": 400, "costMinor": 190000, "upkeepMinor": 6200, "noise": 5,
+    "description": "A staffed mail counter serves three visitors at once. The last ten-minute visit must start by 18:50."
+  },
+  {
+    "id": "parcel-lockers", "name": "Parcel Lockers", "group": "Convenience", "rank": 1, "width": 3, "height": 1,
+    "capacity": 3, "staff": 0, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 5, "queueLimit": 2,
+    "feeMinor": 100, "costMinor": 125000, "upkeepMinor": 3600, "noise": 2,
+    "description": "Self-service pickup stays open overnight. Uncollected parcels occupy locker space."
+  },
+  {
+    "id": "bank-branch", "name": "Bank Branch", "group": "Convenience", "rank": 3, "width": 5, "height": 1,
+    "capacity": 4, "staff": 2, "openHour": 9, "closeHour": 17,
+    "visitMinutes": 15, "queueLimit": 5,
+    "feeMinor": 700, "costMinor": 360000, "upkeepMinor": 11000, "noise": 4,
+    "description": "Four desks handle daytime visits. The fee covers the service itself."
+  },
+  {
+    "id": "laundromat", "name": "Laundromat", "group": "Convenience", "rank": 2, "width": 5, "height": 1,
+    "capacity": 6, "staff": 1, "openHour": 6, "closeHour": 23,
+    "visitMinutes": 35, "queueLimit": 4,
+    "feeMinor": 600, "costMinor": 240000, "upkeepMinor": 9000, "noise": 8,
+    "description": "Six machines handle personal washing. Facility linen goes to Central Laundry."
+  },
+  {
+    "id": "civic-center", "name": "Civic Center", "group": "Convenience", "rank": 5, "width": 6, "height": 2,
+    "capacity": 8, "staff": 4, "openHour": 8, "closeHour": 18,
+    "visitMinutes": 20, "queueLimit": 8,
+    "feeMinor": 800, "costMinor": 890000, "upkeepMinor": 27800, "noise": 6,
+    "description": "Two floors handle public paperwork. Eight desks share an entrance with a waiting area."
+  },
+  {
+    "id": "security-room", "name": "Security Office", "group": "Operations", "rank": 1, "width": 3, "height": 1,
+    "capacity": 2, "staff": 2, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 15, "queueLimit": 4,
+    "feeMinor": 0, "costMinor": 1800000, "upkeepMinor": 2000, "noise": 10,
+    "description": "Send officers to assist visitors while keeping security coverage. A second officer opens another job slot."
+  },
+  {
+    "id": "service-room", "name": "Janitor Station", "group": "Operations", "rank": 1, "width": 3, "height": 1,
+    "capacity": 2, "staff": 2, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 20, "queueLimit": 5,
+    "feeMinor": 0, "costMinor": 1000000, "upkeepMinor": 1500, "noise": 10,
+    "description": "Place the team close to busy floors for faster cleaning. Crews need a route to each request and back."
+  },
+  {
+    "id": "maintenance-shop", "name": "Maintenance Shop", "group": "Operations", "rank": 2, "width": 5, "height": 1,
+    "capacity": 3, "staff": 3, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 30, "queueLimit": 6,
+    "feeMinor": 0, "costMinor": 225000, "upkeepMinor": 8400, "noise": 10,
+    "description": "Three workers can travel to separate repairs. Leave room for equipment and a return route."
+  },
+  {
+    "id": "central-laundry", "name": "Central Laundry", "group": "Operations", "rank": 3, "width": 5, "height": 1,
+    "capacity": 3, "staff": 3, "openHour": 5, "closeHour": 23,
+    "visitMinutes": 45, "queueLimit": 6,
+    "feeMinor": 0, "costMinor": 330000, "upkeepMinor": 11500, "noise": 9,
+    "description": "Wash linen in batches for facilities. Three work places share a line for six more loads."
+  },
+  {
+    "id": "recycling-center", "name": "Recycling Center", "group": "Operations", "rank": 2, "width": 4, "height": 1,
+    "capacity": 2, "staff": 2, "openHour": 6, "closeHour": 22,
+    "visitMinutes": 20, "queueLimit": 5,
+    "feeMinor": 0, "costMinor": 180000, "upkeepMinor": 6000, "noise": 8,
+    "description": "Two workers process sorted material. Loads wait if the center closes or the crew is busy."
+  },
+  {
+    "id": "tower-service-center", "name": "Tower Service Center", "group": "Operations", "rank": 7, "width": 6, "height": 3,
+    "capacity": 8, "staff": 9, "openHour": 0, "closeHour": 24,
+    "visitMinutes": 30, "queueLimit": 12,
+    "feeMinor": 0, "costMinor": 1720000, "upkeepMinor": 49000, "noise": 8,
+    "description": "A coordinator shares eight work slots across assistance, cleaning and repairs. All three floors use a single entrance."
+  }
+]

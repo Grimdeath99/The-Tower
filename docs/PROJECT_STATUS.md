@@ -1,5 +1,48 @@
 # Vertical District project status
 
+## 2026-12-16 · Leisure
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Leisure-Windows-x64.zip) · [Player guide](LEISURE.md) · [24 cutaways](leisure-gallery.png) · [Aliases and balance](LEISURE_REGISTRY.md)
+
+Open **Build → Leisure** or press **B**. Fitness, Games, Shows and Attractions each contain six venues. Classic keeps the existing Screening Room and Event Hall. The cards and Tickets tab have no separate cutaway button. The inspector still has **Preview activity**. All live reservations use the main tower clock, transport, room operations, personal wallets and financial ledger.
+
+### Integration notes
+
+- The Markdown brief was available without the companion Godot pack, alias list or its three test suites. The catalogue in `vd_leisure/catalogue.json` follows its tables and is embedded once in the core assembly. The artwork and tests are original C# implementations. No demo scene, extra arrival generator per venue or second financial ledger runs.
+- The new two-level Cinema has a different capacity, entrance and schedule from the original one-level Screening Room. The registry maps the proposed Cinema to `multiplex-cinema`. The original room keeps `cinema`, including existing films and prices. No public fitness room or arcade existed. Home Gym Condo, free Decor rooms, shops and dining retain their previous menus and transactions.
+- The listed ranks, footprints, hours, prices, capacity, durations, resets, staffing, build and upkeep values use the brief. The numeric noise scores and underscore aliases were inferred. Wages use the existing $60 daily rate. The view bonus uses elevation. The host offers player operation for ticket rooms and utility capacity shared across the tower. It has no ticketed tenant contracts or separately billed utility meter.
+- The shared customer pool considers one street visit per game minute across all open Leisure venues. Existing shoppers, tourists, hotel guests, workers and households may also choose them. A session charges only guests at the door before the start. Walk-in stations reset separately. The clock continues to run off screen. Pausing and manual gallery views never create tickets.
+- The Godot tests in **Main.LeisureTests** and **Main.LeisureUiChecks** cover catalogue navigation, actor markers, paused previews, tall placement, demolition, undo, ticket controls and Traffic. The management tests in **LeisureCases** verify admissions, group release, cleaning, noise, saved receipts and deterministic replay. The pre-expansion save is in **tests/VerticalDistrict.Persistence.Tests/Fixtures/schema10-before-leisure.json**.
+- Run `tools/verify.ps1` for the integrated checks. For just the new scenes, run Godot with `--headless --path . -- --construction-smoke --leisure-smoke`. Remove `--headless` and add `--leisure-capture` to write the four views to **artifacts**.
+
+### Verification results
+
+All 486 cases passed across construction (40), transport (73), persistence (103), geography (23), simulation (50), finance (18) and management (179). Godot passed all 13 scene checks. The Windows executable passed the Leisure tests for cards, aliases, preview clock isolation, activity poses, placement, undo, ticket management, traffic and saving.
+
+The Board Game Room earned $0 with one player and $18 with two. The Cinema posted $112 for seven tickets, released all seven guests at once and held all ten places for cleaning. The wheel carried two consecutive groups of eight without duplicate payments. A complimentary Karaoke session ended at midnight and the ledger charged $107 in daily wages and upkeep exactly once. A Tokyo progression run earned all seven ranks without the Grand Concert Hall.
+
+### Changed components
+
+| Area | Source files |
+|---|---|
+| Definitions, ranks and old saves | vd_leisure/catalogue.json, LeisureCatalog.cs, VerticalDistrict.Core.csproj, ContentCatalog.cs, SimulationRules.cs, ConstructionSnapshot.cs and TransportPlacement.cs |
+| Simulation | GameSession.Leisure.cs, GameSession.LeisureDemand.cs and GameSession.LeisurePersistence.cs with hooks in the main game loop, commands, outings, demand, wallet, finance, commerce, housing noise, demolition, presentation and save readers |
+| Game and inspector | Main.Leisure.cs, Main.LeisurePreview.cs and Main.LeisureOperations.cs, plus the shared sidebar, catalogue, inspection, management, finance, traffic, icon and undo controls |
+| Pixel art | LeisureArt*.cs, TowerCanvas.Leisure.cs, the host interior, occupant, marker and activity renderers, RoomPresentation.cs and Main.LeisureGallery.cs |
+| Checks and guides | LeisureTests.cs, LeisureCases.cs, Main.LeisureTests.cs, Main.LeisureUiChecks.cs, catalogue, migration, room and menu tests, tools/verify.ps1, tools/export-windows.ps1 and the Leisure guides and images |
+
+## 2026-12-16 · Fontainebleau Las Vegas
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Fontainebleau-Windows-x64.zip) · [Four lighting phases](scenery-fontainebleau.png) · [North Strip in play](scenery-las-vegas-north.png) · [Measurements and references](BACKGROUNDS.md#fontainebleau-las-vegas)
+
+The rebuilt tower rises 221 pixels and spans 128 pixels from the curved end to the far corner. Its nine-pixel crown follows the roofline above the blue glass. The Las Vegas guide checks the roof, projected width and visible façade. The Godot scenery test checks daytime reflections and the lit roof sign, then captures the hotel at four times of day. Existing Las Vegas saves pick up the artwork automatically.
+
+## 2026-12-15 · Trump International Hotel Las Vegas
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-TrumpTower-Windows-x64.zip) · [Day and night](scenery-las-vegas-resorts.png) · [Scale comparison](scenery-las-vegas-scale.png) · [Reference measurements](BACKGROUNDS.md#las-vegas-strip)
+
+The gold tower stands between Wynn and Resorts World. Its stepped upper floors measure 76 pixels across in the chosen view, with a height of 187 pixels from street level to the crown. The façade changes with the daylight and the letters light up at dusk. The 2,560-pixel panorama preserves the other buildings’ scale. The Las Vegas guide checks the roof and width, and the Godot render test checks the sign against its background in daylight and at night.
+
 ## 2026-12-15 · Five more Las Vegas resorts
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Strip-Windows-x64.zip) · [Day and night close-ups](scenery-las-vegas-resorts.png) · [Panorama](scenery-las-vegas.png) · [Height references](BACKGROUNDS.md#las-vegas-strip)

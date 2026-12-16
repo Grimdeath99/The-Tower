@@ -1,6 +1,8 @@
 {
     "schemaVersion":  1,
     "includeDecorRooms": true,
+    "includeLeisure": true,
+    "includeServices": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,

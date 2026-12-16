@@ -47,6 +47,8 @@ public partial class Main
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
+        if (definition.Service != null) return _propertyPhotos[id] = ServiceArt.Preview(definition);
+        if (definition.Leisure != null) return _propertyPhotos[id] = LeisureArt.Preview(definition);
         var atlas = GD.Load<Texture2D>("res://Assets/Cutaway/interiors.png");
         int tile = TowerCanvas.InteriorCell(id);
         if (tile < 0) return _propertyPhotos[id] = Canvas.HandDrawnRoom(Catalog.Get(id));
@@ -296,6 +298,8 @@ public partial class Main
             var tenant = TenantDisplayName(room.Id);
             var name = Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
+            if (Catalog.Get(room.DefinitionId).Service is { } service) aliases += " " + ServiceTerms(service);
+            if (Catalog.Get(room.DefinitionId).Leisure is { } venue) aliases += " " + LeisureTerms(venue);
             if (!SearchTerms($"{name} {aliases} {tenant} {FloorName(room.Floor)}")
                 .Contains(SearchTerms(query), StringComparison.OrdinalIgnoreCase)) continue;
             var caption = tenant.Length == 0 ? name : tenant + "  ·  " + name;
@@ -361,7 +365,7 @@ public partial class Main
             throw new InvalidOperationException("Dining tools unavailable.");
         await ClickPlacementControl(_categoryBack);
         await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != 2 || !_roomList.HasNode("cinema") || !_roomList.HasNode("event-hall"))
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != LeisureCatalog.Venues.Count + 2 || !_roomList.HasNode("cinema") || !_roomList.HasNode("event-hall"))
             throw new InvalidOperationException("Leisure tools unavailable.");
         await Click(_views["Satisfaction"]);
         if (Overlay != "Satisfaction") throw new InvalidOperationException("Satisfaction overlay failed.");

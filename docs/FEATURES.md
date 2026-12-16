@@ -124,7 +124,9 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 
 Open [**Build → Restaurants & Cafés**](DINING.md) just below **Shops** or press **N**. Browse **All (32)**, **Restaurants (20)** or **Cafés (12)**. Switching tabs keeps your search. The counts reflect your search and rank filter. A dining result in **Rooms** opens the matching tab and highlights the venue. Click its unlocked card to start a placement preview.
 
-Use the facility guide to [compare all 64 menu items](DINING_CATALOGUE.md). After construction, **Manage → Orders** controls the current offer and **Analytics → Dining** tracks today’s bills, handoffs, waits and sales. Build the original **Corner Cafe** from **Rooms**. **Leisure** (**B**) offers the Screening Room and Event Hall.
+Use the facility guide to [compare all 64 menu items](DINING_CATALOGUE.md). After construction, **Manage → Orders** controls the current offer and **Analytics → Dining** tracks today’s bills, handoffs, waits and sales. Build the original **Corner Cafe** from **Rooms**.
+
+Open [**Build → Leisure**](LEISURE.md) or press **B**. Choose from [24 ticketed venues](leisure-gallery.png) or open Classic for the Screening Room and Event Hall. Inspect a venue and choose **Tickets** to see reservations, set admission prices and stagger group exits.
 
 Open [**Build → Hotel**](HOTEL.md) or press **J** to see Hotel Room, its build cost and its starting nightly rate. **Service Room ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
 

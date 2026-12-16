@@ -16,7 +16,15 @@ public partial class Main
     private CommandResult RoomBuildPreview(int x, int floor)
     {
         var result = BuildingSession.ValidateRoom(ActiveDefinition, x, floor);
-        if (!result.Success || Catalog.Get(ActiveDefinition) is not { Residential: not null } d) return result;
+        if (!result.Success) return result;
+        if (Catalog.Get(ActiveDefinition).Service is { } service)
+            return result with { Message = ServiceAccessPreview(service, x, floor) };
+        if (Catalog.Get(ActiveDefinition).Leisure is { } venue)
+        {
+            string upper = venue.Height > 1 ? $" to {FloorName(floor + venue.Height - 1)}" : "";
+            return result with { Message = $"Entrance {FloorName(floor)}{upper}  ·  {venue.Capacity} places  ·  {ExactMoney(venue.PriceMinor)} ticket" };
+        }
+        if (Catalog.Get(ActiveDefinition) is not { Residential: not null } d) return result;
         var levels = d.Height == 1 ? "One floor" : $"Entrance {FloorName(floor)} · Upper {FloorName(floor + 1)}";
         return result with { Message = $"{levels} · {HousingPrice(d)}" };
     }
@@ -54,6 +62,8 @@ public partial class Main
         _favoriteHomesPath = Path.Combine(settingsPath == null ? _saveDirectory :
             Path.GetDirectoryName(ProjectSettings.GlobalizePath(settingsPath))!, "residential-favorites.txt");
         LoadDecorFavorites();
+        LoadLeisureFavorites();
+        LoadServiceFavorites();
         _favoriteHomes.Clear();
         try
         {

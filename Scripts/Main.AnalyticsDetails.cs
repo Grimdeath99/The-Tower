@@ -177,6 +177,7 @@ public partial class Main
             ("Waiting now",$"{t.Waiting:N0} people"),("Longest current wait",t.LongestWait.HasValue ? $"{t.LongestWait:N0} s" : "No queue"));
         Note($"{t.Samples:N0} boardings observed. Wait ends at boarding. Each elevator leg ends at its arrival. Abandonments include timed-out and cancelled journeys.");
         Note("Filters use the boarding floor and journey purpose. Tower view shows all live hall queues.");
+        LeisureTraffic();
         _analyticsBody.AddChild(Heading("Elevator banks  ·  current",23));
         if (t.Banks.Length == 0) Note("No banks serve this scope.");
         foreach (var bank in t.Banks)

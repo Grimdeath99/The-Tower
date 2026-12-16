@@ -128,6 +128,29 @@ public partial class Main
                 Fill(6, 16, 12, 1, bright); Fill(8, 17, 8, 1, shade);
                 foreach (int x in new[] { 9, 12 }) { Fill(x, 4, 1, 2); Fill(x+1, 2, 1, 2, bright); }
                 break;
+            case "barbell":
+                Fill(0,9,20,2,shade); Fill(0,9,20,1,bright);
+                foreach (int x in new[] {2,16}) { Fill(x,6,2,8); Fill(x,6,2,2,bright); }
+                foreach (int x in new[] {5,12}) { Fill(x,3,3,14); Fill(x,3,3,2,bright); Fill(x,15,3,2,shade); }
+                break;
+            case "gamepad":
+                Fill(4,4,12,9); Fill(2,6,16,7); Fill(3,5,14,1,bright);
+                Fill(1,10,5,5); Fill(14,10,5,5); Fill(2,15,3,1,shade); Fill(15,15,3,1,shade);
+                Fill(4,9,5,1,shade); Fill(6,7,1,5,shade);
+                Disc(12,10,1,shade); Disc(15,8,1,shade);
+                break;
+            case "sky-wheel":
+                Stroke(10,8,5,18,bright); Stroke(10,8,15,18,bright); Fill(4,18,13,1);
+                var cabins = new (int X,int Y)[] { (10,2), (15,4), (17,9), (15,14), (10,16), (5,14), (3,9), (5,4) };
+                for (int i = 0; i < cabins.Length; i++)
+                {
+                    var (x,y) = cabins[i];
+                    var next = cabins[(i+1) % cabins.Length];
+                    Stroke(10,9,x,y,shade); Stroke(x,y,next.X,next.Y);
+                }
+                foreach (var cabin in cabins) Fill(cabin.X-1,cabin.Y-1,3,2,bright);
+                Disc(10,9,2,bright); Fill(10,9,1,1,shade);
+                break;
             case "film":
                 Outline(1, 3, 18, 14);
                 Fill(2, 4, 16, 2, shade); Fill(2, 14, 16, 2, shade);

@@ -35,7 +35,7 @@ public sealed partial class GameSession
         var choices = new List<RoomEdit>();
         var owner = rule.Model == "Condo" ? OwnershipFor(id) : null;
         var lease = rule.Model is "Office" or "Home" ? TenantFor(id) : null;
-        if (rule.Model is "Office" or "Home" or "Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Advertising"
+        if (rule.Model is "Office" or "Home" or "Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure" or "Advertising"
             || rule.Model == "Condo" && owner?.Status is null or CondoOwnershipStatus.PendingSale)
             choices.Add(RoomEdit.Price);
         if (rule.Model is "Food" or "Shop" && Rules.ProductsForFacility(room.DefinitionId).Count > 1) choices.Add(RoomEdit.Offering);
