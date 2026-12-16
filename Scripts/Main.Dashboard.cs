@@ -43,6 +43,7 @@ public partial class Main
         // The souvenir display uses the current location. The cutaway already
         // caches it by location, unlike the generic facility atlas below.
         var definition = Catalog.Get(id);
+        if (id == "subway") return SubwayArt.Preview(Session.LocationId);
         if (IsHousing(definition) || definition.Operations.Model == "Shop") return Canvas.HandDrawnRoom(definition);
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
@@ -298,6 +299,7 @@ public partial class Main
             var tenant = TenantDisplayName(room.Id);
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
+            if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
             if (Catalog.Get(room.DefinitionId).Service is { } service) aliases += " " + ServiceTerms(service);
             if (Catalog.Get(room.DefinitionId).Leisure is { } venue) aliases += " " + LeisureTerms(venue);
             if (!SearchTerms($"{name} {aliases} {tenant} {FloorName(room.Floor)}")

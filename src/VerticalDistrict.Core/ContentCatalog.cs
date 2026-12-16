@@ -14,7 +14,14 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiningProfile? Dining = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeisureVenue? Leisure = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null)
+{
+    // Use this same clearance rule for room placement, transit placement and save validation.
+    internal bool ReservesTransitSpace(bool legacySubway = false) =>
+        Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
+
+    internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || ReservesTransitSpace(room.LegacySubway);
+}
 
 /// <summary>One furnishing per bay. Level zero contains the only public entrance.</summary>
 public sealed record ResidentialProfile(string[] LevelsBottomFirst, string[] Preferences)

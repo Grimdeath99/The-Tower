@@ -98,13 +98,13 @@ public static partial class Program
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
                 if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
                 if (game.World.Rank < facility.MinimumRank) Succeed(game.World.PromoteRank(facility.MinimumRank));
-                var floor = facility.Id is "subway" or "parking" ? -1 : 0;
-                if (floor < 0)
+                var floor = facility.Id is "subway" or "parking" ? -facility.Height : 0;
+                for (int level = -1; level >= floor; level--)
                 {
-                    Succeed(game.World.BuildFloor(-1));
-                    Succeed(game.Transport.BuildStair(-1, 30, Rules.StairCostMinor));
+                    Succeed(game.World.BuildFloorSpan(level, 0, 60));
+                    Succeed(game.Transport.BuildStair(level, 8, Rules.StairCostMinor));
                 }
-                for (int level = 1; level < facility.Height; level++) Succeed(game.World.BuildFloor(level));
+                for (int level = 1; level < floor + facility.Height; level++) Succeed(game.World.BuildFloor(level));
                 Build(game, "lobby", 0, 0);
                 var beforePreview = game.Serialize();
                 Succeed(game.ValidateRoom(facility.Id, 10, floor));
@@ -139,15 +139,20 @@ public static partial class Program
                 ("dock", "tokyo", "waterfront", 0, true),
                 ("dock", "hawaii", "central", 0, true),
                 ("dock", "hawaii", "waterfront", -1, true),
-                ("subway", "tokyo", "central", -1, true),
-                ("subway", "hawaii", "transit", -1, true),
-                ("subway", "abu-dhabi", "transit", -1, true),
+                ("subway", "tokyo", "central", -3, true),
+                ("subway", "hawaii", "transit", -3, true),
+                ("subway", "abu-dhabi", "transit", -3, true),
                 ("subway", "tokyo", "transit", 0, true),
                 ("parking", "tokyo", "central", 0, true)
             })
             {
                 var game = new GameSession(Catalog, Rules, Locations, location, site, sandbox);
-                if (floor < 0) Succeed(game.World.BuildFloor(-1));
+                Build(game, "lobby", 0, 0);
+                for (int level = -1; level >= floor; level--)
+                {
+                    Succeed(game.World.BuildFloorSpan(level, 0, 40));
+                    Succeed(game.Transport.BuildStair(level, 8, Rules.StairCostMinor));
+                }
                 var before = game.Serialize();
                 var result = game.BuildRoom(id, 10, floor);
                 Check(!result.Success && !string.IsNullOrWhiteSpace(result.Message) && game.Serialize() == before,

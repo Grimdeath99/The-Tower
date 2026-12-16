@@ -14,8 +14,8 @@ public sealed record LobbyProposal(int Floor, int First, int LastExclusive, int 
 
 public sealed partial class ConstructionWorld
 {
-    public int RoomWidth(RoomInstance room) => room.LobbyWidth ?? Catalog.Get(room.DefinitionId).Width;
-    public int RoomHeight(RoomInstance room) => room.LobbyHeight ?? Catalog.Get(room.DefinitionId).Height;
+    public int RoomWidth(RoomInstance room) => room.LegacySubway ? LegacySubwayWidth : room.LobbyWidth ?? Catalog.Get(room.DefinitionId).Width;
+    public int RoomHeight(RoomInstance room) => room.LegacySubway ? 1 : room.LobbyHeight ?? Catalog.Get(room.DefinitionId).Height;
     private BigInteger RoomMask(RoomInstance room) => SpanMask(room.X, room.X + RoomWidth(room));
 
     public long RoomConstructionCost(RoomInstance room)

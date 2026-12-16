@@ -319,6 +319,12 @@ public partial class Main
             _propertyTenant.Text = company.Name;
             _propertyIndustry.Text = company.Industry;
         }
+        else if (definition.Id == "subway")
+        {
+            _propertyEmblem.Texture = HudIcon("subway", 36, SubwayColor);
+            _propertyTenant.Text = SubwayLine;
+            _propertyIndustry.Text = $"{_locations.Get(Session.LocationId).Name}  ·  {SubwaySize(room)}";
+        }
         else if (definition.Service is { } service && services != null)
         {
             var mark = ServiceMark(service);
@@ -375,6 +381,11 @@ public partial class Main
             return;
         }
         _propertyMetrics[3].Icon.Texture = HudIcon("wrench", 24);
+        if (definition.Id == "subway" && _propertyTab == 0)
+        {
+            SubwayMetrics(room, rule, op);
+            return;
+        }
         if (leisure != null && _propertyTab == 0)
         {
             LeisureMetrics(leisure, rule, op);
@@ -483,7 +494,11 @@ public partial class Main
                     + (deed.BuybackLedgerSequence is long refund ? $"\nBuyback transaction     #{refund}" : ""));
         }
         else if (_propertyTab == 3)
+        {
+            if (definition.Id == "subway") _inspector.Text += $"\n\n{SubwayLine}  ·  {SubwaySize(room)}\n" +
+                SubwayEntrance(room) + "\nDemolition removes the entire station and leaves the basement floors in place.";
             _inspector.Text += "\n\n" + RoomActivitySummary(room.Id);
+        }
     }
 
     private string RoomActivitySummary(long roomId)

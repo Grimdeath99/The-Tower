@@ -89,7 +89,8 @@ public partial class Main
         _statusPanel.Hide();
         _pendingDemolition = (Session, offer);
         _removalTitle.Text = $"Remove {offer.Name} #{id}?";
-        _removalDetail.Text = offer.Detail;
+        _removalDetail.Text = World.Rooms.FirstOrDefault(r => r.Id == id && r.DefinitionId == "subway") is { } station
+            ? $"The entire {SubwaySize(station)} station will be removed. {offer.Detail}" : offer.Detail;
         _removalCash.Text = offer.DepartureMinor == 0
             ? $"Net cash from salvage   +{ExactMoney(offer.NetMinor)}"
             : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    Parking   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";
@@ -100,7 +101,7 @@ public partial class Main
     private void CommitDemolition(RoomDemolitionQuote offer)
     {
         var host = World.Rooms.FirstOrDefault(r => r.Id == offer.RoomId);
-        bool venue = host != null && (IsLeisure(Catalog.Get(host.DefinitionId)) || ServiceCatalog.IsRoom(host.DefinitionId));
+        bool venue = host != null && (host.DefinitionId == "subway" || IsLeisure(Catalog.Get(host.DefinitionId)) || ServiceCatalog.IsRoom(host.DefinitionId));
         bool remember = SimulationPaused && host != null &&
             (venue || DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
         var before = remember ? Session.Serialize() : null;
@@ -117,7 +118,7 @@ public partial class Main
         }
         Refresh();
         SetStatus(result.Success
-            ? $"Removed {offer.Name} #{offer.RoomId}   ·   +{ExactMoney(-result.CostMinor)}   ·   Floor preserved"
+            ? $"Removed {offer.Name} #{offer.RoomId}   ·   +{ExactMoney(-result.CostMinor)}   ·   {(host != null && World.RoomHeight(host) > 1 ? "Floors" : "Floor")} preserved"
             : "No change   ·   " + result.Message);
     }
 }

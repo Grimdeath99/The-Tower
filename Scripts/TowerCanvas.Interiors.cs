@@ -11,6 +11,9 @@ public partial class TowerCanvas
     internal Texture2D RoomArtwork(RoomPresentation view)
     {
         var room = view.Room;
+        if (room.DefinitionId == "subway")
+            return room.LegacySubway ? SubwayArt.Compact(OwnerGame.Session.LocationId)
+                : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
         if (definition.Leisure != null) return LeisureInterior(definition, view);
@@ -26,6 +29,7 @@ public partial class TowerCanvas
 
     private Texture2D Interior(FacilityDefinition definition, bool bare, int style, bool bedDown = false)
     {
+        if (definition.Id == "subway") return SubwayArt.Preview(OwnerGame?.Session?.LocationId ?? "tokyo");
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id, 0);
         if (definition.Leisure is { } venue) return LeisureArt.Interior(venue, 0, "quiet", 0);
         if (definition.Service is { } service) return ServiceArt.Interior(service, 0, "quiet", 0, 0);
@@ -44,8 +48,9 @@ public partial class TowerCanvas
             DrawLobby(room, view);
             return;
         }
-        int x = room.X * Bay + 2, y = -(room.Floor + definition.Height) * Story + 3;
-        int w = definition.Width * Bay - 3, h = definition.Height * Story - 8;
+        int height = OwnerGame.World.RoomHeight(room);
+        int x = room.X * Bay + 2, y = -(room.Floor + height) * Story + 3;
+        int w = OwnerGame.World.RoomWidth(room) * Bay - 3, h = height * Story - 8;
         var frame = new Rect2(x, y, w, h);
         DrawTexture(RoomArtwork(view), frame.Position, RoomLight(view));
         if (definition.Dining != null) DrawDiningAssembly(view, x, y, w, h);
@@ -64,14 +69,14 @@ public partial class TowerCanvas
             Rect(x + 7, y + 4, 79, 16, "242529"); Rect(x + 7, y + 19, 79, 1, "b69c67");
             Caption(new Vector2(x + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null)
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Id != "subway")
         {
             string name = definition.Id switch
             {
                 "hotel-room" => "Hotel", "security-room" => "Security",
                 "service-room" => "Depot", "public-restroom" => "WC", "utility-room" => "Utilities",
                 "lobby" => "Lobby", "cafe" => "Café", "event-hall" => "Event hall",
-                "atrium" => "Atrium", "condo" => "Condo", "subway" => "Subway", "dock" => "Dock",
+                "atrium" => "Atrium", "condo" => "Condo", "dock" => "Dock",
                 _ => definition.Name
             };
             int font = 10;
@@ -301,12 +306,6 @@ public partial class TowerCanvas
                 break;
             case "parking":
                 Garage(p);
-                break;
-            case "subway":
-                Wallpaper(p, "97a9a0", "949e8d", false);
-                p.R(0, 15, w, 3, "bda76c"); p.R(0, b - 5, w, 5, "797f73");
-                for (int x = 9; x < w - 22; x += 31)
-                { p.R(x, 21, 20, 13, "68888a"); p.R(x + 2, 23, 16, 9, "c2cbb1"); Sofa(p, x, b, 20, "688580", "91a797"); }
                 break;
             case "dock":
                 Wallpaper(p, "a8c0b5", "a89578", false);

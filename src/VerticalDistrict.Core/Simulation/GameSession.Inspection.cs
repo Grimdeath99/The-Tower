@@ -24,7 +24,12 @@ public sealed partial class GameSession
     {
         if (Room(roomId) is not { } room) return new(RouteStatus.Disconnected, "The destination facility no longer exists.", []);
         if (Entrance is not { } entrance) return new(RouteStatus.Disconnected, "Build or reopen a ground-floor lobby to provide an entrance.", []);
-        return Transport.DiagnoseRoute(entrance.Floor, entrance.X, room.Floor, room.X, activity);
+        var outbound = Transport.DiagnoseRoute(entrance.Floor, entrance.X, room.Floor, room.X, activity);
+        if (outbound.Status != RouteStatus.Reachable || activity != TransportActivity.Public ||
+            !World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)) return outbound;
+        var back = Transport.DiagnoseRoute(room.Floor, room.X, entrance.Floor, entrance.X, activity);
+        return back.Status == RouteStatus.Reachable ? outbound
+            : back with { Reason = "Return to the lobby blocked. " + back.Reason };
     }
 
     /// <summary>Duty access starts at a staffed depot reachable by commuting staff, not at the public entrance.</summary>

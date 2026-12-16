@@ -1,5 +1,15 @@
 # Vertical District project status
 
+## 2026-12-16 · Subway Concourse
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Subway-Windows-x64.zip) · [Player guide](SUBWAY.md) · [In-game view](subway-game.png) · [City gallery](subway-gallery.png) · [Tokyo through the day](subway-tokyo.png)
+
+- One $150,000 purchase reserves 24 bays on three basement floors. The bottom-left door requires a public round trip to G. The station keeps the existing rank, parcel and arrival rules. Selection and demolition work from all three floors.
+- The city selects the station signs, architecture, column styles, tile patterns, platform fittings and train. Trains and ambient commuters use the simulation clock. Only routed tower visitors contribute to attendance and spending.
+- Existing saves retain compact stations and their original transactions. The construction replay distinguishes compact and full purchases even after demolition. The fixture in the persistence suite covers migration of an occupied legacy footprint.
+- Verification passed all 505 cases across seven suites and 15 Godot scene checks. The Windows executable also passed the station test.
+- The Godot check uses `--construction-smoke --subway-smoke`. Append `--subway-capture` in a graphical run to regenerate the three images in `artifacts/`. Both project verification and the Windows export run the station check.
+
 ## 2026-12-16 · Services
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Services-Windows-x64.zip) · [Player guide](SERVICES.md) · [24 rooms](services-gallery.png) · [Prices and aliases](SERVICES_REGISTRY.md) · [Source data](../vd_services/catalogue.json)

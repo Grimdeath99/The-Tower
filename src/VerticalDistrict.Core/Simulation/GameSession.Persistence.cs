@@ -51,8 +51,8 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(Outing) && p.Name == "decor")
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
-                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId")
-                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight")
+                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway")
+                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };
@@ -262,12 +262,12 @@ public sealed partial class GameSession
                 if (room.DefinitionId == "dock") Require(locations.ValidateDock(save.LocationId, save.SiteId, world.Rank).Success && room.Floor == 0, "Invalid dock geography.");
                 // The new rank-four permit applies when buying a station. Previously built concourses
                 // remain on their original sites, including after a second save and reload.
-                if (room.DefinitionId == "subway") Require(locations.ValidateSubway(save.LocationId, save.SiteId, world.Rank, relaxRankGate: true).Success
-                    && room.Floor < 0, "Invalid subway geography.");
+                if (room.DefinitionId == "subway") Require(locations.ValidateSubway(save.LocationId, save.SiteId, world.Rank, relaxRankGate: room.LegacySubway).Success
+                    && room.Floor + world.RoomHeight(room) <= 0, "Invalid subway geography.");
                 var placement = transport.ValidateRoomFootprint(room.X, room.Floor, world.RoomWidth(room), world.RoomHeight(room));
                 Require(placement.Success, placement.Message);
-                Require(!LeisureCatalog.IsVenue(room.DefinitionId) && ServiceCatalog.Find(room.DefinitionId) is not { IsLegacy: false } || !transport.OverlapsInstallation(room.X, room.Floor,
-                    world.RoomWidth(room), world.RoomHeight(room)), "A venue overlaps a transit installation.");
+                Require(!world.Catalog.Get(room.DefinitionId).ReservesTransitSpace(room.LegacySubway) || !transport.OverlapsInstallation(room.X, room.Floor,
+                    world.RoomWidth(room), world.RoomHeight(room)), "A room overlaps a transit installation.");
             }
             Require(save.Reports!.Length <= 90 && save.Notices!.Length <= 60, "Report history exceeds limits.");
             foreach (var report in save.Reports!)

@@ -75,9 +75,7 @@ public partial class Main
             }
             Must(Session.BuildLobby(0, 0, 6, 1));
             Must(Session.BuildRoom("bookshop", 12, 0));
-            Must(Session.BuildFloorSpan(-1, 0, 18));
-            Must(Session.BuildRoom("subway", 1, -1));
-            Must(Session.Transport.BuildStair(-1, 10, _rules.StairCostMinor));
+            BuildGallerySubway();
             long shop = World.Rooms.Single(r => r.DefinitionId == "bookshop").Id;
             Title("BOOKSHOP   /   OPENING SHIFT", left, y + 9, 29, "8cdbff");
             for (int i = 0; i < 4; i++)

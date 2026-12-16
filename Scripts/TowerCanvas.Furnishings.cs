@@ -26,7 +26,7 @@ public partial class TowerCanvas
     private static void FinishInterior(PixelArt p, string id)
     {
         int w = p.Width, h = p.Height, b = h - 3;
-        bool industrial = id is "utility-room" or "service-room" or "parking" or "subway" or "security-room";
+        bool industrial = id is "utility-room" or "service-room" or "parking" or "security-room";
         switch (id)
         {
             case "office":
@@ -105,7 +105,7 @@ public partial class TowerCanvas
                 p.R(4, 5, w - 8, 5, "4c8688"); p.R(10, 6, 4, 3, "f7fedc");
                 p.R(20, 6, 4, 3, "f7fedc");
                 break;
-            case "subway" or "dock":
+            case "dock":
                 p.R(4, 4, 36, 10, "213449"); p.R(4, 13, 36, 1, "e0b15f");
                 if (id == "dock")
                 {

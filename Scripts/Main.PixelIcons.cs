@@ -230,6 +230,13 @@ public partial class Main
             case "office":
                 Fill(3,2,14,16); Fill(8,14,4,4,Colors.Transparent);
                 foreach(int x in new[] {5,9,13}) foreach(int y in new[] {4,7,10}) Fill(x,y,2,2,Colors.Transparent); break;
+            case "subway":
+                Fill(5,1,10,1,bright); Fill(3,2,14,12,shade); Fill(4,2,12,11);
+                Fill(7,3,6,1,bright); Fill(5,5,10,5,shade); Fill(6,5,3,4,bright); Fill(11,5,3,4,bright);
+                Fill(5,11,2,2,new Color("ffe6a2")); Fill(13,11,2,2,new Color("ffe6a2"));
+                Fill(4,14,12,1,shade); Stroke(7,15,3,18); Stroke(12,15,16,18);
+                Fill(5,16,10,1); Fill(3,18,14,1,shade);
+                break;
             case "bus":
                 Fill(4,3,12,13); Fill(5,2,10,1); Fill(6,5,8,6,Colors.Transparent);
                 foreach(int x in new[]{6,12}) { Fill(x,13,2,2,Colors.Transparent); Fill(x,16,2,2); } break;

@@ -327,6 +327,8 @@ public partial class Main
         };
         var venue = row.Model == "Leisure" ? Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Leisure : null;
         if (venue != null) (icon, tint) = LeisureMark(venue);
+        if (row.Model == "Terminal" && Session.PresentationFor(row.RoomId).Room.DefinitionId == "subway")
+            (icon, tint) = ("subway", SubwayColor);
         if (row.Model is "Service" or "PublicService" or "Security" or "Operations" &&
             ServiceCatalog.Find(Session.PresentationFor(row.RoomId).Room.DefinitionId) is { } service)
             (icon, tint) = ServiceMark(service);

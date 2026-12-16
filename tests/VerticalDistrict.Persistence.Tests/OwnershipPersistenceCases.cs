@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-expansion subways retain old geometry and coexist with new stations", SubwayMigration),
         ("Pre-services depots retain staff, edits and ledger under their original IDs", ServicesMigration),
         ("Pre-leisure Screening Room keeps film, ticket price, position and the original ledger", LeisureMigration),
         ("Pre-decor games preserve the existing paid tower and no phantom pieces", DecorMigration),
@@ -25,6 +26,42 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void SubwayMigration()
+    {
+        var old = Fixture("schema10-before-subway.json");
+        Equal(ContentFingerprint.ForCatalog(catalog, beforeSubway: true),
+            JsonNode.Parse(old)!["world"]!["contentFingerprint"]!.GetValue<string>());
+        var game = Read(old);
+        Equal(210575000L, game.World.CashMinor);
+        Equal(7, game.World.Ledger.Count);
+        Equal(1, game.World.Rank);
+        Check(game.OperationFor(3) is { Staff: 3 }, "Station edits changed.");
+        foreach (var room in game.World.Rooms.Where(room => room.DefinitionId == "subway"))
+            Check(room.LegacySubway && game.World.RoomWidth(room) == 8 && game.World.RoomHeight(room) == 1
+                && game.IsAccessible(room.Id), "Legacy station lost its footprint or access.");
+        var migrated = game.Serialize();
+        Equal(migrated, Read(migrated).Serialize());
+        Check(!game.BuildRoom("subway", 16, -3).Success && game.Serialize() == migrated, "New station bypassed the permit.");
+        Reject(old, root => root["siteId"] = "central");
+        Reject(migrated, root => root["world"]!["rooms"]![1]!["legacySubway"] = false);
+        Reject(migrated, root => root["world"]!["rooms"]![0]!["legacySubway"] = true);
+        Must(game.World.PromoteRank(4));
+        Must(game.BuildFloorSpan(-1, 24, 40));
+        for (int floor = -2; floor >= -3; floor--)
+        {
+            Must(game.BuildFloorSpan(floor, 0, 40));
+            Must(game.Transport.BuildStair(floor, 0, rules.StairCostMinor));
+        }
+        Must(game.BuildRoom("subway", 16, -3));
+        var current = game.Serialize();
+        Equal(current, Read(current).Serialize());
+        Reject(current, root => root["world"]!["rooms"]![3]!["legacySubway"] = true);
+        Reject(current, root => root["world"]!["contentFingerprint"] = ContentFingerprint.ForCatalog(catalog, beforeSubway: true));
+        Must(game.DemolishRoom(3));
+        var removed = game.Serialize();
+        Equal(removed, Read(removed).Serialize());
+    }
 
     private void ServicesMigration()
     {

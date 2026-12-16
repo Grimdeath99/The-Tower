@@ -31,7 +31,7 @@ The eight-second capture plays one simulation tick per frame at 16 fps so the tw
 | `parking` | Parking | Busy from parked vehicles against spaces | 06–24 | Empty bays are unused capacity | Garage, sampled parked cars and drivers | None | Tested · Parked cars in Tokyo |
 | `utility-room` | Utilities | Active or busy from pooled plant slots in use | Continuous | Shared infrastructure | Control cabinets, intake rotors and workload indicators | Shared machinery | Tested · Pooled load and rotors |
 | `security-room` | Services | Physical service visits only. Coverage capacity provides no busy metric | Continuous | Tower service | Monitors, desk and visiting service crew | None | Tested · Furnished in Tokyo |
-| `subway` | Arrivals | Busy from people walking or waiting at the concourse | 06–24 | Shared arrival point | Underground platform, benches and journeys | None | Tested · Live batch arrivals |
+| `subway` | Arrivals | Busy from people walking or waiting at the concourse | 06–24 | Shared arrival point | [Three-deck local station](SUBWAY.md), trains, platform and moving crowds | None | Tested · Live batch arrivals |
 | `dock` | Arrivals | Busy from people walking or waiting at the terminal | 08–20 | Shared arrival point | Waterfront, pier posts and journeys | None | Tested |
 | `public-restroom` | Services | Busy from actual visits against the configured restroom limit | Continuous | Public amenity | Tiles, cubicle, basin and washing pose | None | Tested · Fixture and visits |
 

@@ -50,6 +50,16 @@ internal static class RoomPresentationCases
             var ids = new Dictionary<string, long>();
             foreach (var def in catalog.Definitions.OrderBy(d => d.Height))
             {
+                if (def.Id == "subway")
+                {
+                    for (int level = -1; level >= -def.Height; level--)
+                    {
+                        Must(game.World.BuildFloorSpan(level, 0, firstRoom + def.Width));
+                        Must(game.Transport.BuildStair(level, stairBay, rules.StairCostMinor));
+                    }
+                    ids.Add(def.Id, Must(game.World.BuildRoom(def.Id, firstRoom, -def.Height)));
+                    continue;
+                }
                 if (x + def.Width > game.World.SiteWidth)
                 {
                     // Skip every occupied row, including upper levels of duplexes.

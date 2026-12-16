@@ -23,7 +23,7 @@ internal static partial class Program
         True(_catalog.Get("home-gym-condo").Leisure == null && _catalog.Get("planet-gallery").Leisure == null,
             "Private or free activity became a ticketed venue");
         var previous = AlterCatalog(root => { root.Remove("includeLeisure"); root.Remove("includeServices"); });
-        Equal(ContentFingerprint.ForCatalog(previous), ContentFingerprint.ForCatalog(_catalog, beforeLeisure: true),
+        Equal(ContentFingerprint.ForCatalog(previous, beforeSubway: true), ContentFingerprint.ForCatalog(_catalog, beforeLeisure: true),
             "Older single-storey lobby fingerprints do not include Leisure");
     }
 

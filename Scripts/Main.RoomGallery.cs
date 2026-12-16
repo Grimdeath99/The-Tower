@@ -53,6 +53,24 @@ public partial class Main
         }
     }
 
+    // Keep the gallery's stores and lobby on G. The station occupies three
+    // supported basement levels with a separate public staircase to its door.
+    private void BuildGallerySubway()
+    {
+        static void Must(CommandResult result)
+        {
+            if (!result.Success) throw new InvalidOperationException(result.Message);
+        }
+        var station = Catalog.Get("subway");
+        const int door = 10;
+        for (int level = -1; level >= -station.Height; level--)
+        {
+            Must(Session.BuildFloorSpan(level, 0, door + station.Width + 2));
+            Must(Session.Transport.BuildStair(level, door - 2, _rules.StairCostMinor));
+        }
+        Must(Session.BuildRoom(station.Id, door, -station.Height));
+    }
+
     // Optional visual regression sheet. Every panel is sampled from an ordinary
     // session, with the same commands, arrival schedules and occupancy as gameplay.
     private async Task CaptureRoomGallery()
@@ -92,9 +110,7 @@ public partial class Main
                     }
                     Must(Session.BuildLobby(0, 0, 6, 1));
                     Must(Session.BuildRoom(id, 12, 0));
-                    Must(Session.BuildFloorSpan(-1, 0, 16));
-                    Must(Session.BuildRoom("subway", 1, -1));
-                    Must(Session.Transport.BuildStair(-1, 10, _rules.StairCostMinor));
+                    BuildGallerySubway();
                 }
                 var room = World.Rooms.Single(r => r.DefinitionId == id);
                 if (id == "cafe" && !Session.SetStaff(room.Id, 3).Success)

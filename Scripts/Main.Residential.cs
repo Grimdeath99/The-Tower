@@ -17,6 +17,14 @@ public partial class Main
     {
         var result = BuildingSession.ValidateRoom(ActiveDefinition, x, floor);
         if (!result.Success) return result;
+        if (ActiveDefinition == "subway")
+        {
+            var station = Catalog.Get(ActiveDefinition);
+            return result with
+            {
+                Message = $"{SubwayLine}  ·  {FloorName(floor + station.Height - 1)}–{FloorName(floor)}  ·  Entrance {FloorName(floor)}  ·  Bays {x+1}–{x+station.Width}"
+            };
+        }
         if (Catalog.Get(ActiveDefinition).Service is { } service)
             return result with { Message = ServiceAccessPreview(service, x, floor) };
         if (Catalog.Get(ActiveDefinition).Leisure is { } venue)

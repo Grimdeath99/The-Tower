@@ -109,6 +109,7 @@ public partial class Main
             "construction" => "Building", "closed" => "Closed", _ when operation.Paused => "Paused", _ => "Open"
         };
         string markTint = "87daff";
+        if (definition.Id == "subway") (icon, markTint) = ("subway", SubwayColor);
         if (definition.Service is { } service) (icon, markTint) = ServiceMark(service);
         if (definition.Leisure is { } venue) (icon, markTint) = LeisureMark(venue);
         var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), markTint);
@@ -121,7 +122,7 @@ public partial class Main
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
-        text.AddChild(Wrap(definition.Service?.Group ?? definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
+        text.AddChild(Wrap(definition.Id == "subway" ? SubwayLine : definition.Service?.Group ?? definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
         string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
@@ -284,6 +285,12 @@ public partial class Main
                     Fact("Daily wages", FinanceMoney(crew.DailyWagesMinor), "dollar");
                 }
                 break;
+            case "Terminal" when room.DefinitionId == "subway":
+                Fact("Station levels", SubwaySize(room), "layers");
+                Fact("Staff assigned", WithCapacity(op.Staff, rule.Staff), "people");
+                Fact("Visitor limit", $"Up to {Math.Min(4, rule.Capacity)} every {rule.ArrivalIntervalSeconds/60} min", "subway");
+                RoomNote(metrics, SubwayEntrance(room));
+                break;
             case "Parking":
                 Fact("Vehicles parked", $"{WithCapacity(view.Workload, view.WorkCapacity)} spaces", "bus");
                 Fact("Fee for new visits", FinanceMoney(op.PriceMinor), "dollar");
@@ -325,8 +332,10 @@ public partial class Main
         var secondary = Row(10);
         var preview = new TextureRect
         {
-            Texture = rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
+            Texture = room.LegacySubway ? SubwayArt.Compact(Session.LocationId) :
+                room.DefinitionId == "subway" || rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
+                    ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId == "subway"
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore
@@ -338,6 +347,8 @@ public partial class Main
         info.AddChild(Text("Room footprint", 15, Accent));
         int width = World.RoomWidth(room), height = World.RoomHeight(room);
         info.AddChild(Wrap($"Bay {room.X + 1}  ·  {width} {(width == 1 ? "bay" : "bays")} wide  ·  {height}F high", 14, Muted));
+        if (room.DefinitionId == "subway")
+            info.AddChild(Wrap($"Entrance {FloorName(room.Floor)}  ·  Demolish as one station", 14, Muted));
         if (height == 2 && rule.Model is "Home" or "Condo")
             info.AddChild(Wrap($"Entrance on {FloorName(room.Floor)} · Private stair to {FloorName(room.Floor + 1)}", 14, Muted));
         secondary.AddChild(info);

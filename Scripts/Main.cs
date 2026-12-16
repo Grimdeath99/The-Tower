@@ -241,7 +241,7 @@ public partial class Main : Control
         {
             if (d.Id == "lobby" && string.IsNullOrWhiteSpace(_search.Text)) continue;
             var gate = CatalogueGate(d);
-            if (UsesCards)
+            if (UsesCards || _sidebarCategory == "Transport" && d.Id == "subway")
             {
                 _roomList.AddChild(CatalogueCard(d, gate));
                 continue;
@@ -258,7 +258,7 @@ public partial class Main : Control
                 }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = FocusModeEnum.All;
-            b.Icon = d.Service is { } service ? HudIcon(ServiceMark(service).Icon, 22, ServiceMark(service).Ink) : IsLeisure(d) ? HudIcon("film", 22) : d.Dining != null ? HudIcon("dining", 22) :
+            b.Icon = d.Id == "subway" ? HudIcon("subway", 22, SubwayColor) : d.Service is { } service ? HudIcon(ServiceMark(service).Icon, 22, ServiceMark(service).Ink) : IsLeisure(d) ? HudIcon("film", 22) : d.Dining != null ? HudIcon("dining", 22) :
                 d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
@@ -322,7 +322,7 @@ public partial class Main : Control
         {
             if (!Catalog.TryGet(definition, out _) && (LeisureCatalog.ResolvePackId(definition) ?? ServiceCatalog.ResolvePackId(definition)) is { } canonical) definition = canonical;
             var facility = Catalog.Get(definition);
-            string? category = DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
+            string? category = definition == "subway" ? "Transport" : DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
                 FocusBuildEntry(category, definition);
@@ -348,6 +348,7 @@ public partial class Main : Control
         else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
             "piece" => "Click a free bay in a lobby or Double-height Atrium. Right click to cancel.",
             "pick-piece" => "Click a furnished bay. Repeat to select a different layer.",
+            "room" when ActiveDefinition == "subway" => "24 × 3  ·  Click the bottom-left bay on B3 or deeper. Keep a two-way route from here to G.",
             "room" when Catalog.Get(ActiveDefinition).Service is { } service =>
                 $"{service.Width} × {service.Height}  ·  {ExactMoney(service.CostMinor)}  ·  Bottom-left entrance. " + ServiceTradeoff(service),
             "room" when Catalog.Get(ActiveDefinition).Leisure is { } venue =>
@@ -555,6 +556,11 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--decor-smoke"))
             {
                 await VerifyDecor();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--subway-smoke"))
+            {
+                await SubwaySmoke();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--services-smoke"))

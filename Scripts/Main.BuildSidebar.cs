@@ -12,7 +12,7 @@ public partial class Main
         (DiningCategory, "dining", ""),
         ("Residential", "residential", "Apartments,\ncondominiums"),
         ("Hotel", "bed", "Guest rooms"),
-        ("Transport", "lift", "Lifts, stairs,\nescalators"),
+        ("Transport", "lift", "Lifts, stairs,\nsubway"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
         ("Leisure", "film", "Fitness, games,\nshows, attractions"),
         ("Services", "service", "Care, education,\nerrands, crews"),
@@ -307,7 +307,7 @@ public partial class Main
     private static string CatalogueGroup(FacilityDefinition d) =>
         IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" : IsServiceRoom(d) ? "Services" : d.Category;
     private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services";
-    private bool CardCatalogueOpen => UsesCards && _sidebarPalette.IsVisibleInTree();
+    private bool CardCatalogueOpen => (UsesCards || _sidebarCategory == "Transport") && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
     private void ShowRoomsPalette() => ShowBuildCategory("Rooms");
@@ -336,6 +336,7 @@ public partial class Main
             DiningCategory => "Name, dish or service…",
             "Leisure" => "Name or activity…",
             "Services" => "Room, visit or job…",
+            "Transport" => "Station, line or parking…",
             _ => "Search facilities…"
         };
         SetDecorVisibility(category == "Decor");
@@ -409,6 +410,7 @@ public partial class Main
             else if (IsLeisure(facility)) category = LeisureGroup(facility);
             else if (IsServiceRoom(facility)) category = ServiceGroup(facility);
             else if (DecorCatalog.IsRoom(id)) category = "Decor";
+            else if (id == "subway") category = "Transport";
             else if (id == "cafe") category = "Rooms";
         }
         ShowBuildCategory(category);

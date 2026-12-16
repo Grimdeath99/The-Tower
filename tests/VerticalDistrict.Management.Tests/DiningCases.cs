@@ -116,10 +116,13 @@ public static partial class Program
     private static void DiningKitchen()
     {
         var (game, room) = OpenKitchen("pizza-kitchen");
-        Succeed(game.World.BuildFloor(-1));
-        Succeed(game.Transport.BuildStair(-1, 30, Rules.StairCostMinor));
-        Build(game, "subway", 10, -1);
-        Build(game, "subway", 18, -1);
+        for (int floor = -1; floor >= -3; floor--)
+        {
+            Succeed(game.World.BuildFloorSpan(floor, 0, 58));
+            Succeed(game.Transport.BuildStair(floor, 8, Rules.StairCostMinor));
+        }
+        Build(game, "subway", 10, -3);
+        Build(game, "subway", 34, -3);
         bool pressure = false;
         for (int i = 0; i < 3600; i++)
         {

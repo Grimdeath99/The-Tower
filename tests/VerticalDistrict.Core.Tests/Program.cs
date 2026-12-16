@@ -180,7 +180,7 @@ internal static partial class Program
     private static void RoomNeedsAllFloors()
     {
         var world = World();
-        var tall = _catalog.Definitions.First(definition => definition.Height > 1);
+        var tall = _catalog.Definitions.First(definition => definition.Height > 1 && definition.Id != "subway");
         RejectedUnchanged(world, () => world.BuildRoom(tall.Id, 0, 0), "Missing upper footprint slab");
         BuildFloors(world, 0, tall.Height - 1);
         Succeeds(world.BuildRoom(tall.Id, 0, 0));
@@ -193,10 +193,11 @@ internal static partial class Program
         foreach (var definition in _catalog.Definitions)
         {
             var world = World(rank: 7);
-            BuildFloors(world, 0, definition.Height - 1);
+            int floor = definition.Id == "subway" ? -definition.Height : 0;
+            BuildFloors(world, floor, floor + definition.Height - 1);
             foreach (var x in new[] { -1, world.SiteWidth + 1 - definition.Width, world.SiteWidth, int.MinValue, int.MaxValue })
-                RejectedUnchanged(world, () => world.BuildRoom(definition.Id, x, 0), $"{definition.Id} at x={x}");
-            Succeeds(world.BuildRoom(definition.Id, world.SiteWidth - definition.Width, 0));
+                RejectedUnchanged(world, () => world.BuildRoom(definition.Id, x, floor), $"{definition.Id} at x={x}");
+            Succeeds(world.BuildRoom(definition.Id, world.SiteWidth - definition.Width, floor));
         }
     }
 
@@ -215,7 +216,7 @@ internal static partial class Program
 
     private static void MultiFloorCollisions()
     {
-        var tall = _catalog.Definitions.First(definition => definition.Height > 1);
+        var tall = _catalog.Definitions.First(definition => definition.Height > 1 && definition.Id != "subway");
         var single = SingleRoom();
         var world = World(rank: 7);
         BuildFloors(world, 0, tall.Height);
@@ -234,7 +235,7 @@ internal static partial class Program
     {
         var world = World(rank: 7);
         var single = SingleRoom();
-        var tall = _catalog.Definitions.First(definition => definition.Height > 1);
+        var tall = _catalog.Definitions.First(definition => definition.Height > 1 && definition.Id != "subway");
         BuildFloors(world, -10, 249);
         Succeeds(world.BuildRoom(single.Id, 0, -10));
         Succeeds(world.BuildRoom(single.Id, 0, 0));
@@ -366,7 +367,7 @@ internal static partial class Program
         BuildFloors(world, -2, 2);
         RejectedUnchanged(world, () => world.DemolishFloor(1), "Upper floor depends on lower support");
         RejectedUnchanged(world, () => world.DemolishFloor(-1), "Deeper basement depends on inward support");
-        var tall = _catalog.Definitions.First(definition => definition.Height > 1);
+        var tall = _catalog.Definitions.First(definition => definition.Height > 1 && definition.Id != "subway");
         BuildFloors(world, -2, tall.Height);
         var room = Succeeds(world.BuildRoom(tall.Id, 0, 1));
         RejectedUnchanged(world, () => world.DemolishFloor(tall.Height), "Upper footprint occupies otherwise outermost slab");

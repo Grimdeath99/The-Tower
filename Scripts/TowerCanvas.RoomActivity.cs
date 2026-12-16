@@ -79,7 +79,6 @@ public partial class TowerCanvas
             case "parking" when view.Workload > 0:
                 Rect(surface, x + 8, b - 34, 3, 2, busy ? "f6ba62" : "92e3aa");
                 break;
-            case "subway" when view.Inside > 0:
             case "dock" when view.Inside > 0:
                 for (int i = 0; i < (busy ? 4 : 2); i++)
                 {

@@ -27,7 +27,7 @@ internal static partial class Program
         True(_catalog.Get("parcel-lockers").Service is { Staff: 0 }, "Unattended pickup");
         var previous = AlterCatalog(root => root.Remove("includeServices"));
         Equal(160, previous.Definitions.Count, "Pre-Services registered rooms");
-        Equal(ContentFingerprint.ForCatalog(previous), ContentFingerprint.ForCatalog(_catalog, beforeServices: true),
+        Equal(ContentFingerprint.ForCatalog(previous, beforeSubway: true), ContentFingerprint.ForCatalog(_catalog, beforeServices: true),
             "Pre-Services fingerprint includes new rooms or aliases");
     }
 }

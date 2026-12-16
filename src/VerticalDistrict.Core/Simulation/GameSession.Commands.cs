@@ -52,34 +52,33 @@ public sealed partial class GameSession
 
     public CommandResult ValidateRoom(string id, int x, int floor)
     {
+        if (id == "subway")
+        {
+            var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
+            if (!permit.Success) return permit;
+        }
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
         // The two established depots retain their original placement rules, including
         // older towers where the shared circulation layer crosses a service desk.
-        bool exclusive = d.Leisure != null || d.Service is { IsLegacy: false };
+        bool exclusive = d.ReservesTransitSpace();
         for (int level = floor; level < floor + d.Height; level++)
         {
             if (exclusive && Transport.OverlapsInstallation(x, level, d.Width, 1))
-                return new(false, $"Floor {level}. Keep all {d.Category} levels clear of shafts, stairs and landings.", result.CostMinor);
+                return new(false, $"Floor {level}. Keep all {d.Name} levels clear of shafts, stairs and landings.", result.CostMinor);
             var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
             if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
         }
-        // The upper row is private. Only the lower door needs public access, in both
+        // Upper rooms share the base entrance. The door needs public access in both
         // directions even when the tower uses one-way escalators. Structural replay
         // stays independent of routes that may have changed since construction.
         if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || exclusive) &&
             (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
                 || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
             return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
-        if (exclusive && World.Rooms.Count >= UtilityCapacity)
+        if (exclusive && id != "subway" && World.Rooms.Count >= UtilityCapacity)
             return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
-        if (id == "subway")
-        {
-            if (floor >= 0) return new(false, "Subway concourses must be underground.");
-            var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
-            return permit.Success ? result : permit;
-        }
         if (id == "dock")
         {
             if (floor != 0) return new(false, "Boat terminals connect to the waterfront at ground level.");

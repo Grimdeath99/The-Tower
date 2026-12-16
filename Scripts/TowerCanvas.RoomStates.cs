@@ -33,6 +33,8 @@ public partial class TowerCanvas
     {
         float daylight = view.Room.Floor < 0 ? 0 : CurrentSky.Atmosphere.X;
         if (!view.Powered) return new Color(.41f, .46f, .56f).Lightened(daylight * .21f);
+        if (view.Room.DefinitionId == "subway")
+            return view.State == RoomVisualState.Closed ? SubwayArt.Night : Colors.White;
         Color lamp = view.State switch
         {
             RoomVisualState.Closed => new(.43f, .50f, .65f),
@@ -52,6 +54,7 @@ public partial class TowerCanvas
     private void DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
     {
         var room = view.Room;
+        if (room.DefinitionId == "subway") { DrawSubway(surface, x, y, view); return; }
         var state = view.State;
         // Construction already paints its own workers and barriers. Keep
         // shutters up until the last occupant has actually cleared the room.
@@ -106,7 +109,7 @@ public partial class TowerCanvas
             bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||
                 OwnerGame.Catalog.Get(room.DefinitionId).Service != null ||
                 room.DefinitionId is "cinema" or "event-hall"
-                or "subway" or "dock" or "parking" or "service-room";
+                or "dock" or "parking" or "service-room";
             if (gate)
             {
                 bool passage = view.Inside + view.OutsideQueue > 0;

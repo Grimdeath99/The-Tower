@@ -86,7 +86,7 @@ public sealed partial class GameSession
                 // Same public route graph as IsAccessible, explored once for all destinations.
                 bool access = entrance != null &&
                     Transport.CanAccessAny(entrance.Floor, entrance.X, room.X, [room.Floor], TransportActivity.Public)
-                    && (definition.Residential == null && definition.Leisure == null && definition.Service is not { IsLegacy: false }
+                    && (!definition.RequiresReturnRoute(room)
                         || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
                 bool utilities = supplied.Contains(id);
                 var (severity, issue) = DirectoryIssue(op, rule, access, utilities, task,

@@ -10,7 +10,7 @@ The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to mov
 
 ![Fresh launch with New Game selected and a three-floor entrance at street level.](title-screen.png)
 
-- **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. Choose **Start Game** to enter construction or **Back** to cancel.
+- **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. For the [24 × 3 Subway Concourse](SUBWAY.md), start on a connected transit plot. Choose **Start Game** to enter construction or **Back** to cancel.
 - **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → District → New district** reopens the same choices during play.
 - **Manage → District → Return to title** asks whether to save. **Save and return** writes the committed tower. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
 - **Continue** opens the last slot you successfully saved or loaded. The menu shows its tower name when available, location and local save time. If that slot is unavailable, the menu warns you and offers the newest usable save. **Load Game** lets you choose a manual save, rotating autosave or backup. Selecting a backup redirects later manual saves to `recovered.json`. Both loading paths pause the clock.
@@ -146,7 +146,7 @@ Open **Build → Transport**. Click the lower landing for stairs or a directed e
 
 Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens car management. **Remove transport** leaves the room intact.
 
-The **Traffic** overlay shows traffic in the cutaway. The bank inspector shows calls, people aboard, destinations and waits. **Manage → District → People and journeys** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
+The **Traffic** overlay shows where people move through your tower. The bank inspector shows calls, people aboard, destinations and waits. **Manage → District → People and journeys** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
 
 Travel wears elevator equipment. The bank panel shows condition, remaining work and whether a crew can reach the shaft base. **Order preventive service** lets you act early. A preventive work order opens at 40% condition. If equipment reaches zero after the warning period, the bank goes out of service and discharges its riders safely. Provide a free depot worker, a maintenance route to the lowest landing and money for parts. Preventive work takes 10 worker-minutes and a fault repair takes 30. A repaired bank resumes service.
 
@@ -160,7 +160,7 @@ Travel wears elevator equipment. The bank panel shows condition, remaining work 
 | Hotel rooms | Open **Booking** in Manage to inspect reservations, check-in, checkout and room readiness. Dirty rooms need an available cleaner with a valid duty route before the next booking. |
 | Service, utility and security rooms | Add service capacity, dispatch cleaning and repairs, supply utilities and provide security coverage as the population grows. Inspect the reason when a room cannot operate. |
 | Cinema, event hall and billboard | Select a film, prepare an event or earn exposure income. These are early operating models. The full design specifies additional ticket, campaign and venue contracts. |
-| Parking, subway and dock | Drivers keep their basement space and parking fee reserved while making a purchase upstairs. Terminals bring visitor groups into the building. A new subway needs a qualifying city, connected underground site and Rank 4. The dock requires Rank 4 and a Hawaii waterfront. |
+| Parking, subway and dock | Drivers keep their basement space and parking fee reserved while making a purchase upstairs. Terminals bring visitor groups into the building. At Rank 4 on a connected plot, open **Build → Transport** and place a [24 × 3 subway](SUBWAY.md) from B3 or deeper. Connect the bottom-left bay to the ground lobby in both directions. The dock requires Rank 4 and a Hawaii waterfront. |
 
 ### Neighborhood effects
 

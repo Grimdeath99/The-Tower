@@ -40,7 +40,7 @@ Costs below use the game’s displayed currency. `W×H` counts bays and floors. 
 | `parking` | Parking Garage / Parking | Parking; 8×1; $50,000 | O; MP §§7,10 | 1; basements only | A2 / U |
 | `utility-room` | Utility Plant / Utilities | Utility; 4×1; $25,000 | O; MP §§7,11 | 1; standard site | A2 / U |
 | `security-room` | Security Office / Services | Security; 3×1; $18,000 | O; MP §§7,11 | 1; standard site | A2 / U |
-| `subway` | Subway Concourse / Arrivals | Terminal, 8×1, $150,000 | GDD §§11,18 | Rank 4, basement, eligible network and connected fictional site | A2 / U |
+| `subway` | Subway Concourse / Arrivals | Terminal, 24×3, $150,000 | [Station guide](SUBWAY.md) | Rank 4, three underground floors, connected transit site, two-way lobby access at the bottom-left bay | A2 / U |
 | `public-restroom` | Public Restroom / Services | Public, 2×1, $3,000 | GDD §§4,18 | Rank 1, same-floor coverage for nearby cafés | Original cutaway and shared cues |
 | `dock` | Boat Terminal / Arrivals | Terminal; 8×1; $120,000 | O; MP §§3,7,11 | 4; ground floor, **Hawaii only**, compatible waterfront site; optional | A2 / U |
 

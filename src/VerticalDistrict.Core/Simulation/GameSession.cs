@@ -93,7 +93,7 @@ public sealed partial class GameSession
     {
         var room = Room(roomId); var entrance = Entrance;
         return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity)
-            && (activity != TransportActivity.Public || World.Catalog.Get(room.DefinitionId).Residential == null && !LeisureCatalog.IsVenue(room.DefinitionId) && ServiceCatalog.Find(room.DefinitionId) is not { IsLegacy: false }
+            && (activity != TransportActivity.Public || !World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)
                 || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
     }
     public bool HasUtilities(long roomId)

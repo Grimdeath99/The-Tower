@@ -114,7 +114,7 @@ public sealed partial class GameSession
                         _walkable.Add((room.Floor, bay), room.Id);
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
                     room.X, [room.Floor], TransportActivity.Public)
-                    || (game.World.Catalog.Get(room.DefinitionId).Residential != null || LeisureCatalog.IsVenue(room.DefinitionId) || ServiceCatalog.Find(room.DefinitionId) is { IsLegacy: false })
+                    || game.World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)
                     && !game.Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X)) continue;
                 _connected.Add(room.Id);
                 if (room.DefinitionId == "utility-room" && game.OperationFor(room.Id) is { Open: true, Staff: > 0 })
@@ -202,7 +202,8 @@ public sealed partial class GameSession
             bool connected = _connected.Contains(id);
             // Hotel hours constrain new bookings. A checked-in guest still has a room overnight.
             string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
-                !connected ? LeisureCatalog.IsVenue(room.DefinitionId) ? "No round trip to a ground lobby" : "No route from a ground lobby" :
+                !connected ? LeisureCatalog.IsVenue(room.DefinitionId) || room is { DefinitionId: "subway", LegacySubway: false }
+                    ? "No round trip to a ground lobby" : "No route from a ground lobby" :
                 game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
 
             var occupants = Freeze(_inside.GetValueOrDefault(id));

@@ -16,6 +16,11 @@ public sealed record RoomInstance(
     public int? LobbyWidth { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LobbyHeight { get; init; }
+
+    // Only the historical catalogue can introduce a compact station. It keeps its
+    // paid footprint even if the player later builds a full station beside it.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacySubway { get; init; }
 }
 
 /// <summary>
@@ -53,6 +58,9 @@ public sealed record LedgerEntry(
     // stable identity separate from EntityId, which links finances to the parent.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Simulation.DecorPiece? Decor { get; init; }
+    // Keep the new purchase distinguishable even after the room is demolished.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedSubway { get; init; }
 }
 
 /// <summary>
@@ -66,6 +74,7 @@ public sealed partial class ConstructionWorld
     // Width is the fallback for older location catalogues and standalone construction.
     // The configured/saved parcel determines every runtime bound through SiteWidth.
     public const int Width = 256;
+    internal const int LegacySubwayWidth = 8;
     public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
     public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
     public int SiteWidth { get; }
@@ -108,9 +117,12 @@ public sealed partial class ConstructionWorld
     }
 
     public CommandResult ValidateRoom(string definitionId, int x, int floor)
+        => ValidateRoom(definitionId, x, floor, legacySubway: false);
+
+    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway)
     {
         if (string.IsNullOrWhiteSpace(definitionId) || !Catalog.TryGet(definitionId, out var definition)) return Fail("Unknown facility definition.");
-        var room = definition!;
+        var room = legacySubway ? definition! with { Width = LegacySubwayWidth, Height = 1 } : definition!;
         if (Rank < room.MinimumRank) return Fail($"{room.Name} requires rank {room.MinimumRank}.");
         if (definitionId == "lobby" && floor == 0 && _rooms.Any(r => r.LobbyHeight.HasValue))
             return Fail("Use the matching Lobby tool to extend the existing street entrance.");
@@ -119,6 +131,8 @@ public sealed partial class ConstructionWorld
         var bounds = ValidateFloorBounds(floor);
         if (!bounds.Success) return bounds;
         var topFloor = (long)floor + room.Height - 1;
+        if (definitionId == "subway" && topFloor >= 0)
+            return Fail($"The whole Subway Concourse must be underground. Start on B{room.Height} or deeper.");
         if (topFloor > MaxFloor || topFloor >= Catalog.GetRank(Rank).AboveGroundFloorCap)
             return Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.");
         foreach (var placed in _rooms)
@@ -140,6 +154,7 @@ public sealed partial class ConstructionWorld
         var room = new RoomInstance(_nextRoomId, definitionId, x, floor);
         var nextRoomId = checked(_nextRoomId + 1);
         var transaction = PrepareTransaction("Construction.Room", room.Id, floor, -result.CostMinor, $"Built {Catalog.Get(definitionId).Name} #{room.Id}.");
+        if (definitionId == "subway") transaction = transaction with { ExpandedSubway = true };
         _rooms.Add(room);
         _nextRoomId = nextRoomId;
         Commit(transaction);
@@ -173,7 +188,7 @@ public sealed partial class ConstructionWorld
     {
         if (floor == 0) return Fail("The ground floor is the permanent structural foundation.");
         if (!_floorMasks.ContainsKey(floor)) return Fail("There is no floor slab here.");
-        if (_rooms.Any(room => floor >= room.Floor && floor < room.Floor + Catalog.Get(room.DefinitionId).Height))
+        if (_rooms.Any(room => floor >= room.Floor && floor < room.Floor + (room.LobbyHeight.HasValue ? 1 : RoomHeight(room))))
             return Fail("Demolish every room touching this floor first.");
         if (Floors.Any(other => floor > 0 ? other > floor : other < floor))
             return Fail("This slab supports floors farther from ground. Remove those floors first.");

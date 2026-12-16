@@ -92,6 +92,8 @@ public sealed partial class GameSession
             detail = ("Remove both levels of this home. Keep both floors. " + detail).TrimEnd();
         if ((_leisure.ContainsKey(id) || _facilities.ContainsKey(id)) && World.RoomHeight(room) > 1)
             detail = ($"Remove all {World.RoomHeight(room)} levels of this venue. Keep the floor slabs. " + detail).TrimEnd();
+        if (room.DefinitionId == "subway" && !room.LegacySubway)
+            detail = ("Remove all three levels of this station. Keep the floor slabs. " + detail).TrimEnd();
         if (detail.Length == 0)
             detail = room.DefinitionId == "lobby" ? "Remove the entire lobby. Existing slabs stay." : "Remove the entire room. Keep the floor.";
 

@@ -235,6 +235,12 @@ public partial class Main
                 RoomNote(body, "Contracts pay at midnight when the sign is operating and peak attendance has reached four.");
                 break;
             case "Terminal":
+                if (room.DefinitionId == "subway")
+                {
+                    RoomFact(body, "Line", SubwayLine, "subway");
+                    RoomFact(body, "Station", SubwaySize(room));
+                    RoomNote(body, SubwayEntrance(room));
+                }
                 RoomFact(body, "Arrival interval", $"{rule.ArrivalIntervalSeconds:N0} s");
                 RoomFact(body, "Batch limit", $"{Math.Min(4,rule.Capacity)} visitors");
                 break;

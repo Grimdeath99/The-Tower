@@ -324,38 +324,82 @@ cases.Add(("Session construction keeps all geography restrictions in sandbox", (
     foreach (var site in location.Sites)
     {
         var game = new GameSession(catalog, rules, locations, location.Id, site.Id, true);
-        Succeed(game.World.BuildFloor(-1));
-        Check(game.ValidateRoom("subway", 0, -1).Success == (location.HasOperatingSubway && site.SubwayConnection), $"Subway gate bypass in {location.Id}/{site.Id}.");
+        Build(game, "lobby", 25, 0);
+        for (int level = -1; level >= -3; level--)
+        {
+            Succeed(game.BuildFloorSpan(level, 0, 32));
+            Succeed(game.Transport.BuildStair(level, 24, rules.StairCostMinor));
+        }
+        Check(game.ValidateRoom("subway", 0, -3).Success == (location.HasOperatingSubway && site.SubwayConnection), $"Subway gate bypass in {location.Id}/{site.Id}.");
         Check(game.ValidateRoom("dock", 0, 0).Success == (location.Id == "hawaii" && site.Waterfront), $"Dock gate bypass in {location.Id}/{site.Id}.");
         Check(!game.ValidateRoom("subway", 0, 0).Success && !game.ValidateRoom("dock", 0, -1).Success, "Transport facility allowed wrong elevation.");
     }
     var normal = new GameSession(catalog, rules, locations, "hawaii", "waterfront");
     Check(!normal.ValidateRoom("dock", 0, 0).Success, "Normal rank-one tower bypassed optional dock rank.");
 }));
-cases.Add(("Subway rank-four permit preserves old concourses and rejects new stations before promotion", () =>
+cases.Add(("Subway rank-four permit, three basement floors, exclusive volume and one purchase", () =>
 {
-    var geographyJson = JsonNode.Parse(File.ReadAllText(Path.Combine(dataPath, "locations.json")))!.AsObject();
-    geographyJson["subwayMinimumRank"] = 1;
-    var oldLocations = LocationCatalog.Load(geographyJson.ToJsonString());
-    var old = new GameSession(catalog, rules, oldLocations, "tokyo", "transit");
-    Succeed(old.World.BuildFloor(-1));
-    Build(old, "lobby", 0, 0);
-    Succeed(old.Transport.BuildStair(-1, 0, rules.StairCostMinor));
-    long station = Build(old, "subway", 0, -1);
-    var serialized = old.Serialize();
-    var game = GameSession.Deserialize(catalog, rules, locations, serialized);
-    Check(game.IsAccessible(station) && game.World.CashMinor == old.World.CashMinor, "Old station or cash lost.");
-    var denied = game.BuildRoom("subway", 9, -1);
-    Check(!denied.Success && denied.Message.Contains("4") && game.Serialize() == serialized, "A new station bypassed the permit.");
-    game = GameSession.Deserialize(catalog, rules, locations, game.Serialize());
+    var game = new GameSession(catalog, rules, locations, "tokyo", "transit");
+    Build(game, "lobby", 0, 0);
+    var definition = catalog.Get("subway");
+    Check(definition is { Width: 24, Height: 3 }, "Wrong station footprint.");
+    void Reject(int x, int floor, string reason)
+    {
+        string before = game.Serialize();
+        var preview = game.ValidateRoom("subway", x, floor);
+        Check(!preview.Success && preview.Message.Contains(reason, StringComparison.OrdinalIgnoreCase) &&
+            !game.BuildRoom("subway", x, floor).Success && before == game.Serialize(),
+            $"Subway {x}/{floor} expected {reason}, got {preview.Message}.");
+    }
+
+    Reject(0, -3, "rank 4");
     Succeed(game.World.PromoteRank(4));
-    Check(game.ValidateRoom("subway", 9, -1).CostMinor == catalog.Get("subway").CostMinor, "Wrong construction preview price.");
-    Build(game, "subway", 9, -1);
-    var inland = JsonNode.Parse(serialized)!.AsObject();
-    inland["siteId"] = "central";
-    try { GameSession.Deserialize(catalog, rules, locations, inland.ToJsonString()); }
-    catch (VerticalDistrict.Core.Persistence.SaveValidationException) { return; }
-    throw new Exception("Legacy station carried over to a disconnected parcel.");
+    for (int floor = -1; floor >= -3; floor--)
+        Succeed(game.BuildFloorSpan(floor, 0, floor == -3 ? 23 : 96));
+    Reject(0, -3, "footprint");
+    Succeed(game.BuildFloorSpan(-3, 23, 96));
+    foreach (var floor in new[] { -2, -1, 0, 1 }) Reject(0, floor, "underground");
+    Reject(0, -3, "both directions");
+    for (int level = -1; level >= -3; level--) Succeed(game.Transport.BuildStair(level, 24, rules.StairCostMinor));
+    Reject(1, -3, "clear");
+    Succeed(game.Transport.BuildEscalator(-1, 40, 1, rules.EscalatorCostMinor));
+    Succeed(game.Transport.InstallBank(new(1, 66, -2, 0, [-2, 0]), rules.ElevatorCostMinor));
+    Reject(40, -3, "clear");
+    Reject(66, -3, "clear");
+    var room = Build(game, "office", 80, -1);
+    Reject(72, -3, "overlap");
+    Succeed(game.DemolishRoom(room));
+    var cash = game.World.CashMinor;
+    int count = game.World.Ledger.Count;
+    Check(game.ValidateRoom("subway", 0, -3).CostMinor == definition.CostMinor, "Wrong construction preview price.");
+    long station = Build(game, "subway", 0, -3);
+    Check(game.IsAccessible(station) && game.World.CashMinor == cash - definition.CostMinor &&
+        game.World.Ledger.Count == count + 1, "Station cost or route incorrect.");
+    var saved = game.Serialize();
+    for (int level = -1; level >= -3; level--)
+        Check(!game.BuildRoom("office", 23, level).Success && !game.World.ValidateDemolishFloor(level).Success,
+            $"Station lost support or occupancy on {level}.");
+    Check(!game.Transport.BuildStair(-1, 23, rules.StairCostMinor).Success &&
+        !game.Transport.BuildEscalator(-2, 14, 1, rules.EscalatorCostMinor).Success &&
+        !game.Transport.InstallBank(new BankDefinition(2, 2, -3, 0, [-3, 0]), rules.ElevatorCostMinor).Success &&
+        game.Serialize() == saved, "A new transport installation crossed the station.");
+    game = GameSession.Deserialize(catalog, rules, locations, saved);
+    Check(game.Serialize() == saved, "Station changed on reload.");
+    // A downward escalator still connects the inbound leg. The terminal must stop
+    // accepting visitors once the only public return path disappears.
+    var oneWay = GameSession.Deserialize(catalog, rules, locations, saved);
+    Succeed(oneWay.Transport.RemoveStair(-3, 24));
+    Succeed(oneWay.Transport.BuildEscalator(-3, 28, -1, rules.EscalatorCostMinor));
+    Check(oneWay.Transport.CanReach(0, 0, -3, 0) && !oneWay.IsAccessible(station) &&
+        oneWay.DiagnoseRoomAccess(station).Reason.Contains("Return") &&
+        !oneWay.ValidateRoom("subway", 70, -3).Success, "An inbound-only route admitted visitors.");
+    Succeed(game.DemolishRoom(station));
+    Check(game.World.CashMinor == cash - definition.CostMinor + definition.CostMinor / 2 &&
+        !game.DemolishRoom(station).Success, "Incorrect station salvage.");
+    for (int level = -1; level >= -3; level--) Build(game, "office", 0, level);
+    var removed = game.Serialize();
+    Check(GameSession.Deserialize(catalog, rules, locations, removed).Serialize() == removed,
+        "Station demolition prevented loading.");
 }));
 cases.Add(("Fixed steps produce identical sessions across render deltas and speeds", () =>
 {

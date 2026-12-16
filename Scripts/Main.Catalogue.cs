@@ -114,6 +114,7 @@ public partial class Main
             if (words.Length == 0) return true;
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
             if (DecorCatalog.IsRoom(d.Id)) terms += " " + DecorCatalog.Get(d.Id).Group + " " + d.Description;
+            if (d.Id == "subway") terms += " " + SubwayTerms;
             if (IsHotel(d)) terms += " guest rooms accommodation booking nightly";
             if (IsHousing(d)) terms += " Residential housing " +
                 (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale") +
@@ -134,6 +135,7 @@ public partial class Main
             return words.All(word => terms.Contains(word, StringComparison.OrdinalIgnoreCase));
         }
         var results = Catalog.Definitions.Where(Matches);
+        if (_sidebarCategory == "Transport") return results.OrderByDescending(d => d.Id == "subway");
         if (!UsesCards) return results;
         if (_sidebarCategory == DiningCategory) results = FilterDining(results);
         if (_sidebarCategory == "Services") results = FilterServices(results);
@@ -172,7 +174,8 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        var body = Column(home || d.Leisure != null || d.Service != null ? 2 : 4);
+        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Id == "subway";
+        var body = Column(home || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
@@ -184,9 +187,9 @@ public partial class Main
         var interior = PropertyPhoto(d.Id);
         body.AddChild(new TextureRect { Name = "Interior", Texture = interior,
             MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? 86 :
-                d.Dining != null || d.Leisure != null || d.Service != null ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
+                fullImage ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
             TextureFilter = TextureFilterEnum.Nearest,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || d.Dining != null || d.Leisure != null || d.Service != null
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || fullImage
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered });
         var title = Row(6);
         title.MouseFilter = MouseFilterEnum.Ignore;
@@ -200,7 +203,8 @@ public partial class Main
         if (IsLeisure(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteLeisure, _favoriteLeisurePath, _favoriteLeisureOnly));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
-        if (_sidebarCategory == "Services") ServiceCard(body, d, rule);
+        if (d.Id == "subway") SubwayCard(body, d, rule);
+        else if (_sidebarCategory == "Services") ServiceCard(body, d, rule);
         else if (d.Leisure is { } activity) LeisureCard(body, d, activity, rule);
         else if (_sidebarCategory is DiningCategory or "Leisure")
             VenueCard(body, d, rule);
@@ -263,8 +267,10 @@ public partial class Main
     private void UpdateCardState(Label state, FacilityDefinition d, string gate)
     {
         bool affordable = BuildingSession.World.CashMinor >= d.CostMinor;
-        var text = gate.Length > 0 ? IsHousing(d) ? $"Rank {d.MinimumRank}  ·  Locked" : gate
-            : $"Rank {d.MinimumRank}  ·  " + (affordable ? "Available" : "Insufficient funds");
+        int rank = d.Id == "subway" ? SubwayRank(d) : d.MinimumRank;
+        var text = gate.Length == 0 ? $"Rank {rank}  ·  " + (affordable ? "Available" : "Insufficient funds")
+            : IsHousing(d) ? $"Rank {rank}  ·  Locked"
+            : d.Id == "subway" ? $"Rank {rank}  ·  Locked\n{gate}" : gate;
         if (state.Text == text) return;
         state.Text = text;
         state.AddThemeColorOverride("font_color", gate.Length == 0 && affordable ? Accent : new Color("ffcb83"));
@@ -320,6 +326,7 @@ public partial class Main
                 $"{design.Capacity} places including {design.Seats} seats. No admission charge.\n" +
                 "Keep a route between the lobby and the bottom-left bay. Upper levels are reserved for the interior.";
         }
+        if (d.Id == "subway") return SubwayGuide(d, rule, gate);
         if (d.Dining != null) return DiningGuide(d, rule, gate);
         if (d.Service is { } service) return ServiceGuide(service, rule, gate);
         if (d.Leisure is { } venue) return LeisureGuide(venue, rule, gate);
@@ -357,14 +364,12 @@ public partial class Main
                 $"Wait between purchases for the same need {shop.CooldownHours}h. Residents share a household spending limit." +
                 (shop.Basket == "Luxury" ? " Luxury shoppers expect at least 80% cleanliness and condition." : "");
         var placement = d.Id switch {
-            "subway" => $"Rank {_locations.SubwayMinimumRank}. Build on a basement floor of a connected parcel in an eligible city.",
             "dock" => "Ground waterfront in Hawaii only; a waterfront site and location rank requirement apply.",
             "parking" => "Basements only.",
             "lobby" => "Drag on G. Extend an adjoining lobby of the same height. Upper rows stay open. Lay the first slab above the ceiling.",
             _ => "Supported, clear floor footprint with a route from a ground lobby. Entrance is the leftmost bay on the room's bottom floor."
         };
-        var requiredRank = d.Id switch { "subway" => Math.Max(d.MinimumRank, _locations.SubwayMinimumRank),
-            "dock" => Math.Max(d.MinimumRank, _locations.DockMinimumRank), _ => d.MinimumRank };
+        var requiredRank = d.Id == "dock" ? Math.Max(d.MinimumRank, _locations.DockMinimumRank) : d.MinimumRank;
         var price = d.Id == "lobby" ? string.Join("\n", Enumerable.Range(1, 3).Select(h =>
             $"{h}-floor lobby · {ExactMoney(Catalog.GetLobby(h).CostPerBayMinor)} per bay"))
             : $"{d.Width} × {d.Height} bays/floors · {FinanceMoney(d.CostMinor)}";

@@ -130,15 +130,15 @@ public sealed partial class TransportSystem
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             if (ConflictsWithDecor?.Invoke(part) == true)
                 return Fail("Move the decoration out of the installation or landing first.");
-            // Legacy transport may share ordinary interiors. New service facilities and
-            // paid activities reserve the entire volume above their base entrance.
+            // New stations, service facilities and ticketed venues reserve their full
+            // volume. An existing compact station can still share ordinary circulation.
             if (part.Channel != PlacementChannel.StructuralSupport)
                 foreach (var room in _world.Rooms)
                 {
                     if (room.X >= part.X + part.Width || room.Floor >= part.Floor + part.Height) continue;
                     var facility = _world.Catalog.Get(room.DefinitionId);
-                    if (facility.Leisure == null && facility.Service is not { IsLegacy: false }
-                        || room.X + facility.Width <= part.X || room.Floor + facility.Height <= part.Floor) continue;
+                    if (!facility.ReservesTransitSpace(room.LegacySubway)
+                        || room.X + _world.RoomWidth(room) <= part.X || room.Floor + _world.RoomHeight(room) <= part.Floor) continue;
                     return Fail($"Keep transport and landings clear of {facility.Name} on floor {Math.Max(part.Floor, room.Floor)}.");
                 }
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
