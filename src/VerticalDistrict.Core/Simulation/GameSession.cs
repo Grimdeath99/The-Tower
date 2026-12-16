@@ -87,11 +87,30 @@ public sealed partial class GameSession
         + _outings.Values.Count(o => o.OriginRoomId == roomId && (!o.Returning || _people[o.PersonId].Activity == PersonActivity.Stranded));
     private RoomInstance? Room(long id) => World.Rooms.FirstOrDefault(r => r.Id == id);
     private RoomInstance? Entrance => World.Rooms.FirstOrDefault(r => r.DefinitionId == "lobby" && r.Floor == 0 && _operations.GetValueOrDefault(r.Id)?.Open == true);
+    // Every occupied level has its own public door at the suite's leftmost bay.
+    // The floors share one lease but never create a public vertical connection.
+    public int? BlockedOfficeFloor(long roomId)
+        => Room(roomId) is { } room && OfficeCatalog.Find(room.DefinitionId) is { } office
+            ? BlockedOfficeFloor(Entrance, room.X, room.Floor, office.Height) : null;
+
+    private int? BlockedOfficeFloor(RoomInstance? entrance, int x, int floor, int height)
+    {
+        for (int level = floor; level < floor + height; level++)
+            if (entrance == null || !Transport.CanReach(entrance.Floor, entrance.X, level, x)
+                || !Transport.CanReach(level, x, entrance.Floor, entrance.X)) return level;
+        return null;
+    }
+
+    private static string OfficeAccessWarning(int floor, int x) =>
+        $"Floor {floor}, bay {x + 1} needs a two-way public route to an open ground lobby.";
+
     public bool IsAccessible(long roomId, bool service = false)
         => IsAccessible(roomId, service ? TransportActivity.MaintenanceDuty : TransportActivity.Public);
     public bool IsAccessible(long roomId, TransportActivity activity)
     {
         var room = Room(roomId); var entrance = Entrance;
+        if (activity == TransportActivity.Public && room != null && OfficeCatalog.Find(room.DefinitionId) is { } office)
+            return BlockedOfficeFloor(entrance, room.X, room.Floor, office.Height) == null;
         return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity)
             && (activity != TransportActivity.Public || !World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)
                 || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
@@ -109,7 +128,13 @@ public sealed partial class GameSession
         var rule = Rules.For(room.DefinitionId)!;
         if (!op.Open) return "Closed by manager";
         if (FittingVenue(id) || FittingService(id)) return "Installing equipment";
-        if (!IsAccessible(id)) return "No route from a ground lobby";
+        if (OfficeCatalog.Find(rule.Id) is { } office)
+        {
+            if (OfficeFitting(id)) return "Under construction";
+            if (BlockedOfficeFloor(Entrance, room.X, room.Floor, office.Height) is int floor)
+                return OfficeAccessWarning(floor, room.X);
+        }
+        else if (!IsAccessible(id)) return "No route from a ground lobby";
         return OperationIssue(op, rule, HasUtilities(id), checkHours: true) ?? "Operating";
     }
     private string? OperationIssue(RoomOperation op, BusinessRule rule, bool supplied, bool checkHours)
@@ -125,6 +150,7 @@ public sealed partial class GameSession
         else if (op.Staff < rule.Staff) return "Understaffed";
         if (op.Condition < 30) return "Maintenance required";
         if (op.Cleanliness < 35 || op.Dirty) return "Cleaning required";
+        if (checkHours && OfficeCatalog.Find(rule.Id) is { } office && !office.WorksOn(Day)) return "Outside working week";
         if (checkHours && (Hour < rule.OpenHour || Hour >= ClosingHour(op, rule))) return "Outside opening hours";
         return null;
     }
@@ -138,13 +164,14 @@ public sealed partial class GameSession
         foreach (var room in World.Rooms)
             if (!_operations.ContainsKey(room.Id) && Rules.For(room.DefinitionId) is { } rule)
             {
+                if (OfficeCatalog.Find(room.DefinitionId) is { } office) AddOffice(room, office);
                 if (ServiceCatalog.Find(room.DefinitionId) is { } service) AddService(room, service);
                 if (LeisureCatalog.Find(room.DefinitionId) is { } v) AddVenue(room, v);
                 _operations.Add(room.Id, new RoomOperation(room.Id, World.Catalog.Get(room.DefinitionId).Dining == null
                     ? rule.PriceMinor : Rules.DefaultProductForFacility(room.DefinitionId)!.PriceFor(rule), true, rule.Staff, 100, 100,
                     false, null, false, -1, -86400, false, 0, 0, 0, false, 0, 0));
             }
-        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) { _operations.Remove(id); _leisure.Remove(id); RemoveService(id); }
+        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) { _operations.Remove(id); _offices.Remove(id); _leisure.Remove(id); RemoveService(id); }
         if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);
         SynchronizeSatisfaction();
     }
@@ -154,6 +181,7 @@ public sealed partial class GameSession
         World.SetSimulationClock(Tick);
         Transport.Step(Tick);
         if ((Tick + ClockOriginSeconds) % 86400 == 0) StartServiceDay();
+        AdvanceOffices();
         ResolveServiceWorkers();
         UpdateCommerce();
         UpdateLeisure();

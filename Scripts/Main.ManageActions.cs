@@ -76,6 +76,7 @@ public partial class Main
         grid.AddThemeConstantOverride("v_separation",5);
         foreach (var edit in Session.RoomEdits(roomId))
         {
+            if (edit == RoomEdit.Price && OfficeCatalog.IsRoom(room.DefinitionId)) continue;
             string label = EditLabel(roomId,edit,model);
             var button = ManageButton("edit-" + edit,label,() =>
             {
@@ -113,6 +114,7 @@ public partial class Main
             grid.AddChild(move);
         }
         parent.AddChild(grid);
+        if (OfficeCatalog.IsRoom(room.DefinitionId)) return;
         if (ServiceCatalog.IsRoom(room.DefinitionId)) return;
         parent.AddChild(Wrap(model switch
         {
@@ -126,6 +128,7 @@ public partial class Main
     private void OpenRoomEdit(long id, RoomEdit edit)
     {
         if (_editDialog.Visible) return;
+        if (edit == RoomEdit.Price && Session.OfficeFor(id) != null) { OpenOfficeControls(id); return; }
         if (SelectedId != id || Session.PrepareRoomEdit(id,edit) is not { } draft ||
             World.Rooms.FirstOrDefault(r => r.Id == id) is not { } room || Session.OperationFor(id) is not { } op)
         {
@@ -176,6 +179,10 @@ public partial class Main
                 $"Allow service during scheduled hours {ServiceHours(report.OpenHour, report.CloseHour)}.",
             RoomEdit.Open => $"Allow service during scheduled hours {rule.OpenHour:00}:00–{(rule.Model == "Shop" ? Session.ShopCloseHour(id) : rule.CloseHour):00}:00.\n" +
                 "Changing the open flag does not restore access, staffing, utilities or condition.",
+            RoomEdit.EndLease when Session.OfficeFor(id) is { } office =>
+                $"End {office.Company}’s lease at {FinanceMoney(office.SignedMinor)} per day on all {office.Levels.Length} levels. " +
+                $"Release {lease!.MemberIds.Length} workers, including {office.OnSite} on site. The suite stays built. " +
+                $"Upkeep of {FinanceMoney(rule.UpkeepMinor)} per day continues while vacant.",
             RoomEdit.EndLease => $"End lease #{lease!.Id} at {FinanceMoney(lease.AgreedRentMinor)} per day. " +
                 $"Release {lease.MemberIds.Length} assignments. People inside must travel out. " +
                 "The room stays built and can take new applicants after departure.",

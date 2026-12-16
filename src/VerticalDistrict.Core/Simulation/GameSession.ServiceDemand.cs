@@ -149,7 +149,7 @@ public sealed partial class GameSession
             if (kind == "daycare" && (!morning || _careToday.Contains(p.Id))) continue;
             if (kind == "parcel-lockers" && _collectedToday.Contains(p.Id)) continue;
             long until = kind == "daycare" ? p.ActionAt : Math.Min(p.ActionAt, Tick + (p.Role == "Worker" ? 3600 : 7200));
-            var home = Room(p.RoomId)!;
+            var home = WorkerOrigin(Room(p.RoomId)!, p.Id);
             if (ChooseService(kind, home, home, p.Id, until) is not { } t) continue;
             var dest = Room(t.RoomId)!;
             if (Transport.PrepareDiversion(p.Id, dest.Floor, dest.X) is not { } redirect) continue;

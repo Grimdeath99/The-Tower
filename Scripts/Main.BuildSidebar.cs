@@ -8,6 +8,7 @@ public partial class Main
     private static readonly (string Name, string Icon, string Contents)[] SidebarCategories =
     [
         ("Rooms", "cube", "Search all\nFloors, lobby"),
+        ("Offices", "office", "Suites, corporate,\nheadquarters"),
         ("Shops", "storefront", "Retail stores"),
         (DiningCategory, "dining", ""),
         ("Residential", "residential", "Apartments,\ncondominiums"),
@@ -122,7 +123,7 @@ public partial class Main
         row.Name = category + "Category";
         row.FocusMode = FocusModeEnum.All;
         row.AccessibilityName = category;
-        const int rowHeight = 64;
+        const int rowHeight = 60;
         row.CustomMinimumSize = new Vector2(0, rowHeight);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         _sidebarHome.AddChild(row);
@@ -158,7 +159,7 @@ public partial class Main
             note.AddThemeConstantOverride("line_spacing", 0);
             captions.AddChild(note);
         }
-        // Fit all ten rows at the design size. Let longer or scaled captions
+        // Fit the category rows at the design size. Let longer or scaled captions
         // grow inside SidebarScroll, above the fixed demolition button.
         body.MinimumSizeChanged += () => row.CustomMinimumSize =
             new Vector2(0, Math.Max(rowHeight, body.GetCombinedMinimumSize().Y + 4));
@@ -230,6 +231,7 @@ public partial class Main
         _sidebarPalette.AddChild(BuildDiningTabs());
         _sidebarPalette.AddChild(BuildLeisureTabs());
         _sidebarPalette.AddChild(BuildServiceTabs());
+        _sidebarPalette.AddChild(BuildOfficeTabs());
         _homeTenure = CatalogueSelector("HomeTenure", "All", ["Rentals", "Condominiums"]);
         _sidebarPalette.AddChild(_homeTenure);
         var filters = Column(4);
@@ -305,8 +307,8 @@ public partial class Main
     private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel";
 
     private static string CatalogueGroup(FacilityDefinition d) =>
-        IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" : IsServiceRoom(d) ? "Services" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services";
+        IsOffice(d) ? "Offices" : IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" : IsServiceRoom(d) ? "Services" : d.Category;
+    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services" or "Offices";
     private bool CardCatalogueOpen => (UsesCards || _sidebarCategory == "Transport") && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -319,12 +321,14 @@ public partial class Main
         var diningFilter = DiningFilterKey(category);
         var leisureFilter = LeisureFilterKey(category);
         var serviceFilter = ServiceFilterKey(category);
+        var officeFilter = OfficeFilterKey(category);
         if (ActiveTool is "piece" or "pick-piece") SetTool("select");
         if (diningFilter != null) category = DiningCategory;
         else if (leisureFilter != null) category = "Leisure";
         else if (serviceFilter != null) category = "Services";
-        category = category switch { "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
-        if (CardCatalogueOpen && (_sidebarCategory != category || category is DiningCategory or "Leisure" or "Services") && ActiveTool == "room" && !IsLobbyTool)
+        else if (officeFilter != null) category = "Offices";
+        category = category switch { "Workplaces" => "Offices", "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
+        if (CardCatalogueOpen && (_sidebarCategory != category || category is DiningCategory or "Leisure" or "Services" or "Offices") && ActiveTool == "room" && !IsLobbyTool)
             SetTool("select");
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = UsesCards ? category.ToUpperInvariant() : category;
@@ -336,6 +340,7 @@ public partial class Main
             DiningCategory => "Name, dish or service…",
             "Leisure" => "Name or activity…",
             "Services" => "Room, visit or job…",
+            "Offices" => "Name, size or hours…",
             "Transport" => "Station, line or parking…",
             _ => "Search facilities…"
         };
@@ -346,6 +351,9 @@ public partial class Main
         _serviceTabBar.Visible = category == "Services";
         _serviceFilter = serviceFilter ?? "all";
         _favoriteServicesOnly.SetPressedNoSignal(false);
+        _officeTabBar.Visible = category == "Offices";
+        _officeFilter = officeFilter ?? "all";
+        _favoriteOfficesOnly.SetPressedNoSignal(false);
         _leisureTabBar.Visible = category == "Leisure";
         _leisureFilter = leisureFilter ?? "all";
         _favoriteLeisureOnly.SetPressedNoSignal(false);
@@ -362,6 +370,7 @@ public partial class Main
         _catalogueFilter.SetItemText(2, category switch
         {
             "Hotel" or "Services" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
+            "Offices" => "Locked offices",
             DiningCategory or "Leisure" => "Locked venues",
             _ => "Management models"
         });
@@ -394,6 +403,7 @@ public partial class Main
         DiningCategory => d.Dining != null,
         "Leisure" => IsLeisure(d),
         "Services" => IsServiceRoom(d),
+        "Offices" => IsOffice(d),
         "Decor" => DecorCatalog.IsRoom(d.Id) || d.Id is "atrium" or "billboard",
         _ => true
     };
@@ -403,12 +413,13 @@ public partial class Main
     {
         SetTool("select");
         // Keep the original Screening Room when resolving a saved "cinema" link.
-        if (!Catalog.TryGet(id, out _) && (LeisureCatalog.ResolvePackId(id) ?? ServiceCatalog.ResolvePackId(id)) is { } canonical) id = canonical;
+        if (!Catalog.TryGet(id, out _) && (LeisureCatalog.ResolvePackId(id) ?? ServiceCatalog.ResolvePackId(id) ?? OfficeCatalog.ResolvePackId(id)) is { } canonical) id = canonical;
         if (Catalog.TryGet(id, out var facility) && facility != null)
         {
             if (facility.Dining is { } venue) category = venue.Group;
             else if (IsLeisure(facility)) category = LeisureGroup(facility);
             else if (IsServiceRoom(facility)) category = ServiceGroup(facility);
+            else if (IsOffice(facility)) category = OfficeGroup(facility);
             else if (DecorCatalog.IsRoom(id)) category = "Decor";
             else if (id == "subway") category = "Transport";
             else if (id == "cafe") category = "Rooms";

@@ -14,11 +14,12 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DiningProfile? Dining = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeisureVenue? Leisure = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null)
 {
     // Use this same clearance rule for room placement, transit placement and save validation.
     internal bool ReservesTransitSpace(bool legacySubway = false) =>
-        Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
+        Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
 
     internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || ReservesTransitSpace(room.LegacySubway);
 }
@@ -186,6 +187,7 @@ public sealed class ContentCatalog
                 && !string.IsNullOrWhiteSpace(operation.AccessRule) && !string.IsNullOrWhiteSpace(operation.PricingNotes),
                 $"{label}: operating model, opening hours, access rule, and pricing notes are required.");
             Require(IsSupportedOperatingModel(operation.Model), $"{label}: unsupported operating model '{operation.Model}'. Add its runtime implementation before registering content.");
+            Require(!OfficeCatalog.IsRoom(label), $"{label}: register large offices through the bundled catalogue only.");
             Require(operation.Model != "Leisure" && !LeisureCatalog.IsVenue(label),
                 $"{label}: register Leisure venues through the bundled catalogue only.");
             Require(operation.Model is not ("PublicService" or "Operations") && ServiceCatalog.Find(label) is not { IsLegacy: false },
@@ -288,6 +290,14 @@ public sealed class ContentCatalog
                 facilities.Add(ServiceCatalog.Facility(service));
             }
         }
+        if (data.IncludeOffices)
+        {
+            foreach (var office in OfficeCatalog.Rooms)
+            {
+                Require(ids.Add(office.Id), $"Duplicate office ID '{office.Id}'.");
+                facilities.Add(OfficeCatalog.Facility(office));
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -313,7 +323,7 @@ public sealed class ContentCatalog
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
-        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false);
+        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

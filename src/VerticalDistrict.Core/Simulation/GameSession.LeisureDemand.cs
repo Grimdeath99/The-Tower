@@ -110,7 +110,7 @@ public sealed partial class GameSession
                 p.ActionAt <= Tick + 600 || Minute != p.Id % 60 ||
                 ScheduledNeed(p.Role) != null || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
             if (Preference(p.Id, Day * 24 + Hour, "outing") > 45) continue;
-            var home = Room(p.RoomId)!;
+            var home = WorkerOrigin(Room(p.RoomId)!, p.Id);
             if (SelectVenue(p.Id, home, home, Tick + BreakBudget(p)) is not { } t) continue;
             if (!RedirectVisit(p, t)) continue;
             _outings.Add(p.Id, new(p.Id, home.Id, t.RoomId, "Leisure", p.ActionAt, false, null, Tick));
@@ -145,7 +145,7 @@ public sealed partial class GameSession
     {
         if (previous.ArrivedAt == null || _leisure.Count < 2) return false;
         var outing = OutingFor(p.Id);
-        var home = outing != null ? Room(outing.OriginRoomId) : Entrance;
+        var home = outing != null ? WorkerOrigin(Room(outing.OriginRoomId)!, p.Id) : Entrance;
         if (home == null || SelectVenue(p.Id, Room(previous.RoomId)!, home, previous.ReturnBy, previous.RoomId)
             is not { } t || !RedirectVisit(p, t)) return false;
         if (outing != null) _outings[p.Id] = outing with { DestinationRoomId = t.RoomId };

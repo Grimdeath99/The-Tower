@@ -417,6 +417,8 @@ public partial class Main
         _viewTask = _manageMode == "Tasks" ? row.Task?.Id : null;
         _manageReturnScroll = 0;
         RefreshManage(); Refresh();
+        if (row.Model == "Office" && World.Rooms.FirstOrDefault(r => r.Id == row.RoomId) is { } office &&
+            OfficeCatalog.IsRoom(office.DefinitionId)) Canvas.FrameOffice(office);
         RestoreManageDetail(0);
         if (reveal) RevealManageSelection();
     }
@@ -436,8 +438,8 @@ public partial class Main
         {
             _managePage = "Directory"; ChooseDirectory("Rooms");
         }
-        var entry = _directoryReport.Rows.FirstOrDefault(r => r.RoomId == id && r.Key.StartsWith(
-            _manageMode == "Tenants" ? "tenant:" : "room:",StringComparison.Ordinal)) ?? Session.ManagedRoom(id.Value,DirectoryTenantName);
+        var entry = _directoryReport.Rows.FirstOrDefault(r => r.RoomId == id && (_manageMode == "Tenants" ||
+            r.Key.StartsWith("room:",StringComparison.Ordinal))) ?? Session.ManagedRoom(id.Value,DirectoryTenantName);
         if (entry != null) SelectDirectoryRow(entry,true);
     }
 
@@ -445,6 +447,7 @@ public partial class Main
     {
         var room = World.Rooms.FirstOrDefault(r => r.Id == id);
         if (room == null) { RefreshManage(); return; }
+        if (OfficeCatalog.IsRoom(room.DefinitionId)) { Canvas.FrameOffice(room); return; }
         var left = _manageDirectory.Visible ? _manageDirectory.GetRect().End.X : _analyticsSidebar.GetRect().End.X;
         var right = _manageDetails.Visible ? _manageDetails.Position.X : Canvas.Size.X;
         var center = (Canvas.CellCenter(room.X,room.Floor) + Canvas.CellCenter(

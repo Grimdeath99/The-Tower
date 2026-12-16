@@ -35,6 +35,7 @@ internal static partial class Program
         ("Multi-floor rooms reserve every footprint cell", MultiFloorCollisions),
         ("Five duplexes reserve and restore two rows for one price and one salvage", DuplexConstruction),
         ("Duplex previews locate upper conflicts and reject partial payments", DuplexRejection),
+        ("Office registration preserves old lobby saves and reserves every level until one salvage", OfficeRegistry),
         ("Services resolve 24 unique profiles and carry forward two existing depots", ServicesRegistry),
         ("Leisure contains four complete groups and keeps the original cinema distinct", LeisureRegistry),
         ("Tall Leisure blocks every level for one commission and one salvage", LeisureConstruction),

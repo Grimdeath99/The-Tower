@@ -2,6 +2,8 @@
 
 You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
 
+**Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set the next asking rent under **Manage → Tenants & rooms → Tenants**, and use **Analytics → Offices** to investigate delays floor by floor.
+
 ## Start playing
 
 Extract the Windows ZIP containing this guide and launch `VerticalDistrict.exe` from that folder. From a source checkout, open `project.godot` in Godot 4.7.2 .NET and press **F5**. Choose **New Game → Empty foundation → Start Game** to [build an entrance](#build-the-entrance-first). Choose **Tokyo Central · Morning rush** to inspect a working tower with 12 above-ground levels including G and three basements.

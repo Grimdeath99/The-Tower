@@ -36,6 +36,11 @@ public sealed partial class GameSession
 
     private string? OutingPurpose(PersonState person)
     {
+        if (person.Role == "Worker" && OfficeMemberIndex(person.Id) is >= 0 and var slot)
+        {
+            if (Hour is 11 or 12) return Hour == 11 + slot % 2 && Minute == 30 + slot / 2 % 20 ? "Food" : null;
+            if (Hour == CurrentTuning.WorkerLunchHour) return null;
+        }
         if (person.Role != "Driver")
             return Minute == person.Id % CurrentTuning.ErrandWindowMinutes
                 ? ScheduledNeed(person.Role) ?? (BreakNeed(person.Role) != null &&
@@ -58,7 +63,7 @@ public sealed partial class GameSession
             if (person.Activity != PersonActivity.Visiting || person.ActionAt <= Tick + 60 ||
                 _outings.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id) || OutingPurpose(person) is not { } purpose ||
                 BusinessActorMustLeave(person) || OwnershipActorMustLeave(person)) continue;
-            var origin = Room(person.RoomId)!;
+            var origin = WorkerOrigin(Room(person.RoomId)!, person.Id);
             var targets = World.Rooms.Where(r => purpose == "Restroom" ? r.DefinitionId == "public-restroom"
                 : Rules.For(r.DefinitionId)?.Model == purpose).ToArray();
             if (targets.Length == 0) continue;
@@ -105,7 +110,7 @@ public sealed partial class GameSession
     {
         // A seat is released even when a blocked passenger has to retry their return.
         if (outing.Decor != null) outing = outing with { Decor = null };
-        var origin = Room(outing.OriginRoomId)!;
+        var origin = WorkerOrigin(Room(outing.OriginRoomId)!, person.Id);
         var redirect = planned ?? Transport.PrepareDiversion(person.Id, origin.Floor, origin.X);
         DetachOrder(person.Id);
         if (redirect == null)
@@ -147,6 +152,7 @@ public sealed partial class GameSession
             CompletedTrips++;
             Activity = Activity with { Reached = Activity.Reached + 1 };
             _outings.Remove(person.Id);
+            RecordOfficeEntry(person, true);
             _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = outing.ResumeUntil };
             return;
         }

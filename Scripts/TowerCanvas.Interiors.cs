@@ -18,6 +18,7 @@ public partial class TowerCanvas
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
         if (definition.Leisure != null) return LeisureInterior(definition, view);
         if (definition.Service != null) return ServiceInterior(definition, view);
+        if (definition.Office != null) return OfficeInterior(definition, view);
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id,
             view.State == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
         int style = definition.Residential != null || room.DefinitionId is "hotel-room" or "shop" or "office"
@@ -33,6 +34,7 @@ public partial class TowerCanvas
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id, 0);
         if (definition.Leisure is { } venue) return LeisureArt.Interior(venue, 0, "quiet", 0);
         if (definition.Service is { } service) return ServiceArt.Interior(service, 0, "quiet", 0, 0);
+        if (definition.Office is { } office) return OfficeArt.Interior(office, 0, bare ? "vacant" : "quiet");
         if (definition.Residential != null)
             return Art($"home-{definition.Id}-{style}-{bedDown}", definition.Width * Bay - 3,
                 definition.Height * Story - 8, p => PaintHome(p, HomePlanFor(definition), style, bedDown));
@@ -69,7 +71,7 @@ public partial class TowerCanvas
             Rect(x + 7, y + 4, 79, 16, "242529"); Rect(x + 7, y + 19, 79, 1, "b69c67");
             Caption(new Vector2(x + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Id != "subway")
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id != "subway")
         {
             string name = definition.Id switch
             {

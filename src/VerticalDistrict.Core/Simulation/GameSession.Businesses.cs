@@ -8,6 +8,7 @@ public sealed partial class GameSession
     {
         UpdateOwnerships();
         UpdateTenancies();
+        ScheduleOfficeWorkers();
         UpdateCustomerDemand();
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
@@ -68,7 +69,7 @@ public sealed partial class GameSession
         // Reservation, person creation, and route ownership happen only after a valid route is accepted.
         var id = memberId ?? _nextPersonId;
         if (_people.ContainsKey(id) || !CanAffordVisit(id, room)) return null;
-        var result = Transport.RequestJourney(id, sourceFloor ?? entrance.Floor, sourceX ?? entrance.X, room.Floor, room.X, false, 600);
+        var result = Transport.RequestJourney(id, sourceFloor ?? entrance.Floor, sourceX ?? entrance.X, WorkerOrigin(room, id).Floor, room.X, false, 600);
         if (!result.Success) { NoteBlock(room.Id, result.Message); Transport.CancelJourney(id); Transport.ForgetJourney(id); return null; }
         if (!memberId.HasValue) _nextPersonId = checked(id + 1);
         _people.Add(id, new PersonState(id, room.Id, role, PersonActivity.Arriving, duration, Tick, Reputation));
@@ -86,6 +87,8 @@ public sealed partial class GameSession
         var journeys = Transport.Journeys.ToDictionary(j => j.PersonId);
         foreach (var person in _people.Values.ToArray())
         {
+            if (person.Role == "Worker" && _offices.Count > 0 && journeys[person.Id].State == JourneyState.Waiting
+                && OfficeTrip(person.Id) is { } queued) queued.WaitSeconds++;
             if (person.IsDisplaced)
             {
                 ResolveDisplacement(person, journeys[person.Id]);
@@ -124,6 +127,7 @@ public sealed partial class GameSession
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
             if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
             {
+                if (person.Activity == PersonActivity.Arriving && OfficeTrip(person.Id) is { } failed) failed.Missed++;
                 NoteBlock(person.RoomId, journey.State.ToString());
                 if (person.Activity == PersonActivity.Arriving && Entrance is { } door &&
                     journey.Floor == door.Floor && IsRoomDoor(door, (int)journey.X))
@@ -152,6 +156,7 @@ public sealed partial class GameSession
         long? officeDeparture = rule.Model == "Office" ? checked(person.CreatedAt + person.ActionAt) : null;
         if (officeDeparture <= Tick) { BeginLeave(person); return; }
         RecordTenantArrival(person);
+        RecordOfficeEntry(person, false);
         if (IsCivicCenter && rule.Model == "Office" && person.Role == "Worker" && room.Floor > 0)
             RecordCivicArrival(person);
         if (rule.Model is "Food" or "Shop") { SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - 2) }); QueueFoodOrder(person); return; }
@@ -162,7 +167,10 @@ public sealed partial class GameSession
         op = _operations[room.Id];
         if (rule.Model is "Cinema" or "Event") CountService();
         if (rule.Model == "Cinema") duration = Math.Max(1800, rule.VisitSeconds - op.Film * 1800);
-        SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - (rule.Model is "Food" or "Shop" ? 2 : 1)) });
+        // Shared floors absorb wear in proportion to occupied area. A full shift
+        // never exhausts an entire HQ before the last employee arrives.
+        int wear = _offices.ContainsKey(room.Id) ? (OfficeMemberIndex(person.Id) % ((rule.Capacity + 11) / 12) == 0 ? 1 : 0) : 1;
+        SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - wear) });
         _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = officeDeparture ?? Tick + Math.Max(60, duration), Satisfaction = DemandFor(room.Id).Satisfaction };
     }
     private void BeginLeave(PersonState person)

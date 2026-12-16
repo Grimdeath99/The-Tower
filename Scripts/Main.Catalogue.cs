@@ -107,7 +107,8 @@ public partial class Main
             if (_sidebarCategory == "Residential" && _favoriteHomesOnly.ButtonPressed && !_favoriteHomes.Contains(d.Id)) return false;
             if (_sidebarCategory == "Leisure" && _favoriteLeisureOnly.ButtonPressed && !_favoriteLeisure.Contains(d.Id)) return false;
             if (_sidebarCategory == "Services" && _favoriteServicesOnly.ButtonPressed && !_favoriteServices.Contains(d.Id)) return false;
-            if (browseRooms && (IsHotel(d) || d.Dining != null || d.Leisure != null || d.Service != null || DecorCatalog.IsRoom(d.Id))) return false;
+            if (_sidebarCategory == "Offices" && _favoriteOfficesOnly.ButtonPressed && !_favoriteOffices.Contains(d.Id)) return false;
+            if (browseRooms && (IsHotel(d) || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || DecorCatalog.IsRoom(d.Id))) return false;
             if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
@@ -122,6 +123,7 @@ public partial class Main
                 $" {d.Description} {string.Join(' ', d.Residential?.Preferences ?? [])}";
             if (d.Shop is { } p) terms += $" {p.Group} {p.Need} {p.Basket} {string.Join(' ', p.Tags)}";
             if (d.Service is { } service) terms += " " + ServiceTerms(service);
+            if (IsOffice(d)) terms += " " + OfficeTerms(d);
             if (d.Leisure is { } activity) terms += " " + LeisureTerms(activity);
             else if (IsLeisure(d)) terms += " Leisure Classic";
             if (d.Dining is { } venue)
@@ -139,6 +141,7 @@ public partial class Main
         if (!UsesCards) return results;
         if (_sidebarCategory == DiningCategory) results = FilterDining(results);
         if (_sidebarCategory == "Services") results = FilterServices(results);
+        if (_sidebarCategory == "Offices") results = FilterOffices(results);
         if (_sidebarCategory == "Leisure") results = FilterLeisure(results);
         return _catalogueSort.Selected switch
         {
@@ -174,8 +177,8 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Id == "subway";
-        var body = Column(home || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
+        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id == "subway";
+        var body = Column(home || IsOffice(d) || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
         body.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
@@ -200,10 +203,12 @@ public partial class Main
         title.AddChild(name);
         if (home) title.AddChild(HomeFavoriteButton(d));
         if (IsServiceRoom(d)) title.AddChild(FavoriteStar(d.Id, card.AccessibilityName, _favoriteServices, _favoriteServicesPath, _favoriteServicesOnly));
+        if (IsOffice(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteOffices, _favoriteOfficesPath, _favoriteOfficesOnly));
         if (IsLeisure(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteLeisure, _favoriteLeisurePath, _favoriteLeisureOnly));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
         if (d.Id == "subway") SubwayCard(body, d, rule);
+        else if (IsOffice(d)) OfficeCard(body, d, rule);
         else if (_sidebarCategory == "Services") ServiceCard(body, d, rule);
         else if (d.Leisure is { } activity) LeisureCard(body, d, activity, rule);
         else if (_sidebarCategory is DiningCategory or "Leisure")
@@ -329,6 +334,7 @@ public partial class Main
         if (d.Id == "subway") return SubwayGuide(d, rule, gate);
         if (d.Dining != null) return DiningGuide(d, rule, gate);
         if (d.Service is { } service) return ServiceGuide(service, rule, gate);
+        if (IsOffice(d)) return OfficeGuide(d, rule, gate);
         if (d.Leisure is { } venue) return LeisureGuide(venue, rule, gate);
         if (IsHotel(d))
         {
@@ -400,6 +406,10 @@ public partial class Main
         _catalogueEntry = new OptionButton();
         foreach (var d in Catalog.Definitions) _catalogueEntry.AddItem(d.Service?.Name ?? d.Name);
         _catalogueEntry.ItemSelected += _ => RefreshCatalogueEntry(); body.AddChild(_catalogueEntry);
+        _officeGuideArt = new TextureRect { Visible = false, MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest };
+        body.AddChild(_officeGuideArt);
         _catalogueText = new RichTextLabel { FitContent = true, BbcodeEnabled = false, SelectionEnabled = true };
         body.AddChild(_catalogueText);
         body.AddChild(Button("Select for construction", () => {
@@ -412,7 +422,16 @@ public partial class Main
         }));
     }
 
-    private void RefreshCatalogueEntry() => _catalogueText.Text = CatalogueDescription(Catalog.Definitions[_catalogueEntry.Selected]);
+    private void RefreshCatalogueEntry()
+    {
+        var d = Catalog.Definitions[_catalogueEntry.Selected];
+        _catalogueText.Text = CatalogueDescription(d);
+        _officeGuideArt.Visible = d.Office != null;
+        if (d.Office == null) return;
+        var image = PropertyPhoto(d.Id);
+        _officeGuideArt.Texture = image;
+        _officeGuideArt.CustomMinimumSize = new Vector2(0, Math.Min(image.GetHeight(), 680f * image.GetHeight() / image.GetWidth()));
+    }
 
     private void OpenCatalogueEntry(string id)
     {

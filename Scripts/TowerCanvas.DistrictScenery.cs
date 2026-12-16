@@ -7,7 +7,10 @@ public partial class TowerCanvas
 {
     internal const string SceneryRoot = "res://Assets/Scenery/";
     // Native plate coordinates from tools/scenery/vegas-scale.cjs.
-    internal const int StripWidth = 2560, StripEdge = 32, StripPlateWidth = StripWidth+2*StripEdge,
+    // Reserve an extra foreground span south of the hotel plate. The
+    // resort coordinates, aspect and native texel pitch remain unchanged.
+    internal const int WelcomeSpan = 128, StripEdge = 32, StripPlateWidth = 2560+2*StripEdge,
+        StripWidth = StripPlateWidth-2*StripEdge+WelcomeSpan,
         LuxorX = 237, GuitarX = 1523,
         SphereX = 1843, TrumpX = 2042, ResortsX = 2187, FontainebleauX = 2357, StratX = 2559;
     internal SceneryCatalog Backgrounds { get; private set; } = null!;
@@ -67,7 +70,9 @@ public partial class TowerCanvas
         _environment.SetShaderParameter("sphere_earth",globe == null ? default(Variant) : globe);
         var reel = profile.Id=="las-vegas" ? Plate("resorts-world",2420,1620) : null;
         _environment.SetShaderParameter("resorts_reel",reel == null ? default(Variant) : reel);
-        _platesReady = art != null && mask != null && (profile.Id!="las-vegas" || (globe!=null && reel!=null));
+        var sign = profile.Id=="las-vegas" ? Plate("vegas-sign",1536,1760) : null;
+        _environment.SetShaderParameter("vegas_sign",sign == null ? default(Variant) : sign);
+        _platesReady = art != null && mask != null && (profile.Id!="las-vegas" || (globe!=null && reel!=null && sign!=null));
         Backdrop.Material = _platesReady ? _environment : null;
         if (!_platesReady) GD.PushWarning("Using sky colour only. Missing district artwork for " + profile.Id);
     }
@@ -93,6 +98,11 @@ public partial class TowerCanvas
     // conversion so a saved tower keeps accurate timing over many years.
     internal static float GuitarShow(long seconds, bool motion) =>
         motion ? seconds % 1800 / 600f : -1f;
+
+    // One ten-minute chase, recorded at twelve frames per real second at 1x.
+    // The negative frame selects steady lamps, independent of pausing the game.
+    internal static int VegasSignFrame(long seconds, bool motion) =>
+        motion ? (int)(seconds % 600 / 5) : -1;
 
     internal void SynchronizeScenery()
     {
@@ -129,7 +139,7 @@ public partial class TowerCanvas
         if (p.Id == "san-francisco" && p.Bridge is [var north,var south,_])
             focus = (north + south) * .5f - 1280;
         float dx = parallax ? _pan.X / Zoom * .49f : 0;
-        // Street view starts at Mandalay Bay and follows the parcel north.
+        // Street view starts at the welcome sign and follows the parcel north.
         // Leave the native texel grid intact at normal zoom. At overview zoom
         // fit the entire panorama, even with camera parallax switched off.
         if (p.Id == "las-vegas")
@@ -140,9 +150,9 @@ public partial class TowerCanvas
             float target = Mathf.Lerp(fitStrip,Math.Max(1,fitStrip),street);
             scale = Math.Min(scale,target * Mathf.Max(1,Mathf.Sqrt(Zoom / 1.15f)));
             float left = parallax && p.DepthX[2]>0 ? Math.Max(0,(StripWidth - width / scale) * .5f) : 0;
-            focus = (margins.Y - margins.X) * .5f / scale - left;
+            focus = (margins.Y - margins.X) * .5f / scale - left - WelcomeSpan * .5f;
             // Map the first and last buildable spans to the ends of the Strip.
-            // Limit overscroll to the plain scenery beyond the two end hotels.
+            // Limit overscroll to the plain scenery beyond the sign and the STRAT.
             float travel = Math.Max(1,OwnerGame.World.SiteWidth - ConstructionWorld.LegacyWidth) * Bay * Zoom;
             dx = left>0 ? -Mathf.Clamp(-_pan.X / travel,0,1) * 2 * left / p.DepthX[2] : 0;
         }
@@ -171,6 +181,7 @@ public partial class TowerCanvas
         material.SetShaderParameter("plaza_quarter",p.Id=="hong-kong" ? PlazaQuarter(game.Tick+game.ClockOriginSeconds) : -1f);
         material.SetShaderParameter("sphere_show",p.Id=="las-vegas" ? SphereShow(game.Tick+game.ClockOriginSeconds,movement) : -1f);
         material.SetShaderParameter("resorts_frame",p.Id=="las-vegas" ? ResortsFrame(game.Tick+game.ClockOriginSeconds,movement) : -1);
+        material.SetShaderParameter("sign_frame",p.Id=="las-vegas" ? VegasSignFrame(game.Tick+game.ClockOriginSeconds,movement) : -1);
         material.SetShaderParameter("guitar",p.Id=="las-vegas"
             ? new Vector3(GuitarX,122,GuitarShow(game.Tick+game.ClockOriginSeconds,movement)) : Vector3.Zero);
         material.SetShaderParameter("noise_key",(float)(seed % 541));

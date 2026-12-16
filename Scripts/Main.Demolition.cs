@@ -84,16 +84,28 @@ public partial class Main
         if (IsPlanning) { SetStatus("Build or discard the blueprint before demolishing a room."); return; }
         var offer = Session.QuoteDemolition(id);
         if (!offer.Check.Success) { SetStatus($"Blocked   ·   {offer.Name} #{id}    {offer.Check.Message}"); return; }
-        if (!offer.NeedsConfirmation) { CommitDemolition(offer); return; }
+        var office = Session.OfficeFor(id);
+        if (!offer.NeedsConfirmation && office == null) { CommitDemolition(offer); return; }
 
         _statusPanel.Hide();
         _pendingDemolition = (Session, offer);
         _removalTitle.Text = $"Remove {offer.Name} #{id}?";
         _removalDetail.Text = World.Rooms.FirstOrDefault(r => r.Id == id && r.DefinitionId == "subway") is { } station
             ? $"The entire {SubwaySize(station)} station will be removed. {offer.Detail}" : offer.Detail;
+        if (office != null)
+        {
+            var room = World.Rooms.First(r => r.Id == id);
+            var d = OfficeCatalog.Find(room.DefinitionId)!;
+            string effect = Session.TenantFor(id) != null
+                ? $"{office.Company}  ·  {ExactMoney(office.SignedMinor)} / day  ·  {office.OnSite} on site. "
+                : "This office has no tenant. ";
+            _removalDetail.Text = $"{d.Width} × {d.Height} suite on {OfficeSpan(room.Floor,d.Height)}  ·  " +
+                effect + offer.Detail + "\n" +
+                (SimulationPaused ? "Undo is available until your next change or clock tick." : "Pause before removing to enable undo.");
+        }
         _removalCash.Text = offer.DepartureMinor == 0
             ? $"Net cash from salvage   +{ExactMoney(offer.NetMinor)}"
-            : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    Parking   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";
+            : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    {(office == null ? "Parking" : "Final rent")}   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";
         _demolitionConfirm.PopupCentered();
         _demolitionConfirm.GetCancelButton().GrabFocus();
     }
@@ -101,7 +113,8 @@ public partial class Main
     private void CommitDemolition(RoomDemolitionQuote offer)
     {
         var host = World.Rooms.FirstOrDefault(r => r.Id == offer.RoomId);
-        bool venue = host != null && (host.DefinitionId == "subway" || IsLeisure(Catalog.Get(host.DefinitionId)) || ServiceCatalog.IsRoom(host.DefinitionId));
+        bool venue = host != null && (host.DefinitionId == "subway" || IsLeisure(Catalog.Get(host.DefinitionId))
+            || ServiceCatalog.IsRoom(host.DefinitionId) || OfficeCatalog.IsRoom(host.DefinitionId));
         bool remember = SimulationPaused && host != null &&
             (venue || DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
         var before = remember ? Session.Serialize() : null;

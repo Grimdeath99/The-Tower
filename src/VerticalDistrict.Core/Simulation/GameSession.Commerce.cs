@@ -240,7 +240,7 @@ public sealed partial class GameSession
     }
     private void CloseBusiness(long roomId)
     {
-        if (TenantFor(roomId) is { } tenant) RequestTenantDeparture(tenant, "The manager closed this facility.");
+        if (!_offices.ContainsKey(roomId) && TenantFor(roomId) is { } tenant) RequestTenantDeparture(tenant, "The manager closed this facility.");
         foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) AbandonFoodOrder(order);
         if (HotelBookingFor(roomId) is { Status: HotelBookingStatus.Reserved } booking) CancelBooking(booking, "The manager closed the room before check-in. No charge was taken.");
     }
@@ -290,9 +290,10 @@ public sealed partial class GameSession
     }
     private void RemoveBusinessRoom(long roomId)
     {
+        _offices.Remove(roomId);
         _selectedProducts.Remove(roomId);
         foreach (var tenant in _tenants.Values.Where(t => t.RoomId == roomId).ToArray())
-        { _tenants.Remove(tenant.Id); foreach (var id in tenant.MemberIds) _tenantMembers.Remove(id); }
+        { _tenants.Remove(tenant.Id); foreach (var id in tenant.MemberIds) { _tenantMembers.Remove(id); if (!_people.ContainsKey(id)) CloseWallet(id); } }
         foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) { ForgetOrder(order); _activeFoodOrders.Remove(order.Id); }
         foreach (var booking in _hotelBookings.Values.Where(b => b.RoomId == roomId).ToArray()) { _hotelBookings.Remove(booking.Id); _bookingByPerson.Remove(booking.PersonId); _activeHotelBookings.Remove(booking.Id); }
     }

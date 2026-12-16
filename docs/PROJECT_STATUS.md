@@ -1,5 +1,17 @@
 # Vertical District project status
 
+## 2026-12-16 · Large offices
+
+[Build → Offices](OFFICES.md) adds six large offices, six duplexes, six corporate suites and six headquarters. A single lease covers up to 120 bay-level cells and 190 employees. Three rent offers, daily shifts, shared service requests, transfers and renovations use the simulation clock and ledger. [Browse the 24 animated designs](offices-gallery.png) or review [today’s arrivals and delays](offices-report.png). The original small office retains its existing rates, schedules and saves.
+
+## 2026-12-16 · Las Vegas welcome sign
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Vegas-Sign-Windows-x64.zip) · [Animated close-up](scenery-vegas-sign.png) · [Lighting phases](scenery-vegas-sign-day.png) · [Street view](scenery-las-vegas-game.png) · [Design references](BACKGROUNDS.md#welcome-to-fabulous-las-vegas)
+
+The foreground now extends 128 pixels south of Mandalay Bay. The entrance sign has a blue frame, seven silver discs, chasing lamps and a pulsing eight-point star. The original hotel plate and the purchased tower footprint are unchanged. The sign uses the simulation clock and honors pause, reload, ambient animation and reduced motion.
+
+The graphical check rendered all 13 districts and tested three regions of the new sign for motion, pause, still lighting and save recovery. A separate pixel comparison matched all 120 decoded animation frames to the Godot recording. The Sphere, Resorts World and Guitar Tower checks passed with the extended camera range.
+
 ## 2026-12-16 · Subway Concourse
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Subway-Windows-x64.zip) · [Player guide](SUBWAY.md) · [In-game view](subway-game.png) · [City gallery](subway-gallery.png) · [Tokyo through the day](subway-tokyo.png)

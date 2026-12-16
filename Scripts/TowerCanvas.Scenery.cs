@@ -54,6 +54,13 @@ public partial class TowerCanvas
             }
         }
 
+        internal void ShadeOffice()
+        {
+            using var shade=Image.CreateEmpty(Width,Height,false,Image.Format.Rgba8);
+            shade.Fill(new Color("050e2385"));
+            _image.BlendRect(shade,new Rect2I(0,0,Width,Height),Vector2I.Zero);
+        }
+
         public ImageTexture Finish() => ImageTexture.CreateFromImage(_image);
         // Project a completed cutaway before the first upload. Animated
         // fixtures never require a synchronous GPU readback in play.

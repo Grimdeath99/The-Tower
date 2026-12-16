@@ -17,6 +17,8 @@ public partial class Main
     {
         var result = BuildingSession.ValidateRoom(ActiveDefinition, x, floor);
         if (!result.Success) return result;
+        if (Catalog.Get(ActiveDefinition).Office is { } office)
+            return result with { Message = $"{OfficeSpan(floor, office.Height)}  ·  Bays {x+1}–{x+office.Width}  ·  {office.Capacity} positions  ·  One lease" };
         if (ActiveDefinition == "subway")
         {
             var station = Catalog.Get(ActiveDefinition);
@@ -72,6 +74,7 @@ public partial class Main
         LoadDecorFavorites();
         LoadLeisureFavorites();
         LoadServiceFavorites();
+        LoadOfficeFavorites();
         _favoriteHomes.Clear();
         try
         {

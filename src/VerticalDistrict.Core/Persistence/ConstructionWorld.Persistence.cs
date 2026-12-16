@@ -33,7 +33,7 @@ public sealed partial class ConstructionWorld
         var floors = snapshot.Floors!.ToArray();
         var rooms = snapshot.Rooms!.ToArray();
         var ledger = snapshot.Ledger!.ToArray();
-        if (revision < CatalogueRevision.Current)
+        if (revision < CatalogueRevision.BeforeOffices)
         {
             // Migrate on the detached copy only. Neither historical ledger amounts nor
             // unrelated entities need to move to make room for the larger station.
@@ -122,7 +122,7 @@ public sealed partial class ConstructionWorld
                 "Save ledger sequences must be consecutive and times cannot be negative.");
             RequireSave(!string.IsNullOrWhiteSpace(entry.Category) && !string.IsNullOrWhiteSpace(entry.Description)
                 && entry.EntityId is not <= 0, "Save ledger metadata is invalid.");
-            RequireSave(!entry.ExpandedSubway || revision == CatalogueRevision.Current && entry.Category == "Construction.Room"
+            RequireSave(!entry.ExpandedSubway || revision >= CatalogueRevision.BeforeOffices && entry.Category == "Construction.Room"
                 && entry.AmountMinor == -catalog.Get("subway").CostMinor, "Invalid subway station purchase marker.");
             RequireSave(entry.AddedFloorMask == null || entry.Category == "Construction.Floor"
                 && entry.AddedFloorMask > 0 && entry.AddedFloorMask <= SiteMask && entry.AddedFloorMask != LegacySlab,

@@ -10,6 +10,14 @@ public sealed partial class TransportSystem
     // The host game may reserve narrower spaces inside lobbies than a tenant footprint.
     internal Func<PlacementFootprint, bool>? ConflictsWithDecor { get; set; }
 
+    internal int? FirstInstallationBay(int x, int floor, int width)
+    {
+        var row = new PlacementFootprint(PlacementChannel.TenantRoom, x, floor, width, 1);
+        return _banks.Values.SelectMany(b => FootprintsFor(b.Definition))
+            .Concat(_stairs.SelectMany(s => FootprintsFor(s)))
+            .Where(part => Intersects(row, part)).Select(part => (int?)Math.Max(x, part.X)).Min();
+    }
+
     internal bool OverlapsInstallation(int x, int floor, int width, int height)
     {
         var rect = new PlacementFootprint(PlacementChannel.TenantRoom, x, floor, width, height);
@@ -130,7 +138,7 @@ public sealed partial class TransportSystem
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             if (ConflictsWithDecor?.Invoke(part) == true)
                 return Fail("Move the decoration out of the installation or landing first.");
-            // New stations, service facilities and ticketed venues reserve their full
+            // Large offices, stations, service facilities and ticketed venues reserve their full
             // volume. An existing compact station can still share ordinary circulation.
             if (part.Channel != PlacementChannel.StructuralSupport)
                 foreach (var room in _world.Rooms)

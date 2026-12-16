@@ -25,6 +25,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public LeisureSnapshot? Leisure { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FacilitySnapshot? Facilities { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OfficeState[]? Offices { get; init; }
     public AnalyticsArchive? Analytics { get; init; }
 }
 
@@ -38,7 +40,7 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
@@ -76,7 +78,7 @@ public sealed partial class GameSession
         _operations.Values.ToArray(), _people.Values.ToArray(), _reports.ToArray(), _notices.ToArray(),
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
-        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(),
+        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
             {
                 DecorVisits = _decorVisits.Count == 0 ? null : _decorVisits.Select(item =>
@@ -287,6 +289,7 @@ public sealed partial class GameSession
             session.ValidateWorkStock();
             session.RestoreWallets(save.Population?.Wallets);
             session.RestoreShoppingHistory();
+            session.RestoreOffices(save.Offices);
             session.ValidateOutings();
             session.ValidateTickets();
             if (save.CivicCommutes is { } history)

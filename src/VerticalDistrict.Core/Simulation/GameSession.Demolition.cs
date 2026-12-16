@@ -72,6 +72,14 @@ public sealed partial class GameSession
             };
             departures = charges.Sum(charge => charge.Amount);
         }
+        if (_offices.TryGetValue(id, out var state) && state.TenantId > 0 &&
+            _tenants[state.TenantId] is { Status: TenancyStatus.Active } lease)
+        {
+            departures = AccruedOffice(state, lease) / 86400;
+            if (departures > 0 && !PrepareBatch([new FinancialPosting(id, departures, "Lease.Office",
+                    $"{state.Company} · tenant #{lease.Id}, final rent.")], out settleParking, -check.CostMinor))
+                return Block("Final office rent and salvage exceed the supported accounting range.");
+        }
         var attached = PiecesFor(id).ToArray();
         long furnishingRefund = attached.Sum(PieceRefund);
         if (attached.Length > 0 && (World.Ledger.Count >= int.MaxValue - attached.Length
@@ -80,6 +88,7 @@ public sealed partial class GameSession
         var care = DaycareSlots(id).Length;
         var confirm = care > 0 || attached.Length > 0 || affected.Length != 0 || HasDemolitionObligations(id);
         var detail = DescribeDemolitionObligations(id);
+        if (state != null && departures > 0) detail += $" Collect ${departures / 100m:N2} in final rent.";
         if (care > 0) detail += $" Cancel {care} care blocks and notify guardians. No fee will be taken.";
         if (attached.Length > 0)
             detail = (detail + $" Remove {attached.Length} attached piece(s) and recover 50% of their cost.").Trim();
@@ -92,6 +101,13 @@ public sealed partial class GameSession
             detail = ("Remove both levels of this home. Keep both floors. " + detail).TrimEnd();
         if ((_leisure.ContainsKey(id) || _facilities.ContainsKey(id)) && World.RoomHeight(room) > 1)
             detail = ($"Remove all {World.RoomHeight(room)} levels of this venue. Keep the floor slabs. " + detail).TrimEnd();
+        if (OfficeCatalog.Find(room.DefinitionId) is { } office)
+        {
+            var scopeText = office.Height == 1 ? "this office" : $"all {office.Height} levels of this office";
+            int workers = ContractedOccupancy(id);
+            detail = ($"Remove {scopeText}. Keep the floor slabs. "
+                + (workers > 0 ? $"Release {workers} employee positions. " : "") + detail).TrimEnd();
+        }
         if (room.DefinitionId == "subway" && !room.LegacySubway)
             detail = ("Remove all three levels of this station. Keep the floor slabs. " + detail).TrimEnd();
         if (detail.Length == 0)

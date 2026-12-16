@@ -1,0 +1,170 @@
+[
+  {
+    "id": "office-open-plan", "packId": "open_plan", "name": "Open-Plan Office", "group": "Large",
+    "rank": 1, "width": 8, "height": 1, "capacity": 12,
+    "costMinor": 320000, "priceMinor": 16200, "upkeepMinor": 5800,
+    "termDays": 7, "searchHours": 4, "openHour": 8, "closeHour": 18, "workDays": 5,
+    "description": "A compact team of twelve shares a daytime shift. The four-hour search suits a new tower."
+  },
+  {
+    "id": "office-accounting", "packId": "accounting", "name": "Accounting Practice", "group": "Large",
+    "rank": 2, "width": 9, "height": 1, "capacity": 13,
+    "costMinor": 380000, "priceMinor": 19500, "upkeepMinor": 6700,
+    "termDays": 9, "searchHours": 6, "openHour": 8, "closeHour": 17, "workDays": 5,
+    "description": "Thirteen accountants finish at five on weekdays. Place the office near a reliable evening route."
+  },
+  {
+    "id": "office-newsroom", "packId": "newsroom", "name": "City Newsroom", "group": "Large",
+    "rank": 2, "width": 10, "height": 1, "capacity": 16,
+    "costMinor": 450000, "priceMinor": 23800, "upkeepMinor": 10300,
+    "termDays": 7, "searchHours": 8, "openHour": 6, "closeHour": 22, "workDays": 7,
+    "description": "Editors work from early morning to late evening, including weekends. Keep the route open every day."
+  },
+  {
+    "id": "office-architecture", "packId": "architecture", "name": "Architecture Studio", "group": "Large",
+    "rank": 2, "width": 10, "height": 1, "capacity": 16,
+    "costMinor": 520000, "priceMinor": 25500, "upkeepMinor": 8600,
+    "termDays": 10, "searchHours": 8, "openHour": 9, "closeHour": 19, "workDays": 5,
+    "description": "A daytime studio with room for drafting and client meetings. Sixteen workers start at nine."
+  },
+  {
+    "id": "office-software", "packId": "software", "name": "Software Office", "group": "Large",
+    "rank": 2, "width": 11, "height": 1, "capacity": 18,
+    "costMinor": 579000, "priceMinor": 29100, "upkeepMinor": 10600,
+    "termDays": 10, "searchHours": 9, "openHour": 10, "closeHour": 20, "workDays": 5,
+    "description": "Developers arrive after the usual morning rush and work until eight in the evening."
+  },
+  {
+    "id": "office-design", "packId": "design", "name": "Design Agency", "group": "Large",
+    "rank": 3, "width": 12, "height": 1, "capacity": 19,
+    "costMinor": 625000, "priceMinor": 32200, "upkeepMinor": 11700,
+    "termDays": 9, "searchHours": 10, "openHour": 9, "closeHour": 19, "workDays": 6,
+    "description": "A design team uses the office six days a week. Saturday staff still need access and lunch nearby."
+  },
+  {
+    "id": "office-legal-duplex", "packId": "legal_duplex", "name": "Law Firm", "group": "Duplex",
+    "rank": 3, "width": 12, "height": 2, "capacity": 37,
+    "costMinor": 1190000, "priceMinor": 58600, "upkeepMinor": 18900,
+    "termDays": 14, "searchHours": 14, "openHour": 8, "closeHour": 19, "workDays": 5,
+    "description": "A law practice spans two floors. The whole firm signs one lease for fourteen days."
+  },
+  {
+    "id": "office-media-duplex", "packId": "media_duplex", "name": "Broadcast Office", "group": "Duplex",
+    "rank": 3, "width": 10, "height": 2, "capacity": 35,
+    "costMinor": 1100000, "priceMinor": 51300, "upkeepMinor": 21900,
+    "termDays": 10, "searchHours": 10, "openHour": 6, "closeHour": 23, "workDays": 7,
+    "description": "Daily production runs from six in the morning until eleven at night. Both floors need a return route."
+  },
+  {
+    "id": "office-engineering", "packId": "engineering", "name": "Engineering Firm", "group": "Duplex",
+    "rank": 3, "width": 12, "height": 2, "capacity": 43,
+    "costMinor": 1330000, "priceMinor": 62800, "upkeepMinor": 20800,
+    "termDays": 12, "searchHours": 13, "openHour": 7, "closeHour": 17, "workDays": 5,
+    "description": "Forty-three engineers start early. Provide enough morning lift capacity for both floors."
+  },
+  {
+    "id": "office-logistics", "packId": "logistics", "name": "Logistics Office", "group": "Duplex",
+    "rank": 4, "width": 13, "height": 2, "capacity": 45,
+    "costMinor": 1460000, "priceMinor": 69400, "upkeepMinor": 26600,
+    "termDays": 12, "searchHours": 14, "openHour": 6, "closeHour": 21, "workDays": 6,
+    "description": "Dispatchers coordinate deliveries six days a week. The two levels share one rental agreement."
+  },
+  {
+    "id": "office-games-studio", "packId": "games_studio", "name": "Game Studio", "group": "Duplex",
+    "rank": 4, "width": 14, "height": 2, "capacity": 50,
+    "costMinor": 1640000, "priceMinor": 80100, "upkeepMinor": 30700,
+    "termDays": 14, "searchHours": 16, "openHour": 10, "closeHour": 22, "workDays": 5,
+    "description": "Fifty developers work late on weekdays. The studio earns rent from the company."
+  },
+  {
+    "id": "office-data-science", "packId": "data_science", "name": "Data Science Office", "group": "Duplex",
+    "rank": 4, "width": 16, "height": 2, "capacity": 56,
+    "costMinor": 2010000, "priceMinor": 95800, "upkeepMinor": 37200,
+    "termDays": 16, "searchHours": 16, "openHour": 9, "closeHour": 20, "workDays": 5,
+    "description": "A two-floor analytics team brings fifty-six workers at nine. Short routes help them settle in on time."
+  },
+  {
+    "id": "office-insurance", "packId": "insurance", "name": "Insurance Center", "group": "Corporate",
+    "rank": 4, "width": 12, "height": 3, "capacity": 61,
+    "costMinor": 2130000, "priceMinor": 98800, "upkeepMinor": 35400,
+    "termDays": 15, "searchHours": 17, "openHour": 8, "closeHour": 18, "workDays": 5,
+    "description": "This three-floor insurer has a weekday schedule and a fifteen-day lease."
+  },
+  {
+    "id": "office-publishing", "packId": "publishing", "name": "Publishing House", "group": "Corporate",
+    "rank": 4, "width": 13, "height": 3, "capacity": 70,
+    "costMinor": 2440000, "priceMinor": 108600, "upkeepMinor": 38800,
+    "termDays": 14, "searchHours": 18, "openHour": 9, "closeHour": 19, "workDays": 6,
+    "description": "Editors and designers share three floors, with a Saturday shift for publication deadlines."
+  },
+  {
+    "id": "office-regional-bank", "packId": "regional_bank", "name": "Bank Administration", "group": "Corporate",
+    "rank": 5, "width": 14, "height": 3, "capacity": 69,
+    "costMinor": 2990000, "priceMinor": 137500, "upkeepMinor": 45900,
+    "termDays": 21, "searchHours": 20, "openHour": 8, "closeHour": 17, "workDays": 5,
+    "description": "An administrative office for bank staff. Customers use a public Bank Branch in Services."
+  },
+  {
+    "id": "office-robotics", "packId": "robotics", "name": "Robotics Company", "group": "Corporate",
+    "rank": 5, "width": 15, "height": 3, "capacity": 82,
+    "costMinor": 3390000, "priceMinor": 154500, "upkeepMinor": 59000,
+    "termDays": 18, "searchHours": 21, "openHour": 8, "closeHour": 20, "workDays": 6,
+    "description": "Three floors combine engineering teams with demonstration space. Saturday work adds weekend trips."
+  },
+  {
+    "id": "office-energy", "packId": "energy", "name": "Energy Company", "group": "Corporate",
+    "rank": 5, "width": 16, "height": 3, "capacity": 64,
+    "costMinor": 3760000, "priceMinor": 164000, "upkeepMinor": 55000,
+    "termDays": 21, "searchHours": 22, "openHour": 7, "closeHour": 18, "workDays": 5,
+    "description": "An indoor garden takes part of the leased space. Sixty-four people work across three levels."
+  },
+  {
+    "id": "office-aerospace", "packId": "aerospace", "name": "Aerospace Office", "group": "Corporate",
+    "rank": 5, "width": 20, "height": 3, "capacity": 88,
+    "costMinor": 4950000, "priceMinor": 213500, "upkeepMinor": 77300,
+    "termDays": 24, "searchHours": 24, "openHour": 7, "closeHour": 21, "workDays": 6,
+    "description": "A wide, three-floor design office houses eighty-eight staff on a six-day workweek."
+  },
+  {
+    "id": "office-tech-hq", "packId": "tech_hq", "name": "Technology HQ", "group": "Headquarters",
+    "rank": 6, "width": 16, "height": 4, "capacity": 96,
+    "costMinor": 5540000, "priceMinor": 247500, "upkeepMinor": 91900,
+    "termDays": 24, "searchHours": 26, "openHour": 10, "closeHour": 21, "workDays": 5,
+    "description": "Four floors share a single technology tenant. A later shift spreads the morning elevator demand."
+  },
+  {
+    "id": "office-creative-hq", "packId": "creative_hq", "name": "Creative HQ", "group": "Headquarters",
+    "rank": 6, "width": 17, "height": 4, "capacity": 104,
+    "costMinor": 6050000, "priceMinor": 258500, "upkeepMinor": 97000,
+    "termDays": 24, "searchHours": 25, "openHour": 9, "closeHour": 20, "workDays": 6,
+    "description": "A creative headquarters brings one hundred and four workers to four floors, Monday through Saturday."
+  },
+  {
+    "id": "office-financial-hq", "packId": "financial_hq", "name": "Financial HQ", "group": "Headquarters",
+    "rank": 6, "width": 18, "height": 4, "capacity": 106,
+    "costMinor": 7140000, "priceMinor": 309000, "upkeepMinor": 109000,
+    "termDays": 28, "searchHours": 28, "openHour": 7, "closeHour": 18, "workDays": 5,
+    "description": "A finance team starts at seven on weekdays. The four-floor lease runs for twenty-eight days."
+  },
+  {
+    "id": "office-mobility-hq", "packId": "mobility_hq", "name": "Transport HQ", "group": "Headquarters",
+    "rank": 6, "width": 20, "height": 4, "capacity": 121,
+    "costMinor": 7860000, "priceMinor": 343000, "upkeepMinor": 132000,
+    "termDays": 28, "searchHours": 30, "openHour": 6, "closeHour": 22, "workDays": 7,
+    "description": "A transport operator works every day. One hundred and twenty-one workers share four levels."
+  },
+  {
+    "id": "office-regional-hq", "packId": "regional_hq", "name": "Continental HQ", "group": "Headquarters",
+    "rank": 7, "width": 20, "height": 5, "capacity": 149,
+    "costMinor": 10550000, "priceMinor": 445500, "upkeepMinor": 161000,
+    "termDays": 30, "searchHours": 36, "openHour": 8, "closeHour": 19, "workDays": 6,
+    "description": "One regional company leases five floors for thirty days. All five levels need reliable connections."
+  },
+  {
+    "id": "office-global-hq", "packId": "global_hq", "name": "International Headquarters", "group": "Headquarters",
+    "rank": 7, "width": 24, "height": 5, "capacity": 190,
+    "costMinor": 13400000, "priceMinor": 553000, "upkeepMinor": 199000,
+    "termDays": 35, "searchHours": 48, "openHour": 8, "closeHour": 20, "workDays": 5,
+    "description": "The entire five-floor headquarters serves one employer. Plan for 190 commutes and two days to find a tenant."
+  }
+]

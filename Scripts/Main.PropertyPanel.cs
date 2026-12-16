@@ -168,6 +168,7 @@ public partial class Main
         _propertySignals = Wrap("", 14, PropertyMuted);
         _propertySummary.AddChild(_propertySignals);
         BuildLeisureActions(_propertySummary);
+        BuildOfficeActions(_propertySummary);
         _propertyAlternate = Wrap("", 15, PropertyInk);
         _propertyRoom.AddChild(_propertyAlternate);
         _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
@@ -300,7 +301,9 @@ public partial class Main
         var definition = Catalog.Get(room.DefinitionId);
         var leisure = Session.LeisureFor(room.Id);
         var services = Session.ServiceFor(room.Id);
+        var office = definition.Office == null ? null : Session.OfficeFor(room.Id);
         _leisureActions.Visible = leisure != null;
+        _officeAsks.Visible = office != null;
         var rule = _rules.For(room.DefinitionId)!;
         var op = Session.OperationFor(room.Id)!;
         var tenant = Session.TenantFor(room.Id);
@@ -313,7 +316,14 @@ public partial class Main
             "Food" => "cup", "Shop" => "cube", "Leisure" => "film", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
         _propertyEmblem.Texture = definition.Shop is { } shop ? ShopIcon(shop.Icon) : HudIcon(icon, 36, "e6f4ff");
         bool customLobby = room.LobbyHeight.HasValue;
-        if (tenant != null && rule.Model == "Office")
+        if (definition.Office is { } design && office != null)
+        {
+            _propertyName.Text = design.Name == "International Headquarters" ? "International HQ" : design.Name;
+            _propertyAddress.Text = OfficeSpan(room.Floor, design.Height);
+            _propertyTenant.Text = tenant == null ? office.Status : office.Company;
+            _propertyIndustry.Text = $"{design.Group}  ·  {design.Hours}";
+        }
+        else if (tenant != null && rule.Model == "Office")
         {
             var company = OfficeTenantIdentity(tenant);
             _propertyTenant.Text = company.Name;
@@ -359,22 +369,27 @@ public partial class Main
                 : definition.Shop?.Group ?? definition.Dining?.Group ?? definition.Category;
         }
         _manageSelection.Visible = true;
-        _manageSelection.Text = services != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
+        _manageSelection.Text = office != null ? "Lease" : services != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
         _propertyTabs[1].Text = services != null ? "Queue" : leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
         _propertySummary.Visible = _propertyTab == 0;
         _propertyAlternate.Visible = _propertyTab is 1 or 2;
         _propertyLedger.Visible = _propertyTab == 2;
         _propertyPeople.Text = services != null ? "View queue" : leaseRoom ? "View Tenants" : "View People";
         var choices = Session.RoomEdits(room.Id);
-        _propertyPrice.Visible = choices.Contains(RoomEdit.Price);
+        _propertyPrice.Visible = office != null || choices.Contains(RoomEdit.Price);
         _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer"
             : rule.Model == "Condo" ? "Sale price" : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
-        _propertyService.Icon = HudIcon(services == null ? "upgrade" : "chart", 17, "d3e2f5");
-        _propertyService.Text = services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
+        _propertyService.Icon = HudIcon(services == null && office == null ? "upgrade" : "chart", 17, "d3e2f5");
+        _propertyService.Text = office != null ? "Office report" : services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
             ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
         _propertyEvict.Text = tenant != null ? "End lease" : op.Open ? "Close Facility" : "Open Facility";
         _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
+        if (office != null && _propertyTab == 0)
+        {
+            OfficeMetrics(office, definition.Office!, tenant);
+            return;
+        }
         if (services != null && _propertyTab == 0)
         {
             ServiceMetrics(definition.Service!, services, op);
@@ -452,7 +467,10 @@ public partial class Main
             }
             if (tenant != null)
             {
-                lines.Add($"Lease {tenant.Id}  ·  {tenant.Status}\n{tenant.MemberIds.Length} assigned  ·  renewal Day {tenant.RenewalDay}");
+                lines.Add(office == null
+                    ? $"Lease {tenant.Id}  ·  {tenant.Status}\n{tenant.MemberIds.Length} assigned  ·  renewal Day {tenant.RenewalDay}"
+                    : $"Lease {tenant.Id}  ·  {office.Status}  ·  {tenant.MemberIds.Length} assigned\n" + OfficeReview(office,tenant) +
+                        "\n" + office.AttendanceNote + "\n" + string.Join("\n", office.Levels.Select(OfficeLevelText)));
                 lines.AddRange(tenant.MemberIds.Select(MemberStatus));
                 if (tenant.DepartureReason.Length > 0) lines.Add(tenant.DepartureReason);
             }
@@ -535,6 +553,7 @@ public partial class Main
     {
         if (SelectedId is not long id) { OpenSelectedFacility(); return; }
         if (Session.ServiceFor(id) != null) { OpenServiceControls(id); return; }
+        if (Session.OfficeFor(id) != null) { OpenOfficeControls(id); return; }
         if (!Managing) ShowSidebarHome(true);
         if (Session.LeisureFor(id) != null)
         {
@@ -551,6 +570,8 @@ public partial class Main
 
     private OfficeCompany OfficeTenantIdentity(TenantContract tenant)
     {
+        if (Session.OfficeCompany(tenant.RoomId) is { Length: > 0 } company)
+            return new(company, "Office");
         var identity = _officeCompanies[(int)((tenant.Id - 1) % _officeCompanies.Length)];
         long branch = (tenant.Id - 1) / _officeCompanies.Length;
         return branch == 0 ? identity : identity with { Name = $"{identity.Name} {branch + 1}", OfficeArtwork = false };
@@ -576,6 +597,7 @@ public partial class Main
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
         var room = World.Rooms.First(r => r.Id == id);
         if (Session.ServiceFor(id) != null) { OpenServicesReport(); return; }
+        if (OfficeCatalog.IsRoom(room.DefinitionId)) { OpenOfficesReport(); return; }
         if (GameSession.CanInsulateModel(_rules.For(room.DefinitionId)!.Model) && !op.Insulated)
             OpenRoomEdit(id, RoomEdit.Insulation);
         else { _managementView.Select(0); OpenManagementLoop(); }

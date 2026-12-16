@@ -85,7 +85,7 @@ public sealed partial class GameSession
             destinations ??= OpenBreakPlaces().ToArray();
             if (destinations.Length == 0) return;
             held ??= _outings.Values.Select(o => o.Decor).OfType<DecorMarker>().ToHashSet();
-            var origin = Room(p.RoomId)!;
+            var origin = WorkerOrigin(Room(p.RoomId)!, p.Id);
             bool needsSeat = Preference(p.Id, Day * 24 + Hour, "rest") < 50;
             long budget = Math.Min(BreakBudget(p), 20 * 60);
             DecorMarker? best = null;
@@ -150,7 +150,7 @@ public sealed partial class GameSession
         }
         if (journey.State != JourneyState.Arrived) return;
         var host = Room(person.RoomId)!;
-        var origin = Room(outing.OriginRoomId)!;
+        var origin = WorkerOrigin(Room(outing.OriginRoomId)!, person.Id);
         int duration = marker.PieceId.HasValue ? SeatBreakSeconds : Rules.For(host.DefinitionId)!.VisitSeconds;
         long due = Math.Min(outing.ResumeUntil, outing.StartedAt + 20 * 60);
         if (!DecorHostReady(host) ||

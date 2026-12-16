@@ -1,8 +1,7 @@
 namespace VerticalDistrict.Core.Simulation;
 
 // Only the primary cutaway treatment. None of these values is a simulation command.
-// ConstructionWorld commits a finished room in one transaction, with no build job.
-public enum RoomVisualState { Quiet, SomePeople, Busy, Active, Vacant, Closed, Reserved, Dirty, Cleaning, Maintenance }
+public enum RoomVisualState { Quiet, SomePeople, Busy, Active, Vacant, Closed, Reserved, Dirty, Cleaning, Maintenance, Construction }
 public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly, Leisure, PublicService }
 public enum RoomVacancyPolicy { None, Lease, Ownership, HotelInventory }
 
@@ -14,6 +13,7 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
     public static RoomVisualProfile For(string definitionId) => definitionId switch
     {
         "office" => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease),
+        _ when OfficeCatalog.IsRoom(definitionId) => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease, 75, 75),
         "micro-studio" or "commuter-studio" or "studio" or "twin-study-flat"
             or "bunk-room-family-flat" or "furnished-apartment" or "home-office-apartment" or "three-bedroom-family-flat"
             or "artists-loft" or "conservatory-apartment" or "music-room-apartment" or "makers-apartment"

@@ -42,7 +42,7 @@ public sealed partial class GameSession
             bool decor = o.Purpose == "Decor" && !o.Returning;
             Require(decor || o.Decor == null, "A marker was reserved outside a decor outing.");
             Require(!p.IsDisplaced && p.Role is "Worker" or "Resident" or "Owner" or "Guest" or "Driver"
-                && o.DestinationRoomId == dest.Id && (decor || route.DestinationX == dest.X) && route.DestinationFloor == dest.Floor
+                && o.DestinationRoomId == dest.Id && (decor || route.DestinationX == dest.X) && (route.DestinationFloor == dest.Floor || o.Returning && OfficeCatalog.IsRoom(dest.DefinitionId))
                 && (p.Activity is PersonActivity.Arriving or PersonActivity.Stranded
                     || p.Activity is PersonActivity.WaitingForService or PersonActivity.BeingServed or PersonActivity.Visiting
                         && route.State == JourneyState.Arrived), "An outing lost its actor, room or journey.");

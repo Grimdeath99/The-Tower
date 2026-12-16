@@ -3,6 +3,7 @@
     "includeDecorRooms": true,
     "includeLeisure": true,
     "includeServices": true,
+    "includeOffices": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,

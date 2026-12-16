@@ -48,7 +48,8 @@ internal static class RoomPresentationCases
                 x += catalog.Get("office").Width;
             }
             var ids = new Dictionary<string, long>();
-            foreach (var def in catalog.Definitions.OrderBy(d => d.Height))
+            // A commissioned public room at the end verifies a utility loss still forces closure.
+            foreach (var def in catalog.Definitions.OrderBy(d => d.Id == "public-restroom" ? int.MaxValue : d.Height))
             {
                 if (def.Id == "subway")
                 {
@@ -73,6 +74,9 @@ internal static class RoomPresentationCases
                 ids.Add(def.Id, Must(game.World.BuildRoom(def.Id, x, floor)));
                 x += def.Width;
             }
+            // The final suite may reserve floors above the last row of entrances.
+            while (floor < game.World.Floors.Max())
+                Must(game.Transport.BuildStair(floor++, stairBay, rules.StairCostMinor));
             game.SynchronizeConstruction();
             var before = game.Serialize();
             var all = game.RoomPresentations;
@@ -86,6 +90,9 @@ internal static class RoomPresentationCases
                 var definition = catalog.Get(name);
                 Check((room.State == RoomVisualState.Vacant) == (name is "office" or "hotel-room" || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
+                if (definition.Office != null)
+                    Check(room.State == RoomVisualState.Construction && room.Capacity == definition.Office.Capacity
+                        && game.BlockedOfficeFloor(id) == null, $"Missing office fit-out or door in {name}.");
                 if (definition.Service is { } service)
                     Check(service.IsOperations
                         ? room.Profile.Activity == RoomActivityPolicy.Dispatch && room.Capacity == 0
@@ -101,8 +108,10 @@ internal static class RoomPresentationCases
                 && all[plant].Workload == all.Count - municipal, "Utility slots confused with people.");
             Check(before == game.Serialize(), "Presentation changed a save.");
             Must(game.SetStaff(plant, 0));
-            Check(game.PresentationFor(plant).ClosureReason == "Understaffed" && all[ids.Values.Last()].Powered
-                && game.PresentationFor(ids.Values.Last()) is { Powered: false, State: RoomVisualState.Closed },
+            long last = ids["public-restroom"];
+            Check(game.PresentationFor(plant).ClosureReason == "Understaffed" && all[last].Powered
+                && game.PresentationFor(last) is { Powered: false, State: RoomVisualState.Closed,
+                    ClosureReason: "Utility capacity exceeded" },
                 "Paused staffing did not update utility supply.");
             Must(game.SetStaff(plant, 1));
             Must(game.SetOpen(ids["lobby"], false));

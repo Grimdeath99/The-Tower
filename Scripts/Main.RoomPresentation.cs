@@ -26,6 +26,7 @@ public partial class Main
             string who = view.Room.DefinitionId switch
             {
                 "office" => "Workers", "hotel-room" => "Guests",
+                _ when OfficeCatalog.IsRoom(view.Room.DefinitionId) => "Workers",
                 _ when view.Profile.Activity == RoomActivityPolicy.Household => "Residents",
                 _ when view.Profile.Activity == RoomActivityPolicy.Counter => "Customers", _ => "Visitors"
             };

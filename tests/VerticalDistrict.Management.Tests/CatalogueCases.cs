@@ -7,6 +7,11 @@ public static partial class Program
 {
     static partial void RegisterCatalogueCases(List<(string Name, Action Run)> cases)
     {
+        OfficeWorkweekTests.Register(cases, Catalog, Rules, Locations);
+        cases.Add(("Offices registry: 24 schedules, prices and visual thresholds", OfficeInventory));
+        cases.Add(("Offices registry: all sites apply the same rank, route and capacity gates", OfficeSites));
+        cases.Add(("Offices registry: first obstruction, two-way doors and full footprint release", OfficePlacement));
+        cases.Add(("Offices registry: one 24 × 5 suite at the 250-floor limit", OfficeTowerCap));
         cases.Add(("Services registry: all sites preserve rank gates, aliases and legacy pricing", ServicesPermits));
         cases.Add(("Services registry: two-way access, all levels, transport clearance and utility supply", ServicesPlacement));
         cases.Add(("Services registry: security assistance cannot replace upkeep at the same target", ConcurrentRoomCare));
@@ -87,9 +92,9 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 182 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 206 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 182, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 206, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
@@ -104,7 +109,12 @@ public static partial class Program
                     Succeed(game.World.BuildFloorSpan(level, 0, 60));
                     Succeed(game.Transport.BuildStair(level, 8, Rules.StairCostMinor));
                 }
-                for (int level = 1; level < floor + facility.Height; level++) Succeed(game.World.BuildFloor(level));
+                for (int level = 1; level < floor + facility.Height; level++)
+                {
+                    Succeed(game.World.BuildFloor(level));
+                    if (facility.Office != null)
+                        Succeed(game.Transport.BuildStair(level - 1, 8, Rules.StairCostMinor));
+                }
                 Build(game, "lobby", 0, 0);
                 var beforePreview = game.Serialize();
                 Succeed(game.ValidateRoom(facility.Id, 10, floor));

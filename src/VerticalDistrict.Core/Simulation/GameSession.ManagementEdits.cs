@@ -68,7 +68,8 @@ public sealed partial class GameSession
     }
 
     public bool CanAffordAskingTerms(long id, long price) =>
-        Room(id) is { } room && CanAffordContract(Rules.For(room.DefinitionId)!.Model, price);
+        Room(id) is { } room && (OfficeCatalog.Find(room.DefinitionId) is { } d
+            ? CompanyBudget(d, price) : CanAffordContract(Rules.For(room.DefinitionId)!.Model, price));
 
     /// <summary>Recheck identity and terms, then dispatch once on the same simulation thread.</summary>
     public CommandResult ApplyRoomEdit(RoomEditDraft draft, long value = 0, string productId = "")

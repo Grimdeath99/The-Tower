@@ -32,6 +32,7 @@ for(const {id,seed,water,framingHeight,headroom=0} of profiles){
     console.log(id, 'pixels per band',...layers.map(p=>p.base.reduce((n,v)=>n+(v!==0),0)));
 }
 if(!targets.length || targets.includes('las-vegas')) {
+    png(path.join(folder,'vegas-sign.png'),[require('./vegas-sign.cjs')()]);
     png(path.join(folder,'resorts-world.png'),[require('./resorts-reel.cjs')()]);
     const globe=new Pixels(512,256);
     require('./sphere-earth.cjs')(globe);

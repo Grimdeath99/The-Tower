@@ -1,0 +1,1322 @@
+{
+  "open_plan": {
+    "global": [
+      "Cove Advisors",
+      "Mossgate Partners",
+      "Sterling Associates",
+      "Lantern Bay Consulting",
+      "Kitesong Enterprises",
+      "Novak Business Services",
+      "Brass Finch Strategy",
+      "Peakloop Collective",
+      "Greenstep Advisory",
+      "Pinecourt Ventures",
+      "Alder Row Solutions",
+      "Goldtide Ventures"
+    ],
+    "tokyo": [
+      "Kanda Associates"
+    ],
+    "osaka": [
+      "Tennoji Advisory"
+    ],
+    "seoul": [
+      "Jamsil Enterprises"
+    ],
+    "dubai": [
+      "Dubai Creek Advisory"
+    ],
+    "abu-dhabi": [
+      "Al Raha Ventures"
+    ],
+    "new-york": [
+      "Tribeca Associates"
+    ],
+    "shanghai": [
+      "Gubei Enterprises"
+    ],
+    "hong-kong": [
+      "Causeway Bay Advisors"
+    ],
+    "beijing": [
+      "Haidian Solutions"
+    ],
+    "las-vegas": [
+      "Paradise Partners"
+    ],
+    "san-francisco": [
+      "Marina Green Strategy"
+    ],
+    "chicago": [
+      "Prairie Avenue Business Services"
+    ],
+    "hawaii": [
+      "Waimea Consulting"
+    ]
+  },
+  "accounting": {
+    "global": [
+      "Cruz & Ross Accounting",
+      "Nilsson & Yoon Tax Services",
+      "Perry Bookkeeping",
+      "Cai Audit Partners",
+      "Malik Accountants",
+      "Lee Tax Advisors",
+      "Solarspark Accounts",
+      "Moonvale Payroll",
+      "Gridpath Audit",
+      "Fairmont Row Tax",
+      "Amberhouse Ledger",
+      "Froststone Tax"
+    ],
+    "tokyo": [
+      "Kanda Audit Partners"
+    ],
+    "osaka": [
+      "Shinsaibashi Accountants"
+    ],
+    "seoul": [
+      "Namsan Audit"
+    ],
+    "dubai": [
+      "Jumeirah Ledger"
+    ],
+    "abu-dhabi": [
+      "Pearl Coast Accounts"
+    ],
+    "new-york": [
+      "Flatiron Accounting"
+    ],
+    "shanghai": [
+      "Bund Payroll"
+    ],
+    "hong-kong": [
+      "Lantau Accounts"
+    ],
+    "beijing": [
+      "Sanlitun Bookkeeping"
+    ],
+    "las-vegas": [
+      "Paradise Audit Partners"
+    ],
+    "san-francisco": [
+      "Rincon Hill Tax"
+    ],
+    "chicago": [
+      "Andersonville Tax Advisors"
+    ],
+    "hawaii": [
+      "Kōloa Bookkeeping"
+    ]
+  },
+  "newsroom": {
+    "global": [
+      "Greenway Tribune",
+      "Fieldstone Journal",
+      "Portwell Evening Post",
+      "Metro Hill Herald",
+      "Maple Grove Gazette",
+      "Pacific Crest Tribune",
+      "Solarridge Dispatch",
+      "Civic Square Wire",
+      "Bluewater News",
+      "Tidelane Now",
+      "Brightstone Daily",
+      "Greenway News"
+    ],
+    "tokyo": [
+      "Toranomon Tribune"
+    ],
+    "osaka": [
+      "Sakai Tribune"
+    ],
+    "seoul": [
+      "Bukhansan Chronicle"
+    ],
+    "dubai": [
+      "Satwa Herald"
+    ],
+    "abu-dhabi": [
+      "Masdar Herald"
+    ],
+    "new-york": [
+      "East River Journal"
+    ],
+    "shanghai": [
+      "Pudong Chronicle"
+    ],
+    "hong-kong": [
+      "Jade Harbour Tribune"
+    ],
+    "beijing": [
+      "Beijing Gate Herald"
+    ],
+    "las-vegas": [
+      "Silver Mesa Daily"
+    ],
+    "san-francisco": [
+      "Presidio Herald"
+    ],
+    "chicago": [
+      "Ravenswood Wire"
+    ],
+    "hawaii": [
+      "Waikīkī Chronicle"
+    ]
+  },
+  "architecture": {
+    "global": [
+      "Yang & Yoon Architecture",
+      "Patel Architects Group",
+      "Rivera Design Partners",
+      "Pinehurst Urban Design",
+      "Cho & Tang City Planning",
+      "Wu & Silva Design Partners",
+      "Wildbound Studio",
+      "Everloop Spatial Design",
+      "Snowstone Interiors",
+      "Cedar Court Design Lab",
+      "Northpoint Atelier",
+      "White Ash Design Lab"
+    ],
+    "tokyo": [
+      "Hibiya Studio"
+    ],
+    "osaka": [
+      "Kitahama City Planning"
+    ],
+    "seoul": [
+      "Hannam Spatial Design"
+    ],
+    "dubai": [
+      "Jaddaf Architects"
+    ],
+    "abu-dhabi": [
+      "Abu Dhabi Design Partners"
+    ],
+    "new-york": [
+      "Midtown Design Partners"
+    ],
+    "shanghai": [
+      "Jing’an City Planning"
+    ],
+    "hong-kong": [
+      "North Point Architects"
+    ],
+    "beijing": [
+      "Yansha Studio"
+    ],
+    "las-vegas": [
+      "West Sahara Design Lab"
+    ],
+    "san-francisco": [
+      "Embarcadero Architects"
+    ],
+    "chicago": [
+      "West Loop Design Partners"
+    ],
+    "hawaii": [
+      "Diamond Head Architects Group"
+    ]
+  },
+  "software": {
+    "global": [
+      "Pixel Grove Digital Systems",
+      "Singh & Cruz Software",
+      "Brighthook Technologies",
+      "Patchbay Software Works",
+      "Das & James Computing",
+      "Stackseed Software Group",
+      "Amber Syntax Apps",
+      "Cobalt Key Code",
+      "Bluetower Dev Labs",
+      "Loopwood Cloud",
+      "Stackseed Digital",
+      "Brighthook Apps"
+    ],
+    "tokyo": [
+      "Otemachi Apps"
+    ],
+    "osaka": [
+      "Tenma Technologies"
+    ],
+    "seoul": [
+      "Hannam Software"
+    ],
+    "dubai": [
+      "Deira Digital Systems"
+    ],
+    "abu-dhabi": [
+      "Al Mina Software"
+    ],
+    "new-york": [
+      "East River Software Group"
+    ],
+    "shanghai": [
+      "Longhua Dev Labs"
+    ],
+    "hong-kong": [
+      "Victoria Peak Software Works"
+    ],
+    "beijing": [
+      "Beihai Software"
+    ],
+    "las-vegas": [
+      "Sunrise Ridge Software Works"
+    ],
+    "san-francisco": [
+      "Rincon Hill Software Works"
+    ],
+    "chicago": [
+      "Fulton Market Cloud"
+    ],
+    "hawaii": [
+      "Mānoa Digital"
+    ]
+  },
+  "design": {
+    "global": [
+      "Orchard Graphics",
+      "Arden & Atwood Brand Design",
+      "Wild Plum Visual Arts",
+      "Bold Iris Design Studio",
+      "Indigo Owl Creative Agency",
+      "Lemon Peel Design",
+      "Orchid Ink Color Lab",
+      "Frostbridge Branding",
+      "Dawnlight Studio",
+      "Rose Dot Type",
+      "Skywell Type",
+      "Moontide Studio"
+    ],
+    "tokyo": [
+      "Shinjuku Visual Arts"
+    ],
+    "osaka": [
+      "Horie Type"
+    ],
+    "seoul": [
+      "Mapo Type"
+    ],
+    "dubai": [
+      "Al Barsha Design"
+    ],
+    "abu-dhabi": [
+      "Gulf Gate Design"
+    ],
+    "new-york": [
+      "East River Design"
+    ],
+    "shanghai": [
+      "Wujiaochang Branding"
+    ],
+    "hong-kong": [
+      "Kowloon Type"
+    ],
+    "beijing": [
+      "Yansha Design Studio"
+    ],
+    "las-vegas": [
+      "Summerlin Brand Design"
+    ],
+    "san-francisco": [
+      "Mission Visual Arts"
+    ],
+    "chicago": [
+      "Wicker Park Design Studio"
+    ],
+    "hawaii": [
+      "Hilo Creative Agency"
+    ]
+  },
+  "legal_duplex": {
+    "global": [
+      "Moore & Nakano Law",
+      "Chen & Hayashi Legal Partners",
+      "Noor & Malik Law Offices",
+      "Morningstar Law Group",
+      "Hart & Vega Attorneys",
+      "Khan Legal Counsel",
+      "Rainleaf Counsel",
+      "Old Wharf Legal",
+      "Southvale Legal Group",
+      "Prismlane Law Partners",
+      "Whitlock Law Firm",
+      "Brightlight Counsel"
+    ],
+    "tokyo": [
+      "Kiyosumi Counsel"
+    ],
+    "osaka": [
+      "Semba Law Group"
+    ],
+    "seoul": [
+      "Jongno Legal Group"
+    ],
+    "dubai": [
+      "Jebel Ali Law"
+    ],
+    "abu-dhabi": [
+      "Liwa Law"
+    ],
+    "new-york": [
+      "Bryant Park Law Firm"
+    ],
+    "shanghai": [
+      "Hengshan Legal"
+    ],
+    "hong-kong": [
+      "Aberdeen Counsel"
+    ],
+    "beijing": [
+      "Sanlitun Attorneys"
+    ],
+    "las-vegas": [
+      "Flamingo Road Legal Partners"
+    ],
+    "san-francisco": [
+      "Bayshore Legal Counsel"
+    ],
+    "chicago": [
+      "Prairie Avenue Counsel"
+    ],
+    "hawaii": [
+      "Honolulu Legal Partners"
+    ]
+  },
+  "media_duplex": {
+    "global": [
+      "Red Beacon Radio Network",
+      "Seabrook Broadcasting",
+      "Civic Sound Media Group",
+      "Onyx Bay Broadcasting",
+      "Baywave Broadcasting",
+      "Bright Mic Television",
+      "Kitefield Media",
+      "Baywave Studios",
+      "Sungrove Live",
+      "Lantern Ridge TV",
+      "Lightbox Studios",
+      "Silver Bell Media"
+    ],
+    "tokyo": [
+      "Kanda Media"
+    ],
+    "osaka": [
+      "Horie Television"
+    ],
+    "seoul": [
+      "Songpa Media Group"
+    ],
+    "dubai": [
+      "Satwa Productions"
+    ],
+    "abu-dhabi": [
+      "Saadiyat Productions"
+    ],
+    "new-york": [
+      "Harlem Radio"
+    ],
+    "shanghai": [
+      "Xintiandi Radio"
+    ],
+    "hong-kong": [
+      "Wan Chai Studios"
+    ],
+    "beijing": [
+      "Sanlitun Media Group"
+    ],
+    "las-vegas": [
+      "Summerlin Live"
+    ],
+    "san-francisco": [
+      "Sutro Media Group"
+    ],
+    "chicago": [
+      "River North Media Group"
+    ],
+    "hawaii": [
+      "Kīhei Studios"
+    ]
+  },
+  "engineering": {
+    "global": [
+      "Copper Hill Design Engineers",
+      "Tang Civil Engineers",
+      "Lee & Atwood Industrial Design",
+      "Han Engineering",
+      "Diaz & Rao Engineering Group",
+      "Green Engineers",
+      "Driftrise Works",
+      "True Axis Structures",
+      "Ashbox Applied Design",
+      "Neonview Design Works",
+      "Astrobrook Systems",
+      "Tideloop Systems"
+    ],
+    "tokyo": [
+      "Yanaka Engineering"
+    ],
+    "osaka": [
+      "Osaka Bay Structures"
+    ],
+    "seoul": [
+      "Jamsil Design Works"
+    ],
+    "dubai": [
+      "Creekside Civil Engineers"
+    ],
+    "abu-dhabi": [
+      "Gulf Gate Design Engineers"
+    ],
+    "new-york": [
+      "Tribeca Design Works"
+    ],
+    "shanghai": [
+      "Lujiazui Design Engineers"
+    ],
+    "hong-kong": [
+      "Causeway Bay Applied Design"
+    ],
+    "beijing": [
+      "Jingshan Engineering"
+    ],
+    "las-vegas": [
+      "Neon Crest Design Works"
+    ],
+    "san-francisco": [
+      "Bayshore Industrial Design"
+    ],
+    "chicago": [
+      "Magnolia Pier Applied Design"
+    ],
+    "hawaii": [
+      "Mānoa Design Works"
+    ]
+  },
+  "logistics": {
+    "global": [
+      "Atwood & Shah Shipping",
+      "Long Pier Cargo Lines",
+      "Copper Rail Transport",
+      "Quayside Distribution",
+      "Eastbound Distribution",
+      "Harbor Pine Transport",
+      "Everbound Express",
+      "Far Shores Dispatch",
+      "Ambermark Cargo",
+      "Port Amber Freightways",
+      "Crane Hill Delivery",
+      "Eastforge Dispatch"
+    ],
+    "tokyo": [
+      "Yanaka Distribution"
+    ],
+    "osaka": [
+      "Kitahama Transport"
+    ],
+    "seoul": [
+      "Namsan Delivery"
+    ],
+    "dubai": [
+      "Jebel Ali Transport"
+    ],
+    "abu-dhabi": [
+      "Al Raha Freight"
+    ],
+    "new-york": [
+      "Brooklyn Shipping"
+    ],
+    "shanghai": [
+      "Hongqiao Transport"
+    ],
+    "hong-kong": [
+      "Quarry Bay Transport"
+    ],
+    "beijing": [
+      "Chaoyang Transport"
+    ],
+    "las-vegas": [
+      "Fremont Transport"
+    ],
+    "san-francisco": [
+      "Embarcadero Cargo Lines"
+    ],
+    "chicago": [
+      "Hyde Park Cargo"
+    ],
+    "hawaii": [
+      "Ala Moana Cargo Lines"
+    ]
+  },
+  "games_studio": {
+    "global": [
+      "Jumping Fig Interactive",
+      "Velvet Toad Game Works",
+      "Ridgeline Game Design",
+      "Rusty Bell Game Studios",
+      "Pocket Comet Entertainment",
+      "Plum Dragon Games",
+      "Fable Pond Studios",
+      "Westlink Pixelworks",
+      "Lucky Sprout Play",
+      "Moon Biscuit Arcade Labs",
+      "Neon Whale Game Lab",
+      "Skybound Studios"
+    ],
+    "tokyo": [
+      "Ueno Games"
+    ],
+    "osaka": [
+      "Honmachi Studios"
+    ],
+    "seoul": [
+      "Seoul Forest Arcade Labs"
+    ],
+    "dubai": [
+      "Al Wasl Studios"
+    ],
+    "abu-dhabi": [
+      "Liwa Game Lab"
+    ],
+    "new-york": [
+      "West Village Pixelworks"
+    ],
+    "shanghai": [
+      "Hongqiao Game Studios"
+    ],
+    "hong-kong": [
+      "Aberdeen Game Design"
+    ],
+    "beijing": [
+      "Shichahai Pixelworks"
+    ],
+    "las-vegas": [
+      "Desert Bloom Game Studios"
+    ],
+    "san-francisco": [
+      "Fog City Entertainment"
+    ],
+    "chicago": [
+      "South Loop Game Design"
+    ],
+    "hawaii": [
+      "Honolulu Games"
+    ]
+  },
+  "data_science": {
+    "global": [
+      "Plotstream Data Services",
+      "Brooks & Chen Analytics",
+      "True Sample Data Systems",
+      "Orchard Research",
+      "Spline Bay Intelligence",
+      "Trend Oak Data Science",
+      "Spline Bay Data Lab",
+      "Maple Grid Signals",
+      "Windvale Metrics",
+      "Signal Loom Data",
+      "Dotfield Insights",
+      "Plotwell Signals"
+    ],
+    "tokyo": [
+      "Sumida Research"
+    ],
+    "osaka": [
+      "Umeda Signals"
+    ],
+    "seoul": [
+      "Mapo Data Services"
+    ],
+    "dubai": [
+      "Al Quoz Metrics"
+    ],
+    "abu-dhabi": [
+      "Mangrove Bay Data Science"
+    ],
+    "new-york": [
+      "Fifth Avenue Analytics"
+    ],
+    "shanghai": [
+      "Hongkou Data Services"
+    ],
+    "hong-kong": [
+      "Lion Rock Data Systems"
+    ],
+    "beijing": [
+      "Gulou Data"
+    ],
+    "las-vegas": [
+      "Desert Bloom Data"
+    ],
+    "san-francisco": [
+      "Presidio Data Science"
+    ],
+    "chicago": [
+      "Logan Square Data Systems"
+    ],
+    "hawaii": [
+      "Oʻahu Data Services"
+    ]
+  },
+  "insurance": {
+    "global": [
+      "Fairweather Life Insurance",
+      "Orchard Insurance",
+      "Granite Bay Insurance Group",
+      "Crestwatch Underwriters",
+      "Welltree Mutual",
+      "Meridian Life Insurance",
+      "Willow Rock Cover",
+      "Elm Harbor Protection",
+      "Cypress Vale Life",
+      "Welltree Risk Advisors",
+      "Granite Bay Risk",
+      "Oakwell Risk"
+    ],
+    "tokyo": [
+      "Asakusa Protection"
+    ],
+    "osaka": [
+      "Osaka Bay Life Insurance"
+    ],
+    "seoul": [
+      "Han River Cover"
+    ],
+    "dubai": [
+      "Meydan Insurance"
+    ],
+    "abu-dhabi": [
+      "Al Danah Life Insurance"
+    ],
+    "new-york": [
+      "Fifth Avenue Insurance Group"
+    ],
+    "shanghai": [
+      "Puxi Life Insurance"
+    ],
+    "hong-kong": [
+      "Sheung Wan Underwriters"
+    ],
+    "beijing": [
+      "Dongcheng Risk Advisors"
+    ],
+    "las-vegas": [
+      "Meadow Gold Assurance"
+    ],
+    "san-francisco": [
+      "Twin Peaks Underwriters"
+    ],
+    "chicago": [
+      "Chicago River Life"
+    ],
+    "hawaii": [
+      "Kīhei Insurance Group"
+    ]
+  },
+  "publishing": {
+    "global": [
+      "Goldleaf Publishers",
+      "Rookwood Book House",
+      "Wu & Min Editions",
+      "Grandview Publishing House",
+      "Elm Lantern Press",
+      "Malik & Ayala Book House",
+      "Emberbridge Imprint",
+      "Ashcurve Digital Press",
+      "Apple Ink Stories",
+      "Elm Lantern Books",
+      "Pineshade Books",
+      "Arcridge Books"
+    ],
+    "tokyo": [
+      "Asakusa Books"
+    ],
+    "osaka": [
+      "Kitahama Printworks"
+    ],
+    "seoul": [
+      "Yeouido Publishing"
+    ],
+    "dubai": [
+      "Jaddaf Digital Press"
+    ],
+    "abu-dhabi": [
+      "Corniche Stories"
+    ],
+    "new-york": [
+      "Broadway Press"
+    ],
+    "shanghai": [
+      "Huangpu Imprint"
+    ],
+    "hong-kong": [
+      "Lion Rock Digital Press"
+    ],
+    "beijing": [
+      "Qianmen Publishing House"
+    ],
+    "las-vegas": [
+      "Sandstone Publishing"
+    ],
+    "san-francisco": [
+      "Rincon Hill Publishing"
+    ],
+    "chicago": [
+      "Chicago River Publishing House"
+    ],
+    "hawaii": [
+      "Kona Publishers"
+    ]
+  },
+  "regional_bank": {
+    "global": [
+      "Hillcrest Community Bank",
+      "Brookfield Bank",
+      "Eastbridge Business Bank",
+      "Harbor Ridge Commercial Bank",
+      "Hillford Savings Bank",
+      "Elmstead Bank & Trust",
+      "Riverstone Savings",
+      "Gridridge Credit",
+      "Kingsport Banking",
+      "Neonvale Trust",
+      "Laurel Quay Digital Bank",
+      "Eastbridge Savings"
+    ],
+    "tokyo": [
+      "Otemachi Community Bank"
+    ],
+    "osaka": [
+      "Tenma Banking"
+    ],
+    "seoul": [
+      "Jamsil Bank"
+    ],
+    "dubai": [
+      "Coral Gate Digital Bank"
+    ],
+    "abu-dhabi": [
+      "Saadiyat Bank & Trust"
+    ],
+    "new-york": [
+      "Bryant Park Commercial Bank"
+    ],
+    "shanghai": [
+      "Pudong Banking"
+    ],
+    "hong-kong": [
+      "Lion Rock Business Bank"
+    ],
+    "beijing": [
+      "Zhongguancun Community Bank"
+    ],
+    "las-vegas": [
+      "Desert Skyline Savings"
+    ],
+    "san-francisco": [
+      "Dolores Banking"
+    ],
+    "chicago": [
+      "Michigan Avenue Savings"
+    ],
+    "hawaii": [
+      "Kona Community Bank"
+    ]
+  },
+  "robotics": {
+    "global": [
+      "Quartz Hand Automation",
+      "Adler Robotics",
+      "Halcyon Motion Systems",
+      "Palm Circuit Mechatronics",
+      "Reed & Nakano Robot Works",
+      "Silver Ant Control Systems",
+      "Iron Otter Bots",
+      "Softclaw Automata",
+      "Wildtide Robot Lab",
+      "Fluxflow Motion",
+      "Northstar Machines",
+      "Coralvale Robot Lab"
+    ],
+    "tokyo": [
+      "Sumida Motion"
+    ],
+    "osaka": [
+      "Minami Automation"
+    ],
+    "seoul": [
+      "Euljiro Robot Works"
+    ],
+    "dubai": [
+      "Coral Gate Machines"
+    ],
+    "abu-dhabi": [
+      "Al Mushrif Mechatronics"
+    ],
+    "new-york": [
+      "Hudson Motion Systems"
+    ],
+    "shanghai": [
+      "Zhangjiang Motion"
+    ],
+    "hong-kong": [
+      "Admiralty Automation"
+    ],
+    "beijing": [
+      "Shunyi Automata"
+    ],
+    "las-vegas": [
+      "Fremont Robot Lab"
+    ],
+    "san-francisco": [
+      "Hayes Valley Mechatronics"
+    ],
+    "chicago": [
+      "Chicago River Automata"
+    ],
+    "hawaii": [
+      "Waimea Control Systems"
+    ]
+  },
+  "energy": {
+    "global": [
+      "Cloudcrest Power Systems",
+      "Lind & Page Electric",
+      "Breeze Hill Energy",
+      "Sunward Power",
+      "Hillcrest Energy Group",
+      "Finch & Hayes Power Systems",
+      "Dawnfield Grid",
+      "Breeze Hill Wind",
+      "White Current Clean Energy",
+      "Ravenwell Hydro",
+      "Limeridge Solar",
+      "Driftwave Solar"
+    ],
+    "tokyo": [
+      "Shinjuku Grid"
+    ],
+    "osaka": [
+      "Osaka Bay Hydro"
+    ],
+    "seoul": [
+      "Bukhansan Power"
+    ],
+    "dubai": [
+      "Coral Gate Power Systems"
+    ],
+    "abu-dhabi": [
+      "Al Bateen Power"
+    ],
+    "new-york": [
+      "Madison Square Power Systems"
+    ],
+    "shanghai": [
+      "Shanghai Bay Energy Group"
+    ],
+    "hong-kong": [
+      "Mong Kok Energy"
+    ],
+    "beijing": [
+      "Xicheng Energy Group"
+    ],
+    "las-vegas": [
+      "Flamingo Road Power Systems"
+    ],
+    "san-francisco": [
+      "Embarcadero Energy"
+    ],
+    "chicago": [
+      "Dearborn Energy Group"
+    ],
+    "hawaii": [
+      "Diamond Head Energy Group"
+    ]
+  },
+  "aerospace": {
+    "global": [
+      "Star Meadow Space Systems",
+      "Jetstream Bay Aircraft",
+      "Cherry Lane Aeronautics",
+      "Night Kite Aviation",
+      "Far Horizon Flight Systems",
+      "Silverwing Aviation",
+      "Far Horizon Flight",
+      "Sunmark Space",
+      "Wavebound Satellites",
+      "Southcrest Orbital",
+      "Starling Aero",
+      "Blue Zenith Space"
+    ],
+    "tokyo": [
+      "Minato Space Systems"
+    ],
+    "osaka": [
+      "Naniwa Aviation"
+    ],
+    "seoul": [
+      "Bukchon Aircraft"
+    ],
+    "dubai": [
+      "Jaddaf Aircraft"
+    ],
+    "abu-dhabi": [
+      "Al Danah Space"
+    ],
+    "new-york": [
+      "West Village Space"
+    ],
+    "shanghai": [
+      "Pudong Space Systems"
+    ],
+    "hong-kong": [
+      "Admiralty Aerospace"
+    ],
+    "beijing": [
+      "Zhongguancun Aviation"
+    ],
+    "las-vegas": [
+      "Fremont Aerospace"
+    ],
+    "san-francisco": [
+      "Castro Aviation"
+    ],
+    "chicago": [
+      "Michigan Avenue Flight Systems"
+    ],
+    "hawaii": [
+      "Haleakalā Orbital"
+    ]
+  },
+  "tech_hq": {
+    "global": [
+      "Cherry Lane Electronics",
+      "Circuit Hill Networks",
+      "Pulsewood Technologies",
+      "Silver Pine Digital Group",
+      "Threadline Systems",
+      "Fluxwell Networks",
+      "Glass Fern Cloud",
+      "Westbound Silicon",
+      "Lucent Bay Digital",
+      "Pulsewood Labs",
+      "Raingrove Tech",
+      "Silver Pine Digital"
+    ],
+    "tokyo": [
+      "Shinjuku Computing"
+    ],
+    "osaka": [
+      "Yodo Digital Group"
+    ],
+    "seoul": [
+      "Euljiro Digital Group"
+    ],
+    "dubai": [
+      "Jebel Ali Electronics"
+    ],
+    "abu-dhabi": [
+      "Saadiyat Electronics"
+    ],
+    "new-york": [
+      "Tribeca Electronics"
+    ],
+    "shanghai": [
+      "Suzhou Creek Systems"
+    ],
+    "hong-kong": [
+      "Causeway Bay Electronics"
+    ],
+    "beijing": [
+      "Qianmen Digital Group"
+    ],
+    "las-vegas": [
+      "Centennial Hills Digital Group"
+    ],
+    "san-francisco": [
+      "Mission Bay Digital"
+    ],
+    "chicago": [
+      "Magnolia Pier Computing"
+    ],
+    "hawaii": [
+      "Kailua Digital Group"
+    ]
+  },
+  "creative_hq": {
+    "global": [
+      "Scarlet Ink Advertising",
+      "Yang & Torres Productions",
+      "Paper Crane Creative Group",
+      "Sunlit Room Studios",
+      "Goldleaf Media",
+      "Southbank Communications",
+      "Sunlit Room Collective",
+      "Mint Parade Arts",
+      "Oaklight Culture",
+      "Redleaf Brand Lab",
+      "Honeycomb Arts",
+      "Brightmark Creative"
+    ],
+    "tokyo": [
+      "Tokyo Bay Brand Lab"
+    ],
+    "osaka": [
+      "Abeno Studios"
+    ],
+    "seoul": [
+      "Seoul Forest Media"
+    ],
+    "dubai": [
+      "Al Quoz Brand Lab"
+    ],
+    "abu-dhabi": [
+      "Al Khalidiyah Studios"
+    ],
+    "new-york": [
+      "Brooklyn Creative"
+    ],
+    "shanghai": [
+      "Wujiaochang Advertising"
+    ],
+    "hong-kong": [
+      "Happy Valley Media"
+    ],
+    "beijing": [
+      "Qianmen Brand Lab"
+    ],
+    "las-vegas": [
+      "Copper Basin Communications"
+    ],
+    "san-francisco": [
+      "Fog City Creative Group"
+    ],
+    "chicago": [
+      "Hyde Park Productions"
+    ],
+    "hawaii": [
+      "Hanalei Studios"
+    ]
+  },
+  "financial_hq": {
+    "global": [
+      "Ivory Lane Securities",
+      "Ward & Kim Capital",
+      "Landmark Financial Group",
+      "Ellis & Ortiz Wealth Advisors",
+      "Cinder Investments",
+      "Diaz & Okada Asset Management",
+      "Everwing Equity",
+      "Slateshore Funds",
+      "Amber Crest Markets",
+      "Albion Quay Wealth",
+      "Sterling Row Finance",
+      "Oakspire Finance"
+    ],
+    "tokyo": [
+      "Toranomon Equity"
+    ],
+    "osaka": [
+      "Tennoji Asset Management"
+    ],
+    "seoul": [
+      "Hongdae Investments"
+    ],
+    "dubai": [
+      "Al Quoz Funds"
+    ],
+    "abu-dhabi": [
+      "Al Bateen Wealth Advisors"
+    ],
+    "new-york": [
+      "Bowery Asset Management"
+    ],
+    "shanghai": [
+      "Hengshan Asset Management"
+    ],
+    "hong-kong": [
+      "Kowloon Equity"
+    ],
+    "beijing": [
+      "Dongcheng Financial Group"
+    ],
+    "las-vegas": [
+      "Meadow Gold Wealth"
+    ],
+    "san-francisco": [
+      "Pacific Heights Markets"
+    ],
+    "chicago": [
+      "Magnolia Pier Wealth Advisors"
+    ],
+    "hawaii": [
+      "Honolulu Securities"
+    ]
+  },
+  "mobility_hq": {
+    "global": [
+      "Swift Mile Transport",
+      "Central Arc Transit Group",
+      "Cleartrack Transit",
+      "Goldleaf Coach Lines",
+      "Blue Spur Rail Systems",
+      "Landmark Transport",
+      "Silverwave Lines",
+      "Swift Mile Travel",
+      "Fluxtrail Mobility",
+      "Fielddeck Express",
+      "Green Route Rail",
+      "Cityspan Rail"
+    ],
+    "tokyo": [
+      "Minato Travel"
+    ],
+    "osaka": [
+      "Kitahama Coach Lines"
+    ],
+    "seoul": [
+      "Jamsil Transit"
+    ],
+    "dubai": [
+      "Palm Bay Transit"
+    ],
+    "abu-dhabi": [
+      "Liwa Mobility"
+    ],
+    "new-york": [
+      "Fifth Avenue Transport"
+    ],
+    "shanghai": [
+      "Hongqiao Transit"
+    ],
+    "hong-kong": [
+      "Jade Harbour Mobility"
+    ],
+    "beijing": [
+      "Guomao Rail"
+    ],
+    "las-vegas": [
+      "Flamingo Road Transport"
+    ],
+    "san-francisco": [
+      "Potrero Transport"
+    ],
+    "chicago": [
+      "Ravenswood Transit"
+    ],
+    "hawaii": [
+      "Oʻahu Coach Lines"
+    ]
+  },
+  "regional_hq": {
+    "global": [
+      "Westlake Development",
+      "Longford Holdings",
+      "Stone Coast Trade Partners",
+      "Northgate Continental Group",
+      "Green Basin Enterprises",
+      "Blake & Min Continental Group",
+      "Limeview Ventures",
+      "Cedar Sound Regional Services",
+      "Westreach Partners",
+      "Green Basin Alliance",
+      "Tidelink Group",
+      "Windpoint Alliance"
+    ],
+    "tokyo": [
+      "Shinjuku Continental Group"
+    ],
+    "osaka": [
+      "Shinmachi Partners"
+    ],
+    "seoul": [
+      "Euljiro Trade Partners"
+    ],
+    "dubai": [
+      "Creekside Industries"
+    ],
+    "abu-dhabi": [
+      "Mangrove Bay Trade Partners"
+    ],
+    "new-york": [
+      "Midtown Alliance"
+    ],
+    "shanghai": [
+      "Hongkou Industries"
+    ],
+    "hong-kong": [
+      "Sai Ying Pun Group"
+    ],
+    "beijing": [
+      "Tongzhou Holdings"
+    ],
+    "las-vegas": [
+      "Mojave Holdings"
+    ],
+    "san-francisco": [
+      "Bayshore Partners"
+    ],
+    "chicago": [
+      "Windy City Ventures"
+    ],
+    "hawaii": [
+      "Koʻolau Industries"
+    ]
+  },
+  "global_hq": {
+    "global": [
+      "Solara Trading Group",
+      "Cherry Lane Worldwide",
+      "Horizon Point International",
+      "Das & Sun Global Partners",
+      "Arcadia Global Holdings",
+      "Oakridge Global Group",
+      "Horizon Point World Trade",
+      "Firestar Ventures",
+      "Arcadia Global",
+      "Solara Holdings",
+      "Terra Vista Industries",
+      "Windspring Industries"
+    ],
+    "tokyo": [
+      "Toranomon Global"
+    ],
+    "osaka": [
+      "Umeda International"
+    ],
+    "seoul": [
+      "Hongdae International"
+    ],
+    "dubai": [
+      "Coral Gate Trading Group"
+    ],
+    "abu-dhabi": [
+      "Reem Global Partners"
+    ],
+    "new-york": [
+      "Bryant Park Global Partners"
+    ],
+    "shanghai": [
+      "Bund Ventures"
+    ],
+    "hong-kong": [
+      "SoHo Worldwide"
+    ],
+    "beijing": [
+      "Haidian Industries"
+    ],
+    "las-vegas": [
+      "Sandstone Global"
+    ],
+    "san-francisco": [
+      "SoMa Trading Group"
+    ],
+    "chicago": [
+      "Magnolia Pier Global Group"
+    ],
+    "hawaii": [
+      "Ala Moana Ventures"
+    ]
+  }
+}

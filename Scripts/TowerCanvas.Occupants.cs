@@ -83,6 +83,8 @@ public partial class TowerCanvas
             return LeisurePost(view, person, out position, out pose, out left);
         if (person.Activity != PersonActivity.Working && ServiceCatalog.IsRoom(room.DefinitionId))
             return ServicePost(view, person, out position, out pose, out left);
+        if (person.Activity != PersonActivity.Working && OfficeCatalog.Find(room.DefinitionId) is { } suite)
+            return OfficePost(view, person, suite, out position, out pose, out left);
         if (OwnerGame.Session.DecorMarkerFor(person.Id) is { } marker && marker.RoomId == room.Id)
             return DecorPost(room, marker, out position, out pose, out left);
         int width = OwnerGame.Session.World.RoomWidth(room) * Bay - 3;

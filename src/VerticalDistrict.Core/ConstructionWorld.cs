@@ -119,7 +119,11 @@ public sealed partial class ConstructionWorld
     public CommandResult ValidateRoom(string definitionId, int x, int floor)
         => ValidateRoom(definitionId, x, floor, legacySubway: false);
 
-    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway)
+    internal CommandResult ValidateRoom(string definitionId, int x, int floor, Func<int, int, int, int?> transitBay)
+        => ValidateRoom(definitionId, x, floor, legacySubway: false, transitBay);
+
+    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway,
+        Func<int, int, int, int?>? transitBay = null)
     {
         if (string.IsNullOrWhiteSpace(definitionId) || !Catalog.TryGet(definitionId, out var definition)) return Fail("Unknown facility definition.");
         var room = legacySubway ? definition! with { Width = LegacySubwayWidth, Height = 1 } : definition!;
@@ -127,22 +131,53 @@ public sealed partial class ConstructionWorld
         if (definitionId == "lobby" && floor == 0 && _rooms.Any(r => r.LobbyHeight.HasValue))
             return Fail("Use the matching Lobby tool to extend the existing street entrance.");
         // Use long before adding to reject hostile/extreme input without integer wrapping.
-        if (x < 0 || (long)x + room.Width > SiteWidth) return Fail($"Room must fit within columns 0 to {SiteWidth - 1}.");
+        if (x < 0 || (long)x + room.Width > SiteWidth)
+        {
+            if (room.Office != null)
+                return Fail($"Floor {floor}, bay {(long)(x < 0 || x >= SiteWidth ? x : SiteWidth) + 1} is outside this site.");
+            return Fail($"Room must fit within columns 0 to {SiteWidth - 1}.");
+        }
         var bounds = ValidateFloorBounds(floor);
-        if (!bounds.Success) return bounds;
+        if (!bounds.Success) return room.Office == null ? bounds
+            : bounds with { Message = $"Floor {floor}, bay {x + 1}. {bounds.Message}" };
         var topFloor = (long)floor + room.Height - 1;
         if (definitionId == "subway" && topFloor >= 0)
             return Fail($"The whole Subway Concourse must be underground. Start on B{room.Height} or deeper.");
-        if (topFloor > MaxFloor || topFloor >= Catalog.GetRank(Rank).AboveGroundFloorCap)
-            return Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.");
-        foreach (var placed in _rooms)
+        int floorLimit = Math.Min(MaxFloor + 1, Catalog.GetRank(Rank).AboveGroundFloorCap);
+        if (topFloor >= floorLimit)
+            return room.Office == null ? Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.")
+                : Fail($"Floor {floorLimit}, bay {x + 1} exceeds the {floorLimit}-floor limit at rank {Rank}.");
+        // Scan a suite bottom-up and left-to-right. A later obstruction must never
+        // hide the first bad bay, even when it belongs to a different placement layer.
+        if (room.Office != null)
         {
-            if (x < placed.X + RoomWidth(placed) && x + room.Width > placed.X
-                && floor < placed.Floor + RoomHeight(placed) && floor + room.Height > placed.Floor)
-                return Fail($"Room footprint overlaps {Catalog.Get(placed.DefinitionId).Name} #{placed.Id} on floor {Math.Max(floor, placed.Floor)}.");
+            for (int level = floor; level <= topFloor; level++)
+            {
+                var occupied = _rooms.Where(r => level >= r.Floor && level < r.Floor + RoomHeight(r)
+                    && r.X < x + room.Width && r.X + RoomWidth(r) > x).MinBy(r => r.X);
+                int? installation = transitBay?.Invoke(x, level, room.Width);
+                for (int bay = x; bay < x + room.Width; bay++)
+                {
+                    if (occupied != null && bay >= occupied.X)
+                        return Fail($"Floor {level}, bay {bay + 1} overlaps {Catalog.Get(occupied.DefinitionId).Name} #{occupied.Id}.");
+                    if (!Covers(level, bay, bay + 1))
+                        return Fail($"Floor {level}, bay {bay + 1} needs a supporting slab.");
+                    if (installation == bay)
+                        return Fail($"Floor {level}, bay {bay + 1} must stay clear for transport and landings.");
+                }
+            }
         }
-        for (var level = floor; level <= topFloor; level++)
-            if (!Covers(level, x, x + room.Width)) return Fail($"Build floor {level} beneath the full room footprint first.");
+        else
+        {
+            foreach (var placed in _rooms)
+            {
+                if (x < placed.X + RoomWidth(placed) && x + room.Width > placed.X
+                    && floor < placed.Floor + RoomHeight(placed) && floor + room.Height > placed.Floor)
+                    return Fail($"Room footprint overlaps {Catalog.Get(placed.DefinitionId).Name} #{placed.Id} on floor {Math.Max(floor, placed.Floor)}.");
+            }
+            for (var level = floor; level <= topFloor; level++)
+                if (!Covers(level, x, x + room.Width)) return Fail($"Build floor {level} beneath the full room footprint first.");
+        }
         if (_nextRoomId == long.MaxValue) return Fail("No additional room IDs are available.");
         return ValidateTransaction(room.CostMinor, $"Build {room.Name} structural shell.");
     }

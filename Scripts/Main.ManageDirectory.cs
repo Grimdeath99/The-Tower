@@ -14,6 +14,7 @@ public partial class Main
     private readonly Dictionary<string,(DirectoryQuery Query,int Scroll)> _directoryState = new();
     private LineEdit _manageSearch = null!;
     private Label _directoryHeading = null!, _directoryTotal = null!, _directoryHint = null!, _directoryEmpty = null!;
+    private Label _directoryStateHeading = null!;
     private Button _directoryPrimary = null!, _directorySecondary = null!, _sortDirection = null!;
     private OptionButton _categoryPicker = null!, _statePicker = null!, _levelPicker = null!, _sortPicker = null!;
     private readonly List<OptionButton> _directoryPickers = new();
@@ -24,7 +25,8 @@ public partial class Main
     private Control _directoryCanvas = null!;
     private readonly Dictionary<string,(DirectoryRow Entry, Button Control, bool Selected)> _directoryVisible = new();
     private int _listLayoutVersion, _directoryRestore = -1;
-    private int DirectoryStride => ScaledTextSize(46);
+    private bool _officeDirectory;
+    private int DirectoryStride => ScaledTextSize(_officeDirectory ? 77 : 46);
 
     private string DirectoryTenantName(TenantContract tenant) =>
         tenant.Kind == "Office" ? OfficeTenantIdentity(tenant).Name : $"Household {tenant.Id}";
@@ -101,7 +103,8 @@ public partial class Main
         parent.AddChild(sort);
         var head = Row(6);
         head.AddChild(Text("Room",14,Muted)); head.AddChild(Glyph("layers",17,Blue));
-        head.AddChild(Text("Name / type",14,Muted)); head.AddChild(Space()); head.AddChild(Text("State",14,Muted));
+        _directoryStateHeading = Text("State",14,Muted);
+        head.AddChild(Text("Name / type",14,Muted)); head.AddChild(Space()); head.AddChild(_directoryStateHeading);
         parent.AddChild(Surface(head,"122943",7,3));
         _directoryScroll = new ScrollContainer
         {
@@ -147,7 +150,8 @@ public partial class Main
         (_directoryQuery,_directoryRestore) = _directoryState.GetValueOrDefault(mode,(DefaultDirectoryQuery(mode),0));
         _manageSearch.Text = _directoryQuery.Search;
         _manageKey = null; _manageTenant = null;
-        if (mode is "Tasks" or "Staff" || mode == "Tenants" && _manageRoom is long id && Session.TenantFor(id) == null)
+        if (mode is "Tasks" or "Staff" || mode == "Tenants" && _manageRoom is long id && Session.TenantFor(id) == null &&
+            Session.OfficeFor(id) == null)
         {
             _manageRoom = null; ClearEntitySelection();
         }
@@ -182,8 +186,13 @@ public partial class Main
     {
         var data = Session.ManagementDirectory(_directoryQuery,DirectoryTenantName);
         _directoryReport = data;
+        _officeDirectory = _manageMode == "Tenants" && World.Rooms.Any(r => OfficeCatalog.IsRoom(r.DefinitionId));
+        _directoryStateHeading.Text = _officeDirectory ? "Floors / state" : "State";
         var match = data.Rows.FirstOrDefault(r => r.RoomId == _manageRoom);
-        if (_manageKey == null && match != null)
+        // A selected vacant suite keeps its room ID when a new employer signs.
+        // Switch to the contract key so the row stays selected and edits track the lease.
+        if (match != null && (_manageKey == null ||
+            _officeDirectory && _manageTenant == null && match.Model == "Office" && match.TenantId.HasValue))
         {
             _manageKey = match.Key;
             _manageTenant = _manageMode == "Tenants" ? match.TenantId : null;
@@ -219,6 +228,7 @@ public partial class Main
             };
         _directoryHint.Text = _manageMode switch
         {
+            "Tenants" when _officeDirectory => "One row per suite. Both rents are daily.",
             "Tenants" => "One household or company per contract.",
             "Operations" => "Operating state follows hours and access.",
             "Tasks" => "Unresolved jobs only. Select one to inspect.",
@@ -233,7 +243,7 @@ public partial class Main
             _directoryScroll.ScrollVertical = scroll;
             if (scroll != 0) Callable.From(() => { if (Managing) _directoryScroll.ScrollVertical = scroll; }).CallDeferred();
         }
-        int layout = HashCode.Combine(_interfaceTextSize,_manageListSize,_manageMode,sort);
+        int layout = HashCode.Combine(_interfaceTextSize,_manageListSize,_manageMode,sort,_officeDirectory);
         bool reflow = layout != _listLayoutVersion;
         _listLayoutVersion = layout;
         RecycleDirectoryRows(reflow);
@@ -280,7 +290,10 @@ public partial class Main
                 control.OffsetLeft = 0; control.OffsetRight = -2;
             }
             // A lease or operation row can remain unchanged as people come and go.
-            if (Session.OperationFor(row.RoomId) != null)
+            if (_officeDirectory && row.Model == "Office" && Session.OfficeFor(row.RoomId) is { } office &&
+                control!.GetNodeOrNull<VBoxContainer>("Suite") is { } suite)
+                UpdateOfficeRow(control, suite, row, office);
+            else if (Session.OperationFor(row.RoomId) != null)
                 DistrictHints.Set(control!, $"{row.Name} · {row.Facility} #{row.RoomId} · {row.State}\n"
                     + RoomNow(Session.PresentationFor(row.RoomId)) + (row.Issue.Length == 0 ? "" : "\n" + row.Issue));
             control!.OffsetTop = i * stride; control.OffsetBottom = (i+1) * stride - 2;
@@ -316,6 +329,23 @@ public partial class Main
             RecycleDirectoryRows();
             if (_directoryVisible.TryGetValue(_directoryReport.Rows[i].Key,out var next)) next.Control.GrabFocus();
         };
+        if (_officeDirectory && row.Model == "Office" && Session.OfficeFor(row.RoomId) != null)
+        {
+            var suite = Column(1);
+            suite.Name = "Suite";
+            var title = Row(6);
+            title.AddChild(Glyph("office", ScaledTextSize(18), "9acbff"));
+            var name = Text(row.Name, 15, active ? Accent : Ink);
+            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            title.AddChild(name);
+            title.AddChild(Text(OfficeSpan(row.Floor, World.RoomHeight(World.Rooms.First(r => r.Id == row.RoomId))), 14, Accent));
+            suite.AddChild(title);
+            suite.AddChild(Text("", 13, Ink));
+            suite.AddChild(Text("", 13, Muted));
+            ButtonContent(b,suite,7,5);
+            return b;
+        }
         var line = Row(7);
         var address = Text(row.Address,14,active ? Accent : Ink);
         address.CustomMinimumSize = new(ScaledTextSize(48),0);

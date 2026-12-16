@@ -8,6 +8,8 @@ uniform sampler2D emission_map : source_color, filter_nearest, repeat_disable;
 uniform sampler2D sprites : source_color, filter_nearest, repeat_disable;
 uniform sampler2D sphere_earth : source_color, filter_nearest, repeat_disable;
 uniform sampler2D resorts_reel : source_color, filter_nearest, repeat_disable;
+uniform sampler2D vegas_sign : source_color, filter_nearest, repeat_disable;
+uniform int sign_frame = -1;
 uniform int resorts_frame = -1; // 20 x 18 paired frames, 0 is also the still
 uniform vec2 strip_displays; // Sphere and Resorts World centres on the city plate
 uniform float sphere_show = -1.; // 0..4, negative for the still aurora
@@ -544,6 +546,21 @@ vec3 lane(vec3 under,float x,float y,bool near_lane) {
     return c;
 }
 
+// A single roadside sign at the south entrance. Use the raw foreground
+// coordinate so the plate's mirrored end extensions never duplicate it.
+const vec2 SIGN_ORIGIN = vec2(-1406.,-105.);
+vec3 welcome_sign(vec3 under, vec2 q) {
+    vec2 cell = vec2(128.,160.);
+    vec2 sheet = vec2(1536.,1760.);
+    float i = float(sign_frame + 2); // 0 is daylight, 1 is steady neon
+    vec2 offset = vec2(mod(i,12.),floor(i/12.))*cell;
+    vec4 day = texture(vegas_sign,(q+.5)/sheet);
+    vec4 lit = texture(vegas_sign,(q+.5+offset)/sheet);
+    // Blend in premultiplied space to preserve the transparent neon halo.
+    float dusk = .23+.77*smoothstep(.04,.90,lighting.z);
+    return mix(mix(under,day.rgb,day.a),mix(under,lit.rgb,lit.a),dusk);
+}
+
 vec3 street(vec3 col,float x,float y) {
     vec3 c=paint(col,x,y,960.,.028);
     float pitch=96./flora.x;
@@ -596,7 +613,11 @@ void fragment() {
         else if(region.x>0. && level>=14.) result=water(result,art.x,-h-1.);
         else result=water_tint.rgb*.6;
         if(moving && fleet.z>0. && quality>0) result=crossing(result,art.x,h);
-        if(level<111.) result=street(result,floor(art.x-shift_x.w),71.-level+shift_y.w);
+        vec2 curb=vec2(floor(art.x-shift_x.w),71.-level+shift_y.w);
+        if(level<111.) result=street(result,curb.x,curb.y);
+        vec2 sign_uv=curb-SIGN_ORIGIN;
+        if(luxor_tip.y>0. && all(greaterThanEqual(sign_uv,vec2(0.))) && all(lessThan(sign_uv,vec2(128.,160.))))
+            result=welcome_sign(result,sign_uv);
         if (moving && weather.z>.01 && quality>0) {
             vec2 fall=floor(point+vec2(0.,-224.)*phase.z/TAU);
             float rain=hash(vec2(floor(point.x/16.),mod(floor(fall.y/28.),8.)));

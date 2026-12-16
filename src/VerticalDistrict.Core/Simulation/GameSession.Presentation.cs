@@ -32,6 +32,7 @@ public sealed partial class GameSession
         private readonly Dictionary<long, RoomInstance> _rooms = [];
         private readonly Dictionary<(int Floor, int Bay), long> _walkable = [];
         private readonly HashSet<long> _connected = [], _powered = [];
+        private readonly Dictionary<long, int> _blockedOfficeFloors = [];
         private int _plantSlots;
         private (int Structure, int Network) _topology = (-1, -1);
         private long _tick = -1;
@@ -100,6 +101,7 @@ public sealed partial class GameSession
             _rooms.Clear();
             _walkable.Clear();
             _connected.Clear();
+            _blockedOfficeFloors.Clear();
             _powered.Clear();
             _inside.Clear();
             _waiting.Clear();
@@ -112,6 +114,13 @@ public sealed partial class GameSession
                 if (RoomVisualProfile.For(room.DefinitionId).Activity == RoomActivityPolicy.Circulation)
                     for (int bay = room.X; bay < room.X + game.World.RoomWidth(room); bay++)
                         _walkable.Add((room.Floor, bay), room.Id);
+                if (OfficeCatalog.Find(room.DefinitionId) is { } office)
+                {
+                    if (game.BlockedOfficeFloor(entrance, room.X, room.Floor, office.Height) is int blocked)
+                        _blockedOfficeFloors[room.Id] = blocked;
+                    else _connected.Add(room.Id);
+                    continue;
+                }
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
                     room.X, [room.Floor], TransportActivity.Public)
                     || game.World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)
@@ -202,6 +211,7 @@ public sealed partial class GameSession
             bool connected = _connected.Contains(id);
             // Hotel hours constrain new bookings. A checked-in guest still has a room overnight.
             string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
+                _blockedOfficeFloors.TryGetValue(id, out int blocked) ? OfficeAccessWarning(blocked, room.X) :
                 !connected ? LeisureCatalog.IsVenue(room.DefinitionId) || room is { DefinitionId: "subway", LegacySubway: false }
                     ? "No round trip to a ground lobby" : "No route from a ground lobby" :
                 game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
@@ -248,7 +258,12 @@ public sealed partial class GameSession
                         TenancyStatus.Notice => "Lease on notice",
                         _ => lease.Kind == "Home" ? "Household assigned" : "Leased"
                     };
-                    if (lease == null && op != null && (profile.Activity != RoomActivityPolicy.Household || reason.Length == 0))
+                    if (game.OfficeFitting(id))
+                    {
+                        assignment = "Under construction";
+                        primary = RoomVisualState.Construction;
+                    }
+                    else if (lease == null && op != null && (profile.Activity != RoomActivityPolicy.Household || reason.Length == 0))
                         primary = RoomVisualState.Vacant;
                     break;
                 case RoomVacancyPolicy.Ownership:
@@ -291,7 +306,10 @@ public sealed partial class GameSession
             // Short visual hold near a boundary, never override assignment or a hard state.
             // A cold read (including a load or returning after an absence) uses the entry threshold.
             RoomVisualState Activity(bool retain) =>
-                profile.ResolveActivity(room.DefinitionId == "daycare" ? game.DaycareSlots(id).Length : occupants.Count - staff, staff, capacity, waiting.Count, work, limit, retain);
+                OfficeCatalog.IsRoom(room.DefinitionId)
+                    ? profile.ResolveActivity(occupants.Count(p => p.Role == "Worker"), 0, capacity, 0, 0, 0, retain)
+                    : profile.ResolveActivity(room.DefinitionId == "daycare" ? game.DaycareSlots(id).Length : occupants.Count - staff,
+                        staff, capacity, waiting.Count, work, limit, retain);
             var state = primary ?? (reason.Length > 0 ? RoomVisualState.Closed : Activity(false));
             if (state == RoomVisualState.Busy) _busy[id] = (game.Tick, agreement);
             else if (primary == null && reason.Length == 0 && _busy.TryGetValue(id, out var prior)

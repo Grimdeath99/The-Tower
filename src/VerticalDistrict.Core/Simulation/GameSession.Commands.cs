@@ -57,26 +57,35 @@ public sealed partial class GameSession
             var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
             if (!permit.Success) return permit;
         }
-        var result = World.ValidateRoom(id, x, floor);
+        var result = World.ValidateRoom(id, x, floor, Transport.FirstInstallationBay);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
         // The two established depots retain their original placement rules, including
         // older towers where the shared circulation layer crosses a service desk.
         bool exclusive = d.ReservesTransitSpace();
-        for (int level = floor; level < floor + d.Height; level++)
+        if (d.Office != null)
         {
-            if (exclusive && Transport.OverlapsInstallation(x, level, d.Width, 1))
-                return new(false, $"Floor {level}. Keep all {d.Name} levels clear of shafts, stairs and landings.", result.CostMinor);
-            var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
-            if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
+            // All transport channels were checked in scan order with the structural footprint.
+            if (BlockedOfficeFloor(Entrance, x, floor, d.Height) is int blocked)
+                return new(false, OfficeAccessWarning(blocked, x), result.CostMinor);
         }
-        // Upper rooms share the base entrance. The door needs public access in both
-        // directions even when the tower uses one-way escalators. Structural replay
-        // stays independent of routes that may have changed since construction.
-        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || exclusive) &&
-            (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
-                || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
-            return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
+        else
+        {
+            for (int level = floor; level < floor + d.Height; level++)
+            {
+                if (exclusive && Transport.OverlapsInstallation(x, level, d.Width, 1))
+                    return new(false, $"Floor {level}. Keep all {d.Name} levels clear of shafts, stairs and landings.", result.CostMinor);
+                var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
+                if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
+            }
+            // Other upper rooms share the base entrance. The door needs public access in both
+            // directions even when the tower uses one-way escalators. Structural replay
+            // stays independent of routes that may have changed since construction.
+            if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || exclusive) &&
+                (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
+                    || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
+                return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
+        }
         if (exclusive && id != "subway" && World.Rooms.Count >= UtilityCapacity)
             return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
         if (id == "dock")
@@ -108,6 +117,8 @@ public sealed partial class GameSession
     public CommandResult SetPrice(long id, long price)
     {
         if (!_operations.TryGetValue(id, out var op) || price < 0 || price > 100_000_000) return new(false, "Choose a price from $0 to $1,000,000.");
+        if (_offices.ContainsKey(id) && OfficeTier(OfficeCatalog.Find(Room(id)!.DefinitionId)!, price) == 0)
+            return new(false, "Choose 80%, 100% or 120% of the suggested daily rent.");
         if (_facilities.TryGetValue(id, out var service) && ServiceCatalog.Find(service.DefinitionId)!.FeeMinor == 0 && price != 0)
             return new(false, "This service is always free.");
         SetOp(op with { PriceMinor = price }); return new(true, "Asking price updated. Existing leases, orders, hotel bookings and accepted ownership offers keep their agreed price; new decisions use this price.");
@@ -115,6 +126,7 @@ public sealed partial class GameSession
     public CommandResult SetStaff(long id, int staff)
     {
         if (!_operations.TryGetValue(id, out var op) || staff is < 0 or > 20) return new(false, "Staff must be between 0 and 20.");
+        if (_offices.ContainsKey(id) && staff != 0) return new(false, "The tenant employs its own workers.");
         if (staff < _people.Values.Count(p => p.RoomId == id && p.Role == "Staff")) return new(false, "Wait for routed service workers to return before reducing this allocation.");
         if (_facilities.TryGetValue(id, out var f))
         {

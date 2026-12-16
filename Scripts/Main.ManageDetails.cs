@@ -23,6 +23,7 @@ public partial class Main
         var service = ServiceCatalog.Find(room.DefinitionId);
         string context = service != null ? service.IsOperations ? "Crew" : "Visits" : rule.Model switch
         {
+            "Office" when OfficeCatalog.IsRoom(room.DefinitionId) => "Lease",
             "Office" or "Home" => tenant == null ? "Terms" : "Lease",
             "Condo" => "Owners", "Hotel" => "Booking", "Food" or "Shop" => "Orders",
             "Service" => "Crew", "Leisure" => "Tickets", _ => "Activity"
@@ -50,6 +51,13 @@ public partial class Main
             navigation.AddChild(button);
         }
         body.AddChild(navigation);
+        if (_roomDetailTab is "Overview" or "Lease" && OfficeCatalog.Find(room.DefinitionId) is { } office &&
+            Session.OfficeFor(id) is { } report)
+        {
+            if (_roomDetailTab == "Lease") OfficeLease(body,room,office,report,tenant);
+            else OfficeOverview(body,room,office,report,tenant,op);
+            return;
+        }
         switch (_roomDetailTab)
         {
             case "Overview": RoomOverview(body, row, room, rule, op, tenant); break;
@@ -104,6 +112,8 @@ public partial class Main
         var definition = Catalog.Get(view.Room.DefinitionId);
         var profile = definition.Shop;
         var operation = Session.ServiceFor(id);
+        var office = definition.Office == null ? null : Session.OfficeFor(id);
+        if (office != null && tenant == null) status = office.Status;
         if (operation != null) status = operation.State switch
         {
             "construction" => "Building", "closed" => "Closed", _ when operation.Paused => "Paused", _ => "Open"
@@ -121,7 +131,8 @@ public partial class Main
         var title = Heading(row.Name, 28);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
-        var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
+        var subtitle = definition.Office is { } suite ? $"{suite.Group}  ·  {suite.Hours}" :
+            tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
         text.AddChild(Wrap(definition.Id == "subway" ? SubwayLine : definition.Service?.Group ?? definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
@@ -138,7 +149,8 @@ public partial class Main
         address.AddChild(PropertyFrame(Text(row.Address, 14, Accent), "15334c", "315878", 2, 6, 3));
         string activity = operation == null ? RoomNow(view) :
             $"{operation.Staff} on duty  ·  {view.StaffInside} visiting crew  ·  {operation.Completed} completed today";
-        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}\n" + activity, 14, Ink);
+        var information = Wrap(office == null ? $"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}\n" + activity :
+            $"{row.Facility} #{id}  ·  {OfficeSpan(row.Floor, office.Levels.Length)}\n{office.Status}  ·  {office.AttendanceNote}", 14, Ink);
         information.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         information.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         address.AddChild(information);
@@ -153,7 +165,8 @@ public partial class Main
         }
         Link("locate", "search", "Locate", () => LocateManagedRoom(id), "Focus this room in the cutaway");
         Link("inspect", "cube", "Inspect", () => ShowManageInspector(id), "Open the room inspector");
-        Link("reports", "chart", "View reports", () => ShowRoomReport(id), "Review this location in Analytics");
+        if (office != null) Link("reports", "chart", "Office report", OpenOfficesReport, "Compare occupancy, arrivals and returns");
+        else Link("reports", "chart", "View reports", () => ShowRoomReport(id), "Review this location in Analytics");
         body.AddChild(links);
     }
 

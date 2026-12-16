@@ -48,6 +48,7 @@ public partial class Main
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
+        if (definition.Office != null) return _propertyPhotos[id] = OfficeArt.Preview(definition, 0, "busy");
         if (definition.Service != null) return _propertyPhotos[id] = ServiceArt.Preview(definition);
         if (definition.Leisure != null) return _propertyPhotos[id] = LeisureArt.Preview(definition);
         var atlas = GD.Load<Texture2D>("res://Assets/Cutaway/interiors.png");
@@ -300,12 +301,16 @@ public partial class Main
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
             if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
+            if (OfficeCatalog.Find(room.DefinitionId) is { } studio)
+                aliases += " " + OfficeTerms(Catalog.Get(room.DefinitionId)) + " " +
+                    string.Join(' ', Enumerable.Range(room.Floor, studio.Height).Select(FloorName));
             if (Catalog.Get(room.DefinitionId).Service is { } service) aliases += " " + ServiceTerms(service);
             if (Catalog.Get(room.DefinitionId).Leisure is { } venue) aliases += " " + LeisureTerms(venue);
             if (!SearchTerms($"{name} {aliases} {tenant} {FloorName(room.Floor)}")
                 .Contains(SearchTerms(query), StringComparison.OrdinalIgnoreCase)) continue;
             var caption = tenant.Length == 0 ? name : tenant + "  ·  " + name;
-            var match = Button($"{FloorName(room.Floor)}   {caption}", () => LocateRoom(room.Id));
+            var address = OfficeCatalog.Find(room.DefinitionId) is { } office ? OfficeSpan(room.Floor, office.Height) : FloorName(room.Floor);
+            var match = Button($"{address}   {caption}", () => LocateRoom(room.Id));
             match.Alignment = HorizontalAlignment.Left;
             match.ClipText = true;
             match.ActionMode = BaseButton.ActionModeEnum.Press;
@@ -332,6 +337,7 @@ public partial class Main
         SelectedId = id;
         SetTool("select");
         if (Managing) { ManageWorldRoom(id); LocateManagedRoom(id); }
+        else if (OfficeCatalog.IsRoom(room.DefinitionId)) Canvas.FrameOffice(room);
         else Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
         Refresh();
     }

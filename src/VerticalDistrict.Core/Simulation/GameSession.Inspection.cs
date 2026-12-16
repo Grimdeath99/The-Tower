@@ -24,6 +24,13 @@ public sealed partial class GameSession
     {
         if (Room(roomId) is not { } room) return new(RouteStatus.Disconnected, "The destination facility no longer exists.", []);
         if (Entrance is not { } entrance) return new(RouteStatus.Disconnected, "Build or reopen a ground-floor lobby to provide an entrance.", []);
+        if (activity == TransportActivity.Public && BlockedOfficeFloor(roomId) is int level)
+        {
+            var leg = Transport.DiagnoseRoute(entrance.Floor, entrance.X, level, room.X, activity);
+            if (leg.Status == RouteStatus.Reachable)
+                leg = Transport.DiagnoseRoute(level, room.X, entrance.Floor, entrance.X, activity);
+            return leg with { Reason = OfficeAccessWarning(level, room.X) + " " + leg.Reason };
+        }
         var outbound = Transport.DiagnoseRoute(entrance.Floor, entrance.X, room.Floor, room.X, activity);
         if (outbound.Status != RouteStatus.Reachable || activity != TransportActivity.Public ||
             !World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)) return outbound;
@@ -102,7 +109,7 @@ public sealed partial class GameSession
             return Room(person.RoomId) is { } depot ? "Return to " + InspectionRoomLabel(depot) : "Service depot unavailable";
         if (person.Role == "Staff" && person.ServiceTargetId is { } serviceTarget)
             return Room(serviceTarget) is { } target ? "Service at " + InspectionRoomLabel(target) : "Service destination unavailable";
-        return Room(person.RoomId) is { } room ? InspectionRoomLabel(room)
+        return Room(person.RoomId) is { } room ? InspectionRoomLabel(room, journey.DestinationFloor)
             : $"Floor {journey.DestinationFloor}, column {journey.DestinationX}";
     }
 
@@ -116,11 +123,14 @@ public sealed partial class GameSession
         if (person.Activity is PersonActivity.Visiting or PersonActivity.Working)
         {
             var occupiedId = person.Role == "Staff" ? person.ServiceTargetId ?? person.RoomId : person.RoomId;
-            if (Room(occupiedId) is { } occupied) return "Inside " + InspectionRoomLabel(occupied);
+            if (Room(occupiedId) is { } occupied) return "Inside " + InspectionRoomLabel(occupied, journey.Floor);
         }
         return $"Floor {floor}, column {journey.X.ToString("0.0", CultureInfo.InvariantCulture)}";
     }
 
-    private string InspectionRoomLabel(RoomInstance room)
-        => $"{World.Catalog.Get(room.DefinitionId).Name} #{room.Id} (floor {room.Floor})";
+    private string InspectionRoomLabel(RoomInstance room, int? actualFloor = null)
+    {
+        int floor = actualFloor.HasValue && OfficeCatalog.IsRoom(room.DefinitionId) ? actualFloor.Value : room.Floor;
+        return $"{World.Catalog.Get(room.DefinitionId).Name} #{room.Id} (floor {floor})";
+    }
 }

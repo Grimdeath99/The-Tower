@@ -1,7 +1,10 @@
 [CmdletBinding()]
-param([string] $GodotPath, [switch] $Headless, [switch] $Performance, [switch] $Pilot, [switch] $ImportAssets, [switch] $SphereReel, [switch] $ResortsReel, [switch] $HardRockReel)
+param([string] $GodotPath, [switch] $Headless, [switch] $Performance, [switch] $Pilot, [switch] $ImportAssets, [switch] $SphereReel, [switch] $ResortsReel, [switch] $HardRockReel, [switch] $VegasSignReel)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($VegasSignReel -and ($Headless -or $Performance -or $Pilot)) {
+    throw 'The Las Vegas sign reel needs a full desktop scenery capture.'
+}
 $t = . (Join-Path $PSScriptRoot 'setup.ps1') -GodotPath $GodotPath
 Push-Location -LiteralPath $t.RepositoryRoot
 try {
@@ -25,6 +28,7 @@ try {
         if ($ResortsReel) { $flags += '--resorts-reel' }
         if ($SphereReel) { $flags += '--sphere-reel' }
         if ($HardRockReel) { $flags += '--hard-rock-reel' }
+        if ($VegasSignReel) { $flags += '--vegas-sign-reel' }
     }
     $result = Invoke-VerticalDistrictProcess -Executable $t.GodotPath -WorkingDirectory $t.RepositoryRoot -Arguments $flags -TimeoutSeconds 180
     Write-Host $result.StandardOutput

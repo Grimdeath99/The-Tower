@@ -54,8 +54,6 @@ public sealed partial class GameSession
         var categories = new SortedDictionary<string,int>(StringComparer.Ordinal);
         foreach (var floor in World.Rooms.GroupBy(r => r.Floor))
         {
-            if ((query.Floor.HasValue && query.Floor != floor.Key) ||
-                (floorSearch.HasValue && floorSearch != floor.Key)) continue;
             string label = floor.Key switch { 0 => "G", < 0 => $"B{-floor.Key}", _ => $"{floor.Key}F" };
             foreach (var (room, index, task) in FloorRows(floor))
             {
@@ -63,18 +61,23 @@ public sealed partial class GameSession
                 if ((exact.HasValue && id != exact) || !_operations.TryGetValue(id, out var op)) continue;
                 var rule = Rules.For(room.DefinitionId)!;
                 var tenant = tenants.GetValueOrDefault(id);
-                if (query.Mode == "Tenants" && tenant == null) continue;
+                var definition = World.Catalog.Get(room.DefinitionId);
+                if (query.Mode == "Tenants" && tenant == null && definition.Office == null) continue;
+                // Keep one address, one row and one lease when filtering from an upper floor.
+                bool Covers(int? level) => !level.HasValue || level >= room.Floor
+                    && level < room.Floor + (definition.Office?.Height ?? 1);
+                if (!Covers(query.Floor) || !Covers(floorSearch)) continue;
                 if (query.Mode == "Staff" && op.Staff == 0 && rule.Staff == 0 && rule.Model != "Service") continue;
                 if (query.Mode is ("Operations" or "Staff") && rule.Model is ("Office" or "Home" or "Condo")) continue;
 
-                var definition = World.Catalog.Get(room.DefinitionId);
                 var category = DirectoryCategory(definition.Category);
                 var facility = room.LobbyHeight is int height ? World.Catalog.GetLobby(height).Name : definition.Service?.Name ?? definition.Name;
                 var owner = owners.GetValueOrDefault(id);
                 var address = $"{label}-{index}";
                 if (exactAddress && !search.Equals(address,StringComparison.OrdinalIgnoreCase)) continue;
                 string name = tenant != null ? tenantName?.Invoke(CloneTenant(tenant)) ??
-                    (tenant.Kind == "Office" ? $"Office tenant {tenant.Id}" : $"Household {tenant.Id}")
+                    (OfficeCompany(id) is { Length: > 0 } employer ? employer
+                        : tenant.Kind == "Office" ? $"Office tenant {tenant.Id}" : $"Household {tenant.Id}")
                     : owner != null ? owner.Status switch
                     {
                         CondoOwnershipStatus.PendingSale => $"Buyer #{owner.OwnerId}",
@@ -84,21 +87,25 @@ public sealed partial class GameSession
                 if (query.Mode == "Tasks") name = $"{DirectoryWork(task!.Kind)} #{task.Id}";
 
                 // Same public route graph as IsAccessible, explored once for all destinations.
-                bool access = entrance != null &&
+                int? blockedLevel = definition.Office == null ? null
+                    : BlockedOfficeFloor(entrance, room.X, room.Floor, definition.Height);
+                bool access = definition.Office != null ? blockedLevel == null : entrance != null &&
                     Transport.CanAccessAny(entrance.Floor, entrance.X, room.X, [room.Floor], TransportActivity.Public)
                     && (!definition.RequiresReturnRoute(room)
                         || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
                 bool utilities = supplied.Contains(id);
                 var (severity, issue) = DirectoryIssue(op, rule, access, utilities, task,
                     alerts[id].FirstOrDefault(), complaints[id].FirstOrDefault());
+                if (blockedLevel.HasValue) (severity, issue) = (2, OfficeAccessWarning(blockedLevel.Value, room.X));
                 bool noStaff = definition.Service is { } service ? ServiceCapacity(service, op.Staff) == 0 : op.Staff < rule.Staff;
                 bool blocked = !access || !utilities || noStaff ||
                     op.Condition < 30 || op.Cleanliness < 35 || op.Dirty;
                 // Use the room's edited shift. Opening on a partial team still offers
                 // the places the staff can cover. A paused queue can finish old work.
                 var shift = _facilities.GetValueOrDefault(id);
-                bool offHours = shift == null ? Hour < rule.OpenHour || Hour >= ClosingHour(op, rule) : !OnShift(shift);
-                string operating = !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
+                bool offHours = shift == null ? Hour < rule.OpenHour || Hour >= ClosingHour(op, rule)
+                    || definition.Office?.WorksOn(Day) == false : !OnShift(shift);
+                string operating = OfficeFitting(id) ? "Construction" : !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
                     blocked ? "Blocked" : offHours ? "Off hours" : shift?.Paused == true ? "Intake paused" : "Open";
                 string state = query.Mode switch
                 {
@@ -111,6 +118,7 @@ public sealed partial class GameSession
                         severity > 0 ? "Attention" : "Clear",
                     _ => rule.Model switch
                     {
+                        "Office" when OfficeFitting(id) => "Construction",
                         "Office" or "Home" => tenant?.Status switch
                         {
                             TenancyStatus.Notice => "Notice",
@@ -147,6 +155,7 @@ public sealed partial class GameSession
                 {
                     var fields = $"{id} {name} {address} {facility} {definition.Category} {category} {room.DefinitionId} {rule.Model} Floor {label} Floor {floor.Key} {state} {issue}";
                     if (room.DefinitionId == "studio") fields += " Studio Apartment";
+                    if (definition.Office is { } office) fields += $" {office.Group} {office.PackId}";
                     if (definition.Service is { } profile)
                         fields += $" {definition.Name} {profile.Group} {profile.PackId} {profile.PackId.Replace('_', '-')}";
                     if (tenant != null) fields += $" Lease #{tenant.Id}";
@@ -174,7 +183,7 @@ public sealed partial class GameSession
                 categories[category] = categories.GetValueOrDefault(category) + 1;
                 if (!NoDirectoryFilter(query.Category) &&
                     !string.Equals(query.Category,category,StringComparison.OrdinalIgnoreCase)) continue;
-                var key = query.Mode switch { "Tasks" => $"task:{task!.Id}", "Tenants" => $"tenant:{tenant!.Id}", _ => $"room:{id}" };
+                var key = query.Mode switch { "Tasks" => $"task:{task!.Id}", "Tenants" when tenant != null => $"tenant:{tenant.Id}", _ => $"room:{id}" };
                 rows.Add(new(key, id, tenant?.Id, floor.Key, address, name, facility, rule.Model, category, state,
                     op.Open, op.Condition, op.Cleanliness, _experiences[id].Satisfaction, severity, issue, task));
             }

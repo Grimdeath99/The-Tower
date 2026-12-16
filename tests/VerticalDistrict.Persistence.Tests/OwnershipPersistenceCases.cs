@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-expansion office keeps its signed lease, asking price, employees and full station", OfficesMigration),
         ("Pre-expansion subways retain old geometry and coexist with new stations", SubwayMigration),
         ("Pre-services depots retain staff, edits and ledger under their original IDs", ServicesMigration),
         ("Pre-leisure Screening Room keeps film, ticket price, position and the original ledger", LeisureMigration),
@@ -26,6 +27,32 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void OfficesMigration()
+    {
+        var old = Fixture("schema10-before-offices.json");
+        var fingerprint = ContentFingerprint.ForCatalog(catalog, beforeOffices: true);
+        Equal(fingerprint, JsonNode.Parse(old)!["world"]!["contentFingerprint"]!.GetValue<string>());
+        var game = Read(old);
+        Equal(228143750L, game.World.CashMinor);
+        Equal(10, game.World.Ledger.Count);
+        Equal(4, game.World.Rank);
+        var station = game.World.Rooms.Single(r => r.Id == 4);
+        Check(!station.LegacySubway && game.World.RoomWidth(station) == 24 && game.World.RoomHeight(station) == 3,
+            "The original wide station was converted to compact geometry.");
+        var lease = game.TenantFor(2)!;
+        Check(lease is { Id: 1, AgreedRentMinor: 85000, MemberIds.Length: 8 } && game.Occupancy(2) == 8
+            && game.OperationFor(2) is { PriceMinor: 74000 }, "The original office changed during migration.");
+        var migrated = game.Serialize();
+        var copy = Read(migrated);
+        Equal(migrated, copy.Serialize());
+        Must(copy.BuildRoom("office-open-plan", 32, 0));
+        var expanded = copy.Serialize();
+        var resumed = Read(expanded);
+        Check(resumed.TenantFor(2)!.MemberIds.SequenceEqual(lease.MemberIds), "Employee identities changed.");
+        Equal(expanded, resumed.Serialize());
+        Reject(expanded, root => root["world"]!["contentFingerprint"] = fingerprint);
+    }
 
     private void SubwayMigration()
     {

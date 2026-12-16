@@ -3,7 +3,7 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-// The two catalogues share a 40 by 48 source grid and the same tower transform.
+// Office, Leisure and Services share a 40 by 48 source grid and the same tower transform.
 internal abstract class CutawayPainter(TowerCanvas.PixelArt pixels, bool tower)
 {
     protected const string Ink = "171932", Steel = "688099", Silver = "abbfd1", Ice = "caf7fc", White = "fffadd",

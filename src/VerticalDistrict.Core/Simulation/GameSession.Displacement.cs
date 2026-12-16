@@ -20,7 +20,7 @@ public sealed partial class GameSession
         {
             if (OutingFor(person.Id) is { } outing && outing.OriginRoomId != roomId)
             {
-                var origin = Room(outing.OriginRoomId)!;
+                var origin = WorkerOrigin(Room(outing.OriginRoomId)!, person.Id);
                 var homeward = Transport.PrepareDiversion(person.Id, origin.Floor, origin.X);
                 if (homeward == null) return $"Restore a route back to room #{origin.Id} for {person.Role} #{person.Id}.";
                 returns.Add(() => ReturnFromOuting(person, outing, homeward));

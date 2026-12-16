@@ -75,7 +75,7 @@ public partial class Main
         Check(row.IsVisibleInTree() && _sidebarChoices[DiningCategory].Icon.Texture != null &&
             row.GetParent() == _sidebarChoices["Shops"].Row.GetParent() &&
             _sidebarChoices.OrderBy(pair => pair.Value.Row.GetIndex()).Select(pair => pair.Key).SequenceEqual(
-                new[] { "Rooms", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
+                new[] { "Rooms", "Offices", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
             "Build categories, order or dining icon.");
         await ClickPlacementControl(row);
         Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && _search.Text.Length == 0 &&

@@ -22,7 +22,13 @@ public sealed partial class GameSession
     private void RequestTenantDeparture(TenantContract tenant, string reason)
     {
         if (tenant.Status is TenancyStatus.Departing or TenancyStatus.Ended) return;
+        if (_offices.TryGetValue(tenant.RoomId, out var state))
+        {
+            if (!SettleOffice(state, tenant)) return;
+            tenant = _tenants[tenant.Id];
+        }
         _tenants[tenant.Id] = tenant with { Status = TenancyStatus.Departing, DepartureReason = reason };
+        foreach (var member in tenant.MemberIds) if (!_people.ContainsKey(member)) CloseWallet(member);
         if (_operations.TryGetValue(tenant.RoomId, out var operation)) SetOp(operation with { ContractActive = false });
         Notice($"Tenant #{tenant.Id} is leaving room {tenant.RoomId}: {reason}", "Tenancy");
         FinishTenantDeparture(tenant.Id);
@@ -32,6 +38,7 @@ public sealed partial class GameSession
         if (!_tenants.TryGetValue(tenantId, out var tenant) || tenant.Status != TenancyStatus.Departing
             || tenant.MemberIds.Any(_people.ContainsKey)) return;
         _tenants[tenantId] = tenant with { Status = TenancyStatus.Ended, EndedAtTick = Tick };
+        if (_offices.TryGetValue(tenant.RoomId, out var state)) ClearOfficeLease(state);
         foreach (var member in tenant.MemberIds) CloseWallet(member);
         TrimBusinessHistory();
     }
@@ -41,6 +48,7 @@ public sealed partial class GameSession
         {
             if (tenant.Status == TenancyStatus.Ended) continue;
             if (tenant.Status == TenancyStatus.Departing) { FinishTenantDeparture(tenant.Id); continue; }
+            if (_offices.ContainsKey(tenant.RoomId)) continue;
             var room = Room(tenant.RoomId); var op = OperationFor(tenant.RoomId);
             if (room == null || op == null) continue;
             var rule = Rules.For(room.DefinitionId)!;
@@ -97,7 +105,7 @@ public sealed partial class GameSession
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
             var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
-            if (rule?.Model != "Office" || op == null || TenantFor(room.Id) != null
+            if (rule?.Model != "Office" || _offices.ContainsKey(room.Id) || op == null || TenantFor(room.Id) != null
                 || Hour != 8 || !Ready(room, op, rule, false)
                 || !CanAffordContract(rule.Model, op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
             OfferLease(room, op, rule.Model, rule.Capacity);
@@ -105,18 +113,19 @@ public sealed partial class GameSession
         if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Home");
     }
 
-    private void OfferLease(RoomInstance room, RoomOperation op, string model, int size, long? rentBudget = null)
+    private void OfferLease(RoomInstance room, RoomOperation op, string model, int size, long? rentBudget = null, OfficeDefinition? office = null)
     {
         if (_nextPersonId > long.MaxValue - size || _nextTenantId == long.MaxValue) return;
         var nextMemberId = checked(_nextPersonId + size);
         var nextTenantId = checked(_nextTenantId + 1);
         var members = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
-        var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + Rules.Management.LeaseDays,
+        var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + (office?.TermDays ?? Rules.Management.LeaseDays),
             op.PriceMinor, members, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0) { RentBudgetMinor = rentBudget };
         _nextPersonId = nextMemberId; _nextTenantId = nextTenantId;
         _tenants.Add(tenant.Id, tenant);
         foreach (var member in members) _tenantMembers.Add(member, tenant.Id);
         SetOp(op with { ContractActive = true });
+        if (office != null) { StartOffice(office, tenant); return; }
         foreach (var member in members) Spawn(room, model == "Office" ? "Worker" : "Resident",
             model == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
         if (members.All(_people.ContainsKey)) _tenants[tenant.Id] = tenant with { LastArrivalDay = Day };

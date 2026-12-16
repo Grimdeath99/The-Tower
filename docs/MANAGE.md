@@ -1,5 +1,7 @@
 # Managing your tower
 
+For the 24 [large offices](OFFICES.md), choose **Tenants & rooms → Tenants → Lease**. Each suite has a single row, including when vacant. Review the current rent and renewal time before choosing 80%, 100% or 120% for the next contract. Use the same panel to move a company, renovate or end its lease.
+
 Choose **Operations** to change [service shifts and fees](SERVICES.md), review a live queue or dispatch a worker.
 
 Open **Manage → Tenants & rooms → Rooms**. To prepare a vacant office, filter to **Offices** and **Vacant**, then select a result. Check **Terms** for demand and application time. Choose **Overview → Set asking rent** to review and confirm the new daily price.

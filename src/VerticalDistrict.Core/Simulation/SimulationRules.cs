@@ -67,6 +67,9 @@ public sealed class SimulationRules
         if (catalog.Definitions.Any(d => d.Service is { IsLegacy: false }) &&
             !rules.Businesses.Any(b => b?.Model is "PublicService" or "Operations"))
             rules._businesses = [.. rules.Businesses, .. ServiceCatalog.Rooms.Where(d => !d.IsLegacy).Select(ServiceCatalog.Rule)];
+        if (catalog.Definitions.Any(d => d.Office != null) &&
+            !rules.Businesses.Any(b => b?.Id != null && OfficeCatalog.IsRoom(b.Id)))
+            rules._businesses = [.. rules.Businesses, .. OfficeCatalog.Rooms.Select(OfficeCatalog.Rule)];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {
@@ -85,6 +88,8 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: operating model '{b.Model}' requires positive capacity.");
             if (facility.Residential != null && b.Capacity != facility.Operations.Capacity)
                 throw new ContentValidationException($"{b.Id}: residential capacity must agree with the sleeping plan.");
+            if (facility.Office is { } office && b != OfficeCatalog.Rule(office))
+                throw new ContentValidationException($"{b.Id}: conflicting office capacity, hours or lease pricing.");
             if (facility.Leisure is { } venue && b != LeisureCatalog.Rule(venue))
                 throw new ContentValidationException($"{b.Id}: conflicting Leisure admission or staffing rules.");
             if (facility.Service is { IsLegacy: false } service && b != ServiceCatalog.Rule(service))

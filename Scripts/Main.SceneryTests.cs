@@ -186,6 +186,11 @@ public partial class Main
         Check(TowerCanvas.ResortsFrame(0,true)==TowerCanvas.ResortsFrame(86400,true) &&
             TowerCanvas.ResortsFrame(1799,true)==359 && TowerCanvas.ResortsFrame(1800,true)==0 &&
             TowerCanvas.ResortsFrame(600,true)==120 && TowerCanvas.ResortsFrame(600,false)==0,"Resorts World clock");
+        Check(TowerCanvas.VegasSignFrame(0,true)==0 && TowerCanvas.VegasSignFrame(4,true)==0 &&
+            TowerCanvas.VegasSignFrame(5,true)==1 && TowerCanvas.VegasSignFrame(120,true)==24 &&
+            TowerCanvas.VegasSignFrame(599,true)==119 && TowerCanvas.VegasSignFrame(600,true)==0 &&
+            TowerCanvas.VegasSignFrame(86400,true)==0 && TowerCanvas.VegasSignFrame(120,false)==-1,
+            "Las Vegas welcome sign clock");
         Check(TowerCanvas.GuitarShow(0,true)==TowerCanvas.GuitarShow(86400,true) &&
             TowerCanvas.GuitarShow(600,true)==1 && TowerCanvas.GuitarShow(1200,true)==2 &&
             TowerCanvas.GuitarShow(1799,true) is > 2.99f and < 3f && TowerCanvas.GuitarShow(1800,true)==0 &&
@@ -203,10 +208,15 @@ public partial class Main
         using var harbour = capture && !pilot ? Image.CreateEmpty(1672,1280,false,Image.Format.Rgb8) : null;
         harbour?.Fill(new Color("0d1d30"));
         const int stripWidth = TowerCanvas.StripWidth;
-        const int stripEdge = TowerCanvas.StripEdge;
+        const int stripEdge = TowerCanvas.StripEdge - TowerCanvas.WelcomeSpan;
         using var strip = capture && !pilot ? Image.CreateEmpty(stripWidth,1196,false,Image.Format.Rgb8) : null;
         // Keep all four lighting phases on one native grid before enlarging.
         const int hotelWidth = 128, hotelHeight = 252, gap = 4, title = 22;
+        // Use the very same crop as the animated preview for the four light phases.
+        var signArea = new Rect2I(2,461,128,160);
+        using var welcome = strip == null ? null : Image.CreateEmpty(
+            4*(signArea.Size.X+gap)+gap,title+signArea.Size.Y+gap,false,Image.Format.Rgb8);
+        welcome?.Fill(new Color("0d1d30"));
         using var fontainebleau = strip == null ? null : Image.CreateEmpty(
             4*(hotelWidth+gap)+gap,title+hotelHeight+gap,false,Image.Format.Rgb8);
         fontainebleau?.Fill(new Color("0d1d30"));
@@ -244,6 +254,8 @@ public partial class Main
                     bay.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
                 if (harbour != null && column is 1 or 3 && rows[count].Id=="hong-kong")
                     harbour.BlitRect(pixels,new Rect2I(0,0,1672,638),new Vector2I(0,642*(column/2)));
+                if (welcome != null && rows[count].Id=="las-vegas")
+                    welcome.BlitRect(pixels,signArea,new Vector2I(gap+column*(signArea.Size.X+gap),title));
                 if (fontainebleau != null && rows[count].Id=="las-vegas")
                     fontainebleau.BlitRect(pixels,new Rect2I(TowerCanvas.FontainebleauX-stripEdge-hotelWidth/2,
                         638-hotelHeight,hotelWidth,hotelHeight),new Vector2I(gap+column*(hotelWidth+gap),title));
@@ -256,7 +268,7 @@ public partial class Main
                     var layout = material.GetShaderParameter("layout_px").AsVector4();
                     float dx = material.GetShaderParameter("shift_x").AsVector4().Z;
                     Check(pixels.GetWidth()==stripWidth && Mathf.IsEqualApprox(layout.W,1f)
-                        && Mathf.Abs(dx)<.5f,"Strip projection no longer aligned to the native grid");
+                        && Mathf.Abs(dx-TowerCanvas.WelcomeSpan*.5f)<.5f,"Strip projection no longer aligned to the native grid");
                     int ScreenX(int pixel) => Mathf.FloorToInt((layout.X*.5f+(pixel+.5f-TowerCanvas.StripPlateWidth*.5f+dx)*layout.W)*scale.X);
                     int ScreenY(int height) => Mathf.FloorToInt((layout.Z-(height+13.5f)*layout.W)*scale.Y);
                     // The wraparound crown stays legible above the cobalt wing.
@@ -362,6 +374,10 @@ public partial class Main
             }
             if (capture && p.Id=="las-vegas")
             {
+                // At the native street scale, sample the star, silver dollars and border
+                // separately so road traffic cannot satisfy either motion check.
+                await CheckDisplay("vegas-sign",flags.Contains("--vegas-sign-reel"),signArea,1,
+                    new Rect2I(44,24,8,7),new Rect2I(26,44,32,12),new Rect2I(59,91,10,5));
                 await CheckDisplay("sphere",flags.Contains("--sphere-reel"),new(TowerCanvas.SphereX-stripEdge-104,502,208,136),4,
                     new Rect2I(65,38,77,59));
                 await CheckDisplay("resorts-world",flags.Contains("--resorts-reel"),new(TowerCanvas.ResortsX-stripEdge-112,404,224,240),3,
@@ -396,6 +412,12 @@ public partial class Main
         {
             Check(strip.SavePng("res://artifacts/scenery-las-vegas.png")==Error.Ok,"Las Vegas output");
             await SaveResortGallery(strip,stripEdge);
+        }
+        if (welcome != null)
+        {
+            welcome.Resize(welcome.GetWidth()*3,welcome.GetHeight()*3,Image.Interpolation.Nearest);
+            await SaveCaptionedSheet(welcome,"scenery-vegas-sign-day.png",caption =>
+                CaptionSceneryPhases(caption,20,13,(signArea.Size.X+gap)*3,34));
         }
         if (fontainebleau != null)
         {
