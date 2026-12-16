@@ -246,6 +246,8 @@ public partial class Main
 
     private void RoomPayments(VBoxContainer body, long id, BusinessRule rule, RoomOperation op)
     {
+        if (Session.ServiceFor(id) is { } service)
+            body.AddChild(Surface(Wrap(ServiceTotals(service).TrimEnd(), 15, Ink), "10243a", 9, 6));
         if (Session.LeisureFor(id) is { } now)
             body.AddChild(Surface(Wrap(LeisureTotals(now).TrimEnd(), 15, Ink), "10243a", 9, 6));
         var entries = DetailPostings(id);
@@ -281,27 +283,30 @@ public partial class Main
         body.AddChild(ManageButton("detail-ledger", "View room transactions", () => OpenFinances(id)));
     }
 
-    private void RoomService(VBoxContainer body, DirectoryRow row, RoomOperation op, ServiceTask? task)
+    private void RoomService(VBoxContainer body, DirectoryRow row, RoomOperation op, ServiceTask[] tasks)
     {
         long id = row.RoomId;
+        RequestServiceActions(body, id);
         body.AddChild(Heading("Room health", 23));
         RoomFact(body, "Condition", $"{op.Condition}%", "wrench", op.Condition);
         RoomFact(body, "Cleanliness", $"{op.Cleanliness}%", "plant", op.Cleanliness);
         RoomFact(body, "Utilities", Session.HasUtilities(id) ? "Supplied" : "No free slot", "bolt");
         RoomFact(body, "Public route", Session.IsAccessible(id) ? "Connected" : "Blocked", "layers");
-        var duty = Session.DiagnoseServiceAccess(id, task?.Kind == ServiceTaskKind.Maintenance
+        var duty = Session.DiagnoseServiceAccess(id, Session.RoomCareFor(id)?.Kind == ServiceTaskKind.Maintenance
             ? TransportActivity.MaintenanceDuty : TransportActivity.HousekeepingDuty);
-        RoomFact(body, "Service route", duty.Status == RouteStatus.Reachable ? "Connected" : "Blocked", "service");
+        RoomFact(body, "Upkeep route", duty.Status == RouteStatus.Reachable ? "Connected" : "Blocked", "service");
         if (duty.Status != RouteStatus.Reachable) RoomNote(body, duty.Reason);
-        if (task != null)
+        foreach (var task in tasks)
         {
             var crew = task.WorkerPersonId is long person ? $"Worker #{person}" : "Awaiting worker";
-            RoomFact(body, $"Job #{task.Id}", crew);
+            RoomFact(body, $"{GameSession.DirectoryWork(task.Kind)} #{task.Id}", crew);
             RoomNote(body, task.Reason);
-            if (task.Kind != ServiceTaskKind.Maintenance) RoomFact(body, "Cleaning cost on completion", FinanceMoney(_rules.Management.CleaningCostMinor));
-            if (task.Kind != ServiceTaskKind.Cleaning) RoomFact(body, "Repair cost on completion", FinanceMoney(_rules.RepairCostMinor));
+            if (task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance)
+                RoomFact(body, "Cleaning cost on completion", FinanceMoney(_rules.Management.CleaningCostMinor));
+            if (task.Kind is ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance)
+                RoomFact(body, "Repair cost on completion", FinanceMoney(_rules.RepairCostMinor));
         }
-        else RoomNote(body, "No open service job for this room.");
+        if (tasks.Length == 0) RoomNote(body, "No open service job for this room.");
         PropertyLine(body);
         var assessment = Session.DemandFor(id);
         body.AddChild(Heading("Room satisfaction", 22));

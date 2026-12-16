@@ -26,4 +26,6 @@ public sealed record PersonalWallet(long PersonId, long IssuedDay, long IssuedMi
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DiningNeeds? Dining { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long SavingsMinor { get; init; }
 }

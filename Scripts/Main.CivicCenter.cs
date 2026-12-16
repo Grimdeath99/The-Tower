@@ -39,7 +39,7 @@ public partial class Main
             CivicMilestone.Elevator => ("Connect the upper floor", "Drag a local elevator from G to a built bay on 01. Use F to extend short floors.", "Select local elevator"),
             CivicMilestone.Offices => ("Lay out four offices", "Place four Offices on a connected upper floor. Each occupies five bays and can lease to eight workers.", "Select office"),
             CivicMilestone.Utility => ("Supply the district", "Place a Utility Plant on G or on a connected floor. Its staff extend the municipal supply.", "Select utility plant"),
-            CivicMilestone.Maintenance => ("Give the crew a depot", "Place a Service Room on G. Its staff clean and repair reachable facilities. Stairs will give them access upstairs.", "Select service room"),
+            CivicMilestone.Maintenance => ("Give the crew a depot", "Place a Janitor Station on G. Its staff clean and repair reachable facilities. Stairs will give them access upstairs.", "Select Janitor Station"),
             CivicMilestone.Cafe => ("Open for lunch", "Place a Corner Cafe on G. Leave two nearby bays for a restroom.", "Select café"),
             CivicMilestone.Restroom => ("Serve café visitors", "Place an open Public Restroom on the café floor, within six clear bays. Local coverage raises customer demand.", "Select public restroom"),
             CivicMilestone.MorningRush => ("Watch the office rush", "Run the clock. Offices seek tenants at 08:00. Use the Traffic overlay or open Transport to see workers queue for the car.", "Run at 4×"),

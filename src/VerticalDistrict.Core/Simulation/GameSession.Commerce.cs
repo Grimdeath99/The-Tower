@@ -27,16 +27,16 @@ public sealed partial class GameSession
         return HotelReadinessFor(op, booking, guest, booking == null && !guest ? HotelClaimedWork(roomId) : null);
     }
 
-    private static HotelReadiness HotelReadinessFor(RoomOperation op, HotelBooking? booking, bool guest, ServiceTask? work)
+    private HotelReadiness HotelReadinessFor(RoomOperation op, HotelBooking? booking, bool guest, ServiceTask? work)
     {
         if (booking != null)
             return booking.Status == HotelBookingStatus.Reserved ? HotelReadiness.Reserved : HotelReadiness.Occupied;
         if (guest) return HotelReadiness.Occupied;
         if (work != null) return work.Kind == ServiceTaskKind.Maintenance ? HotelReadiness.Maintenance : HotelReadiness.Cleaning;
-        if (op.Dirty || op.Cleanliness < 35) return HotelReadiness.Dirty;
+        if (op.Dirty || op.Cleanliness < 35 || StockFor(op.RoomId)?.DirtyLinen > 0) return HotelReadiness.Dirty;
         return HotelReadiness.Available;
     }
-    private ServiceTask? HotelClaimedWork(long roomId) => ServiceTaskForRoom(roomId) is { Status: ServiceTaskStatus.Assigned or ServiceTaskStatus.Traveling or ServiceTaskStatus.InProgress } work ? work : null;
+    private ServiceTask? HotelClaimedWork(long roomId) => RoomCareFor(roomId) is { Status: ServiceTaskStatus.Assigned or ServiceTaskStatus.Traveling or ServiceTaskStatus.InProgress } work ? work : null;
     private void CreateFoodOrder(RoomInstance room, long personId, RoomInstance origin, long available)
     {
         var id = _nextFoodOrderId; _nextFoodOrderId = checked(id + 1);
@@ -121,6 +121,8 @@ public sealed partial class GameSession
             EndReason = Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };
         if (_operations.TryGetValue(booking.RoomId, out var op))
             SetOp(op with { Dirty = true, Cleanliness = Math.Min(op.Cleanliness, 20), ReservationPersonId = null });
+        if (Room(booking.RoomId) != null && _facilities.Values.Any(f => f.DefinitionId == "central-laundry"))
+            BufferOrder(booking.RoomId, ServiceTaskKind.Linen);
     }
     private void AbandonFoodOrder(FoodOrder order)
     {

@@ -91,7 +91,7 @@ public sealed partial class GameSession
             foreach (var stay in game._hotelBookings.Values)
                 if (stay.Status is HotelBookingStatus.CheckedIn or HotelBookingStatus.Reserved) _bookings[stay.RoomId] = stay;
             foreach (var task in game._serviceTasks.Values)
-                if (!ServiceTaskIsTerminal(task)) _jobs[task.RoomId] = task;
+                if (!ServiceTaskIsTerminal(task) && IsUpkeep(task.Kind)) _jobs[task.RoomId] = task;
             IndexPeople();
         }
 
@@ -114,7 +114,7 @@ public sealed partial class GameSession
                         _walkable.Add((room.Floor, bay), room.Id);
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
                     room.X, [room.Floor], TransportActivity.Public)
-                    || (game.World.Catalog.Get(room.DefinitionId).Residential != null || LeisureCatalog.IsVenue(room.DefinitionId))
+                    || (game.World.Catalog.Get(room.DefinitionId).Residential != null || LeisureCatalog.IsVenue(room.DefinitionId) || ServiceCatalog.Find(room.DefinitionId) is { IsLegacy: false })
                     && !game.Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X)) continue;
                 _connected.Add(room.Id);
                 if (room.DefinitionId == "utility-room" && game.OperationFor(room.Id) is { Open: true, Staff: > 0 })
@@ -149,6 +149,9 @@ public sealed partial class GameSession
                 long id = p.RoomId;
                 if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
                     id = jobSite;
+                else if (p.Activity == PersonActivity.Arriving && game._serviceVisits.TryGetValue(p.Id, out var ticket) &&
+                    ticket.ArrivedAt != null && ticket.Slot == null)
+                    outside = true;
                 else if (p.Activity == PersonActivity.Arriving &&
                     game._visits.TryGetValue(p.Id, out var booking) && booking.ArrivedAt != null && booking.Receipt == null)
                 {
@@ -177,6 +180,8 @@ public sealed partial class GameSession
 
         private int CompareQueue(PersonState first, PersonState second)
         {
+            if (game._serviceVisits.TryGetValue(first.Id, out var f) && game._serviceVisits.TryGetValue(second.Id, out var s))
+                return (f.ArrivedAt, f.Id).CompareTo((s.ArrivedAt, s.Id));
             var a = game.FoodForPerson(first.Id);
             var b = game.FoodForPerson(second.Id);
             return (a?.QueuedAt, a?.Id, first.Id).CompareTo((b?.QueuedAt, b?.Id, second.Id));
@@ -220,7 +225,7 @@ public sealed partial class GameSession
             {
                 RoomActivityPolicy.Parking => (_parked.GetValueOrDefault(id), capacity),
                 RoomActivityPolicy.Counter => (serving, op?.Staff ?? 0),
-                RoomActivityPolicy.Dispatch => (_dispatched.GetValueOrDefault(id), op?.Staff ?? 0),
+                RoomActivityPolicy.Dispatch => (_dispatched.GetValueOrDefault(id), ServiceCapacity(ServiceCatalog.Find(room.DefinitionId)!, op?.Staff ?? 0)),
                 RoomActivityPolicy.Plant when connected && op is { Open: true, Staff: > 0 } =>
                     (Math.Max(0, _powered.Count - MunicipalUtilityCapacity), _plantSlots),
                 _ => (0, 0)
@@ -261,7 +266,7 @@ public sealed partial class GameSession
                     var booking = _bookings.GetValueOrDefault(id);
                     agreement = booking?.Id ?? 0;
                     hotel = op is not { Open: true, Condition: >= 30 } || !connected || !powered
-                        ? HotelReadiness.Unavailable : HotelReadinessFor(op, booking, _guests.Contains(id),
+                        ? HotelReadiness.Unavailable : game.HotelReadinessFor(op, booking, _guests.Contains(id),
                             task != null && ServiceTaskIsClaimed(task) ? task : null);
                     assignment = booking?.Status switch
                     {
@@ -285,7 +290,7 @@ public sealed partial class GameSession
             // Short visual hold near a boundary, never override assignment or a hard state.
             // A cold read (including a load or returning after an absence) uses the entry threshold.
             RoomVisualState Activity(bool retain) =>
-                profile.ResolveActivity(occupants.Count - staff, staff, capacity, waiting.Count, work, limit, retain);
+                profile.ResolveActivity(room.DefinitionId == "daycare" ? game.DaycareSlots(id).Length : occupants.Count - staff, staff, capacity, waiting.Count, work, limit, retain);
             var state = primary ?? (reason.Length > 0 ? RoomVisualState.Closed : Activity(false));
             if (state == RoomVisualState.Busy) _busy[id] = (game.Tick, agreement);
             else if (primary == null && reason.Length == 0 && _busy.TryGetValue(id, out var prior)

@@ -296,7 +296,7 @@ public partial class Main
         "Food" => "Selectable original café offerings, frozen quotes, physical queues, timed service and payment on completion. Lunch demand rises from 11:00 to 14:00. An open public restroom within six bays on this floor supports café demand.",
         "Service" => "Workers physically travel from this depot to clean and repair rooms, then return. Staffing bounds concurrent jobs.",
         "Utility" => "Abstract municipal capacity for 16 rooms; each open, staffed and accessible plant adds capacity. No pipe or cable simulation.",
-        "Security" => "Abstract coverage reduces the security satisfaction penalty above 16 peak occupants. Incident response is not implemented.",
+        "Security" => "A staffed Security Office provides security coverage and sends reachable officers to handle assistance requests.",
         "Public" => "Structural circulation. Ground lobbies provide the entrance used by physical routes; atria are public room shells.",
         "Shop" => "Player-operated retail. Customers share a limited budget across visits. A receipt and supply cost post together after service. Accepted orders keep their price.",
         "Cinema" => "Initial prototype: periodic audience and three durations. Persistent screenings, tickets and cancellation remain unfinished.",
@@ -393,7 +393,7 @@ public partial class Main
     {
         _catalogueDialog = Dialog("Facility guide", new Vector2I(760, 760), out var body);
         _catalogueEntry = new OptionButton();
-        foreach (var d in Catalog.Definitions) _catalogueEntry.AddItem(d.Name);
+        foreach (var d in Catalog.Definitions) _catalogueEntry.AddItem(d.Service?.Name ?? d.Name);
         _catalogueEntry.ItemSelected += _ => RefreshCatalogueEntry(); body.AddChild(_catalogueEntry);
         _catalogueText = new RichTextLabel { FitContent = true, BbcodeEnabled = false, SelectionEnabled = true };
         body.AddChild(_catalogueText);

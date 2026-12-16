@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="VerticalDistrict.Management.Tests" />
     <EmbeddedResource Include="../../vd_leisure/catalogue.json" LogicalName="vd_leisure/catalogue.json" />
     <EmbeddedResource Include="../../vd_services/catalogue.json" LogicalName="vd_services/catalogue.json" />
   </ItemGroup>

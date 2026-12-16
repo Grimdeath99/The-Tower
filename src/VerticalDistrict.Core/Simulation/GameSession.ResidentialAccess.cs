@@ -12,8 +12,8 @@ public sealed partial class GameSession
             return false;
         if (person.Role == "Staff")
             return person.ServiceTargetId == roomId && person.Activity == PersonActivity.Working &&
-                ServiceTaskForRoom(roomId) is { Status: ServiceTaskStatus.InProgress } task &&
-                task.WorkerPersonId == personId;
+                ServiceTaskForWorker(personId) is { Status: ServiceTaskStatus.InProgress } task &&
+                task.RoomId == roomId;
         if (person.RoomId != roomId || person.Activity != PersonActivity.Visiting || _outings.ContainsKey(personId))
             return false;
         return person.Role switch

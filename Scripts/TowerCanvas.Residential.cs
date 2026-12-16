@@ -100,13 +100,21 @@ public partial class TowerCanvas
         left = false;
         if (person.Activity == PersonActivity.Working)
         {
-            if (view.Service is not { Status: ServiceTaskStatus.InProgress } job ||
+            if (session.ServiceTaskForWorker(person.Id) is not { Status: ServiceTaskStatus.InProgress } job ||
                 job.WorkerPersonId != person.Id || person.ServiceTargetId != room.Id) return false;
             bool upstairs = plan.Stair.HasValue && job.WorkDueTick is long due &&
                 due - session.Tick < session.Tick - job.UpdatedTick && session.CanUsePrivateStair(room.Id, person.Id);
             var target = plan.Bays.First(b => b.Level == (upstairs ? 1 : 0) && b.Code != 'U');
-            position += new Vector2(target.X + 2, 3 - target.Level * Story);
-            pose = job.Kind == ServiceTaskKind.Maintenance ? PersonPose.Repair : PersonPose.Sweep;
+            int width = definition.Width * Bay - 3;
+            int workerX = job.Kind switch
+            {
+                ServiceTaskKind.Assistance => 8,
+                ServiceTaskKind.Recycling => width/2,
+                ServiceTaskKind.Linen => width-9,
+                _ => target.X+2
+            };
+            position += new Vector2(workerX, 3 - target.Level * Story);
+            pose = ServicePose(job.Kind);
             return true;
         }
 

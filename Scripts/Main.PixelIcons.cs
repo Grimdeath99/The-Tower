@@ -160,6 +160,18 @@ public partial class Main
             case "cup":
                 Outline(2,7,13,7); Outline(15,8,3,4); Fill(4,14,9,1);
                 Fill(2,16,14,1); Fill(6,3,1,3); Fill(10,2,1,3); break;
+            case "clinic":
+                Fill(7,2,6,16,shade); Fill(2,7,16,6,shade);
+                Fill(8,3,4,14); Fill(3,8,14,4); Fill(8,3,1,5,bright); break;
+            case "book":
+                Fill(1,5,18,12,shade); Fill(2,3,7,12); Fill(11,3,7,12,bright);
+                Fill(9,4,2,12); Fill(10,4,1,13,shade);
+                foreach (int y in new[] {6,9,12})
+                { Fill(3,y,5,1,shade); Fill(12,y,5,1,shade); }
+                break;
+            case "parcel":
+                Roof(2,bright); Fill(2,7,16,10,shade); Fill(3,8,8,8);
+                Fill(5,10,4,2,bright); Stroke(7,4,13,7); Fill(12,7,2,4,bright); break;
             case "service":
                 Fill(2,15,16,2); Fill(4,13,12,1); Fill(4,9,1,5); Fill(15,9,1,5);
                 Stroke(4,9,7,6); Stroke(12,6,15,9); Fill(7,6,6,1); Fill(9,3,2,3);

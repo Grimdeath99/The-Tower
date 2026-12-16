@@ -66,7 +66,7 @@ public sealed partial class GameSession
     private void RestoreServiceSnapshot(ServiceSnapshot saved)
     {
         Require(saved.NextTaskId > 0 && saved.Tasks != null, "Missing service task state.");
-        var unresolvedRooms = new HashSet<long>();
+        var unresolvedRooms = new HashSet<(long,ServiceTaskKind)>();
         var workers = new HashSet<long>();
         var historicRooms = World.Ledger.Where(entry => entry.Category is "Construction.Room" or "Construction.Lobby" && entry.EntityId.HasValue)
             .Select(entry => entry.EntityId!.Value).ToHashSet();
@@ -86,7 +86,7 @@ public sealed partial class GameSession
                     && task.FinishedTick == task.UpdatedTick, "A completed or cancelled service task has no valid finish time.");
             else
             {
-                Require(_operations.ContainsKey(task.RoomId) && unresolvedRooms.Add(task.RoomId) && task.FinishedTick == null,
+                Require(_operations.ContainsKey(task.RoomId) && unresolvedRooms.Add((task.RoomId, IsUpkeep(task.Kind) ? ServiceTaskKind.Cleaning : task.Kind)) && task.FinishedTick == null,
                     "Missing serviced room or duplicate unresolved service task.");
                 if (ServiceTaskIsClaimed(task))
                 {
@@ -96,7 +96,7 @@ public sealed partial class GameSession
                         "A claimed service task has no unique matching worker.");
                     var worker = _people[task.WorkerPersonId.Value];
                     Require(task.DepotRoomId.HasValue && Room(task.DepotRoomId.Value) is { } depot
-                        && Rules.For(depot.DefinitionId)?.Model == "Service", "A claimed task has no live service depot.");
+                        && HasCrew(depot.DefinitionId, task.Kind), "A claimed task has no live service depot.");
                     var journey = Transport.JourneyFor(worker.Id);
                     var target = Room(task.RoomId)!;
                     Require(journey != null && journey.Activity == ServiceActivity(task.Kind) && journey.DestinationFloor == target.Floor
@@ -107,7 +107,8 @@ public sealed partial class GameSession
                             : worker.Activity == PersonActivity.Arriving && task.WorkDueTick == null,
                         "Service work state, worker activity, and deadline disagree.");
                 }
-                else Require(task.WorkerPersonId == null && task.DepotRoomId == null && task.WorkDueTick == null,
+                else Require(task.WorkerPersonId == null && (task.DepotRoomId == null || task.Status is ServiceTaskStatus.Pending or ServiceTaskStatus.Blocked
+                    && Room(task.DepotRoomId.Value) is { } line && HasCrew(line.DefinitionId, task.Kind)) && task.WorkDueTick == null,
                     "An unclaimed task retains worker ownership or a work deadline.");
             }
             _serviceTasks.Add(task.Id, task);
@@ -430,7 +431,8 @@ public sealed partial class GameSession
         foreach (var person in _people.Values)
         {
             var journey = Transport.JourneyFor(person.Id)!;
-            Require(person.Role == "Staff" ? TransportRuleset.IsDuty(journey.Activity) : journey.Activity == TransportActivity.Public,
+            Require(person.Role == "Staff" ? TransportRuleset.IsDuty(journey.Activity) || journey.Activity == TransportActivity.SecurityDuty
+                    : journey.Activity == TransportActivity.Public,
                 "A person's journey activity disagrees with its current simulation purpose.");
             if (person.IsDisplaced)
             {
@@ -456,7 +458,7 @@ public sealed partial class GameSession
                     "A completed food purchase retains an unfinished service activity.");
             if (person.Role == "Staff")
             {
-                Require(Room(person.RoomId) is { } depot && Rules.For(depot.DefinitionId)?.Model == "Service",
+                Require(Room(person.RoomId) is { } depot && ServiceCatalog.Find(depot.DefinitionId) is { IsOperations: true },
                     "A service worker has no valid depot.");
                 var claimed = _serviceTasks.Values.Count(task => task.WorkerPersonId == person.Id && ServiceTaskIsClaimed(task));
                 Require(person.Activity is PersonActivity.Arriving or PersonActivity.Working

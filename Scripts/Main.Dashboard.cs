@@ -296,7 +296,7 @@ public partial class Main
         foreach (var room in World.Rooms.OrderByDescending(r => r.Floor).ThenBy(r => r.X))
         {
             var tenant = TenantDisplayName(room.Id);
-            var name = Catalog.Get(room.DefinitionId).Name;
+            var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
             if (Catalog.Get(room.DefinitionId).Service is { } service) aliases += " " + ServiceTerms(service);
             if (Catalog.Get(room.DefinitionId).Leisure is { } venue) aliases += " " + LeisureTerms(venue);

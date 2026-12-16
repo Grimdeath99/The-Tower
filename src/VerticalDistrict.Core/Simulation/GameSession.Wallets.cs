@@ -7,6 +7,18 @@ public sealed partial class GameSession
     private WalletTuning CurrentTuning => _savedTuning ?? Rules.Wallets;
     public long? WalletBalance(long personId) => _wallets.GetValueOrDefault(personId)?.BalanceMinor;
 
+    public long BankSavings(long personId) => _wallets.GetValueOrDefault(personId)?.SavingsMinor ?? 0;
+
+    // Keep the transfer entirely inside the customer's accounts. A second visit
+    // releases the deposit. Only the separately settled branch fee reaches the tower.
+    private void TransferSavings(long id)
+    {
+        if (!RetainsWallet(id)) return;
+        var w = _wallets[id];
+        long deposit = w.SavingsMinor > 0 ? -w.SavingsMinor : Math.Min(1_000, w.BalanceMinor / 4);
+        _wallets[id] = w with { SavingsMinor = w.SavingsMinor + deposit, BalanceMinor = w.BalanceMinor - deposit };
+    }
+
     // These are externally funded household/company commitments, separate from a member's pocket money.
     private bool CanAffordContract(string model, long priceMinor) => model switch
     {
@@ -31,6 +43,7 @@ public sealed partial class GameSession
     // use these funds. Cancelling the order/booking releases it without a treasury entry.
     private long CommittedFunds(long id)
     {
+        if (_serviceVisits.TryGetValue(id, out var request)) return request.Cancelled ? 0 : request.PriceMinor;
         if (_visits.TryGetValue(id, out var visit) && visit.Receipt == null) return visit.PriceMinor;
         if (FoodForPerson(id) is { Status: FoodOrderStatus.Traveling or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving } order)
             return checked(order.AgreedPriceMinor + (_wallets.GetValueOrDefault(id)?.AdmissionQuoteMinor ?? 0));
@@ -75,7 +88,7 @@ public sealed partial class GameSession
             if (wallet.IssuedDay == Day || !RetainsWallet(id)) continue;
             string role = TenantForPerson(id)?.Kind == "Office" ? "Worker" : "Resident";
             long funds = Funds(role);
-            _wallets[id] = new(id, Day, funds, funds, null, []);
+            _wallets[id] = new(id, Day, funds + wallet.SavingsMinor, funds, null, []) { SavingsMinor = wallet.SavingsMinor };
         }
     }
 
@@ -99,6 +112,8 @@ public sealed partial class GameSession
                 $"Order #{order.Id}, customer #{order.PersonId}: {order.ProductId} {rule.Model.ToLowerInvariant()} service completed at the agreed price."),
             new(order.RoomId, -cost, food ? "Operations.Ingredients" : "Operations.Goods",
                 $"Order #{order.Id}, {order.ProductId} materials for completed service."));
+        if (paid && order.Id % 6 == 0 && _facilities.Values.Any(f => f.DefinitionId == "recycling-center"))
+            BufferOrder(order.RoomId, ServiceTaskKind.Recycling);
         if (paid && !food) RememberPurchase(order.PersonId, order.ProductId, order.AgreedPriceMinor, Tick);
         return paid;
     }
@@ -156,7 +171,7 @@ public sealed partial class GameSession
         {
             Require(wallet != null && wallet.PersonId > 0 && wallet.PersonId < _nextPersonId && wallet.Receipts != null
                 && (wallet.Dining == null || wallet.Dining.Day > 0 && wallet.Dining.Day <= Day)
-                && wallet.IssuedDay > 0 && wallet.IssuedDay <= Day && wallet.IssuedMinor is >= 0 and <= 3_000_000_000
+                && wallet.IssuedDay > 0 && wallet.IssuedDay <= Day && wallet.SavingsMinor is >= 0 and <= 1000 && wallet.IssuedMinor is >= 0 and <= 3_000_001_000
                 && wallet.BalanceMinor >= 0 && wallet.BalanceMinor <= wallet.IssuedMinor && _wallets.TryAdd(wallet.PersonId, wallet),
                 "Invalid personal wallet or duplicate person.");
             long id = wallet.PersonId;
@@ -173,13 +188,13 @@ public sealed partial class GameSession
                 Require(seq > last && seq <= World.Ledger.Count, "Invalid or repeated wallet receipt.");
                 var entry = World.Ledger[(int)seq - 1];
                 Require(entry.AmountMinor >= 0 && entry.AmountMinor <= balance &&
-                    entry.Category is "Sales.Shop" or "Sales.Food" or "Sales.Hotel" or "Sales.Event" or "Sales.Cinema" or "Sales.Leisure" or "Parking.Departure"
+                    entry.Category is "Sales.Shop" or "Sales.Food" or "Sales.Hotel" or "Sales.Event" or "Sales.Cinema" or "Sales.Leisure" or "Sales.Services" or "Parking.Departure"
                     && (entry.Description.Contains($"#{id}:", StringComparison.Ordinal) || entry.Description.EndsWith($"#{id}.", StringComparison.Ordinal)),
                     "Wallet payment has no matching person or receipt.");
                 balance -= entry.AmountMinor;
                 last = seq;
             }
-            Require(balance == wallet.BalanceMinor, "Wallet balance does not match the recorded payments.");
+            Require(balance == wallet.BalanceMinor + wallet.SavingsMinor, "Wallet balance does not match the recorded payments.");
         }
         Require(_people.Values.All(p => p.Role == "Staff" || _wallets.ContainsKey(p.Id)), "An admitted visitor has no wallet.");
     }

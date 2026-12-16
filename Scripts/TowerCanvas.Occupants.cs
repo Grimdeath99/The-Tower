@@ -9,7 +9,7 @@ public partial class TowerCanvas
     private enum PersonPose
     {
         Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Eat, AwaitPlate, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair,
-        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf
+        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf, Parcel, Linen, Recycle
     }
 
     // Local x coordinates in PaintInterior's native pixels. The first seats are the
@@ -81,6 +81,8 @@ public partial class TowerCanvas
         var room = view.Room;
         if (person.Activity != PersonActivity.Working && LeisureCatalog.IsVenue(room.DefinitionId))
             return LeisurePost(view, person, out position, out pose, out left);
+        if (person.Activity != PersonActivity.Working && ServiceCatalog.IsRoom(room.DefinitionId))
+            return ServicePost(view, person, out position, out pose, out left);
         if (OwnerGame.Session.DecorMarkerFor(person.Id) is { } marker && marker.RoomId == room.Id)
             return DecorPost(room, marker, out position, out pose, out left);
         int width = OwnerGame.Session.World.RoomWidth(room) * Bay - 3;
@@ -161,7 +163,14 @@ public partial class TowerCanvas
                 _ => width / 2
             };
             left = true;
-            pose = view.Service?.Kind == ServiceTaskKind.Maintenance ? PersonPose.Repair : PersonPose.Sweep;
+            if (OwnerGame.Session.ServiceTaskForWorker(person.Id) is not { Status: ServiceTaskStatus.InProgress } job ||
+                job.RoomId != room.Id) return false;
+            pose = ServicePose(job.Kind);
+            var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+            if (definition.Service != null) x = ServiceAisle(definition, width, job.Kind);
+            else if (job.Kind == ServiceTaskKind.Assistance) x = 10;
+            else if (job.Kind == ServiceTaskKind.Linen) x = width - 10;
+            else if (job.Kind == ServiceTaskKind.Recycling) x = width / 3;
         }
         else
         {

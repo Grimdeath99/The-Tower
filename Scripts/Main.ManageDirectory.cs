@@ -212,7 +212,7 @@ public partial class Main
             ? "No records match. Choose Reset to clear filters." : _manageMode switch
             {
                 "Tenants" => "No current household or office contracts. Choose Rooms to find vacant units.",
-                "Tasks" => "No unresolved cleaning or maintenance jobs.",
+                "Tasks" => "No unresolved service jobs.",
                 "Staff" => "No staffed workplaces yet.",
                 "Operations" => "No tower-operated facilities yet.",
                 _ => "No rooms yet. Start with a lobby on G in Build."
@@ -327,6 +327,9 @@ public partial class Main
         };
         var venue = row.Model == "Leisure" ? Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Leisure : null;
         if (venue != null) (icon, tint) = LeisureMark(venue);
+        if (row.Model is "Service" or "PublicService" or "Security" or "Operations" &&
+            ServiceCatalog.Find(Session.PresentationFor(row.RoomId).Room.DefinitionId) is { } service)
+            (icon, tint) = ServiceMark(service);
         if (row.Model == "Shop" && Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Shop is { } shop)
             line.AddChild(ShopMark(shop.Icon,ScaledTextSize(22)));
         else line.AddChild(Glyph(icon,ScaledTextSize(22),tint));

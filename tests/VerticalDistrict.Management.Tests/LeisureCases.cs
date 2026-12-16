@@ -21,7 +21,7 @@ public static partial class Program
     {
         var g = new GameSession(Catalog, Rules, Locations, sandbox: true);
         Succeed(g.BuildLobby(0,0,8,1));
-        for (int i=1;i<LeisureCatalog.Find(id)!.Height;i++) Succeed(g.BuildFloorSpan(i,0,28));
+        for (int i=1;i<Catalog.Get(id).Height;i++) Succeed(g.BuildFloorSpan(i,0,28));
         room = Build(g,id,9,0);
         return g;
     }

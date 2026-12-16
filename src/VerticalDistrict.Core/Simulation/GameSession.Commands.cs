@@ -55,21 +55,24 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
+        // The two established depots retain their original placement rules, including
+        // older towers where the shared circulation layer crosses a service desk.
+        bool exclusive = d.Leisure != null || d.Service is { IsLegacy: false };
         for (int level = floor; level < floor + d.Height; level++)
         {
-            if (d.Leisure != null && Transport.OverlapsInstallation(x, level, d.Width, 1))
-                return new(false, $"Floor {level}. Keep all Leisure levels clear of shafts, stairs and landings.", result.CostMinor);
+            if (exclusive && Transport.OverlapsInstallation(x, level, d.Width, 1))
+                return new(false, $"Floor {level}. Keep all {d.Category} levels clear of shafts, stairs and landings.", result.CostMinor);
             var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
             if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
         }
         // The upper row is private. Only the lower door needs public access, in both
         // directions even when the tower uses one-way escalators. Structural replay
         // stays independent of routes that may have changed since construction.
-        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || d.Leisure != null) &&
+        if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || exclusive) &&
             (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
                 || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
             return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
-        if (d.Leisure != null && World.Rooms.Count >= UtilityCapacity)
+        if (exclusive && World.Rooms.Count >= UtilityCapacity)
             return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
         if (id == "subway")
         {
@@ -106,13 +109,24 @@ public sealed partial class GameSession
     public CommandResult SetPrice(long id, long price)
     {
         if (!_operations.TryGetValue(id, out var op) || price < 0 || price > 100_000_000) return new(false, "Choose a price from $0 to $1,000,000.");
+        if (_facilities.TryGetValue(id, out var service) && ServiceCatalog.Find(service.DefinitionId)!.FeeMinor == 0 && price != 0)
+            return new(false, "This service is always free.");
         SetOp(op with { PriceMinor = price }); return new(true, "Asking price updated. Existing leases, orders, hotel bookings and accepted ownership offers keep their agreed price; new decisions use this price.");
     }
     public CommandResult SetStaff(long id, int staff)
     {
         if (!_operations.TryGetValue(id, out var op) || staff is < 0 or > 20) return new(false, "Staff must be between 0 and 20.");
         if (staff < _people.Values.Count(p => p.RoomId == id && p.Role == "Staff")) return new(false, "Wait for routed service workers to return before reducing this allocation.");
+        if (_facilities.TryGetValue(id, out var f))
+        {
+            var d = ServiceCatalog.Find(f.DefinitionId)!;
+            if (d.Staff == 0 && staff != 0) return new(false, "This service is self-service.");
+            int slots = ServiceCapacity(d, staff);
+            if (staff > 0 && (ReservedCapacity(id) > slots || _people.Values.Count(p => p.RoomId == id && p.Role == "Staff") > slots))
+                return new(false, "Wait for active requests to finish before reducing this shift.");
+        }
         SetOp(op with { Staff = staff });
+        if (staff == 0 && f != null && ServiceCatalog.Find(f.DefinitionId)!.Staff > 0) InterruptFacility(id);
         if (_leisure.ContainsKey(id) && staff < Rules.For(Room(id)!.DefinitionId)!.Staff) CancelLeisure(id);
         return new(true, "Staff allocation updated; salaries are charged daily.");
     }
@@ -124,7 +138,7 @@ public sealed partial class GameSession
             return new(false, "Wait for the prior household to physically leave before reopening this unit.");
         SetOp(op with { Open = open });
         if (!open) { CancelDecorBreaks(id); CancelLeisure(id); }
-        if (!open) { CloseBusiness(id); CloseOwnershipOffer(id); CancelDepotServiceTasks(id); }
+        if (!open) { CloseBusiness(id); CloseOwnershipOffer(id); InterruptFacility(id); }
         if (!open) Notice("Facility closed. Existing occupants will leave by their physical routes; prepaid guests retain their completed stay charge.");
         return new(true, open ? "Facility reopened." : "Facility closed; arrivals stopped and departures requested.");
     }
@@ -160,10 +174,10 @@ public sealed partial class GameSession
     {
         if (!_operations.TryGetValue(id, out var op)) return new(false, "Select a room.");
         if (!op.Dirty && op.Condition >= 85 && op.Cleanliness >= 85) return new(false, "This room does not need cleaning or repair.");
-        if (_people.Values.Any(p => p.Role == "Staff" && p.ServiceTargetId == id))
+        if (RoomCareFor(id) is { } existing && ServiceTaskIsClaimed(existing))
             return new(true, "A worker is already assigned to this room.");
         AssignServiceWork(id);
-        if (!_people.Values.Any(p => p.Role == "Staff" && p.ServiceTargetId == id))
+        if (RoomCareFor(id) is not { } work || !ServiceTaskIsClaimed(work))
             return new(false, "No available worker can reach this room. Check depot staffing, current jobs and service routes.");
         Notice($"A maintenance worker has been dispatched to room {id}.");
         return new(true, "Worker dispatched. Cleaning and repairs occur after travel and on-site work.");

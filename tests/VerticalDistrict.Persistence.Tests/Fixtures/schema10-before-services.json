@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 10,
+  "rulesFingerprint": "1F1260F3D4C28364FA330673B2A25F5D75C54970FA569F168A799CB9B4D137D0",
+  "geographyFingerprint": "9C50B6B3D6AE9986ECD5440F714D7E7D12FE2044B47E23A5B9DA093D00AE600C",
+  "world": {
+    "schemaVersion": 4,
+    "contentFingerprint": "E06C6914FABD318F03272E2B68831F05E1E8C4340AF226705150EAA2E908807B",
+    "startingCashMinor": 250000000,
+    "cashMinor": 245750000,
+    "rank": 1,
+    "nextRoomId": 5,
+    "commandSequence": 4,
+    "topologyVersion": 4,
+    "floors": [
+      0
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "definitionId": "lobby",
+        "x": 0,
+        "floor": 0,
+        "lobbyWidth": 4,
+        "lobbyHeight": 2
+      },
+      {
+        "id": 2,
+        "definitionId": "service-room",
+        "x": 12,
+        "floor": 0
+      },
+      {
+        "id": 3,
+        "definitionId": "security-room",
+        "x": 16,
+        "floor": 0
+      },
+      {
+        "id": 4,
+        "definitionId": "video-arcade",
+        "x": 21,
+        "floor": 0
+      }
+    ],
+    "ledger": [
+      {
+        "sequence": 1,
+        "timestampTicks": 0,
+        "category": "Construction.Lobby",
+        "entityId": 1,
+        "floor": 0,
+        "amountMinor": -1300000,
+        "balanceAfterMinor": 248700000,
+        "description": "Built Gallery Lobby #1 by 4 bay(s).",
+        "addedLobbyMask": 15,
+        "lobbyHeight": 2,
+        "lobbyVariantId": "lobby-2"
+      },
+      {
+        "sequence": 2,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 2,
+        "floor": 0,
+        "amountMinor": -1000000,
+        "balanceAfterMinor": 247700000,
+        "description": "Built Service Room #2."
+      },
+      {
+        "sequence": 3,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 3,
+        "floor": 0,
+        "amountMinor": -1800000,
+        "balanceAfterMinor": 245900000,
+        "description": "Built Security Office #3."
+      },
+      {
+        "sequence": 4,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 4,
+        "floor": 0,
+        "amountMinor": -150000,
+        "balanceAfterMinor": 245750000,
+        "description": "Built Video Arcade #4."
+      }
+    ],
+    "clock": {
+      "currentTick": 1250,
+      "firstSimulationSequence": 1
+    },
+    "siteWidth": 256
+  },
+  "transport": {
+    "schemaVersion": 4,
+    "currentTick": 1250,
+    "topologyVersion": 1,
+    "observedWorldTopologyVersion": 4,
+    "banks": [],
+    "stairs": [],
+    "journeys": [],
+    "waitSamples": [],
+    "abandonedTrips": 0,
+    "occupiedCarTicks": 0,
+    "availableSeatTicks": 0
+  },
+  "locationId": "tokyo",
+  "siteId": "central",
+  "sandbox": false,
+  "tick": 1250,
+  "nextPersonId": 1,
+  "randomState": 20260930,
+  "reputation": 80,
+  "completedTrips": 0,
+  "peakPopulation": 0,
+  "todayRevenue": 0,
+  "todayExpenses": 0,
+  "todayArrivals": 0,
+  "todayDepartures": 0,
+  "todayAbandoned": 0,
+  "operations": [
+    {
+      "roomId": 1,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 99,
+      "condition": 99,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 2,
+      "priceMinor": 3400,
+      "open": true,
+      "staff": 3,
+      "cleanliness": 99,
+      "condition": 99,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 3,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 99,
+      "condition": 99,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 4,
+      "priceMinor": 600,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 99,
+      "condition": 99,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    }
+  ],
+  "people": [],
+  "reports": [],
+  "notices": [
+    {
+      "tick": 0,
+      "text": "Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.",
+      "kind": "Tutorial"
+    }
+  ],
+  "finance": {
+    "billing": {
+      "lastSettledDay": 0,
+      "lastSettledTick": 0,
+      "nextDueTick": 57900
+    },
+    "currentPeriodFirstSequence": 1,
+    "periods": [],
+    "legacyThroughSequence": 0,
+    "pendingBatches": []
+  },
+  "management": {
+    "businesses": {
+      "nextTenantId": 1,
+      "nextFoodOrderId": 1,
+      "nextBookingId": 1,
+      "tenants": [],
+      "foodOrders": [],
+      "hotelBookings": []
+    },
+    "services": {
+      "nextTaskId": 1,
+      "tasks": []
+    },
+    "satisfaction": {
+      "nextComplaintId": 1,
+      "experiences": [
+        {
+          "roomId": 1,
+          "satisfaction": 80,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 2,
+          "satisfaction": 80,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 3,
+          "satisfaction": 80,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 4,
+          "satisfaction": 80,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        }
+      ],
+      "complaints": [],
+      "history": [
+        {
+          "tick": 300,
+          "score": 80
+        }
+      ]
+    },
+    "ownership": {
+      "nextOwnershipId": 1,
+      "legacyThroughOwnershipId": 0,
+      "contracts": []
+    },
+    "retail": {
+      "selections": [],
+      "demand": [
+        {
+          "model": "Food",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        },
+        {
+          "model": "Shop",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        }
+      ],
+      "legacyThroughOrderId": 0
+    }
+  },
+  "population": {
+    "wallets": {
+      "tuning": {
+        "visitorBudgetMinor": 12000,
+        "guestBudgetMinor": 120000,
+        "workerAllowanceMinor": 3000,
+        "residentAllowanceMinor": 7500,
+        "householdRentLimitMinor": 85000,
+        "companyRentLimitMinor": 130000,
+        "purchaseLimitMinor": 3300000,
+        "goodsPercent": 40,
+        "ingredientsPercent": 30,
+        "workerLunchHour": 12,
+        "residentShopHour": 19,
+        "guestMealHour": 8,
+        "restroomHour": 15,
+        "restroomSeconds": 120,
+        "restroomCapacity": 2,
+        "errandWindowMinutes": 45
+      },
+      "accounts": []
+    },
+    "outings": [],
+    "counters": {
+      "candidates": 0,
+      "admitted": 0,
+      "reached": 0,
+      "served": 0,
+      "payments": 0,
+      "departures": 0,
+      "blocked": 0,
+      "lastBlock": ""
+    }
+  },
+  "leisure": {
+    "rooms": [
+      {
+        "roomId": 4,
+        "venueId": "video-arcade",
+        "owner": "Player",
+        "resetUntil": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "opensAt": 18,
+        "scheduleOffsetMinutes": 0,
+        "lastSessionTick": null,
+        "admissions": 0,
+        "denied": 0,
+        "lastReason": "",
+        "lastExitSize": 0,
+        "lastExitTick": null
+      }
+    ],
+    "visits": []
+  },
+  "analytics": {
+    "version": 1,
+    "traffic": {
+      "fromTick": 0,
+      "buckets": []
+    },
+    "conditions": {
+      "sinceTick": 0,
+      "hours": [
+        {
+          "index": 8,
+          "groups": [
+            {
+              "floor": 0,
+              "model": "Leisure",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            },
+            {
+              "floor": 0,
+              "model": "Public",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            },
+            {
+              "floor": 0,
+              "model": "Security",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            },
+            {
+              "floor": 0,
+              "model": "Service",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            }
+          ]
+        }
+      ],
+      "days": [],
+      "clocks": []
+    }
+  }
+}

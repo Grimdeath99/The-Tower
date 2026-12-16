@@ -112,7 +112,7 @@ public partial class Main
                 Session.Advance((int)(stay.CheckoutAt - Session.Tick));
                 Check(Session.OperationFor(hotel.Id)!.Dirty, "Checkout bypassed cleaning.");
                 await Draw("checkout");
-                for (int i = 0; i < 1800 && Session.ServiceTaskForRoom(hotel.Id)?.Status != ServiceTaskStatus.InProgress; i++)
+                for (int i = 0; i < 1800 && Session.RoomCareFor(hotel.Id)?.Status != ServiceTaskStatus.InProgress; i++)
                     Session.Step();
                 Check(Session.PresentationFor(hotel.Id) is { State: RoomVisualState.Cleaning, StaffInside: 1 },
                     "Cleaner was not on site.");

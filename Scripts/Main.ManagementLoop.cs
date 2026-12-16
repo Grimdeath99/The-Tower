@@ -144,7 +144,8 @@ public partial class Main
         var lines = new List<string>();
         if (_managementView.Selected == 0)
         {
-            var depotIds = World.Rooms.Where(r => r.DefinitionId == "service-room").Select(r => r.Id).ToArray();
+            var crews = Session.StaffSummaries;
+            var depotIds = crews.Select(team => team.DepotRoomId).ToArray();
             if (!_staffDepotIds.SequenceEqual(depotIds))
             {
                 var selected = _staffDepot.Selected >= 0 && _staffDepot.Selected < _staffDepotIds.Count ? _staffDepotIds[_staffDepot.Selected] : 0;
@@ -153,9 +154,9 @@ public partial class Main
                 if (_staffDepotIds.Count > 0) _staffDepot.Select(Math.Max(0, _staffDepotIds.IndexOf(selected)));
             }
             lines.Add("SERVICE STAFF\nHire at a depot. Dispatched workers must return before dismissal. Wages are billed daily, including while closed.");
-            foreach (var depot in Session.StaffSummaries)
+            foreach (var depot in crews)
                 lines.Add($"{FinanceRoomName(depot.DepotRoomId)}\nHired {depot.Hired} · available {depot.Available} · traveling {depot.Traveling} · working {depot.Working} · returning/blocked {depot.ReturningOrBlocked}\nDaily wages {FinanceMoney(depot.DailyWagesMinor)} · {(depot.Open ? "open" : "closed")} · {(depot.Accessible ? "staff commute connected" : "no staff commute route")}");
-            if (depotIds.Length == 0) lines.Add("No service depot. Build and connect a service room to hire housekeeping and maintenance staff.");
+            if (depotIds.Length == 0) lines.Add("No crew depot. Build and connect one in Build → Services → Operations.");
             var active = Session.ServiceTasks.Where(t => t.Status is not (ServiceTaskStatus.Completed or ServiceTaskStatus.Cancelled)).ToArray();
             lines.Add($"TASK QUEUE · {active.Length} unresolved");
             foreach (var task in active.OrderBy(t => t.Id)) lines.Add(ServiceTaskLine(task));
@@ -209,7 +210,7 @@ public partial class Main
         _managementText.Text = string.Join("\n\n", lines);
     }
 
-    private string ServiceTaskLine(ServiceTask task) => $"Task #{task.Id} · {task.Kind} · {task.Status}\n{FinanceRoomName(task.RoomId)} · worker {(task.WorkerPersonId?.ToString() ?? "unassigned")}" +
+    private string ServiceTaskLine(ServiceTask task) => $"Task #{task.Id} · {GameSession.DirectoryWork(task.Kind)} · {task.Status}\n{FinanceRoomName(task.RoomId)} · worker {(task.WorkerPersonId?.ToString() ?? "unassigned")}" +
         (task.WorkDueTick is { } due && task.Status == ServiceTaskStatus.InProgress ? $" · {Math.Max(0, due - Session.Tick)}s work remaining" : "") + $"\n{task.Reason}";
 
     private void RefreshFacilityLiveState()
@@ -234,7 +235,7 @@ public partial class Main
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
         if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
         if (rule.Model != "Leisure") lines.Add(RoomDemandNote(id));
-        if (Session.ServiceTaskForRoom(id) is { } task) lines.Add(ServiceTaskLine(task));
+        lines.AddRange(Session.OpenServiceTasksFor(id).Select(ServiceTaskLine));
         if (rule.Model is not ("Shop" or "Food" or "Leisure"))
             lines.Add($"Cash received {FinanceMoney(op.GrossRevenueMinor)}  ·  cash paid {FinanceMoney(op.CostsMinor)}");
         if (Session.TenantFor(id) is { } tenant)

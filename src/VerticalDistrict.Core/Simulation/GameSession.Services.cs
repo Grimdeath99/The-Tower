@@ -9,21 +9,21 @@ public sealed partial class GameSession
 
     public IReadOnlyList<ServiceTask> ServiceTasks => _serviceTasks.Values.ToArray();
     public IReadOnlyList<ServiceStaffSummary> StaffSummaries => World.Rooms
-        .Where(room => Rules.For(room.DefinitionId)?.Model == "Service").OrderBy(room => room.Id)
+        .Where(room => ServiceCatalog.Find(room.DefinitionId) is { IsOperations: true }).OrderBy(room => room.Id)
         .Select(room =>
         {
             var op = _operations[room.Id];
             var workers = _people.Values.Where(person => person.Role == "Staff" && person.RoomId == room.Id).ToArray();
             var accessible = IsAccessible(room.Id, TransportActivity.StaffCommute);
             return new ServiceStaffSummary(room.Id, op.Staff,
-                op.Open && accessible ? Math.Max(0, op.Staff - workers.Length) : 0, workers.Length,
+                DepotOnShift(room.Id) ? Math.Max(0, FreeWorkers(room.Id)) : 0, workers.Length,
                 workers.Count(person => person.Activity == PersonActivity.Arriving),
                 workers.Count(person => person.Activity == PersonActivity.Working),
                 workers.Count(person => person.Activity is PersonActivity.Returning or PersonActivity.Stranded or PersonActivity.Leaving),
                 checked(op.Staff * Rules.For(room.DefinitionId)!.StaffSalaryMinor), op.Open, accessible);
         }).ToArray();
 
-    public ServiceTask? ServiceTaskForRoom(long roomId) => _serviceTasks.Values
+    public ServiceTask? ServiceTaskForRoom(long roomId) => RoomCareFor(roomId) ?? _serviceTasks.Values
         .FirstOrDefault(task => task.RoomId == roomId && !ServiceTaskIsTerminal(task));
     public bool IsRoomBeingServiced(long roomId) => _serviceTasks.Values.Any(task => task.RoomId == roomId
         && task.Status == ServiceTaskStatus.InProgress);
@@ -41,8 +41,13 @@ public sealed partial class GameSession
             : ServiceTaskKind.Maintenance;
 
     // Maintenance is an explicit project extension using the housekeeping permission profile.
-    internal static TransportActivity ServiceActivity(ServiceTaskKind kind) => kind == ServiceTaskKind.Maintenance
-        ? TransportActivity.MaintenanceDuty : TransportActivity.HousekeepingDuty;
+    internal static TransportActivity ServiceActivity(ServiceTaskKind kind) => kind switch
+    {
+        ServiceTaskKind.Assistance => TransportActivity.SecurityDuty,
+        ServiceTaskKind.Recycling => TransportActivity.WasteDuty,
+        ServiceTaskKind.Maintenance => TransportActivity.MaintenanceDuty,
+        _ => TransportActivity.HousekeepingDuty
+    };
 
     /// <summary>Discovery/dispatch cadence is logical time. A failed route leaves a visible unclaimed job.</summary>
     private void AssignServiceWork(long? requestedRoom = null)
@@ -52,45 +57,31 @@ public sealed partial class GameSession
         {
             if (requestedRoom.HasValue && requestedRoom.Value != room.Id) continue;
             if (!_operations.TryGetValue(room.Id, out var op) || !NeedsCleaning(op) && !NeedsMaintenance(op)) continue;
-            if (ServiceTaskForRoom(room.Id) != null) continue;
-            var id = _nextServiceTaskId;
-            _nextServiceTaskId = checked(id + 1);
-            _serviceTasks.Add(id, new ServiceTask(id, room.Id, NeededServiceKind(op), ServiceTaskStatus.Pending,
-                null, null, Tick, Tick, null, null, "Awaiting an available service worker."));
+            if (RoomCareFor(room.Id) == null) NewTask(room.Id, NeededServiceKind(op));
         }
 
         foreach (var task in _serviceTasks.Values.Where(task => !ServiceTaskIsTerminal(task) && !ServiceTaskIsClaimed(task)
                      && (!requestedRoom.HasValue || requestedRoom.Value == task.RoomId))
-                 .OrderBy(task => _operations.GetValueOrDefault(task.RoomId)?.Dirty == true ? 0 : 1)
-                 .ThenBy(task => _operations.GetValueOrDefault(task.RoomId)?.Condition + _operations.GetValueOrDefault(task.RoomId)?.Cleanliness)
-                 .ThenBy(task => task.Id).ToArray())
+                 .OrderBy(JobPriority).ThenBy(task => task.CreatedTick).ThenBy(task => task.Id).ToArray())
         {
             var target = Room(task.RoomId);
             if (target == null || !_operations.TryGetValue(task.RoomId, out var operation))
             { FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The serviced room was removed."); continue; }
-            if (!NeedsCleaning(operation) && !NeedsMaintenance(operation))
+            if (IsUpkeep(task.Kind) && !NeedsCleaning(operation) && !NeedsMaintenance(operation))
             { FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The room no longer needs this work."); continue; }
-            if (Rules.For(target.DefinitionId)?.Model == "Hotel"
+            if (task.Kind != ServiceTaskKind.Assistance && Rules.For(target.DefinitionId)?.Model == "Hotel"
                 && (Occupancy(target.Id) > 0 || HotelBookingFor(target.Id) is { Status: HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn }))
             { BlockUnclaimedTask(task, "Waiting for the hotel guest to check out."); continue; }
 
-            var depots = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Service"
-                && _operations.TryGetValue(room.Id, out var op) && op.Open && op.Staff > 0 && IsAccessible(room.Id, TransportActivity.StaffCommute))
-                .OrderBy(room => room.Id).ToArray();
-            var available = depots.Where(depot => _people.Values.Count(person => person.Role == "Staff" && person.RoomId == depot.Id)
-                < _operations[depot.Id].Staff).ToArray();
-            var kind = NeededServiceKind(operation);
+            var kind = IsUpkeep(task.Kind) ? NeededServiceKind(operation) : task.Kind;
+            // A dedicated repair team can restore a worn asset while the separate
+            // cleaning need remains. A generalist still handles both in older towers.
+            if (kind == ServiceTaskKind.CleaningAndMaintenance && _facilities.Values.Any(f =>
+                    f.DefinitionId == "maintenance-shop" && !f.Paused && DepotOnShift(f.RoomId)))
+                kind = ServiceTaskKind.Maintenance;
             var activity = ServiceActivity(kind);
-            var depot = available.FirstOrDefault(depot => Transport.CanReach(depot.Floor, depot.X, target.Floor, target.X, activity));
-            if (depot == null)
-            {
-                var diagnostic = DiagnoseServiceAccess(target.Id, activity);
-                BlockUnclaimedTask(task, depots.Length == 0 ? "No open, staffed and accessible service depot."
-                    : available.Length == 0 ? "All service workers are busy or returning."
-                    : diagnostic.Status == RouteStatus.Reachable ? "Workers with a permitted duty route are busy or returning."
-                    : diagnostic.Reason);
-                continue;
-            }
+            var depot = ChooseDepot(task, target, kind, activity);
+            if (depot == null) continue;
             if (_nextPersonId == long.MaxValue)
             {
                 BlockUnclaimedTask(task, "No further worker identities are available.");
@@ -144,6 +135,11 @@ public sealed partial class GameSession
                 FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The room or service depot became unavailable.");
                 ReturnServiceWorker(worker); continue;
             }
+            if (Tick % 60 == 0 && !DepotOnShift(depot.Id) && task.WorkDueTick != Tick)
+            {
+                BlockUnclaimedTask(task, "Shift ended. Awaiting a compatible worker.");
+                ReturnServiceWorker(worker); continue;
+            }
             if (journey == null || journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
             {
                 BlockUnclaimedTask(task, "Worker could not reach the task; awaiting an available service route.");
@@ -164,13 +160,18 @@ public sealed partial class GameSession
             }
             CompletedTrips++;
             Activity = Activity with { Reached = Activity.Reached + 1 };
-            if (Rules.For(target.DefinitionId)?.Model == "Hotel"
+            if (task.Kind != ServiceTaskKind.Assistance && Rules.For(target.DefinitionId)?.Model == "Hotel"
                 && (Occupancy(target.Id) > 0 || HotelBookingFor(target.Id) is { Status: HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn }))
             {
                 BlockUnclaimedTask(task, "The hotel room is occupied; work must wait for checkout.");
                 ReturnServiceWorker(worker); continue;
             }
-            var workDue = checked(Tick + Rules.For(depot.DefinitionId)!.ServiceSeconds);
+            var workDue = checked(Tick + WorkDuration(depot));
+            if (workDue > LastFinish(_facilities[depot.Id]))
+            {
+                BlockUnclaimedTask(task, "Not enough shift remaining for this job.");
+                ReturnServiceWorker(worker); continue;
+            }
             _people[worker.Id] = worker with { Activity = PersonActivity.Working, ActionAt = workDue };
             _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.InProgress, UpdatedTick = Tick,
                 WorkDueTick = workDue, Reason = "Worker is on site; work duration is in progress." };
@@ -201,7 +202,7 @@ public sealed partial class GameSession
             RecordManagementOutcome(task.RoomId, false);
             ReturnServiceWorker(worker); return;
         }
-        if (World.CashMinor < cost || !PostBatch(postings.ToArray()))
+        if (cost > 0 && (World.CashMinor < cost || !PostBatch(postings.ToArray())))
         {
             BlockUnclaimedTask(task, "Insufficient funds for the completed work's materials; room remains unserviced.");
             RecordManagementOutcome(task.RoomId, false);
@@ -209,6 +210,7 @@ public sealed partial class GameSession
         }
         SetOp(_operations[task.RoomId] with { Cleanliness = clean ? 100 : op.Cleanliness,
             Dirty = clean ? false : op.Dirty, Condition = repair ? 100 : op.Condition });
+        FinishWorkOrder(task, worker);
         CountService();
         FinishServiceTask(task, ServiceTaskStatus.Completed, "On-site work completed; worker is returning to the depot.");
         RecordManagementOutcome(task.RoomId, true);
@@ -265,9 +267,11 @@ public sealed partial class GameSession
 
     private void CancelDepotServiceTasks(long depotId)
     {
-        foreach (var task in _serviceTasks.Values.Where(task => task.DepotRoomId == depotId && ServiceTaskIsClaimed(task)).ToArray())
+        foreach (var task in _serviceTasks.Values.Where(task => task.DepotRoomId == depotId && !ServiceTaskIsTerminal(task)).ToArray())
         {
-            FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The manager closed the service depot; worker is returning safely.");
+            if (Room(depotId)?.DefinitionId == "service-room" && IsUpkeep(task.Kind) && ServiceTaskIsClaimed(task))
+                FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The manager closed the service depot; worker is returning safely.");
+            else BlockUnclaimedTask(task, "Depot closed. Awaiting reassignment.");
             if (task.WorkerPersonId is { } workerId && _people.TryGetValue(workerId, out var worker)) ReturnServiceWorker(worker);
         }
         TrimServiceHistory();

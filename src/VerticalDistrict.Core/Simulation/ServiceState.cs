@@ -1,6 +1,6 @@
 namespace VerticalDistrict.Core.Simulation;
 
-public enum ServiceTaskKind { Cleaning, Maintenance, CleaningAndMaintenance }
+public enum ServiceTaskKind { Cleaning, Maintenance, CleaningAndMaintenance, Assistance, Linen, Recycling }
 public enum ServiceTaskStatus { Pending, Assigned, Traveling, InProgress, Completed, Blocked, Cancelled }
 
 /// <summary>One authoritative job. Terminal entries retain historical references, not live ownership.</summary>

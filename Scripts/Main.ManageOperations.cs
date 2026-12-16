@@ -32,8 +32,7 @@ public partial class Main
             return;
         }
         var body = _manageBody;
-        string kind = job.Kind == ServiceTaskKind.CleaningAndMaintenance ? "Cleaning and repair" :
-            job.Kind == ServiceTaskKind.Cleaning ? "Cleaning" : "Repair";
+        string kind = GameSession.DirectoryWork(job.Kind);
         body.AddChild(Heading($"{kind}  ·  Job #{job.Id}",26));
         body.AddChild(Wrap(FinanceRoomName(job.RoomId),16,Accent));
         string state = job.Status == ServiceTaskStatus.InProgress ? "Working" : job.Status.ToString();
@@ -77,7 +76,7 @@ public partial class Main
             RoomFact(body,"Condition",$"{op.Condition}%","wrench",op.Condition);
             RoomFact(body,"Cleanliness",$"{op.Cleanliness}%","plant",op.Cleanliness);
         }
-        if (job.FinishedTick == null)
+        if (job.FinishedTick == null && job.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance)
         {
             body.AddChild(Heading("Materials at completion",22));
             if (job.Kind != ServiceTaskKind.Maintenance) RoomFact(body,"Cleaning",FinanceMoney(_rules.Management.CleaningCostMinor));
@@ -93,10 +92,11 @@ public partial class Main
         var body = _manageBody;
         body.AddChild(Heading("Room #" + row.RoomId,25));
         body.AddChild(Wrap(FinanceRoomName(row.RoomId),16,Accent));
-        if (row.Task != null)
+        foreach (var task in Session.OpenServiceTasksFor(row.RoomId))
         {
-            body.AddChild(Wrap(row.Task.Reason,15,IssueColor(row.Severity)));
-            body.AddChild(ManageButton("issue-job",$"View service job #{row.Task.Id}",() => ManageTask(row.Task.Id)));
+            body.AddChild(Wrap(task.Reason,15,IssueColor(row.Severity)));
+            string key = task == row.Task ? "issue-job" : $"issue-job-{task.Id}";
+            body.AddChild(ManageButton(key,$"View {GameSession.DirectoryWork(task.Kind)} #{task.Id}",() => ManageTask(task.Id)));
         }
         var alerts = Session.AnalyticsAlerts.Where(a => a.RoomId == row.RoomId).ToArray();
         foreach (var a in alerts)
@@ -140,6 +140,7 @@ public partial class Main
         }
         else if (_managePage == "Operations")
         {
+            ServiceOverview(body);
             var staff = Session.StaffSummaries;
             body.AddChild(Heading("Service crews  ·  whole tower",25));
             RoomFact(body,"Hired at depots",$"{staff.Sum(x => x.Hired):N0}","people");

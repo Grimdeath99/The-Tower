@@ -64,7 +64,8 @@ public partial class TowerCanvas
             if (journey.State == JourneyState.Arrived &&
                 OwnerGame.Session.RoomForPerson(person.Id) is { } room &&
                 (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working ||
-                person.Activity == PersonActivity.Arriving && room.OutsideQueue != 0 && LeisureCatalog.IsVenue(room.Room.DefinitionId)))
+                person.Activity == PersonActivity.Arriving && room.OutsideQueue != 0 &&
+                (LeisureCatalog.IsVenue(room.Room.DefinitionId) || ServiceCatalog.IsRoom(room.Room.DefinitionId))))
             {
                 int start = room.Room.X * Bay;
                 int end = start + OwnerGame.Session.World.RoomWidth(room.Room) * Bay;

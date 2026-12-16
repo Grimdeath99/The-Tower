@@ -314,7 +314,7 @@ public partial class TowerCanvas : Control
             }
             var definition = OwnerGame.Catalog.Get(stage.Definition);
             var rect = new Rect2(stage.X * Bay, -(stage.Floor + definition.Height) * Story, definition.Width * Bay, definition.Height * Story);
-            if (definition.Operations.Model == "Shop" || definition.Residential != null || definition.Leisure != null)
+            if (definition.Operations.Model == "Shop" || definition.Residential != null || definition.Leisure != null || definition.Service != null)
                 DrawTexture(HandDrawnRoom(definition), rect.Position + new Vector2(2, 3), C("a7dbff9a"));
             DrawRect(rect, new Color("467a9580"));
             DrawRect(rect.Grow(-1), new Color("b8f3fc"), false, 2);
@@ -338,7 +338,7 @@ public partial class TowerCanvas : Control
         {
             var d = OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition);
             w = d.Width * Bay; h = d.Height * Story; y = -(cell.Floor + d.Height) * Story;
-            if (d.Operations.Model == "Shop" || d.Residential != null || d.Leisure != null || DecorCatalog.IsRoom(d.Id))
+            if (d.Operations.Model == "Shop" || d.Residential != null || d.Leisure != null || d.Service != null || DecorCatalog.IsRoom(d.Id))
                 DrawTexture(HandDrawnRoom(d), new(x + 2, y + 3), C(validation.Success ? "edffeacd" : "fa969472"));
         }
         if (OwnerGame.ActiveTool == "inspect-room" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)

@@ -557,6 +557,11 @@ public partial class Main : Control
                 await VerifyDecor();
                 GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs().Contains("--services-smoke"))
+            {
+                await ServicesSmoke();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--leisure-smoke"))
             {
                 await LeisureSmoke();

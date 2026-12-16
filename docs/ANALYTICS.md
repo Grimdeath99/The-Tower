@@ -1,5 +1,7 @@
 # Analytics
 
+The [Services report](SERVICES.md#read-the-daily-report) shows daily visits, jobs, waits, refusals, expenses and the busiest service floors.
+
 Open the chart icon beside the room finder or choose **Manage → Analytics**. The dock uses the inspector’s space and follows the game clock. Opening it cancels the active placement tool and leaves your chosen speed and cutaway view in place. Use **Expand** for more room, **Dock** to return and **×** or **Esc** to close. When opened from [Manage](MANAGE.md), the close button reads **‹ Manage** and returns to your working view.
 
 ![Analytics beside the Tokyo tower](analytics-overview.png)

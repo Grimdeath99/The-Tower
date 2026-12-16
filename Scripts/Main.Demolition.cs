@@ -15,7 +15,7 @@ public partial class Main
     private void BuildDemolitionButton(Container bar)
     {
         _leisureUndo = Button("Undo room removal", UndoLeisure,
-            "Restore the complete venue, tickets and ledger before changing the tower or restarting time.");
+            "Restore the room, requests and ledger before changing the tower or restarting time.");
         _leisureUndo.Name = "UndoLeisure";
         _leisureUndo.FocusMode = FocusModeEnum.All;
         _leisureUndo.AutowrapMode = TextServer.AutowrapMode.WordSmart;

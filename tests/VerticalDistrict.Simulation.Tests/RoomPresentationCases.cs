@@ -24,7 +24,11 @@ internal static class RoomPresentationCases
             var game = new GameSession(catalog, rules, locations, sandbox: true);
             int municipal = game.UtilityCapacity;
             int plantCapacity = rules.For("utility-room")!.Capacity;
-            int x = 0, floor = 0, extraPlants = 0;
+            // The same stair column serves each level. Reserve the landing even for floors
+            // packed via World.BuildRoom, which intentionally bypasses the route permits.
+            const int stairBay = 0;
+            int firstRoom = game.Transport.FootprintsFor(new StairDefinition(0, stairBay)).Max(f => f.X + f.Width);
+            int x = firstRoom, floor = 0, extraPlants = 0;
             // Count the extra plants themselves as consumers. Keep the fixture just
             // large enough for removing one staff allocation to cut power at the end.
             while (catalog.Definitions.Count + extraPlants > municipal + (extraPlants + 1) * plantCapacity)
@@ -49,10 +53,10 @@ internal static class RoomPresentationCases
                 if (x + def.Width > game.World.SiteWidth)
                 {
                     // Skip every occupied row, including upper levels of duplexes.
-                    x = 0;
+                    x = firstRoom;
                     int next = game.World.Floors.Max() + 1;
                     Must(game.World.BuildFloor(next));
-                    while (floor < next) Must(game.Transport.BuildStair(floor++, x, rules.StairCostMinor));
+                    while (floor < next) Must(game.Transport.BuildStair(floor++, stairBay, rules.StairCostMinor));
                 }
                 for (int level = game.World.Floors.Max() + 1; level < floor + def.Height; level++)
                     Must(game.World.BuildFloor(level));
@@ -72,6 +76,11 @@ internal static class RoomPresentationCases
                 var definition = catalog.Get(name);
                 Check((room.State == RoomVisualState.Vacant) == (name is "office" or "hotel-room" || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
+                if (definition.Service is { } service)
+                    Check(service.IsOperations
+                        ? room.Profile.Activity == RoomActivityPolicy.Dispatch && room.Capacity == 0
+                        : room.Profile.Activity == RoomActivityPolicy.PublicService && room.Capacity == service.Capacity,
+                        $"Visitor places and dispatch slots mixed up for {name}.");
                 if (definition.Residential != null)
                     Check(room.Profile.Activity == RoomActivityPolicy.Household && room.Capacity == definition.Operations.Capacity &&
                         room.Label == (definition.Operations.Model == "Home" ? "For rent" : "For sale"),

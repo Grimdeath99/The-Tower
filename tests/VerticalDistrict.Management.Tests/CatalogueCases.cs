@@ -7,6 +7,10 @@ public static partial class Program
 {
     static partial void RegisterCatalogueCases(List<(string Name, Action Run)> cases)
     {
+        cases.Add(("Services registry: all sites preserve rank gates, aliases and legacy pricing", ServicesPermits));
+        cases.Add(("Services registry: two-way access, all levels, transport clearance and utility supply", ServicesPlacement));
+        cases.Add(("Services registry: security assistance cannot replace upkeep at the same target", ConcurrentRoomCare));
+        cases.Add(("Services registry: independent work orders share an address and keep unique task IDs", ServicesWorkDirectory));
         cases.Add(("Leisure placement: all locations and sites preserve rank gates, lobby routes and narrow footprints", LeisureSites));
         cases.Add(("Leisure placement: two-way entrance, upper volume, transport clearance and utility supply", LeisurePermits));
         cases.Add(("Catalogue: unsupported operating models and duplicate utility references identify the facility", () =>

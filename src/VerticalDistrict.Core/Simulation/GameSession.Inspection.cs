@@ -30,9 +30,9 @@ public sealed partial class GameSession
     /// <summary>Duty access starts at a staffed depot reachable by commuting staff, not at the public entrance.</summary>
     public RouteDiagnostic DiagnoseServiceAccess(long roomId, TransportActivity activity = TransportActivity.HousekeepingDuty)
     {
-        if (!TransportRuleset.IsDuty(activity)) throw new ArgumentException("Choose a service-duty activity.", nameof(activity));
+        if (!TransportRuleset.IsDuty(activity) && activity != TransportActivity.SecurityDuty) throw new ArgumentException("Choose a service-duty activity.", nameof(activity));
         if (Room(roomId) is not { } target) return new(RouteStatus.Disconnected, "The destination facility no longer exists.", []);
-        var depots = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Service"
+        var depots = World.Rooms.Where(room => ServiceCatalog.Find(room.DefinitionId) is { IsOperations: true } && ServiceActivityMatches(room.DefinitionId, activity)
             && OperationFor(room.Id) is { Open: true, Staff: > 0 } && IsAccessible(room.Id, TransportActivity.StaffCommute)).OrderBy(room => room.Id);
         var routes = depots.Select(depot => Transport.DiagnoseRoute(depot.Floor, depot.X, target.Floor, target.X, activity)).ToArray();
         if (routes.Length == 0) return new(RouteStatus.Disconnected, "No duty route: provide an open staffed depot with a permitted staff-commute route from the lobby.", []);

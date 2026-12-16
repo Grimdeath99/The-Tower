@@ -3,7 +3,7 @@ namespace VerticalDistrict.Core.Simulation;
 // Only the primary cutaway treatment. None of these values is a simulation command.
 // ConstructionWorld commits a finished room in one transaction, with no build job.
 public enum RoomVisualState { Quiet, SomePeople, Busy, Active, Vacant, Closed, Reserved, Dirty, Cleaning, Maintenance }
-public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly, Leisure }
+public enum RoomActivityPolicy { Office, Household, Hotel, Counter, Audience, Parking, Circulation, Dispatch, Plant, Restroom, ServiceOnly, Leisure, PublicService }
 public enum RoomVacancyPolicy { None, Lease, Ownership, HotelInventory }
 
 /// <summary>Presentation tuning only. Capacity and hours always come from live simulation rules.</summary>
@@ -48,11 +48,11 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
         "atrium" or "lobby" => new(RoomActivityPolicy.Circulation),
         // A terminal admits up to four travellers per batch.
         "subway" or "dock" => new(RoomActivityPolicy.Circulation, BusyFlow: 3, RetainFlow: 2),
-        "service-room" => new(RoomActivityPolicy.Dispatch),
+        _ when ServiceCatalog.Find(definitionId) is { } service =>
+            new(service.IsOperations ? RoomActivityPolicy.Dispatch : RoomActivityPolicy.PublicService),
         "utility-room" => new(RoomActivityPolicy.Plant, BusyPercent: 80, RetainPercent: 65),
         "public-restroom" => new(RoomActivityPolicy.Restroom),
-        // A security coverage limit or a billboard billing threshold is not a live head count.
-        "billboard" or "security-room" => new(RoomActivityPolicy.ServiceOnly),
+        "billboard" => new(RoomActivityPolicy.ServiceOnly),
         _ => throw new ArgumentOutOfRangeException(nameof(definitionId), definitionId, "Missing room visual profile.")
     };
 
@@ -64,6 +64,9 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
         if (Activity == RoomActivityPolicy.Leisure)
             return visitors == 0 ? RoomVisualState.Quiet
                 : capacity > 0 && 3L * visitors >= 2L * capacity ? RoomVisualState.Busy : RoomVisualState.SomePeople;
+        if (Activity == RoomActivityPolicy.PublicService)
+            return visitors == 0 ? RoomVisualState.Quiet
+                : visitors >= capacity || waiting > 0 ? RoomVisualState.Busy : RoomVisualState.SomePeople;
         int threshold = wasBusy ? RetainPercent : BusyPercent;
         static bool AtThreshold(int count, int limit, int percent)
             => limit > 0 && count > 0 && count * 100L >= limit * (long)percent;

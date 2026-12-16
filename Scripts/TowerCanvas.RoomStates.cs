@@ -53,7 +53,13 @@ public partial class TowerCanvas
     {
         var room = view.Room;
         var state = view.State;
+        // Construction already paints its own workers and barriers. Keep
+        // shutters up until the last occupant has actually cleared the room.
+        if (OwnerGame.Session.FittingService(room.Id)) return;
         bool closed = state == RoomVisualState.Closed;
+        if (closed && OwnerGame.Catalog.Get(room.DefinitionId).Service != null &&
+            (view.Inside + view.OutsideQueue > 0 ||
+             room.DefinitionId == "daycare" && OwnerGame.Session.DaycareSlots(room.Id).Length > 0)) return;
         int b = y + h - 3;
         if (room.DefinitionId == "parking") DrawParkedVehicles(surface, x, b, view);
 
@@ -76,7 +82,8 @@ public partial class TowerCanvas
         else if (!closed && view.Powered && Zoom >= .4f)
             DrawOperatingDetails(surface, view, x, b, w);
 
-        if (view.Service?.Status == ServiceTaskStatus.InProgress && room.DefinitionId != "lobby")
+        if (view.Service is { Status: ServiceTaskStatus.InProgress, Kind: ServiceTaskKind.Cleaning or
+                ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance } && room.DefinitionId != "lobby")
             surface.DrawTexture(ServiceCart(view.Service.Kind), new(x + w - 19, b - 18));
 
         // The small plaques are physical props. Keep the doorway clear if staff
@@ -97,6 +104,7 @@ public partial class TowerCanvas
         if (closed || pose.Opening && t < 1)
         {
             bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||
+                OwnerGame.Catalog.Get(room.DefinitionId).Service != null ||
                 room.DefinitionId is "cinema" or "event-hall"
                 or "subway" or "dock" or "parking" or "service-room";
             if (gate)

@@ -1,5 +1,25 @@
 # Vertical District project status
 
+## 2026-12-16 · Services
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Services-Windows-x64.zip) · [Player guide](SERVICES.md) · [24 rooms](services-gallery.png) · [Prices and aliases](SERVICES_REGISTRY.md) · [Source data](../vd_services/catalogue.json)
+
+### Integration and balance
+
+- **Build → Services (G)** lists six rooms per group plus the previous Public Restroom under Convenience. **Manage → Operations** provides shift, fee, staffing and request controls. **Analytics → Services** covers daily throughput and costs. The game keeps its main scene, 13 locations, 250-floor limit, 256-bay maximum and seven ranks.
+- The supplied Markdown tables were the available source. No bundled studio, external assets, separate JSON or studio tests were present. The solution embeds the reconstructed JSON once in VerticalDistrict.Core. C# draws original pixel interiors at 40 × 48 per bay and level. The host clock, public journeys, staff tasks, existing personal budgets and treasury ledger run the simulation.
+- The 22 new definitions use the table prices. A normal worker starts with a $30 daily allowance, residents get $75 and street customers get $120. The highest proposed fee is $24. New staff use the existing $60 daily service wage. The original Janitor Station (service-room) keeps its $10,000 build price, $15 upkeep and three-minute job duration. Security Office (security-room) keeps its $18,000 build price, $20 upkeep, $65 wage, one initial worker and 40-person coverage. A second worker unlocks its second job slot. Their original placement rules and existing edits survive. No existing public clinic required migration.
+- Demand uses the existing visitor schedule, terminal passengers and outings from homes, hotel stays and office shifts. A copy competes for the same visit. Daycare has six slots for dependents. Guardians return to their original destinations after a handoff. Lessons start at the next half hour. A locker ticket is also the delivery ID. Material loads are buffered per target. A completed sale with an order number divisible by six creates recycling work when a recycling center exists. Hotel linen orders begin at checkout when central laundry exists.
+- **Scope.** The host leases offices and homes only. All service rooms are tower-operated, with no external service tenant, rent sharing or vacant lease state in normal play. Staff working at desks follow allocated shifts. Dispatched workers use physical journeys. The school calendar uses weekdays and after-school hours. Guardians are existing working adults and dependents occupy booking slots. The game has no separate child population or external mail carrier network. Laundry and recycling update source inventory after timed on-site work. The crew then returns to its depot. No separate freight trips are simulated.
+
+### Files and checks
+
+- Registry, rules and old saves use vd_services/catalogue.json, ServiceCatalog.cs, ContentCatalog.cs, SimulationRules.cs, ConstructionSnapshot.cs and GameSession.CatalogueMigration.cs.
+- GameSession.ServiceFacilities, ServiceDemand, ServiceVisits, Services, WorkOrders, TaskLookup and FacilityPersistence implement the runtime. Integration touches construction, demolition, management, transport, room presentation, commerce, satisfaction, daily finance and wallet persistence.
+- Scripts/Main.Services, Main.ServiceOperations, Main.ServicesAnalytics, ServiceArt and TowerCanvas.Services handle menus, inspection, live actors and art. The scene tests are Main.ServicesTests and Main.ServicesUiChecks. The verification and export scripts both run --services-smoke. To regenerate the four documentation pictures, run the game with --construction-smoke --services-smoke --services-capture after the Godot argument separator.
+- Verification on 16 December included 504 passing .NET cases across seven suites, 14 Godot scene checks and the exported Windows game checks. The independent Tokyo progression run reached rank 7 with 2,064 trips and no abandoned journeys. The Services scene verified the 24-room registry, six visual states and 19 distinct positions for 19 visible actors.
+- Test coverage includes a previous schema-10 tower, protected three-floor placement, two medical requests at 10:00, finite waiting lines, a 19:00 completion, overnight collection, bank conservation, guardian pickup, physical interruption on floor 20, material return, shared crew capacity and two-day deterministic replay.
+
 ## 2026-12-16 · Leisure
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Leisure-Windows-x64.zip) · [Player guide](LEISURE.md) · [24 cutaways](leisure-gallery.png) · [Aliases and balance](LEISURE_REGISTRY.md)

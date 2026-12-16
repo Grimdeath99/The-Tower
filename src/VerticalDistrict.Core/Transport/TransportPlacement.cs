@@ -130,15 +130,16 @@ public sealed partial class TransportSystem
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             if (ConflictsWithDecor?.Invoke(part) == true)
                 return Fail("Move the decoration out of the installation or landing first.");
-            // Legacy transport may share ordinary interiors. A paid activity reserves
-            // its entire volume, including a screen, wall or ride above the entrance.
+            // Legacy transport may share ordinary interiors. New service facilities and
+            // paid activities reserve the entire volume above their base entrance.
             if (part.Channel != PlacementChannel.StructuralSupport)
                 foreach (var room in _world.Rooms)
                 {
-                    if (room.X >= part.X + part.Width || room.Floor >= part.Floor + part.Height
-                        || LeisureCatalog.Find(room.DefinitionId) is not { } venue
-                        || room.X + venue.Width <= part.X || room.Floor + venue.Height <= part.Floor) continue;
-                    return Fail($"Keep transport and landings clear of {venue.Name} on floor {Math.Max(part.Floor, room.Floor)}.");
+                    if (room.X >= part.X + part.Width || room.Floor >= part.Floor + part.Height) continue;
+                    var facility = _world.Catalog.Get(room.DefinitionId);
+                    if (facility.Leisure == null && facility.Service is not { IsLegacy: false }
+                        || room.X + facility.Width <= part.X || room.Floor + facility.Height <= part.Floor) continue;
+                    return Fail($"Keep transport and landings clear of {facility.Name} on floor {Math.Max(part.Floor, room.Floor)}.");
                 }
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)

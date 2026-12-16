@@ -106,7 +106,7 @@ public sealed partial class GameSession
         foreach (var p in _people.Values.ToArray())
         {
             if (p.Role is not ("Guest" or "Owner" or "Resident" or "Worker") ||
-                p.Activity != PersonActivity.Visiting || _outings.ContainsKey(p.Id) ||
+                p.Activity != PersonActivity.Visiting || (_outings.ContainsKey(p.Id) || _serviceVisits.ContainsKey(p.Id)) ||
                 p.ActionAt <= Tick + 600 || Minute != p.Id % 60 ||
                 ScheduledNeed(p.Role) != null || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
             if (Preference(p.Id, Day * 24 + Hour, "outing") > 45) continue;

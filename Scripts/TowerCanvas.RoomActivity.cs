@@ -76,11 +76,6 @@ public partial class TowerCanvas
                     surface.DrawTexture(PlantRotor((RoomPhase(id, 7, 4) + i) % 4), new(column, b - 16));
                 }
                 break;
-            case "service-room" when view.Workload > 0:
-                // Dispatch board, since cleaners on a call are not in the depot.
-                for (int i = 0; i < Math.Min(6, view.Workload); i++)
-                    Rect(surface, x + 9 + i * 6, b - 42, 4, 3, pulse == i ? "ffffce" : "fbc05e");
-                break;
             case "parking" when view.Workload > 0:
                 Rect(surface, x + 8, b - 34, 3, 2, busy ? "f6ba62" : "92e3aa");
                 break;
@@ -95,7 +90,7 @@ public partial class TowerCanvas
                 break;
             // Staffing and advertising receipts aren't live guard or viewer counts.
             // These rooms only animate actual service visits in the people pass.
-            case "security-room" or "billboard":
+            case "billboard":
                 break;
         }
     }

@@ -7,7 +7,7 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    private static readonly string[] AnalyticsTabs = ["Overview", "Traffic", "Satisfaction", "Utilities", "Finance", "Dining"];
+    private static readonly string[] AnalyticsTabs = ["Overview", "Traffic", "Satisfaction", "Utilities", "Finance", "Dining", "Services"];
     private static readonly int[] PeriodDays = [0, 1, 7, 30];
     private static readonly string[] PeriodLabels = ["Today so far", "Previous day", "Last 7 full days", "Last 30 full days"];
     private PanelContainer _analyticsPanel = null!;
@@ -20,7 +20,7 @@ public partial class Main
     private string _analyticsTab = "Overview";
     private bool _analyticsExpanded, _allFloors, _editCards;
     private readonly HashSet<string> _hiddenCards = new();
-    public int? AnalyticsLevel => AnalyticsOpen && _analyticsTab != "Dining" ? (_analyticsTab == "Overview" ? _expandedFloor : null) ?? _scope.Floor : null;
+    public int? AnalyticsLevel => AnalyticsOpen && _analyticsTab is not ("Dining" or "Services") ? (_analyticsTab == "Overview" ? _expandedFloor : null) ?? _scope.Floor : null;
     private int? _expandedFloor;
     private int _floorOrder, _floorSeverity, _alertSeverity, _alertTopic, _overviewScroll, _transactionPage, _roomPage;
     private string? _investigating;
@@ -31,12 +31,12 @@ public partial class Main
     public bool AnalyticsFocused => AnalyticsOpen && GetViewport().GuiGetFocusOwner() is { } focus && _analyticsPanel.IsAncestorOf(focus);
     private string PeriodLabel => PeriodLabels[Array.IndexOf(PeriodDays, _scope.Days)];
     private long? _analyticsFinanceRoom;
-    private string ScopeName => _analyticsTab == "Dining" ? "Today" : (_scope.Floor is int f ? "Floor " + FloorName(f) : "Tower")
+    private string ScopeName => _analyticsTab is "Dining" or "Services" ? "Today" : (_scope.Floor is int f ? "Floor " + FloorName(f) : "Tower")
         + (_scope.Model is string model ? " · " + UseName(model) : "")
         + (_analyticsTab == "Finance" && _analyticsFinanceRoom is long id ? " · #" + id : "");
     private static string UseName(string? model) => model switch
     {
-        null => "Structure", "Home" => "Rental", "Terminal" => "Transit", "Advertising" => "Ads", _ => model
+        null => "Structure", "PublicService" => "Public services", "Home" => "Rental", "Terminal" => "Transit", "Advertising" => "Ads", _ => model
     };
     private static string Score(double? number, string unit = "") =>
         number.HasValue ? number.Value.ToString("N1", CultureInfo.InvariantCulture) + unit : "—";
@@ -187,6 +187,7 @@ public partial class Main
         AnalyticsHeader();
         if (_analyticsTab == "Overview") AnalyticsOverview();
         else if (_analyticsTab == "Dining") DiningDetails();
+        else if (_analyticsTab == "Services") ServicesDetails();
         else AnalyticsDetails();
         if (key != null && _analyticsControls.TryGetValue(key, out var replacement))
         {
@@ -253,13 +254,14 @@ public partial class Main
             () => { _analyticsExpanded = !_analyticsExpanded; RenderAnalytics(); }, "Toggle expanded view"));
         title.AddChild(AnalyticsAction("close", Managing ? "‹ Manage" : " × ", CloseAnalytics, "Close Analytics  ·  Esc"));
         _analyticsHeader.AddChild(title);
-        if (_analyticsTab != "Dining") AnalyticsFilters();
+        if (_analyticsTab is not ("Dining" or "Services")) AnalyticsFilters();
         var tabs = Row(3);
         foreach (var tab in AnalyticsTabs)
         {
             var button = AnalyticsAction("tab-" + tab, tab, () => SwitchAnalytics(tab), selected: _analyticsTab == tab);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.CustomMinimumSize = new(0,36);
+            button.AddThemeFontSizeOverride("font_size", 14);
             tabs.AddChild(button);
         }
         _analyticsHeader.AddChild(tabs);

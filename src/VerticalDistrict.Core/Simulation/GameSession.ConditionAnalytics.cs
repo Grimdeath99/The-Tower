@@ -88,7 +88,8 @@ public sealed partial class GameSession
         if (scope.Days is not (0 or 1 or 7 or 30)) throw new ArgumentOutOfRangeException(nameof(scope));
         int capacity = UtilityCapacity;
         var entries = new List<ConditionRoom>();
-        var jobs = _serviceTasks.Values.Where(t => !ServiceTaskIsTerminal(t)).ToDictionary(t => t.RoomId);
+        var jobs = _serviceTasks.Values.Where(t => !ServiceTaskIsTerminal(t)).ToLookup(t => t.RoomId);
+        int backlog = 0, blockedCount = 0;
         int slot = 0;
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
@@ -98,15 +99,17 @@ public sealed partial class GameSession
             // Exposure applies only to homes, condos and hotels. In these rooms
             // zero really is a measured absence of a local disturbance.
             NearbyInfluence? noise = CanInsulateModel(model) ? AssessNeighborhood(room, model).Noise : null;
+            var active = jobs[room.Id];
+            backlog += active.Count();
+            blockedCount += active.Count(t => t.Status == ServiceTaskStatus.Blocked);
+            var representative = active.FirstOrDefault(t => t.Status == ServiceTaskStatus.Blocked) ?? active.FirstOrDefault();
             entries.Add(new(room.Id, room.Floor, model, score.Satisfaction, noise?.Points,
-                noise is { Points: > 0 } source ? source.RoomId : null, supplied, jobs.GetValueOrDefault(room.Id)));
+                noise is { Points: > 0 } source ? source.RoomId : null, supplied, representative));
         }
         var (scores, coverage) = ConditionSeries(scope);
         var (alerts, complaints) = ConditionIssues(scope, entries.ToDictionary(item => item.RoomId));
         return new(entries.ToArray(), entries.Average(r => (double?)r.Satisfaction), entries.Average(r => (double?)r.Noise),
-            entries.Count, capacity, entries.Count(r => r.Supplied), entries.Count(r => r.Task != null),
-            entries.Count(r => r.Task?.Status == ServiceTaskStatus.Blocked),
-            complaints,
+            entries.Count, capacity, entries.Count(r => r.Supplied), backlog, blockedCount, complaints,
             scores, coverage, alerts, _conditionSince);
     }
 
@@ -155,12 +158,13 @@ public sealed partial class GameSession
         var rooms = World.Rooms.Where(r => observations == null || observations.ContainsKey(r.Id)).ToDictionary(r => r.Id);
         HashSet<long>? suppliedIds = null;
         var blocked = _serviceTasks.Values.Where(t => t.Status == ServiceTaskStatus.Blocked
-            && Tick - t.UpdatedTick >= Rules.Management.ServiceRetrySeconds).ToDictionary(t => t.RoomId);
+            && Tick - t.UpdatedTick >= Rules.Management.ServiceRetrySeconds).ToArray();
+        var careBlocked = blocked.Where(t => IsUpkeep(t.Kind)).Select(t => t.RoomId).ToHashSet();
         void RoomIssue(RoomInstance room, string id, string severity, string tab, string title, string evidence, long since)
             => issues.Add(new(id, severity, tab, title, evidence, since, room.Floor,
                 Rules.For(room.DefinitionId)!.Model, room.Id, null));
 
-        foreach (var task in blocked.Values)
+        foreach (var task in blocked)
             if (rooms.TryGetValue(task.RoomId, out var room))
             {
                 var op = _operations[room.Id];
@@ -191,7 +195,7 @@ public sealed partial class GameSession
                 if (noise < 8) continue;
             }
             complaints.Add(complaint);
-            if (blocked.ContainsKey(room.Id) && complaint.Code is "Cleaning" or "ServiceRoute" or "Condition") continue;
+            if (careBlocked.Contains(room.Id) && complaint.Code is "Cleaning" or "ServiceRoute" or "Condition") continue;
             // Discrete failures are actionable immediately. Other complaints
             // have to survive two minutes before appearing in the HUD.
             bool urgent = complaint.Code is "Access" or "Utilities" or "ServiceRoute";

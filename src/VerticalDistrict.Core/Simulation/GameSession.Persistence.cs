@@ -23,6 +23,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public PopulationSnapshot? Population { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LeisureSnapshot? Leisure { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FacilitySnapshot? Facilities { get; init; }
     public AnalyticsArchive? Analytics { get; init; }
 }
 
@@ -36,12 +38,12 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
-                    && !(type.Type == typeof(PersonalWallet) && p.Name == "dining")
+                    && !(type.Type == typeof(PersonalWallet) && p.Name is "dining" or "savingsMinor")
                     && !(type.Type == typeof(TenantContract) && p.Name == "rentBudgetMinor")
                     && !(type.Type == typeof(CondoOwnership) && p.Name == "purchaseBudgetMinor")
                     && !(type.Type == typeof(BusinessSnapshot) && p.Name == "dining")
@@ -74,7 +76,7 @@ public sealed partial class GameSession
         _operations.Values.ToArray(), _people.Values.ToArray(), _reports.ToArray(), _notices.ToArray(),
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
-        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(),
+        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
             {
                 DecorVisits = _decorVisits.Count == 0 ? null : _decorVisits.Select(item =>
@@ -250,6 +252,7 @@ public sealed partial class GameSession
             session.RestoreDecorPieces();
             session.RestoreOutings(save.Population);
             session.RestoreLeisure(save.Leisure);
+            session.RestoreFacilities(save.Facilities);
             Require(transport.Journeys.All(j => session._people.ContainsKey(j.PersonId)), "Orphaned transport passenger.");
             foreach (var room in world.Rooms)
             {
@@ -263,7 +266,7 @@ public sealed partial class GameSession
                     && room.Floor < 0, "Invalid subway geography.");
                 var placement = transport.ValidateRoomFootprint(room.X, room.Floor, world.RoomWidth(room), world.RoomHeight(room));
                 Require(placement.Success, placement.Message);
-                Require(!LeisureCatalog.IsVenue(room.DefinitionId) || !transport.OverlapsInstallation(room.X, room.Floor,
+                Require(!LeisureCatalog.IsVenue(room.DefinitionId) && ServiceCatalog.Find(room.DefinitionId) is not { IsLegacy: false } || !transport.OverlapsInstallation(room.X, room.Floor,
                     world.RoomWidth(room), world.RoomHeight(room)), "A venue overlaps a transit installation.");
             }
             Require(save.Reports!.Length <= 90 && save.Notices!.Length <= 60, "Report history exceeds limits.");
@@ -281,6 +284,7 @@ public sealed partial class GameSession
             }
             session.RestoreFinances(save.Finance, legacyFinance);
             session.RestoreManagementSnapshot(save.Management, legacyManagement, legacyOwnership, legacyRetail);
+            session.ValidateWorkStock();
             session.RestoreWallets(save.Population?.Wallets);
             session.RestoreShoppingHistory();
             session.ValidateOutings();

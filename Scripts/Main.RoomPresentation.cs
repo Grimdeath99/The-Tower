@@ -37,14 +37,15 @@ public partial class Main
         if (view.Room.DefinitionId == "utility-room" && view.WorkCapacity > 0)
             details.Add($"Shared plant load {view.Workload} / {view.WorkCapacity} slots");
         if (view.Room.DefinitionId == "parking") details.Add($"Vehicles parked {WithCapacity(view.Workload, view.WorkCapacity)}");
-        if (view.Room.DefinitionId == "service-room") details.Add($"Crew dispatched {WithCapacity(view.Workload, view.WorkCapacity)}");
+        if (ServiceCatalog.Find(view.Room.DefinitionId) is { IsOperations: true }) details.Add($"Crew dispatched {WithCapacity(view.Workload, view.WorkCapacity)}");
         if (view.Service is { Status: ServiceTaskStatus.InProgress } job &&
             view.State is not (RoomVisualState.Cleaning or RoomVisualState.Maintenance))
             details.Add(job.Kind switch
             {
                 ServiceTaskKind.Cleaning => "Cleaning in progress",
                 ServiceTaskKind.Maintenance => "Maintenance in progress",
-                _ => "Cleaning and maintenance in progress"
+                ServiceTaskKind.CleaningAndMaintenance => "Cleaning and maintenance in progress",
+                _ => $"{GameSession.DirectoryWork(job.Kind)} in progress"
             });
         return string.Join("  ·  ", details);
     }

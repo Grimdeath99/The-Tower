@@ -130,7 +130,7 @@ public partial class Main
             $"Satisfaction {p.Satisfaction}%" + (Session.WalletBalance(id) is long funds ? $"  ·  Wallet {ExactMoney(funds)}" : ""),
             $"Location  ·  {location}", $"Destination  ·  {view.DestinationLabel}"
         };
-        if (p.Role == "Staff" && Session.ServiceTaskForRoom(target) is { } task && task.WorkerPersonId == p.Id)
+        if (p.Role == "Staff" && Session.ServiceTaskForWorker(p.Id) is { } task)
             lines.Add(ServiceTaskLine(task));
         if (Session.LeisureVisits.FirstOrDefault(t => t.PersonId == id) is { } visit)
             lines.Add(LeisureVisitLine(visit));

@@ -51,7 +51,7 @@ public sealed partial class GameSession
                         SetOp(op with { LastArrivalTick = Tick });
                         // Each batch is bounded by terminal capacity; the arrivals still use normal transport.
                         for (var i = 0; i < Math.Min(4, rule.Capacity); i++)
-                            if ((_leisure.Count == 0 || !LeisureCustomer(room)) && ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop"), room) is { } target)
+                            if (!ServiceCustomer(room) && (_leisure.Count == 0 || !LeisureCustomer(room)) && ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop"), room) is { } target)
                                 Spawn(target, "Tourist", 1200, room.Floor, room.X);
                     }
                     break;
@@ -62,7 +62,7 @@ public sealed partial class GameSession
     {
         var rule = Rules.For(room.DefinitionId)!; var op = _operations[room.Id]; var entrance = Entrance;
         if (role != "Customer") CountCandidate();
-        if (entrance == null || rule.Model != "Leisure" && ReservedCapacity(room.Id) >= rule.Capacity || !Ready(room, op, rule)) return null;
+        if (entrance == null || rule.Model is not ("Leisure" or "PublicService") && ReservedCapacity(room.Id) >= rule.Capacity || !Ready(room, op, rule)) return null;
         if ((!memberId.HasValue && _nextPersonId == long.MaxValue) || (rule.Model is "Food" or "Shop" && _nextFoodOrderId == long.MaxValue)
             || (rule.Model == "Hotel" && _nextBookingId == long.MaxValue)) return null;
         // Reservation, person creation, and route ownership happen only after a valid route is accepted.
@@ -91,13 +91,13 @@ public sealed partial class GameSession
                 ResolveDisplacement(person, journeys[person.Id]);
                 continue;
             }
-            if (person.Role == "Staff" || _visits.ContainsKey(person.Id)) continue;
+            if (person.Role == "Staff" || _visits.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id)) continue;
             if (_outings.TryGetValue(person.Id, out var outing))
             {
                 ResolveOuting(person, outing, journeys[person.Id]);
                 continue;
             }
-            if (person.Activity == PersonActivity.Arriving && _leisure.ContainsKey(person.RoomId))
+            if (person.Activity == PersonActivity.Arriving && (_leisure.ContainsKey(person.RoomId) || _facilities.ContainsKey(person.RoomId)))
             {
                 // A cancelled hold may leave a rider finishing the current leg.
                 BeginLeave(person);

@@ -257,7 +257,7 @@ public partial class Main
         _sidebarPalette.AddChild(_hotelSupport);
     }
 
-    private Control BuildGroupFilters(string name, IEnumerable<string> groups, Dictionary<string, Button> tabs,
+    private VBoxContainer BuildGroupFilters(string name, IEnumerable<string> groups, Dictionary<string, Button> tabs,
         Action<string> select, out GridContainer grid, out Button favorites)
     {
         var panel = Column(4);

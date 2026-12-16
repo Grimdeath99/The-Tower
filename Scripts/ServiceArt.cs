@@ -27,12 +27,12 @@ internal static partial class ServiceArt
         }
         // Busy operations display lit dispatch indicators, never fictitious customers.
         int jobs = v.IsOperations ? mask : 0;
-        int available = staff ?? Math.Max(0,v.Staff-System.Numerics.BitOperations.PopCount((uint)jobs));
+        int available = staff ?? (state == "quiet" ? v.InitialStaff : Math.Max(0,v.Staff-System.Numerics.BitOperations.PopCount((uint)jobs)));
         return Draw(v,false,frame,state,available,v.IsOperations?0:mask,jobs,slots==null && staff==null);
     }
 
-    internal static Texture2D Interior(ServiceDefinition v, int frame, string state, int staff, int work) =>
-        Draw(v,true,frame,state,staff,0,v.IsOperations ? (1<<Math.Clamp(work,0,v.Capacity))-1 : 0,true);
+    internal static Texture2D Interior(ServiceDefinition v, int frame, string state, int staff, int work, int stations=0) =>
+        Draw(v,true,frame,state,staff,stations,v.IsOperations ? (1<<Math.Clamp(work,0,v.Capacity))-1 : 0,true);
 
     private static Texture2D Draw(ServiceDefinition v, bool tower, int frame, string state, int staff, int seats, int jobs, bool cache)
     {
@@ -108,7 +108,8 @@ internal static partial class ServiceArt
             {
                 if ((key.Seats & (1<<i)) == 0) continue;
                 var point = Place(v.Id,i);
-                Figure((int)point.X,(int)point.Y,i,null,Seated(v.Id));
+                if (v.Id=="daycare") Child((int)point.X,(int)point.Y,i);
+                else if (!key.Tower) Figure((int)point.X,(int)point.Y,i,null,Seated(v.Id));
             }
             FinishFrame(key.State=="closed");
         }
@@ -121,13 +122,36 @@ internal static partial class ServiceArt
             string hair=i%3==0?"623643":Ink, coat=uniform??Colors[(i+2)%8];
             R(x-3,top,7,6,Ink); R(x-2,top+1,5,5,face); R(x+dir,top+3,1,1,Ink);
             R(x-3,top-1,6,3,hair); R(x-(dir==1?3:-2),top+1,2,4,hair);
+            if (i%3==1) { R(x-4,top,3,7,hair); R(x-3,top-2,7,3,hair); }
+            if (i%3==2) { R(x-4,top-2,6,3,Bronze); R(x-3,top,4,2,Bronze); }
             if (uniform!=null)
             {
                 R(x-3,top-1,7,2,uniform); R(x-3,top+1,7,1,Steel);
                 R(x+dir,top-1,1,2,White);
             }
             Box(x-3,top+6,7,8,coat);
-            R(x-2,top+7,2,2,White); L(x,top+8,x+dir*6,top+10+wave,face);
+            R(x-2,top+7,2,2,White);
+            int hand=top+10+wave;
+            if (live && uniform==null)
+            {
+                if (key.Id is "post-office" or "parcel-lockers") Parcel(x+3,hand-3,8,7);
+                if (key.Id is "tutoring-room" or "continuing-education" or "language-school" or "civic-center" or "bank-branch")
+                {
+                    Box(x+3,hand-5,6,7,Paper);
+                    R(x+5,hand-3,3,1,Steel);
+                }
+                if (key.Id=="art-school")
+                {
+                    L(x+6,hand,x+9,hand-5,Ink);
+                    R(x+8,hand-6,3,2,i%2==0?Blue:Bronze);
+                }
+                if (key.Id=="physiotherapy")
+                {
+                    hand=top+1+wave*2;
+                    L(x,top+8,x-6,hand,face);
+                }
+            }
+            L(x,top+8,x+dir*6,hand,face);
             if (seated)
             {
                 R(x-2,y-6,5,3,Navy);
@@ -158,6 +182,14 @@ internal static partial class ServiceArt
             Box(x-9,y-12,19,12,front); R(x-8,y-11,17,2,Pearl);
             R(x-6,y-7,10,1,Gold); R(x-6,y-5,6,1,Silver);
             Box(x+1,y-17,7,6,Spruce); R(x+2,y-16,5,3,Ice);
+            if (live && index<key.Staff)
+            {
+                R(x+2,y-15,1+(index+f)%5,1,Blue);
+                int lift=Math.Max(0,Wave(f+index))*2;
+                R(x-7,y-14-lift,4,4,Paper);
+                R(x-7,y-13-lift,3,1,Steel);
+                R(x-4,y-13-lift,2,2,"ffcc95");
+            }
         }
 
         private void Plant(int x,int y)

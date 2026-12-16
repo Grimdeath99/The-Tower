@@ -66,7 +66,7 @@ public partial class Main
                 sheet.BlitRect(art,new(Vector2I.Zero,art.GetSize()),
                     new(x+(pitch-gap-art.GetWidth())/2,y+49+(area-art.GetHeight())/2));
                 labels.Add((v.Summary,x+14,y+area+55,25,"b0cfe5"));
-                labels.Add((v.Fee,x+pitch-gap-85,y+area+51,30,ink));
+                labels.Add((v.Fee,x+pitch-gap-Math.Max(85,16+v.Fee.Length*11),y+area+51,30,ink));
             }
             y += 110+area;
         }

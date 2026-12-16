@@ -92,6 +92,7 @@ public partial class Main
     {
         if (SelectedBankId is { } bankId) { _transportPanel.OpenFor(Session, bankId, SelectedCarId ?? 1); return; }
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
+        if (Session.ServiceFor(id) != null) { OpenServiceControls(id); return; }
         if (Managing) { ManageWorldRoom(id); return; }
         var allowed = Session.RoomEdits(id);
         Clear(_facilityBody); var room = World.Rooms.Single(r => r.Id == id); var definition = Catalog.Get(room.DefinitionId);

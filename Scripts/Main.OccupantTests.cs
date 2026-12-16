@@ -27,10 +27,11 @@ public partial class TowerCanvas
             if (!bounds.HasPoint(visual.Position - new Vector2(8, 29)) ||
                 !bounds.HasPoint(visual.Position + new Vector2(7, 0)))
                 throw new InvalidOperationException($"Actor {actor.Id} outside room {room.Id} or above its floor.");
-            if (actor.Activity == PersonActivity.WaitingForService && session.DiningOrderFor(actor.Id) is not { AtTable: true })
+            if (actor.Activity == PersonActivity.Arriving && view.WaitingOutside.Contains(actor) ||
+                actor.Activity == PersonActivity.WaitingForService && session.DiningOrderFor(actor.Id) is not { AtTable: true })
             {
                 if (!view.WaitingOutside.Contains(actor) || view.Occupants.Contains(actor) ||
-                    visual.Pose != PersonPose.Wait || visual.Position.Y != -room.Floor * Story - 5)
+                    visual.Pose != PersonPose.Wait || actor.Activity == PersonActivity.WaitingForService && visual.Position.Y != -room.Floor * Story - 5)
                     throw new InvalidOperationException("A waiting customer was seated inside.");
             }
             else if (!view.Occupants.Contains(actor) || !used.Add((room.Id, visual.Position)))
@@ -39,7 +40,7 @@ public partial class TowerCanvas
                 (room.DefinitionId != "office" || actor.Role != "Worker" || (visual.Position.X - room.X * Bay - 28) % 32 != 0))
                 throw new InvalidOperationException("Typing without an assigned office desk.");
             if (actor.Activity == PersonActivity.Working &&
-                (room.Id != actor.ServiceTargetId || visual.Pose is not (PersonPose.Sweep or PersonPose.Repair)))
+                (room.Id != actor.ServiceTargetId || visual.Pose != ServicePose(session.ServiceTaskForWorker(actor.Id)!.Kind)))
                 throw new InvalidOperationException("Service worker was drawn away from the work site.");
         }
         static (long, Vector2, PersonPose, bool) Key(PersonVisual v) => (v.Person.Id, v.Position, v.Pose, v.FacingLeft);

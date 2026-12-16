@@ -59,7 +59,7 @@ public partial class Main
     private string FinanceRoomName(long id)
     {
         var room = World.Rooms.FirstOrDefault(r => r.Id == id);
-        return room == null ? $"Removed facility #{id}" : $"{Catalog.Get(room.DefinitionId).Name} #{id} · floor {FloorName(room.Floor)}";
+        return room == null ? $"Removed facility #{id}" : $"{ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name} #{id} · floor {FloorName(room.Floor)}";
     }
 
     // Transport IDs and room IDs use different namespaces. A matching bank ID is not a room payment.

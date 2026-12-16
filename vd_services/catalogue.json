@@ -135,7 +135,7 @@
   {
     "id": "service-room", "name": "Janitor Station", "group": "Operations", "rank": 1, "width": 3, "height": 1,
     "capacity": 2, "staff": 2, "openHour": 0, "closeHour": 24,
-    "visitMinutes": 20, "queueLimit": 5,
+    "visitMinutes": 3, "queueLimit": 5,
     "feeMinor": 0, "costMinor": 1000000, "upkeepMinor": 1500, "noise": 10,
     "description": "Place the team close to busy floors for faster cleaning. Crews need a route to each request and back."
   },

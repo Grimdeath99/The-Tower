@@ -299,13 +299,14 @@ public partial class Main
         }
         var definition = Catalog.Get(room.DefinitionId);
         var leisure = Session.LeisureFor(room.Id);
+        var services = Session.ServiceFor(room.Id);
         _leisureActions.Visible = leisure != null;
         var rule = _rules.For(room.DefinitionId)!;
         var op = Session.OperationFor(room.Id)!;
         var tenant = Session.TenantFor(room.Id);
         var deed = rule.Model == "Condo" ? Session.OwnershipFor(room.Id) : null;
         bool leaseRoom = rule.Model is "Office" or "Home";
-        _propertyName.Text = room.LobbyHeight is int stories ? Catalog.GetLobby(stories).Name : definition.Name;
+        _propertyName.Text = room.LobbyHeight is int stories ? Catalog.GetLobby(stories).Name : definition.Service?.Name ?? definition.Name;
         int floorOrder = World.Rooms.Count(r => r.Floor == room.Floor && r.X < room.X) + 1;
         _propertyAddress.Text = $"{(room.Floor > 0 ? room.Floor + "F" : FloorName(room.Floor))}-{floorOrder}";
         string icon = rule.Model switch { "Office" => "office", "Home" or "Condo" or "Hotel" => "home",
@@ -317,6 +318,13 @@ public partial class Main
             var company = OfficeTenantIdentity(tenant);
             _propertyTenant.Text = company.Name;
             _propertyIndustry.Text = company.Industry;
+        }
+        else if (definition.Service is { } service && services != null)
+        {
+            var mark = ServiceMark(service);
+            _propertyEmblem.Texture = HudIcon(mark.Icon, 36, mark.Ink);
+            _propertyTenant.Text = service.Group;
+            _propertyIndustry.Text = $"{ServiceHours(services.OpenHour, services.CloseHour)}  ·  {service.VisitMinutes} min per request";
         }
         else if (definition.Leisure is { } venue)
         {
@@ -345,21 +353,28 @@ public partial class Main
                 : definition.Shop?.Group ?? definition.Dining?.Group ?? definition.Category;
         }
         _manageSelection.Visible = true;
-        _manageSelection.Text = leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
-        _propertyTabs[1].Text = leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
+        _manageSelection.Text = services != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
+        _propertyTabs[1].Text = services != null ? "Queue" : leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
         _propertySummary.Visible = _propertyTab == 0;
         _propertyAlternate.Visible = _propertyTab is 1 or 2;
         _propertyLedger.Visible = _propertyTab == 2;
-        _propertyPeople.Text = leaseRoom ? "View Tenants" : "View People";
+        _propertyPeople.Text = services != null ? "View queue" : leaseRoom ? "View Tenants" : "View People";
         var choices = Session.RoomEdits(room.Id);
         _propertyPrice.Visible = choices.Contains(RoomEdit.Price);
         _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer"
-            : rule.Model == "Condo" ? "Sale price" : leisure != null ? "Set admission" : "Set price";
+            : rule.Model == "Condo" ? "Sale price" : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
-        _propertyService.Text = GameSession.CanInsulateModel(rule.Model) && !op.Insulated
+        _propertyService.Icon = HudIcon(services == null ? "upgrade" : "chart", 17, "d3e2f5");
+        _propertyService.Text = services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
             ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
         _propertyEvict.Text = tenant != null ? "End lease" : op.Open ? "Close Facility" : "Open Facility";
         _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
+        if (services != null && _propertyTab == 0)
+        {
+            ServiceMetrics(definition.Service!, services, op);
+            return;
+        }
+        _propertyMetrics[3].Icon.Texture = HudIcon("wrench", 24);
         if (leisure != null && _propertyTab == 0)
         {
             LeisureMetrics(leisure, rule, op);
@@ -407,6 +422,8 @@ public partial class Main
             DistrictHints.Set(_propertyMetrics[4].Value, RoomNow(view) + "\n" + RoomDemandNote(room.Id));
             _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, attention ? "efbd83" : "73d79d");
         }
+        else if (_propertyTab == 1 && services != null)
+            _propertyAlternate.Text = ServiceActivity(room.Id, definition.Service!, services);
         else if (_propertyTab == 1 && leisure != null)
             _propertyAlternate.Text = LeisureGuestList(room.Id, leisure);
         else if (_propertyTab == 1)
@@ -453,7 +470,7 @@ public partial class Main
         }
         else if (_propertyTab == 2)
         {
-            string totals = leisure != null ? LeisureTotals(leisure) : Session.RetailPerformanceFor(room.Id) is { } sales
+            string totals = services != null ? ServiceTotals(services) : leisure != null ? LeisureTotals(leisure) : Session.RetailPerformanceFor(room.Id) is { } sales
                 ? $"LIFETIME\nSales     {ExactMoney(sales.RevenueMinor)}\nOperating costs     {ExactMoney(sales.ExpensesMinor)}\n"
                     + $"Included supplies     {ExactMoney(sales.GoodsMinor)}\nOperating profit     {ExactMoney(sales.OperatingProfitMinor)}\n\n"
                 : $"Cash received     {ExactMoney(op.GrossRevenueMinor)}\nCash paid     {ExactMoney(op.CostsMinor)}\n";
@@ -494,7 +511,7 @@ public partial class Main
             lines.Add($"Retained orders  ·  {sales.Visits} arrived  ·  {sales.Completed} served  ·  {sales.Abandoned} abandoned");
             lines.Add($"Lifetime sales {ExactMoney(sales.RevenueMinor)}  ·  profit {ExactMoney(sales.OperatingProfitMinor)}");
         }
-        if (Session.ServiceTaskForRoom(roomId) is { } task) lines.Add(ServiceTaskLine(task));
+        lines.AddRange(Session.OpenServiceTasksFor(roomId).Select(ServiceTaskLine));
         lines.AddRange(Session.ActiveComplaints.Where(c => c.RoomId == roomId).Take(2).Select(c => c.Message));
         return string.Join("\n", lines);
     }
@@ -502,6 +519,7 @@ public partial class Main
     private void ManageInspectedRoom()
     {
         if (SelectedId is not long id) { OpenSelectedFacility(); return; }
+        if (Session.ServiceFor(id) != null) { OpenServiceControls(id); return; }
         if (!Managing) ShowSidebarHome(true);
         if (Session.LeisureFor(id) != null)
         {
@@ -542,6 +560,7 @@ public partial class Main
     {
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
         var room = World.Rooms.First(r => r.Id == id);
+        if (Session.ServiceFor(id) != null) { OpenServicesReport(); return; }
         if (GameSession.CanInsulateModel(_rules.For(room.DefinitionId)!.Model) && !op.Insulated)
             OpenRoomEdit(id, RoomEdit.Insulation);
         else { _managementView.Select(0); OpenManagementLoop(); }

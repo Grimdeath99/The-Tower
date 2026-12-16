@@ -77,8 +77,10 @@ public sealed partial class GameSession
         if (attached.Length > 0 && (World.Ledger.Count >= int.MaxValue - attached.Length
             || World.CashMinor > long.MaxValue - furnishingRefund + check.CostMinor))
             return Block("Combined room and decoration salvage exceeds the supported accounting range.");
-        var confirm = attached.Length > 0 || affected.Length != 0 || HasDemolitionObligations(id);
+        var care = DaycareSlots(id).Length;
+        var confirm = care > 0 || attached.Length > 0 || affected.Length != 0 || HasDemolitionObligations(id);
         var detail = DescribeDemolitionObligations(id);
+        if (care > 0) detail += $" Cancel {care} care blocks and notify guardians. No fee will be taken.";
         if (attached.Length > 0)
             detail = (detail + $" Remove {attached.Length} attached piece(s) and recover 50% of their cost.").Trim();
         if (parked.Length > 0)
@@ -88,7 +90,7 @@ public sealed partial class GameSession
                 ? "1 person will reroute." : $"{affected.Length} people will reroute.");
         if (World.Catalog.Get(room.DefinitionId) is { Residential: not null, Height: 2 })
             detail = ("Remove both levels of this home. Keep both floors. " + detail).TrimEnd();
-        if (_leisure.ContainsKey(id) && World.RoomHeight(room) > 1)
+        if ((_leisure.ContainsKey(id) || _facilities.ContainsKey(id)) && World.RoomHeight(room) > 1)
             detail = ($"Remove all {World.RoomHeight(room)} levels of this venue. Keep the floor slabs. " + detail).TrimEnd();
         if (detail.Length == 0)
             detail = room.DefinitionId == "lobby" ? "Remove the entire lobby. Existing slabs stay." : "Remove the entire room. Keep the floor.";
@@ -101,6 +103,7 @@ public sealed partial class GameSession
                 or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving).Select(o => $"{o.Id}/{o.Status}")),
             string.Join(",", _serviceTasks.Values.Where(t => (t.RoomId == id || t.DepotRoomId == id) && !ServiceTaskIsTerminal(t))
                 .Select(t => $"{t.Id}/{t.Status}"))) : "";
+        if (care > 0) scope += "|" + string.Join(",", _serviceVisits.Values.Where(v => v.RoomId == id).Select(v => v.Id));
         if (attached.Length > 0) scope += "|" + string.Join<DecorPiece>(",", attached);
         return new(id, name, check with { CostMinor = check.CostMinor - departures - furnishingRefund }, detail, confirm)
             { Scope = scope, DepartureMinor = departures };
@@ -136,6 +139,7 @@ public sealed partial class GameSession
         movePeople();
         foreach (var t in _visits.Values.Where(t => t.RoomId == id).ToArray()) _visits.Remove(t.PersonId);
         _leisure.Remove(id);
+        RemoveService(id);
         ForgetDecorVisits(id);
         ResolveDecorAttachments(id);
         ResolveDemolitionObligations(id);

@@ -55,7 +55,7 @@ public partial class Main
             "Office" or "Home" => Session.TenantFor(id)?.Status is TenancyStatus.Active or TenancyStatus.Notice
                 ? "Set renewal offer" : "Set asking rent",
             "Condo" => "Set sale price", "Hotel" => "Set nightly rate", "Parking" => "Set parking fee",
-            "Cinema" or "Event" or "Leisure" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
+            "PublicService" => "Set visit fee", "Cinema" or "Event" or "Leisure" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
         },
         RoomEdit.Offering => model == "Food" ? "Change menu" : "Change product",
         RoomEdit.Open => Session.OperationFor(id)?.Open == true ? "Close room" : "Reopen room",
@@ -113,6 +113,7 @@ public partial class Main
             grid.AddChild(move);
         }
         parent.AddChild(grid);
+        if (ServiceCatalog.IsRoom(room.DefinitionId)) return;
         parent.AddChild(Wrap(model switch
         {
             "Home" => "Move a household between 08:00 and 18:00 while everyone is out and no one is travelling. The new home must fit the whole household and its budget.",
@@ -139,7 +140,7 @@ public partial class Main
         _roomEdit = null;
         _editDialog.Title = title;
         _editSubmit.Text = title;
-        _editTitle.Text = $"{Catalog.Get(room.DefinitionId).Name} #{id}   ·   Floor {FloorName(room.Floor)}";
+        _editTitle.Text = $"{ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name} #{id}   ·   Floor {FloorName(room.Floor)}";
         _editChoice.Clear();
         _editChoice.Visible = edit is RoomEdit.Film or RoomEdit.Offering;
         _editValue.Visible = edit is RoomEdit.Price or RoomEdit.Staff;
@@ -163,13 +164,16 @@ public partial class Main
                 $"Lease #{lease.Id}  ·  {FinanceMoney(lease.AgreedRentMinor)} per day until renewal.\n" +
                 $"Next review on {DistrictDate(lease.RenewalDay)} at {(lease.Kind == "Office" ? "08:00" : "18:00")}. " +
                 "The tenant can decline the offer and leave.\nCurrent asking rent  " + FinanceMoney(op.PriceMinor) + " per day",
+            RoomEdit.Price when room.DefinitionId == "medical-center" => $"Clinic fee  {FinanceMoney(op.PriceMinor)}\nFirst aid remains free. Existing quotes stay fixed.",
             RoomEdit.Price => $"Current price  {FinanceMoney(op.PriceMinor)}\n" + PriceEffect(rule.Model),
             RoomEdit.Offering => $"Current offer  {Session.ProductForRoom(id)?.Name}  ·  {FinanceMoney(op.PriceMinor)}\n" +
                 "A new offer also sets its suggested price. Accepted orders keep their price, product and service time.",
             RoomEdit.Film => $"Current program  {ScreeningTitles[op.Film]}\nAffects future screenings.",
-            RoomEdit.Staff => $"Current allocation  {op.Staff}  ·  Minimum to operate  {rule.Staff}\n" +
+            RoomEdit.Staff => $"Current allocation  {op.Staff}  ·  {(ServiceCatalog.IsRoom(room.DefinitionId) ? "Full capacity" : "Minimum to operate")}  {rule.Staff}\n" +
                 $"Daily wage  {FinanceMoney(rule.StaffSalaryMinor)} per staff member. Midnight billing uses the allocation then in effect.",
             RoomEdit.Open when op.Open => CloseEffect(id,rule.Model),
+            RoomEdit.Open when Session.ServiceFor(id) is { } report =>
+                $"Allow service during scheduled hours {ServiceHours(report.OpenHour, report.CloseHour)}.",
             RoomEdit.Open => $"Allow service during scheduled hours {rule.OpenHour:00}:00–{(rule.Model == "Shop" ? Session.ShopCloseHour(id) : rule.CloseHour):00}:00.\n" +
                 "Changing the open flag does not restore access, staffing, utilities or condition.",
             RoomEdit.EndLease => $"End lease #{lease!.Id} at {FinanceMoney(lease.AgreedRentMinor)} per day. " +
@@ -199,6 +203,7 @@ public partial class Main
         "Condo" => "Sale price for future buyers. Accepted offers keep their terms.",
         "Hotel" => "Nightly rate for new reservations. Booked guests keep their rate.",
         "Advertising" => "Daily amount on future eligible billboard bills. Existing obligations stay fixed.",
+        "PublicService" => "New fees post on completion. Existing bookings keep their quote.",
         "Parking" => "New arrivals use the new fee. Drivers pay their agreed fee on departure.",
         "Event" or "Cinema" or "Leisure" => "Price per new admission. Existing quotes stay fixed.",
         "Shop" => "A higher price can put this shop beyond a visitor’s budget. Existing orders keep their price. The cost of goods follows the suggested price.",
@@ -215,7 +220,8 @@ public partial class Main
             "Leisure" => "Reservations are released without charge. Paid guests leave and their tickets stay on the ledger.",
             "Hotel" => "Unpaid reservations are cancelled. Completed stay charges are retained.",
             "Condo" => "An accepted offer awaiting purchase will be cancelled.",
-            "Service" => "Dispatched crew assignments are cancelled and work can be reassigned.",
+            "PublicService" => "Unfinished visits are cancelled without a fee. Pause intake instead to let visitors finish.",
+            "Service" or "Operations" or "Security" => "Dispatched crew assignments are cancelled and work can be reassigned.",
             "Utility" => "The plant stops supplying utility slots to the tower.",
             _ => "Occupants leave via the existing routes."
         };

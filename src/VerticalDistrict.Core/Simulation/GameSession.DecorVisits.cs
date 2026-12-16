@@ -80,7 +80,7 @@ public sealed partial class GameSession
         {
             if (p.Role is not ("Worker" or "Resident" or "Guest" or "Owner") ||
                 Minute != 10 + p.Id % 12 || p.Activity != PersonActivity.Visiting ||
-                _outings.ContainsKey(p.Id) || ScheduledNeed(p.Role) != null || BreakNeed(p.Role) != null ||
+                (_outings.ContainsKey(p.Id) || _serviceVisits.ContainsKey(p.Id)) || ScheduledNeed(p.Role) != null || BreakNeed(p.Role) != null ||
                 p.ActionAt <= Tick + SeatBreakSeconds || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
             destinations ??= OpenBreakPlaces().ToArray();
             if (destinations.Length == 0) return;

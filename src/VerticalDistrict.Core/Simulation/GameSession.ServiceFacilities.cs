@@ -6,7 +6,7 @@ namespace VerticalDistrict.Core.Simulation;
 // Daycare keeps the dependent's place while the guardian returns to the original assignment.
 public sealed record ServiceVisit(long Id, long PersonId, long RoomId, string Kind, long RequestedAt,
     long ReturnBy, long PriceMinor, long? ArrivedAt = null, long? StartedAt = null, int? Slot = null,
-    long? EndsAt = null, long? PickupAt = null, bool Collecting = false, bool Cancelled = false);
+    long? EndsAt = null, long? PickupAt = null, bool Collecting = false, bool Cancelled = false, int? Locker = null);
 
 public sealed record ServiceFacility(long RoomId, string DefinitionId, int OpenHour, int CloseHour, long ReadyAt,
     bool Paused = false, int Completed = 0, int Refused = 0, int NoRoute = 0, int Full = 0,
@@ -31,8 +31,11 @@ public sealed partial class GameSession
     public int[] DaycareSlots(long roomId) => _serviceVisits.Values.Where(v => v.RoomId == roomId &&
         v.Kind == "daycare" && v.Slot.HasValue).Select(v => v.Slot!.Value).ToArray();
 
-    private void AddService(RoomInstance room, ServiceDefinition d) =>
+    private void AddService(RoomInstance room, ServiceDefinition d)
+    {
+        if (!d.IsOperations) _publicSites++;
         _facilities.Add(room.Id, new(room.Id, d.Id, d.OpenHour, d.CloseHour, d.IsLegacy ? Tick : Tick + 18));
+    }
 
     public bool FittingService(long id) => _facilities.TryGetValue(id, out var f) && Tick < f.ReadyAt;
     private static bool AlwaysOpen(ServiceFacility f) => f.OpenHour == 0 && f.CloseHour == 24;
@@ -86,6 +89,8 @@ public sealed partial class GameSession
 
     private void StartServiceDay()
     {
+        _careToday.Clear();
+        _collectedToday.Clear();
         foreach (var f in _facilities.Values.ToArray())
             _facilities[f.RoomId] = f with { Completed = 0, Refused = 0, NoRoute = 0, Full = 0,
                 TravelSeconds = 0, WaitSeconds = 0, LastIssue = "" };
@@ -108,6 +113,7 @@ public sealed partial class GameSession
         int traveling = d.IsOperations ? jobs.Count(j => j.Status is ServiceTaskStatus.Assigned or ServiceTaskStatus.Traveling)
             : visits.Count(v => v.ArrivedAt == null);
         int away = d.IsOperations ? _people.Values.Count(p => p.RoomId == roomId && p.Role == "Staff") : 0;
+        int busy = d.IsOperations ? away + (d.Id == "tower-service-center" ? 1 : 0) : (active * d.Staff + d.Capacity - 1) / d.Capacity;
         int available = f.Paused ? 0 : Math.Max(0, capacity - (d.IsOperations ? away : visits.Length));
         var state = FittingService(roomId) ? "construction" : !open ? "closed" : active == 0 ? "quiet" :
             active >= capacity || waiting > 0 ? "busy" : "some";
@@ -119,11 +125,11 @@ public sealed partial class GameSession
             d.IsOperations ? "Ready for work orders" : "Ready for visitors" : "Operating";
         long? oldest = d.IsOperations ? jobs.Min(j => (long?)j.CreatedTick) : visits.Min(v => (long?)v.RequestedAt);
         long? due = d.IsOperations ? jobs.Min(j => j.WorkDueTick) : seats.Min(v => v.EndsAt);
-        var stock = d.Id == "parcel-lockers" ? visits.Length : f.Stock;
+        var stock = d.Id == "parcel-lockers" ? visits.Count(v => v.Locker.HasValue) : f.Stock;
         string supply = d.Id switch { "central-laundry" => "Clean loads returned", "recycling-center" => "Loads recycled",
             "parcel-lockers" => "Lockers in use", "post-office" => "Mail accepted", "daycare" => "Pickups",
             "laundromat" => "Washes", _ => "Items" };
-        return new(state, status, reason, d.Capacity, active, waiting, traveling, staff, Math.Max(0, staff - away),
+        return new(state, status, reason, d.Capacity, active, waiting, traveling, staff, Math.Max(0, staff - busy),
             available, f.OpenHour, f.CloseHour, f.Paused, oldest, due, f.Completed, f.Refused, f.NoRoute, f.Full,
             (int)(f.WaitSeconds / Math.Max(1, f.Completed)), (int)(f.TravelSeconds / Math.Max(1, f.Completed)),
             op.GrossRevenueMinor, op.CostsMinor, seats.Select(v => v.Slot!.Value).ToArray(),

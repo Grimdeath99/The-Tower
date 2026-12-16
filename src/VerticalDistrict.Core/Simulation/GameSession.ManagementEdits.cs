@@ -36,6 +36,7 @@ public sealed partial class GameSession
         var owner = rule.Model == "Condo" ? OwnershipFor(id) : null;
         var lease = rule.Model is "Office" or "Home" ? TenantFor(id) : null;
         if (rule.Model is "Office" or "Home" or "Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure" or "Advertising"
+            || rule.Model == "PublicService" && rule.PriceMinor > 0
             || rule.Model == "Condo" && owner?.Status is null or CondoOwnershipStatus.PendingSale)
             choices.Add(RoomEdit.Price);
         if (rule.Model is "Food" or "Shop" && Rules.ProductsForFacility(room.DefinitionId).Count > 1) choices.Add(RoomEdit.Offering);
@@ -48,7 +49,7 @@ public sealed partial class GameSession
         if (lease?.Status is TenancyStatus.Active or TenancyStatus.Notice) choices.Add(RoomEdit.EndLease);
         if (owner?.Status == CondoOwnershipStatus.Owned) choices.Add(RoomEdit.Repurchase);
         if (CanInsulateModel(rule.Model) && !op.Insulated) choices.Add(RoomEdit.Insulation);
-        if ((NeedsCleaning(op) || NeedsMaintenance(op)) && ServiceTaskForRoom(id) == null)
+        if ((NeedsCleaning(op) || NeedsMaintenance(op)) && RoomCareFor(id) == null)
             choices.Add(RoomEdit.Maintenance);
         return choices;
     }
@@ -99,7 +100,7 @@ public sealed partial class GameSession
     {
         var dispatch = RepairRoom(id);
         // A blocked request exists even when immediate dispatch was impossible.
-        return ServiceTaskForRoom(id) is { } task
+        return RoomCareFor(id) is { } task
             ? new(true, $"Task #{task.Id} · {task.Status}. {task.Reason}") : dispatch;
     }
 }

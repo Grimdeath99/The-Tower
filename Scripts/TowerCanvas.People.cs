@@ -293,6 +293,21 @@ public partial class TowerCanvas
                 p.R(11, cupY, 4, 4, "f9eed1"); p.R(12, cupY, 2, 1, "754631");
                 Reach(10, cupY + 2);
                 break;
+            case PersonPose.Parcel:
+            case PersonPose.Linen:
+            case PersonPose.Recycle:
+                int packageY = shoulder + 1 + swing;
+                p.R(8, packageY, 8, 7, PersonInk);
+                p.R(9, packageY+1, 6, 5, pose == PersonPose.Linen ? "f6f7ed" :
+                    pose == PersonPose.Recycle ? "5abc87" : "c88e54");
+                if (pose == PersonPose.Linen)
+                {
+                    p.R(9, packageY+2, 6, 1, "80a6b0");
+                    p.R(9, packageY+4, 6, 1, "80a6b0");
+                }
+                else p.R(11, packageY+1, 2, 3, pose == PersonPose.Recycle ? "d7ffb7" : "ffe5ac");
+                Reach(10, packageY + 5);
+                break;
             case PersonPose.Consult:
                 p.R(10, 12, 6, 6, "3b4763"); p.R(11, 12, 5, 5, "efdeb6");
                 p.R(12, 13, 3, 1, "7a6172"); Reach(10 + frame % 2, 14 + swing);

@@ -19,8 +19,9 @@ public partial class Main
             return;
         }
         var tenant = Session.TenantFor(id);
-        var task = Session.ServiceTaskForRoom(id);
-        string context = rule.Model switch
+        var tasks = Session.OpenServiceTasksFor(id).ToArray();
+        var service = ServiceCatalog.Find(room.DefinitionId);
+        string context = service != null ? service.IsOperations ? "Crew" : "Visits" : rule.Model switch
         {
             "Office" or "Home" => tenant == null ? "Terms" : "Lease",
             "Condo" => "Owners", "Hotel" => "Booking", "Food" or "Shop" => "Orders",
@@ -33,7 +34,7 @@ public partial class Main
             _roomDetailTab = "Overview";
         }
         RoomDetailIdentity(body, row, tenant);
-        RoomDetailIssues(body, row, task);
+        RoomDetailIssues(body, row, tasks);
 
         var navigation = Row(3);
         foreach (var tab in tabs)
@@ -56,11 +57,12 @@ public partial class Main
             case "Owners": RoomDeed(body, id, op); break;
             case "Booking": RoomBooking(body, id, op); break;
             case "Orders": RoomOrders(body, room, rule, op); break;
+            case "Visits": case "Crew" when service != null: ServiceControls(body, room, op); break;
             case "Crew": RoomCrew(body, id); break;
             case "Tickets": LeisureTickets(body, room, rule, op); break;
             case "Activity": RoomOperations(body, room, rule, op); break;
             case "Money": RoomPayments(body, id, rule, op); break;
-            case "Service": RoomService(body, row, op, task); break;
+            case "Service": RoomService(body, row, op, tasks); break;
         }
     }
 
@@ -101,7 +103,13 @@ public partial class Main
         var identity = Row(10);
         var definition = Catalog.Get(view.Room.DefinitionId);
         var profile = definition.Shop;
+        var operation = Session.ServiceFor(id);
+        if (operation != null) status = operation.State switch
+        {
+            "construction" => "Building", "closed" => "Closed", _ when operation.Paused => "Paused", _ => "Open"
+        };
         string markTint = "87daff";
+        if (definition.Service is { } service) (icon, markTint) = ServiceMark(service);
         if (definition.Leisure is { } venue) (icon, markTint) = LeisureMark(venue);
         var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), markTint);
         var emblem = PropertyFrame(symbol, "133759", "386f98", 2, 9, 8);
@@ -113,11 +121,11 @@ public partial class Main
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = tenant?.Kind == "Office" ? OfficeTenantIdentity(tenant).Industry : row.Facility;
-        text.AddChild(Wrap(definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
+        text.AddChild(Wrap(definition.Service?.Group ?? definition.Leisure?.Group ?? definition.Dining?.Group ?? profile?.Group ?? (subtitle == row.Name ? row.Category : subtitle), 15, Muted));
         identity.AddChild(text);
         var badge = Row(6);
         string tint = status is "Owned" or "Open" or "Leased" or "Occupied" ? Green :
-            status is "On notice" or "Leaving" or "Dirty" or "Blocked" ? Gold : Blue;
+            status is "On notice" or "Leaving" or "Dirty" or "Blocked" or "Paused" or "Closed" ? Gold : Blue;
         badge.AddChild(Glyph("status", 14, tint));
         badge.AddChild(Text(status, 14, new Color(tint)));
         var state = PropertyFrame(badge, "112b3f", "36546e", 2, 8, 4);
@@ -127,7 +135,9 @@ public partial class Main
 
         var address = Row(7);
         address.AddChild(PropertyFrame(Text(row.Address, 14, Accent), "15334c", "315878", 2, 6, 3));
-        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}\n" + RoomNow(view), 14, Ink);
+        string activity = operation == null ? RoomNow(view) :
+            $"{operation.Staff} on duty  ·  {view.StaffInside} visiting crew  ·  {operation.Completed} completed today";
+        var information = Wrap($"{row.Facility} #{id}  ·  Floor {FloorName(row.Floor)}\n" + activity, 14, Ink);
         information.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         information.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         address.AddChild(information);
@@ -146,9 +156,9 @@ public partial class Main
         body.AddChild(links);
     }
 
-    private void RoomDetailIssues(VBoxContainer body, DirectoryRow row, ServiceTask? task)
+    private void RoomDetailIssues(VBoxContainer body, DirectoryRow row, ServiceTask[] tasks)
     {
-        if (row.Severity == 0 && task == null) return;
+        if (row.Severity == 0 && tasks.Length == 0) return;
         var content = Column(5);
         if (row.Severity != 0)
         {
@@ -159,14 +169,15 @@ public partial class Main
             issue.AddChild(ManageButton("detail-issues", "Inspect issue", () => ManageIssues(row.RoomId)));
             content.AddChild(issue);
         }
-        if (task != null)
+        foreach (var task in tasks)
         {
             var job = Row(7);
             string assignee = task.WorkerPersonId is long person ? $"Worker #{person}" : "Awaiting assignment";
-            var title = Wrap($"Job #{task.Id}  ·  {assignee}", 15, Accent);
+            var title = Wrap($"{GameSession.DirectoryWork(task.Kind)} #{task.Id}  ·  {assignee}", 15, Accent);
             title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             job.AddChild(title);
-            job.AddChild(ManageButton("detail-task", "View task", () => ManageTask(task.Id)));
+            string key = task == tasks[0] ? "detail-task" : $"detail-task-{task.Id}";
+            job.AddChild(ManageButton(key, "View task", () => ManageTask(task.Id)));
             content.AddChild(job);
         }
         body.AddChild(PropertyFrame(content, row.Severity == 0 ? "0d263b" : "29252c",
@@ -211,7 +222,12 @@ public partial class Main
         int present = view.VisitorsInside, capacity = view.Capacity;
         var metrics = Column(4);
         void Fact(string caption, string value, string icon) => RoomFact(metrics, caption, value, icon);
-        switch (rule.Model)
+        if (ServiceCatalog.Find(room.DefinitionId) is { } service && Session.ServiceFor(id) is { } current)
+        {
+            ServiceFacts(metrics, service, current, op);
+            Fact("Daily hours", ServiceHours(current.OpenHour, current.CloseHour), "sun");
+        }
+        else switch (rule.Model)
         {
             case "Office": case "Home":
                 Fact(rule.Model == "Office" ? "Assigned workers" : "Assigned residents",
@@ -302,12 +318,15 @@ public partial class Main
         body.AddChild(Surface(metrics, "0e2238", 11, 8));
 
         body.AddChild(Heading("Quick actions", 22));
+        if (ServiceCatalog.Find(room.DefinitionId) is { } svc)
+            body.AddChild(ManageButton("service-controls", svc.IsOperations ? "Dispatch and hours" : "Visits and hours",
+                () => OpenServiceControls(id)));
         AddManageActions(body, id);
         var secondary = Row(10);
         var preview = new TextureRect
         {
-            Texture = rule.Model == "Leisure" ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure"
+            Texture = rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore

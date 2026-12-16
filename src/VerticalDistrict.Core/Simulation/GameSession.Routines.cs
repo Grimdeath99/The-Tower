@@ -56,7 +56,7 @@ public sealed partial class GameSession
         foreach (var person in _people.Values.ToArray())
         {
             if (person.Activity != PersonActivity.Visiting || person.ActionAt <= Tick + 60 ||
-                _outings.ContainsKey(person.Id) || OutingPurpose(person) is not { } purpose ||
+                _outings.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id) || OutingPurpose(person) is not { } purpose ||
                 BusinessActorMustLeave(person) || OwnershipActorMustLeave(person)) continue;
             var origin = Room(person.RoomId)!;
             var targets = World.Rooms.Where(r => purpose == "Restroom" ? r.DefinitionId == "public-restroom"
@@ -150,7 +150,7 @@ public sealed partial class GameSession
             _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = outing.ResumeUntil };
             return;
         }
-        if (outing.Purpose == "Leisure") { ReturnFromOuting(person, outing); return; }
+        if (outing.Purpose is "Leisure" or "Service") { ReturnFromOuting(person, outing); return; }
         if (outing.Purpose == "Decor")
         {
             ResolveDecorBreak(person, outing, journey);

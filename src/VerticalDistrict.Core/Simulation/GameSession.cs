@@ -76,7 +76,9 @@ public sealed partial class GameSession
 
     public RoomOperation? OperationFor(long id) => _operations.GetValueOrDefault(id);
     public int Occupancy(long roomId) => _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff" && p.Activity is PersonActivity.Visiting or PersonActivity.WaitingForService or PersonActivity.BeingServed);
-    public int ReservedCapacity(long roomId) => _leisure.ContainsKey(roomId)
+    public int ReservedCapacity(long roomId) => _facilities.ContainsKey(roomId)
+        ? _serviceVisits.Values.Count(v => v.RoomId == roomId && v.Slot.HasValue)
+        : _leisure.ContainsKey(roomId)
         ? _visits.Values.Where(t => t.RoomId == roomId).Select(t => t.Slot).Distinct().Count()
         : _people.Values.Count(p => p.RoomId == roomId && p.Role != "Staff"
         && p.Activity is not (PersonActivity.Leaving or PersonActivity.Stranded)
@@ -91,7 +93,7 @@ public sealed partial class GameSession
     {
         var room = Room(roomId); var entrance = Entrance;
         return room != null && entrance != null && Transport.CanReach(entrance.Floor, entrance.X, room.Floor, room.X, activity)
-            && (activity != TransportActivity.Public || World.Catalog.Get(room.DefinitionId).Residential == null && !LeisureCatalog.IsVenue(room.DefinitionId)
+            && (activity != TransportActivity.Public || World.Catalog.Get(room.DefinitionId).Residential == null && !LeisureCatalog.IsVenue(room.DefinitionId) && ServiceCatalog.Find(room.DefinitionId) is not { IsLegacy: false }
                 || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
     }
     public bool HasUtilities(long roomId)
@@ -106,21 +108,29 @@ public sealed partial class GameSession
         if (op == null || room == null) return "Not commissioned";
         var rule = Rules.For(room.DefinitionId)!;
         if (!op.Open) return "Closed by manager";
-        if (FittingVenue(id)) return "Installing equipment";
+        if (FittingVenue(id) || FittingService(id)) return "Installing equipment";
         if (!IsAccessible(id)) return "No route from a ground lobby";
         return OperationIssue(op, rule, HasUtilities(id), checkHours: true) ?? "Operating";
     }
     private string? OperationIssue(RoomOperation op, BusinessRule rule, bool supplied, bool checkHours)
     {
         if (!supplied) return "Utility capacity exceeded";
-        if (op.Staff < rule.Staff) return "Understaffed";
+        if (ServiceCatalog.Find(rule.Id) is { } d)
+        {
+            if (FittingService(op.RoomId)) return "Installing equipment";
+            if (ServiceCapacity(d, op.Staff) == 0) return "Understaffed";
+            if (checkHours && !OnShift(_facilities[op.RoomId])) return "Outside opening hours";
+            checkHours = false;
+        }
+        else if (op.Staff < rule.Staff) return "Understaffed";
         if (op.Condition < 30) return "Maintenance required";
         if (op.Cleanliness < 35 || op.Dirty) return "Cleaning required";
         if (checkHours && (Hour < rule.OpenHour || Hour >= ClosingHour(op, rule))) return "Outside opening hours";
         return null;
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
-        => op.Open && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
+        => rule.Model == "PublicService" ? OperatingWarning(room.Id) == "Operating"
+           : op.Open && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
            && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < ClosingHour(op, rule));
     public void SynchronizeConstruction()
     {
@@ -128,12 +138,13 @@ public sealed partial class GameSession
         foreach (var room in World.Rooms)
             if (!_operations.ContainsKey(room.Id) && Rules.For(room.DefinitionId) is { } rule)
             {
+                if (ServiceCatalog.Find(room.DefinitionId) is { } service) AddService(room, service);
                 if (LeisureCatalog.Find(room.DefinitionId) is { } v) AddVenue(room, v);
                 _operations.Add(room.Id, new RoomOperation(room.Id, World.Catalog.Get(room.DefinitionId).Dining == null
                     ? rule.PriceMinor : Rules.DefaultProductForFacility(room.DefinitionId)!.PriceFor(rule), true, rule.Staff, 100, 100,
                     false, null, false, -1, -86400, false, 0, 0, 0, false, 0, 0));
             }
-        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) { _operations.Remove(id); _leisure.Remove(id); }
+        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) { _operations.Remove(id); _leisure.Remove(id); RemoveService(id); }
         if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);
         SynchronizeSatisfaction();
     }
@@ -142,15 +153,18 @@ public sealed partial class GameSession
         Tick = checked(Tick + 1);
         World.SetSimulationClock(Tick);
         Transport.Step(Tick);
+        if ((Tick + ClockOriginSeconds) % 86400 == 0) StartServiceDay();
         ResolveServiceWorkers();
         UpdateCommerce();
         UpdateLeisure();
+        UpdateServiceVisits();
         ResolvePeople();
         if (Tick % 60 == 0)
         {
             SynchronizeConstruction();
             UpdateWallets();
             UpdateBusinesses();
+            ScheduleServices();
             ScheduleOutings();
             ScheduleLeisureBreaks();
             AssignServiceWork();

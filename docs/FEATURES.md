@@ -126,9 +126,11 @@ Open [**Build → Restaurants & Cafés**](DINING.md) just below **Shops** or pre
 
 Use the facility guide to [compare all 64 menu items](DINING_CATALOGUE.md). After construction, **Manage → Orders** controls the current offer and **Analytics → Dining** tracks today’s bills, handoffs, waits and sales. Build the original **Corner Cafe** from **Rooms**.
 
+Open [**Build → Services**](SERVICES.md) or press **G**. Compare [24 rooms](SERVICES_REGISTRY.md) for Healthcare, Education, Convenience and Operations. Look at [the room gallery](services-gallery.png), then try a free First Aid Room or a Janitor Station. Use **Manage → Operations** for shifts and fees, and **Analytics → Services** for queues, costs and crew travel.
+
 Open [**Build → Leisure**](LEISURE.md) or press **B**. Choose from [24 ticketed venues](leisure-gallery.png) or open Classic for the Screening Room and Event Hall. Inspect a venue and choose **Tickets** to see reservations, set admission prices and stagger group exits.
 
-Open [**Build → Hotel**](HOTEL.md) or press **J** to see Hotel Room, its build cost and its starting nightly rate. **Service Room ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
+Open [**Build → Hotel**](HOTEL.md) or press **J** to see Hotel Room, its build cost and its starting nightly rate. **Janitor Station ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
 
 Open [**Build → Residential**](RESIDENTIAL.md) or press **H** to compare 16 rentals and 17 condominiums. Filter by tenure or star a favorite. The cards show the household limit, resident capacity, rank, footprint, construction cost, upkeep and asking rent or sale price. Reserve both rows for a two-storey home. Use Manage to move a rental household together once everyone is out. Selecting a card starts a preview. **Esc** cancels the preview and a second **Esc** returns to the categories.
 

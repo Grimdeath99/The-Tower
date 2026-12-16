@@ -25,14 +25,13 @@ public sealed partial class GameSession
         if (query.Mode is not ("Rooms" or "Tenants" or "Operations" or "Health" or "Tasks" or "Staff"))
             throw new ArgumentOutOfRangeException(nameof(query), query.Mode, "Unknown directory mode.");
 
-        // One active contract, ownership and service job at most per room. Index them once per
-        // read instead of scanning the retained transaction and person histories for every row.
+        // Index once per read. Jobs can share a target even though contracts and ownership are exclusive.
         var tenants = _tenants.Values.Where(t => t.Status != TenancyStatus.Ended).ToDictionary(t => t.RoomId);
         var owners = _ownerships.Values.Where(o => o.Status is CondoOwnershipStatus.PendingSale
             or CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating).ToDictionary(o => o.RoomId);
         var departingBuyers = _ownerships.Values.Where(o => o.Status == CondoOwnershipStatus.Cancelled &&
             o.ResidentIds.Any(_people.ContainsKey)).Select(o => o.RoomId).ToHashSet();
-        var jobs = _serviceTasks.Values.Where(t => !ServiceTaskIsTerminal(t)).ToDictionary(t => t.RoomId);
+        var jobs = _serviceTasks.Values.Where(t => !ServiceTaskIsTerminal(t)).ToLookup(t => t.RoomId);
         var bookings = _hotelBookings.Values.Where(b => b.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn)
             .ToDictionary(b => b.RoomId);
         var guests = _people.Values.Where(p => p.Role == "Guest" && p.Activity != PersonActivity.Leaving)
@@ -58,23 +57,19 @@ public sealed partial class GameSession
             if ((query.Floor.HasValue && query.Floor != floor.Key) ||
                 (floorSearch.HasValue && floorSearch != floor.Key)) continue;
             string label = floor.Key switch { 0 => "G", < 0 => $"B{-floor.Key}", _ => $"{floor.Key}F" };
-            int index = 0;
-            foreach (var room in floor.OrderBy(r => r.X).ThenBy(r => r.Id))
+            foreach (var (room, index, task) in FloorRows(floor))
             {
-                index++;
                 long id = room.Id;
                 if ((exact.HasValue && id != exact) || !_operations.TryGetValue(id, out var op)) continue;
                 var rule = Rules.For(room.DefinitionId)!;
                 var tenant = tenants.GetValueOrDefault(id);
-                var task = jobs.GetValueOrDefault(id);
                 if (query.Mode == "Tenants" && tenant == null) continue;
-                if (query.Mode == "Tasks" && task == null) continue;
                 if (query.Mode == "Staff" && op.Staff == 0 && rule.Staff == 0 && rule.Model != "Service") continue;
                 if (query.Mode is ("Operations" or "Staff") && rule.Model is ("Office" or "Home" or "Condo")) continue;
 
                 var definition = World.Catalog.Get(room.DefinitionId);
                 var category = DirectoryCategory(definition.Category);
-                var facility = room.LobbyHeight is int height ? World.Catalog.GetLobby(height).Name : definition.Name;
+                var facility = room.LobbyHeight is int height ? World.Catalog.GetLobby(height).Name : definition.Service?.Name ?? definition.Name;
                 var owner = owners.GetValueOrDefault(id);
                 var address = $"{label}-{index}";
                 if (exactAddress && !search.Equals(address,StringComparison.OrdinalIgnoreCase)) continue;
@@ -91,14 +86,20 @@ public sealed partial class GameSession
                 // Same public route graph as IsAccessible, explored once for all destinations.
                 bool access = entrance != null &&
                     Transport.CanAccessAny(entrance.Floor, entrance.X, room.X, [room.Floor], TransportActivity.Public)
-                    && (definition.Residential == null || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
+                    && (definition.Residential == null && definition.Leisure == null && definition.Service is not { IsLegacy: false }
+                        || Transport.CanReach(room.Floor, room.X, entrance.Floor, entrance.X));
                 bool utilities = supplied.Contains(id);
                 var (severity, issue) = DirectoryIssue(op, rule, access, utilities, task,
                     alerts[id].FirstOrDefault(), complaints[id].FirstOrDefault());
-                bool blocked = !access || !utilities || op.Staff < rule.Staff ||
+                bool noStaff = definition.Service is { } service ? ServiceCapacity(service, op.Staff) == 0 : op.Staff < rule.Staff;
+                bool blocked = !access || !utilities || noStaff ||
                     op.Condition < 30 || op.Cleanliness < 35 || op.Dirty;
-                string operating = !op.Open ? "Closed" : blocked ? "Blocked" :
-                    Hour < rule.OpenHour || Hour >= ClosingHour(op, rule) ? "Off hours" : "Open";
+                // Use the room's edited shift. Opening on a partial team still offers
+                // the places the staff can cover. A paused queue can finish old work.
+                var shift = _facilities.GetValueOrDefault(id);
+                bool offHours = shift == null ? Hour < rule.OpenHour || Hour >= ClosingHour(op, rule) : !OnShift(shift);
+                string operating = !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
+                    blocked ? "Blocked" : offHours ? "Off hours" : shift?.Paused == true ? "Intake paused" : "Open";
                 string state = query.Mode switch
                 {
                     "Tasks" => DirectoryTaskState(task!.Status),
@@ -134,9 +135,9 @@ public sealed partial class GameSession
                             HotelBookingStatus.CheckedIn => "Occupied",
                             _ when guests.Contains(id) => "Occupied",
                             _ when !op.Open || !access || !utilities || op.Condition < 30 => "Unavailable",
-                            _ when task != null && ServiceTaskIsClaimed(task) =>
+                            _ when task != null && IsUpkeep(task.Kind) && ServiceTaskIsClaimed(task) =>
                                 task.Kind == ServiceTaskKind.Maintenance ? "Maintenance" : "Cleaning",
-                            _ when op.Dirty || op.Cleanliness < 35 => "Dirty",
+                            _ when op.Dirty || op.Cleanliness < 35 || StockFor(id)?.DirtyLinen > 0 => "Dirty",
                             _ => "Vacant"
                         },
                         _ => operating
@@ -146,6 +147,8 @@ public sealed partial class GameSession
                 {
                     var fields = $"{id} {name} {address} {facility} {definition.Category} {category} {room.DefinitionId} {rule.Model} Floor {label} Floor {floor.Key} {state} {issue}";
                     if (room.DefinitionId == "studio") fields += " Studio Apartment";
+                    if (definition.Service is { } profile)
+                        fields += $" {definition.Name} {profile.Group} {profile.PackId} {profile.PackId.Replace('_', '-')}";
                     if (tenant != null) fields += $" Lease #{tenant.Id}";
                     if (task != null) fields += $" Job #{task.Id} Worker #{task.WorkerPersonId}";
                     if (!fields.Contains(search,StringComparison.OrdinalIgnoreCase)) continue;
@@ -161,7 +164,7 @@ public sealed partial class GameSession
                 else Facet(op.Staff < rule.Staff ? "Understaffed" : "Staffed");
                 if (query.Mode is "Rooms" or "Staff" or "Operations") Facet(operating);
                 if (severity > 0) Facet("Needs attention");
-                if (task != null && query.Mode != "Tasks") Facet("Under maintenance");
+                if (task != null && IsUpkeep(task.Kind) && query.Mode != "Tasks") Facet("Under maintenance");
                 if (query.Mode is "Tasks" or "Health")
                 {
                     if (NeedsCleaning(op)) Facet("Cleaning");
@@ -197,6 +200,22 @@ public sealed partial class GameSession
         return new(sorted.ThenByDescending(r => r.Floor).ToArray(), categories.Values.Sum(), categories,
             statusOptions.Order(StringComparer.Ordinal).ToArray());
 
+        // Keep a single physical address even when multiple jobs appear in the task list.
+        IEnumerable<(RoomInstance Room, int Index, ServiceTask? Job)> FloorRows(IEnumerable<RoomInstance> rooms)
+        {
+            int index = 0;
+            foreach (var room in rooms.OrderBy(r => r.X).ThenBy(r => r.Id))
+            {
+                index++;
+                var active = jobs[room.Id];
+                if (query.Mode == "Tasks")
+                {
+                    foreach (var job in active) yield return (room, index, job);
+                }
+                else yield return (room, index, active.FirstOrDefault(t => IsUpkeep(t.Kind)) ?? active.FirstOrDefault());
+            }
+        }
+
         IOrderedEnumerable<DirectoryRow> Order<T>(Func<DirectoryRow,T> get, IComparer<T>? comparer = null)
             => descending ? rows.OrderByDescending(get, comparer) : rows.OrderBy(get, comparer);
     }
@@ -230,9 +249,15 @@ public sealed partial class GameSession
     private static string DirectoryTaskState(ServiceTaskStatus status) =>
         status == ServiceTaskStatus.InProgress ? "In progress" : status.ToString();
 
-    private static string DirectoryWork(ServiceTaskKind kind) => kind switch
+    public static string DirectoryWork(ServiceTaskKind kind) => kind switch
     {
-        ServiceTaskKind.Cleaning => "Cleaning", ServiceTaskKind.Maintenance => "Repair", _ => "Clean + repair"
+        ServiceTaskKind.Cleaning => "Cleaning",
+        ServiceTaskKind.Maintenance => "Repair",
+        ServiceTaskKind.CleaningAndMaintenance => "Clean + repair",
+        ServiceTaskKind.Assistance => "Assistance",
+        ServiceTaskKind.Linen => "Linen",
+        ServiceTaskKind.Recycling => "Recycling",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     private (int Severity, string Evidence) DirectoryIssue(RoomOperation op, BusinessRule rule, bool accessible,
@@ -245,6 +270,8 @@ public sealed partial class GameSession
         if (op.Condition < 30) return (2, $"Maintenance required · condition {op.Condition}/100.");
         if (op.Dirty || op.Cleanliness < 35) return (2, $"Cleaning required · cleanliness {op.Cleanliness}/100.");
         if (alert != null) return (alert.Severity == "Critical" ? 2 : 1, $"{alert.Condition} · {alert.Evidence}");
+        if (op.Staff < rule.Staff && ServiceCatalog.Find(rule.Id) is { } service)
+            return (1, $"{op.Staff} assigned · {ServiceCapacity(service, op.Staff)}/{service.Capacity} places. Assign {service.Staff} for full capacity.");
         if (op.Staff < rule.Staff) return (1, $"{op.Staff} assigned · minimum {rule.Staff} staff.");
         if (task != null) return (1, $"{DirectoryWork(task.Kind)} #{task.Id} · {DirectoryTaskState(task.Status)}");
         if (NeedsMaintenance(op)) return (1, $"Maintenance due · condition {op.Condition}/100.");

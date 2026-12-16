@@ -42,10 +42,10 @@ public partial class Main
         WaitFor(inbound, HotelReadiness.Reserved);
         long depot = Build("service-room", 18);
         Check(source.RepairRoom(dirty).Success, "Housekeeping dispatch failed.");
-        for (int i = 0; i < 120 && source.ServiceTaskForRoom(dirty)?.Status != ServiceTaskStatus.InProgress; i++)
+        for (int i = 0; i < 120 && source.RoomCareFor(dirty)?.Status != ServiceTaskStatus.InProgress; i++)
             source.Step();
         source.Advance(10);
-        var work = source.ServiceTaskForRoom(dirty);
+        var work = source.RoomCareFor(dirty);
         if (work is not { Status: ServiceTaskStatus.InProgress, WorkDueTick: long due } || work.DepotRoomId != depot)
             throw new InvalidOperationException("Hotel save: missing on-site cleaning.");
         var reservation = source.HotelBookingFor(inbound)!;
@@ -67,7 +67,7 @@ public partial class Main
 
         Session.Advance(checked((int)(due - Session.Tick - 1)));
         Check(Session.HotelStateFor(dirty) == HotelReadiness.Cleaning && Session.OperationFor(dirty)!.Dirty &&
-            Session.ServiceTaskForRoom(dirty) == work && Session.HotelBookingFor(dirty) == null,
+            Session.RoomCareFor(dirty) == work && Session.HotelBookingFor(dirty) == null,
             "Room was resold or cleaned before the saved deadline.");
         Session.Step();
         Check(Session.HotelStateFor(dirty) == HotelReadiness.Available && !Session.OperationFor(dirty)!.Dirty &&

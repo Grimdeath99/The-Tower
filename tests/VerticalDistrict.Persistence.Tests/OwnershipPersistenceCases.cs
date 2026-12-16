@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-services depots retain staff, edits and ledger under their original IDs", ServicesMigration),
         ("Pre-leisure Screening Room keeps film, ticket price, position and the original ledger", LeisureMigration),
         ("Pre-decor games preserve the existing paid tower and no phantom pieces", DecorMigration),
         ("Pre-residential rental and owned homes keep people, terms and receipts across both loads", ResidentialMigration),
@@ -24,6 +25,27 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void ServicesMigration()
+    {
+        // Captured at tick 1250 with the 160-definition build, two-level lobby and edited depots.
+        var old = Fixture("schema10-before-services.json");
+        Equal(ContentFingerprint.ForLobbyCatalog(catalog, beforeServices: true),
+            JsonNode.Parse(old)!["world"]!["contentFingerprint"]!.GetValue<string>());
+        var game = Read(old);
+        Equal(245750000L, game.World.CashMinor);
+        Equal(4, game.World.Ledger.Count);
+        Equal(new RoomInstance(2, "service-room", 12, 0), game.World.Rooms.Single(r => r.Id == 2));
+        Equal(new RoomInstance(3, "security-room", 16, 0), game.World.Rooms.Single(r => r.Id == 3));
+        Check(game.OperationFor(2) is { PriceMinor: 3400, Staff: 3 } && game.OperationFor(3) is { Staff: 2 },
+            "Legacy depot edits were lost.");
+        Equal("video-arcade", game.World.Rooms.Single(r => r.Id == 4).DefinitionId);
+        Equal(2, game.StaffSummaries.Count);
+        Must(game.BuildRoom("first-aid-room", 5, 0));
+        var current = game.Serialize();
+        Equal(current, Read(current).Serialize());
+        Reject(current, root => root["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(catalog, beforeServices: true));
+    }
 
     private void LeisureMigration()
     {

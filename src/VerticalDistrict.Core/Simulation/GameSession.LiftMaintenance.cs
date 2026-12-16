@@ -11,7 +11,8 @@ public sealed partial class GameSession
     private bool DepotCanServiceBank(long depotId, BankDefinition bank)
     {
         var room = Room(depotId);
-        return room != null && Transport.CanReach(room.Floor, room.X, bank.MinFloor, bank.X, TransportActivity.MaintenanceDuty);
+        return room != null && HasCrew(room.DefinitionId, ServiceTaskKind.Maintenance) && !_facilities[room.Id].Paused
+            && Transport.CanReach(room.Floor, room.X, bank.MinFloor, bank.X, TransportActivity.MaintenanceDuty);
     }
 
     // The prototype uses pooled minute allocations for lift equipment. Room work has already

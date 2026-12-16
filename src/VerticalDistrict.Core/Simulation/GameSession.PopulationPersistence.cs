@@ -34,7 +34,7 @@ public sealed partial class GameSession
         foreach (var o in saved.Outings)
         {
             Require(o != null && _people.ContainsKey(o.PersonId) && Room(o.OriginRoomId) != null &&
-                o.StartedAt >= 0 && o.StartedAt <= Tick && o.ResumeUntil > o.StartedAt && o.ResumeUntil <= Tick + 31 * 86400L && o.Purpose is "Restroom" or "Shop" or "Food" or "Decor" or "Leisure"
+                o.StartedAt >= 0 && o.StartedAt <= Tick && o.ResumeUntil > o.StartedAt && o.ResumeUntil <= Tick + 31 * 86400L && o.Purpose is "Restroom" or "Shop" or "Food" or "Decor" or "Leisure" or "Service"
                 && _outings.TryAdd(o.PersonId, o), "Invalid or duplicate outing.");
             var p = _people[o.PersonId];
             var dest = Room(p.RoomId)!;
@@ -46,6 +46,12 @@ public sealed partial class GameSession
                 && (p.Activity is PersonActivity.Arriving or PersonActivity.Stranded
                     || p.Activity is PersonActivity.WaitingForService or PersonActivity.BeingServed or PersonActivity.Visiting
                         && route.State == JourneyState.Arrived), "An outing lost its actor, room or journey.");
+            if (o.Purpose == "Service" && !o.Returning)
+            {
+                Require(o.OriginRoomId != dest.Id && o.OrderId == null && ServiceCatalog.Find(dest.DefinitionId) is { IsOperations: false }
+                    && p.Role != "Driver", "Invalid service outing.");
+                continue;
+            }
             if (o.Purpose == "Leisure" && !o.Returning)
             {
                 Require(o.OriginRoomId != dest.Id && o.OrderId == null && LeisureCatalog.IsVenue(dest.DefinitionId)

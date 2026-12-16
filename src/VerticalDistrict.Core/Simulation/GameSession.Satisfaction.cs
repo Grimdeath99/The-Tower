@@ -42,7 +42,7 @@ public sealed partial class GameSession
             new("Service and access", available ? 100 : 0), new("Travel and elevator waits", travel), new("Completed activities", experience.CompletionScore)
         };
         var securityCapacity = World.Rooms.Where(r => r.DefinitionId == "security-room" && IsAccessible(r.Id)
-            && _operations.TryGetValue(r.Id, out var security) && security.Open && security.Staff > 0)
+            && _operations.TryGetValue(r.Id, out var security) && security.Open && security.Staff > 0 && OnShift(_facilities[r.Id]))
             .Sum(r => Rules.For(r.DefinitionId)!.Capacity);
         var securityCovered = PeakPopulation <= 16 || securityCapacity >= PeakPopulation;
         if (!securityCovered) factors = [.. factors, new("Security coverage", 50)];

@@ -1,5 +1,7 @@
 # Managing your tower
 
+Choose **Operations** to change [service shifts and fees](SERVICES.md), review a live queue or dispatch a worker.
+
 Open **Manage → Tenants & rooms → Rooms**. To prepare a vacant office, filter to **Offices** and **Vacant**, then select a result. Check **Terms** for demand and application time. Choose **Overview → Set asking rent** to review and confirm the new daily price.
 
 ![The Rooms directory beside the cutaway and the selected office’s details](manage-rooms.png)
