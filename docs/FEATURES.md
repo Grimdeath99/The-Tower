@@ -146,7 +146,9 @@ Open [**Build → Services**](SERVICES.md) or press **G**. Compare [24 rooms](SE
 
 Open [**Build → Leisure**](LEISURE.md) or press **B**. Choose from [24 ticketed venues](leisure-gallery.png) or open Classic for the Screening Room and Event Hall. Inspect a venue and choose **Tickets** to see reservations, set admission prices and stagger group exits.
 
-Open [**Build → Hotel**](HOTEL.md) or press **J** to compare Hotel Room ($380/night), Standard Double ($200/night) and Standard Twin ($200/night). **Janitor Station ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
+Open [**Build → Hotel**](HOTEL.md) or press **J**. Choose from [16 guest designs, 8 suites and 8 facilities](HOTEL_CATALOGUE.md), plus the original Hotel Room. A Standard Double or Twin starts at $200 per night. Both need a route from the lobby. Place a Housekeeping Station or use an existing Janitor Station under **Services** (**G**). The lobby stays in **Rooms** (**R**).
+
+Choose **Analytics → Hotel → Reservations** to [book a stay](hotel-calendar.png) or inspect a room in **Manage → Tenants & rooms → Rooms → Booking**. Choose dates, beds and party size. A room can take a new booking on checkout day, but the next party needs to wait for cleaning.
 
 Open [**Build → Residential**](RESIDENTIAL.md) or press **H** to compare 16 rentals and 17 condominiums. Filter by tenure or star a favorite. The cards show the household limit, resident capacity, rank, footprint, construction cost, upkeep and asking rent or sale price. Reserve both rows for a two-storey home. Use Manage to move a rental household together once everyone is out. Selecting a card starts a preview. **Esc** cancels the preview and a second **Esc** returns to the categories.
 
@@ -162,7 +164,7 @@ Open **Build → Transport**. Click the lower landing for stairs or a directed e
 
 ### Transport through any room
 
-Elevators, stairs and escalators can cross **every room type**, including single-floor offices, homes, shops, hotel rooms, restaurants, venues and services. A shaft can serve a different business on each level. The room keeps its people, capacity and contracts.
+Elevators, stairs and escalators can cross **every room type**, including single-floor offices, homes, shops, hotel rooms, restaurants, venues and services. A shaft can serve a different business on each level. The room keeps its people, capacity and contracts. Keep the two open bays above the Seven-Star Sky Suite lounge clear. Its private stair serves guests and staff.
 
 - **Build transport first** if a room needs access before construction. Lay the slabs, connect the floors, then place rooms over the route.
 - **Add transport later** by dragging an elevator through existing rooms or clicking each lower landing for stairs or escalators. Leave one bay between separate installations. Move any individual decoration that blocks the installation.

@@ -88,7 +88,13 @@ internal static class RoomPresentationCases
                     && room.Powered == game.HasUtilities(id) && room.Profile == RoomVisualProfile.For(name),
                     $"Incorrect initial facts in {name}.");
                 var definition = catalog.Get(name);
-                Check((room.State == RoomVisualState.Vacant) == (name == "office" || definition.Operations.Model == "Hotel" || definition.Residential != null),
+                // This gallery uses only stairs. An accessible listing needs a step-free round trip.
+                bool missingLift = HotelCatalog.Find(name)?.StepFree == true && room.Room.Floor != 0;
+                if (missingLift)
+                    Check(room is { State: RoomVisualState.Closed, Hotel: HotelReadiness.Unavailable,
+                        ClosureReason: "No step-free route" }, $"Incorrect step-free warning for {name}.");
+                Check((room.State == RoomVisualState.Vacant) == (name == "office" ||
+                    definition.Operations.Model == "Hotel" && !missingLift || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
                 if (definition.Office != null)
                     Check(room.State == RoomVisualState.Construction && room.Capacity == definition.Office.Capacity

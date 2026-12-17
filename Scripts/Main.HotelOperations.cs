@@ -115,7 +115,7 @@ public partial class Main
 
     private void HotelGuestActions(VBoxContainer body, HotelBooking stay)
     {
-        RoomNote(body,$"{StayDates(stay)}   ·   Room #{stay.RoomId}   ·   {stay.PartySize} guests\n{StayExtras(stay)}");
+        RoomNote(body,$"{StayDates(stay)}   ·   Room #{stay.RoomId}   ·   {stay.PartySize} {(stay.PartySize == 1 ? "guest" : "guests")}\n{StayExtras(stay)}");
         RoomNote(body,stay.CheckedInAt > 0 ? "Paid at check-in" : "Payment due at check-in");
         if (stay.LuggageRoomId is long bag) RoomNote(body,$"Bags stored in #{bag}");
         if (stay.Status != HotelBookingStatus.CheckedIn) return;

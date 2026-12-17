@@ -116,6 +116,9 @@ public partial class Main
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
             if (words.Length == 0) return true;
+            // "Residential" is a category request even though it also occurs in "Presidential".
+            if (words.Length == 1 && words[0].Equals("Residential", StringComparison.OrdinalIgnoreCase))
+                return IsHousing(d);
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
             if (DecorCatalog.IsRoom(d.Id)) terms += " " + DecorCatalog.Get(d.Id).Group + " " + d.Description;
             if (d.Id == "subway") terms += " " + SubwayTerms;

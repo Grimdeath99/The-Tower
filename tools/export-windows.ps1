@@ -127,6 +127,19 @@ try {
     Write-Host "Verified local Windows x86_64 templates: $templateRoot"
     if ($PrepareTemplatesOnly) { return }
 
+    # Room sheets are loaded by ID at runtime. Godot cannot discover them through scene dependencies.
+    $preset = [IO.File]::ReadAllText((Join-Path $repositoryRoot 'export_presets.cfg'))
+    if ($preset.Contains('export_filter="resources"')) {
+        $roomSheets = [IO.File]::ReadAllText((Join-Path $repositoryRoot 'Assets/Rooms/frames.json')) | ConvertFrom-Json
+        foreach ($entry in $roomSheets.PSObject.Properties) {
+            foreach ($sheet in $entry.Value.sheets) {
+                if (!$preset.Contains('"res://Assets/Rooms/' + $sheet + '"')) {
+                    throw "Missing room sprite in export_presets.cfg for $($entry.Name) - $sheet"
+                }
+            }
+        }
+    }
+
     $artifactsRoot = Join-Path $repositoryRoot 'artifacts'
     $publishedExportRoot = Join-Path $artifactsRoot 'windows'
     $exportRoot = Join-Path $artifactsRoot ('.windows-staging-' + [Guid]::NewGuid().ToString('N'))
@@ -173,7 +186,7 @@ try {
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
     foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
-        'HOTEL.md', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
+        'HOTEL.md', 'HOTEL_CATALOGUE.md', 'HOTEL_SERVICES.md', 'hotel-gallery.png', 'hotel-night.png', 'hotel-calendar.png', 'hotel-suites.png', 'hotel-facilities.png', 'hotel-performance.png', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
         'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
         'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
@@ -217,7 +230,8 @@ try {
     $hotel = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $hotelLog, '--', '--construction-smoke', '--hotel-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $hotelOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-hotel-process.log') -Result $hotel
     if ($hotel.ExitCode -ne 0 -or $hotelOutput -notmatch '(?m)^HOTEL_SMOKE_PASS:' -or
-        $hotelOutput -notmatch '(?m)^ROOM_PRICING_PASS:') {
+        $hotelOutput -notmatch '(?m)^ROOM_PRICING_PASS:' -or
+        $hotelOutput -notmatch '(?m)^HOTEL_EXPANSION_PASS:') {
         throw 'Exported Hotel check failed. See artifacts/export-hotel-process.log.'
     }
     Assert-NoEngineErrors -Text $hotelOutput -Context 'Exported Hotel checks'
@@ -242,6 +256,7 @@ try {
     $rooms = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $roomsLog, '--', '--construction-smoke', '--rooms-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $roomsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-rooms-process.log') -Result $rooms
     if ($rooms.ExitCode -ne 0 -or $roomsOutput -notmatch '(?m)^ROOMS_SMOKE_PASS:' -or
+        $roomsOutput -notmatch '(?m)^HOTEL_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^STANDARD_OFFICE_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^BROADCAST_OFFICE_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^OFFICE_VARIANTS_PASS:') {

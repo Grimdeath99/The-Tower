@@ -1,36 +1,53 @@
-# Hotel
+# Hotels
 
-Open **Build → Hotel** beside Residential and Shops. The bed icon opens the guest room list. Press **J** to focus the Hotel Room card, then **Enter** to preview it. You can change J under **Settings → Controls & Camera**. An older shortcut already assigned to J takes priority.
+Open **Build → Hotel** beside Residential and Shops. Use **All**, **Guest Rooms**, **Suites** and **Hotel Services** to browse the catalogue. Star a design and select **Favorites only** to keep it handy. Search by name, ID, bed type or feature. **J** focuses the original Hotel Room unless another saved binding has priority.
 
-[Build categories](hotel-home.png) · [Compact window](hotel-compact.png) · [Placement preview](hotel-preview.png)
+[All 32 designs, IDs and prices](HOTEL_CATALOGUE.md) · [Day gallery](hotel-gallery.png) · [Night gallery](hotel-night.png) · [Build a suite](hotel-suites.png) · [Service cards](hotel-facilities.png)
 
-![Hotel Room card with build cost, nightly rate and a shortcut to housekeeping](hotel-catalogue.png)
+![Hotel designs and facilities](hotel-gallery.png)
 
-## Build a room
+## First arrivals
 
-| Room | Rank | Bays × floors | Guests | Build cost | Daily upkeep | Starting nightly rate |
-|---|---:|---:|---:|---:|---:|---:|
-| Hotel Room | 1 | 3 × 1 | 1 | $20,000 | $35 | $380 |
-| Standard Double | 1 | 3 × 1 | 1 | $20,000 | $35 | $200 |
-| Standard Twin | 1 | 3 × 1 | 1 | $20,000 | $35 | $200 |
+1. Build a ground lobby with **Build → Rooms**. Place a Standard Double and a Standard Twin on connected floor space. Each costs $20,000, covers three bays and accommodates up to two people. The Twin also accepts a request for two separate beds.
+2. Place a Housekeeping Station nearby or connect an existing Janitor Station from **Services**. Check the return route for staff as well as the arrival route. Add Hotel Reception to issue keys faster when several parties arrive together.
+3. Let travellers choose rooms automatically, or select a guest room in **Manage → Tenants & rooms → Rooms → Booking**. Choose **Reservations** to open the calendar. You can also open it from **Analytics → Hotel**.
+4. Choose a room and arrival day. Set nights and guests, then select any requirements. **Reserve this room** requests the selected unit. **Book best available room** checks the tower for a suitable offer. A declined request leaves the booking calendar and ledger unchanged.
+5. Watch for arrivals from 14:00. One party holds the room until its 11:00 checkout, including time away at restaurants. A cleaner must reach the room and finish the reset before another party checks in.
 
-1. Select a room type. Point at three clear bays on a supported floor. The entrance is the leftmost bay. For an upper floor, start with a ground lobby and build the supporting floor first.
-2. Click a valid site to pay the construction cost once. Browsing and previewing are free. **Esc** cancels the preview. Press it again to return to the categories. Switching categories also cancels a preview.
-3. Give guests a route from a lobby on G. Check utility capacity, condition and cleanliness before opening. Use **Janitor Station ›** under **Housekeeping** to find the shared cleaning and repair facility in **Services**. The link leaves the build tool idle until you select a facility.
+## Read the calendar
 
-All three types use the same room sprites and housekeeping rules. Each accepts one guest per booking and needs no dedicated room staff. The lobby height tool stays in Rooms. Apartments and condominiums are under [Residential](RESIDENTIAL.md).
+![Seven nights of hotel inventory with a three-night family booking](hotel-calendar.png)
 
-## Set a nightly rate
+**Free** means the night has no booking. **Held** is an unpaid reservation. **In** indicates a paid party in the room. **Off** marks a room currently out of service. Physical readiness appears separately beside the room preview. A dirty unit can have future dates reserved.
 
-Open [**Manage → Pricing → Hotel**](PRICING.md) or select a built room and choose **Booking → Set nightly rate**. The rate covers the whole room. Applying a rate to every Standard Double leaves Standard Twins and the original Hotel Rooms at their own prices. Guests with reservations and guests already checked in keep the agreed rate.
+A booking from day 8 to day 11 holds nights 8, 9 and 10. Another party can reserve day 11. **Move** lets you select a suitable new unit for an upcoming or unpaid booking and keep its terms. **Cancel** releases that hold. Confirmed prices remain fixed through later [rate changes](PRICING.md). The calendar pauses the clock. **Esc** closes it.
 
-## Follow a stay
+Each room charges the whole stay once at check-in. A four-person family booking for three nights at $290 earns $870, three room-nights and twelve guest-nights. Closing a room with a paid party follows the existing early checkout policy. The tower retains the payment. Guests already checked in cannot be moved manually.
 
-Select the built room in [Manage](MANAGE.md) and open **Booking** to check its guest, agreed rate and readiness.
+## Beds, suites and access
 
-- **Reserved** means a guest is on the way. Reservations start during booking hours from 14:00 to 23:00. The guest has 20 game minutes to arrive. An unpaid reservation holds the room.
-- **Occupied** means the guest checked in and paid for both nights. At starting rates that brings in **$760** for a Hotel Room or **$400** for a Standard Double or Standard Twin.
-- **Dirty** follows checkout, normally at 11:00 after the second night. A cleaner needs a staffed Janitor Station or Tower Service Center and a working route to the guest room. If the tower has Central Laundry, the next booking also waits for [clean linen](SERVICES.md#send-a-crew). If the room stays dirty, check **Manage → Building health → Active jobs**.
-- **Cleaning** keeps the room off the market until the worker finishes. The room must pass the usual readiness checks before it can take another booking.
+A double or king bed can sleep two people. A bunk pair offers two separate sleeping places. A party needing separate beds needs one sleeping surface per person. The Connecting Family Room has two sleeping zones behind one booking.
 
-Saved districts keep the original `hotel-room` identifier, pending arrivals, payments and work in progress. Hotel rooms stay in the same Build category throughout a stay.
+The Duplex, Presidential and Seven-Star Sky suites use two full floors. Select either level to inspect the same booking. Only authorized guests and staff may use private stairs. Keep the two open upper bays of the Sky Suite clear of walkways, lift landings and furniture.
+
+A Step-Free Double checks the actual route to and from the lobby. A working passenger lift or a level corridor can qualify. Stairs and escalators cannot. If a link fails before arrival, the game checks for another eligible unit and can move the unpaid booking at its existing rate. The game models path connectivity, lift permissions and serviceability. It does not measure real-world doorway clearances or turning radii. Panorama windows are decorative.
+
+## Service and earnings
+
+Use **Booking** to check dates, party requirements, payment status, included benefits and upcoming reservations. Choose a checked-in guest before requesting a benefit. The guest must be in the room. Select a service facility and choose its **Hotel** tab for desk queues, dispatch, coverage or orders. The [services guide](HOTEL_SERVICES.md) explains staff travel, laundry, luggage, breakfast, the pantry, concierge and lounge access.
+
+![Hotel report with nightly performance and live facility status](hotel-performance.png)
+
+**Analytics → Hotel** covers the whole tower. Choose today, yesterday, or the last 7 or 30 completed days. The report states the actual period available. Current figures are provisional until midnight. Each sold room or suite counts once. Ready and reserved rooms also count toward available room-nights. Closed, dirty and otherwise unavailable unsold rooms are excluded.
+
+- **Occupancy** divides sold room-nights by available room-nights.
+- **Average nightly rate** divides room revenue by sold room-nights.
+- **Revenue per available room** divides room revenue by available room-nights.
+- **N/A** appears when the denominator is zero. **Average arrival wait** uses actual arrival and check-in timing. **Late room releases** counts resets pending at 14:00 that completed later that day.
+- **Ancillary income** tracks completed paid hotel orders separately. Public restaurants retain their own sales. **Finance** records the full room payment at arrival. Hotel revenue allocates the agreed amount to each occupied night.
+
+## Older towers
+
+Load an existing save normally. The expansion keeps original room IDs, listings, agreed rates, guests, payments and service progress. Existing single-guest contracts stay single. The next save records the expanded catalogue. Detailed nightly reports accumulate from play with the new version. Earlier reports are not estimated from cash receipts.
+
+[Build categories](hotel-home.png) · [Hotel card](hotel-catalogue.png) · [Placement](hotel-preview.png) · [Compact layout](hotel-compact.png) · [Manage](MANAGE.md)

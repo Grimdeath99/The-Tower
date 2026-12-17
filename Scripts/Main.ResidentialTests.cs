@@ -177,6 +177,8 @@ public partial class Main
         }
         Search("Residential");
         Check(Entries().Order().SequenceEqual(homes.Select(d => d.Id).Order()), "Global residential search.");
+        Search("Presidential Suite");
+        Check(Entries().SequenceEqual(new[] { "hotel-presidential-suite" }), "Global presidential search.");
         ShowBuildCategory("Homes");
         Check(_sidebarCategory == "Residential" && Entries().Length == homes.Length, "Homes route.");
         ShowBuildCategory("Services");

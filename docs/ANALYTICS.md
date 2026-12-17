@@ -115,3 +115,7 @@ ReadAnalytics reads related values at one simulation tick. Inspecting, filtering
 The optional version 1 analytics archive travels with the session save. The ledger remains the source for financial history. Traffic records keep hourly event counts and wait histograms for today and up to 30 previous days. A safety limit of 131,072 rows and histogram bins combined can shorten coverage by dropping the oldest whole hours. Condition records retain hourly totals for today and yesterday, daily totals for up to 30 closed days and detection times for ongoing conditions. Earlier observations keep their original floor and model after demolition.
 
 A save without the archive begins tracking traffic and conditions when loaded. The first hourly observation occurs at the next hour boundary. Old ledger entries, existing complaints and service jobs retain their recorded history.
+
+## Hotel performance
+
+Open **Analytics → Hotel** and choose today, yesterday, the last seven completed days or the last 30 completed days. [The hotel guide](HOTEL.md) explains the denominators and how the current day is estimated. A sold suite adds one room-night, even when it covers two floors. The ledger records the stay payment at check-in. The [hotel report](hotel-performance.png) allocates revenue across the occupied nights and keeps paid deliveries separate. **Reservations** opens the booking calendar.

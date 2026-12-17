@@ -1,5 +1,7 @@
 # Room pricing implementation
 
+This report covers the earlier pricing release. The [expanded hotel guide](HOTEL.md) describes the current catalogue and booking rules.
+
 [Player guide](PRICING.md) · [Hotel example](pricing-hotel.png) · [Apartment example](pricing-residential.png) · [Condo example](pricing-condo.png)
 
 ## How a price changes

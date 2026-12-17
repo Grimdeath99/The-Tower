@@ -172,7 +172,7 @@ public partial class Main
         reserve = Act("Reserve","Reserve this room",() => Book(roomId),true);
         reserve.CustomMinimumSize = new(0,46);
         edit.AddChild(reserve);
-        edit.AddChild(Act("FindBest","Match another available room",() => Book(0)));
+        edit.AddChild(Act("FindBest","Book best available room",() => Book(0)));
         var footer = Row(8);
         footer.AddChild(Glyph("dollar",16,Blue));
         footer.AddChild(Fit("Choose a night to set arrival. Check-in starts at 14:00, checkout at 11:00. Payment is due at check-in.",15,Muted));
@@ -197,6 +197,12 @@ public partial class Main
             string total = ((decimal)amount * length / 100).ToString("N2",System.Globalization.CultureInfo.InvariantCulture);
             quote.Text = $"D{start} – D{start+length}   ·   {ExactMoney(amount)}/night\n" +
                 (blocked ? "Conflicting nights" : $"Stay total   ${total}");
+            var held = matching.FirstOrDefault(b => StayStart(b) == start && b.Nights == length);
+            if (held != null)
+            {
+                string locked = ((decimal)held.AgreedNightlyPriceMinor * length / 100).ToString("N2",System.Globalization.CultureInfo.InvariantCulture);
+                quote.Text = $"Booking #{held.Id}   ·   {StayDates(held)}\nAgreed total   ${locked}";
+            }
             reserve.Disabled = blocked && moveFrom == null;
             reserve.Text = moveFrom.HasValue ? $"Move booking #{moveFrom} here" : "Reserve this room";
             if (moveFrom.HasValue) quote.Text = "Select a different room in the calendar.\nAgreed rate and party stay fixed.";
@@ -248,7 +254,7 @@ public partial class Main
             var design = Catalog.Get(selected.DefinitionId);
             name.Text = $"{design.Name}   ·   #{roomId}";
             photo.Texture = Canvas.RoomPreview(design,selected.X,selected.Floor);
-            info.Text = StaySummary(design) + "  ·  " + (HotelCatalog.Find(design.Id)?.Beds ?? "Original layout");
+            info.Text = $"Capacity  {_rules.For(design.Id)!.Capacity}   ·   {HotelCatalog.Find(design.Id)?.Beds ?? "Original layout"}";
             string why = Session.HotelWaitReason(roomId);
             needs.Text = $"{FloorName(selected.Floor)}   ·   Bay {selected.X+1}   ·   {Session.HotelStateFor(roomId)}" +
                 (why.Length == 0 ? "" : "\n" + why);
@@ -263,16 +269,17 @@ public partial class Main
                 roomButton.Alignment = HorizontalAlignment.Left;
                 roomButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 row.AddChild(roomButton);
+                bool closed = Session.HotelStateFor(room.Id) == HotelReadiness.Unavailable;
                 foreach (long d in dateRange)
                 {
                     var existing = active[room.Id].FirstOrDefault(b => StayStart(b) <= d && d < StayStart(b)+b.Nights);
                     bool paid = existing?.Status == HotelBookingStatus.CheckedIn;
-                    string label = existing == null ? "Free" : paid ? "In" : "Held";
+                    string label = existing == null ? closed ? "Off" : "Free" : paid ? "In" : "Held";
                     var cell = Act($"Cell{room.Id}D{d}",label,() => SelectRoom(room.Id,d));
                     cell.CustomMinimumSize = new(66,40);
                     cell.Disabled = d > Session.Day+365;
-                    cell.AddThemeColorOverride("font_color",new Color(existing == null ? "95ddcb" : paid ? Blue : Gold));
-                    cell.AddThemeStyleboxOverride("normal",Box(existing == null ? "103032" : paid ? "173b61" : "382f27",
+                    cell.AddThemeColorOverride("font_color",new Color(existing == null ? closed ? "e2a2a3" : "95ddcb" : paid ? Blue : Gold));
+                    cell.AddThemeStyleboxOverride("normal",Box(existing == null ? closed ? "372332" : "103032" : paid ? "173b61" : "382f27",
                         room.Id == roomId && d == (long)arrival.Value ? "74e3ff" : "2c475a"));
                     row.AddChild(cell);
                 }
@@ -287,7 +294,7 @@ public partial class Main
             {
                 var record = Column(4);
                 var line = Row(6);
-                line.AddChild(Fit($"#{stay.Id}  ·  {StayDates(stay)}  ·  {stay.PartySize} guests  ·  {ExactMoney(stay.AgreedNightlyPriceMinor)}/night",16,Ink));
+                line.AddChild(Fit($"#{stay.Id}  ·  {StayDates(stay)}  ·  {stay.PartySize} {(stay.PartySize == 1 ? "guest" : "guests")}  ·  {ExactMoney(stay.AgreedNightlyPriceMinor)}/night",16,Ink));
                 if (stay.Status != HotelBookingStatus.CheckedIn)
                 {
                     line.AddChild(Act("Move"+stay.Id," Move ",() =>

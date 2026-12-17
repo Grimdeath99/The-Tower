@@ -20,8 +20,13 @@ public sealed partial class GameSession
     private HotelNight ReadHotelNight(long day)
     {
         var units = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Hotel").ToArray();
+        // Prepaid cash is retained on early departure. Only the party still assigned
+        // overnight earns that room-night. A same-day resale cannot double the unit.
+        long midnight = HotelClock(day + 1,0);
         var paid = _hotelBookings.Values.Where(b => b.Status is HotelBookingStatus.CheckedIn or HotelBookingStatus.CheckedOut &&
-            FirstNight(b) <= day && day < FirstNight(b) + b.Nights).ToArray();
+                b.CheckedInAt < midnight && FirstNight(b) <= day && day < FirstNight(b) + b.Nights &&
+                (b.Status == HotelBookingStatus.CheckedIn || b.FinishedAt >= midnight))
+            .GroupBy(b => b.RoomId).Select(g => g.MaxBy(b => (b.CheckedInAt,b.Id))!).ToArray();
         var sold = paid.Select(b => b.RoomId).ToHashSet();
         int inventory = units.Count(r => sold.Contains(r.Id) || HotelStateFor(r.Id) is HotelReadiness.Available or HotelReadiness.Reserved);
         var arrivals = paid.Where(b => FirstNight(b) == day).ToArray();

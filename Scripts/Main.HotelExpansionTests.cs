@@ -78,7 +78,7 @@ public partial class Main
         Must(Session.ReserveHotel(twin,1,1,2,true));
         Must(Session.ReserveHotel(suite,3,3,3,true));
         Must(Session.ReserveHotel(junior,4,2));
-        Must(Session.ReserveHotel(king,2,3));
+        Must(Session.ReserveHotel(king,2,3,2));
         Refresh();
         FramePlacement(25,0);
         ShowBuildCategory("Hotel");
@@ -91,7 +91,10 @@ public partial class Main
             if (group == "suites") await Capture("suites");
             if (group == "hotel services") await Capture("facilities");
         }
+        long listed = Session.OperationFor(family)!.PriceMinor;
+        Must(Session.SetPrice(family,long.MaxValue));
         Session.Advance(8*3600);
+        Must(Session.SetPrice(family,listed));
         Check(Session.HotelBookingFor(twin)?.Status == HotelBookingStatus.CheckedIn,"Twin check-in.");
         ShowSidebarHome(true);
         Refresh();

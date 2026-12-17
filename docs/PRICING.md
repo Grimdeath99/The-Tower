@@ -37,6 +37,6 @@ A One-Bedroom Condo has a one-time sale price. An accepted offer keeps its agree
 
 - Amounts range from **$0** to **$92,233,720,368,547,758.07**. The game stores exact integer cents. Incorrect comma groups, negative amounts, overflows and more than two decimal places disable both actions. A valid high price can attract zero demand.
 - A bulk edit includes every eligible built unit with the same design ID in this tower. Future construction keeps its base price. If a target is sold, removed, replaced or changed before submission, the game refreshes the list and changes no prices. Review it before applying again.
-- Older towers retain exact prices, contracts, stay dates, ownership and payment history. An old operation with only an `askingPercent` tier of 80, 100 or 120 converts once using the original rounding rule. Saving writes the result in cents. Loading an earlier tower unlocks the two new hotel designs without adding rooms to your building.
+- Older towers retain exact prices, contracts, stay dates, ownership and payment history. An old operation with only an `askingPercent` tier of 80, 100 or 120 converts once using the original rounding rule. Saving writes the result in cents. Loading an earlier tower adds the [hotel catalogue](HOTEL_CATALOGUE.md) to Build. Rank gates still apply and your existing floor plan stays intact.
 
 [Hotel](HOTEL.md) · [Residential](RESIDENTIAL.md) · [Offices](OFFICES.md) · [Manage](MANAGE.md)

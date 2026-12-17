@@ -64,7 +64,7 @@ Open **Operations → Businesses** and select a shop, restaurant or café. **Ord
 
 ![Shop operating hours, customer counts and quick actions in Operations](manage-shop.png)
 
-**Close room** cancels unpaid shop orders or unpaid hotel reservations. Upkeep and assigned wages continue. **Reopen room** allows arrivals during scheduled hours once staff, access, utilities and room condition permit.
+**Close room** cancels unpaid shop orders. The hotel checks whether it can move an upcoming stay to a suitable room. If none qualifies, it releases the unpaid hold. Upkeep and assigned wages continue. **Reopen room** allows arrivals during scheduled hours once staff, access, utilities and room condition permit.
 
 Use **Operations → Staff** to find understaffed workplaces. **Set staffing** previews daily wages. Midnight billing uses the staffing level then in effect. The depot’s **Crew** tab lists deployed workers and their jobs. Dispatch is automatic. Office workers belong to their employer.
 
@@ -94,3 +94,7 @@ Choose **View task** or open **Building health → Active jobs** and select a bl
 **Finances** separates posted operating results, estimated costs and outstanding bills. If settlement is delayed, the open billing period can span several days. Pending invoices retain their amounts until settlement succeeds.
 
 **View reports** opens [Analytics → Finance](ANALYTICS.md#finance) for the selected room ID. Transactions belong to the room and can include earlier occupants. Other analytics views use the room's floor. Choose **‹ Manage** to return. For the tower ledger, open **Manage → Finances → Transactions and upcoming bills**.
+
+## Hotel reservations
+
+Select a hotel room in **Tenants & rooms → Rooms → Booking**. Choose **Reservations** to inspect [the next seven nights](hotel-calendar.png), book a party, move an unpaid reservation or cancel a hold. Future stays keep their contracted terms after a price change. A dirty room can hold a reservation. The next party waits until cleaning finishes. Select a hotel facility and choose **Hotel** to check [capacity and work in progress](HOTEL_SERVICES.md).

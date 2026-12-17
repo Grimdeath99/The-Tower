@@ -48,6 +48,8 @@ try {
         if ($errors.Count -gt 0) { throw "Godot reported errors: $($errors -join [Environment]::NewLine). Log: $logPath" }
         # Require a fresh marker in this process, even if a stale log was present.
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^ROOM_PRICING_PASS:') { throw "Room pricing controls did not pass. Log: $logPath" }
+        if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^HOTEL_EXPANSION_PASS:') { throw "Hotel calendar did not pass. Log: $logPath" }
+        if ($Scenario -eq 'rooms' -and $processOutput -cnotmatch '(?m)^HOTEL_SPRITES_PASS:') { throw "Hotel sprite checks did not pass. Log: $logPath" }
         $marker = $Scenario.ToUpperInvariant() + '_SMOKE_PASS:'
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }

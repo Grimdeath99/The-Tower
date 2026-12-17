@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-17 · Hotel expansion
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Hotel-Expansion-Windows-x64.zip) · [Player guide](HOTEL.md) · [Catalogue](HOTEL_CATALOGUE.md) · [Rooms](hotel-gallery.png) · [Report](hotel-performance.png) · [Implementation and checks](HOTEL_IMPLEMENTATION.md)
+
+The 32 hotel proposals add 30 definitions and keep the existing Double and Twin. Together with the original Hotel Room there are 25 bookable designs and eight hotel facilities. Use the calendar to hold nights for parties of up to six, then watch guests arrive, check in, leave for meals and check out. Housekeeping and shared cleaning teams prepare the next stay. The hotel report separates room earnings from extra services and advance payments.
+
 ## 2026-12-17 · Room pricing
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Room-Pricing-Windows-x64.zip) · [Pricing guide](PRICING.md) · [Hotel](pricing-hotel.png) · [Apartments](pricing-residential.png) · [Condos](pricing-condo.png)

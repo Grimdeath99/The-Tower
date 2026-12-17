@@ -7,6 +7,7 @@ public static partial class Program
 {
     private static void RegisterHotelReportCases(Action<string,Action> test)
     {
+        test("Hotel report: early departure keeps cash and releases unslept nights", HotelReportShortenedStay);
         test("Hotel report: empty and offline inventory distinguish undefined ratios from zero", HotelReportUndefined);
         test("Hotel report: three prepaid family nights and twelve guest-nights archive exactly", HotelReportFamily);
         test("Hotel report: a pantry delivery, an unavailable room and a late turnover stay independent", HotelReportExtras);
@@ -87,6 +88,49 @@ public static partial class Program
             catch (SaveValidationException) { rejected = true; }
             Check(rejected, "Invalid hotel history accepted for " + field);
         }
+    }
+
+
+    private static void HotelReportShortenedStay()
+    {
+        var g = PricingTower();
+        Build(g,"hotel-housekeeping",4,0);
+        long unit = Build(g,HotelRoomTypes.Twin,10,0);
+        Succeed(g.ReserveHotel(unit,1,3,2,true));
+        Until(g,() => g.HotelBookingFor(unit)?.Status == HotelBookingStatus.CheckedIn,12*3600,"No twin guests.");
+        AdvanceHotelReport(g,2,7);
+        Succeed(g.SetOpen(unit,false));
+        g.Advance(300);
+        Check(g.HotelBookingFor(unit) == null, "Closure did not end stay.");
+        Succeed(g.SetPrice(unit,16_000));
+        Succeed(g.SetOpen(unit,true));
+        Succeed(g.ReserveHotel(unit,2,1));
+        AdvanceHotelReport(g,3);
+        var saved = Restore(g);
+        var row = saved.HotelPerformance(1);
+        Check(row is { Sold:1, Guests:1, Arrivals:1, EarnedMinor:16_000 } &&
+            saved.HotelPerformance(2) is { Sold:2, Guests:3, Arrivals:2, EarnedMinor:36_000 } &&
+            saved.HotelPerformance().Sold == 0 &&
+            saved.World.Ledger.Where(e => e.Category == "Sales.Hotel").Sum(e => e.AmountMinor) == 76_000,
+            $"Early departure overlapped the replacement party or changed retained cash. {row}");
+
+        // A second sale after a same-day early departure uses the same room-night.
+        var next = PricingTower();
+        Build(next,"hotel-housekeeping",4,0);
+        long other = Build(next,HotelRoomTypes.Double,10,0);
+        Succeed(next.ReserveHotel(other,1,1));
+        Until(next,() => next.HotelBookingFor(other)?.Status == HotelBookingStatus.CheckedIn,12*3600,"No first party.");
+        Succeed(next.SetOpen(other,false));
+        next.Advance(300);
+        Succeed(next.SetPrice(other,long.MaxValue));
+        Succeed(next.SetOpen(other,true));
+        Until(next,() => next.HotelStateFor(other) == HotelReadiness.Available,3600,"Same-day room never turned over.");
+        Succeed(next.SetPrice(other,17_000));
+        Succeed(next.ReserveHotel(other,1,1,2));
+        AdvanceHotelReport(next,2);
+        var result = Restore(next).HotelPerformance(1);
+        Check(result is { Rooms:1, Sold:1, Guests:2, Arrivals:1, EarnedMinor:17_000 } &&
+            next.World.Ledger.Count(e => e.Category == "Sales.Hotel") == 2, $"Two reservations duplicated a room-night. {result}");
     }
 
     private static void HotelReportExtras()

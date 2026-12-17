@@ -220,6 +220,7 @@ public sealed partial class GameSession
             // Hotel hours constrain new bookings. A checked-in guest still has a room overnight.
             string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
                 _blockedOfficeFloors.TryGetValue(id, out int blocked) ? OfficeAccessWarning(blocked, room.X) :
+                !connected && HotelCatalog.Find(room.DefinitionId)?.StepFree == true ? "No step-free route" :
                 !connected ? LeisureCatalog.IsVenue(room.DefinitionId) || room is { DefinitionId: "subway", LegacySubway: false }
                     ? "No round trip to a ground lobby" : "No route from a ground lobby" :
                 game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
