@@ -37,10 +37,9 @@ public sealed partial class GameSession
         _offices.Add(room.Id, new(room.Id, Tick) { Design = design, Levels = Enumerable.Range(0, design.Height).Select(_ => new OfficeCounters()).ToArray() });
     public bool OfficeFitting(long roomId) => _offices.TryGetValue(roomId, out var s) && Tick - s.BuiltAt < 60;
     public static long OfficeAskingMinor(OfficeDefinition design, int percent)
-        => (design.PriceMinor / 100 * percent + 50) / 100 * 100;
+        => OfficePreset(design.PriceMinor, percent);
     private static int OfficeTier(OfficeDefinition d, long price) => price == d.PriceMinor ? 100 :
         price == OfficeAskingMinor(d, 80) ? 80 : price == OfficeAskingMinor(d, 120) ? 120 : 0;
-    private static long SearchTime(OfficeDefinition d, int tier) => d.SearchHours * (tier switch { 80 => 1800, 120 => 7200, _ => 3600 });
     private bool CompanyBudget(OfficeDefinition d, long price)
         => price <= Math.Max(CurrentTuning.CompanyRentLimitMinor, d.Capacity * 4800L);
     public CommandResult SetOfficeAsk(long roomId, int percent)
@@ -68,13 +67,21 @@ public sealed partial class GameSession
                 var op = _operations[s.RoomId];
                 if (!op.Open) continue;
                 var d = s.Design;
-                long wait = SearchTime(d, OfficeTier(d, op.PriceMinor));
+                long wait = SearchTime(d, op.PriceMinor);
                 // Listing begins during fit-out. A cheaper offer keeps elapsed search
                 // time, but no rent accrues until this tick actually finds a tenant.
                 if (++s.SearchSeconds < wait || (s.SearchSeconds > wait && Tick % 60 != 0)) continue;
                 var room = Room(s.RoomId)!;
-                if (MarketReady(room, d, op))
-                    OfferLease(room, op, "Office", d.Capacity, office: d);
+                // Broken access delays an offer. Once an applicant decides, a rejection
+                // starts a fresh search. Merely editing or previewing a price never does.
+                if (OfficeFitting(room.Id) || !Ready(room, op, Rules.For(d.Id)!, false)) continue;
+                int chance = OfficeProspect(room.Id, op.PriceMinor).Chance;
+                if (chance == 0 || chance < 100 && RandomValue() % 100 >= chance)
+                {
+                    s.SearchSeconds = 0;
+                    continue;
+                }
+                OfferLease(room, op, "Office", d.Capacity, office: d);
                 continue;
             }
             var tenant = _tenants[s.TenantId];
@@ -86,10 +93,6 @@ public sealed partial class GameSession
             }
         }
     }
-
-    private bool MarketReady(RoomInstance room, OfficeDefinition d, RoomOperation op) =>
-        !OfficeFitting(room.Id) && CompanyBudget(d, op.PriceMinor) && Ready(room, op, Rules.For(d.Id)!, false)
-        && DemandFor(room.Id).Score >= Rules.Management.MinContractDemand;
 
     private void StartOffice(OfficeDefinition d, TenantContract tenant)
     {
@@ -106,11 +109,10 @@ public sealed partial class GameSession
         var room = Room(s.RoomId)!;
         var d = OfficeCatalog.Find(room.DefinitionId)!;
         var op = _operations[s.RoomId];
-        int tier = OfficeTier(d, op.PriceMinor);
-        int chance = (tier switch { 80 => 100, 100 => 90, _ => 30 }) - Math.Max(0, 75 - DemandFor(room.Id).Satisfaction);
+        int chance = OfficeProspect(room.Id, op.PriceMinor).Chance;
         // Stable across save/load and unrelated customer demand rolls.
         long roll = ((tenant.Id % 100) * 47 + (tenant.RenewalDay % 100) * 31 + (room.Id % 100) * 13) % 100;
-        if (!MarketReady(room, d, op) || roll >= chance)
+        if (roll >= chance)
         {
             RequestTenantDeparture(tenant, "The company declined the proposed price or working conditions.");
             return;

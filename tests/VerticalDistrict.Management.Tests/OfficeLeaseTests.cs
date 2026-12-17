@@ -29,8 +29,8 @@ public static partial class Program
         Check(g.OfficeSummary() is { Suites: 2, Leased: 0, TotalArea: 16, RentMinor: 0 }, "A new office already had revenue.");
         g.Advance(3600);
         Succeed(g.SetOfficeAsk(a, 80));
-        Check(g.OfficeFor(a)?.SearchRemainingSeconds == 3600 && !g.SetPrice(a, 7).Success,
-            "An ask reset marketing time or a non-tier price was accepted.");
+        Check(g.OfficeFor(a)?.SearchRemainingSeconds == 3600 && !g.SetPrice(a, -1).Success,
+            "An ask reset marketing time or a negative price was accepted.");
         g.Advance(3599);
         Check(g.Tenants.Count == 0, "Signed too early.");
         g = Restore(g); g.Step();
@@ -95,7 +95,9 @@ public static partial class Program
         var original = g.TenantFor(suite)!;
         string name = g.OfficeCompany(suite);
         Succeed(g.SetOfficeAsk(suite, 120));
-        g.Advance(7 * 86400 - 1);
+        g.Advance(7 * 86400 - 60);
+        CheckOfficeOfferBoundary(Restore(g), suite);
+        g.Advance(59);
         Check(g.OfficeFor(suite) is { Inside: > 0, SignedMinor: 13000 }, "No staff on renewal morning.");
         var loaded = Restore(g);
         g.Step(); loaded.Step();

@@ -94,11 +94,13 @@ public partial class Main
             var name = Wrap(r.Company.Length == 0 ? "Vacant" : r.Company, 16, Ink);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             title.AddChild(name);
-            title.AddChild(AnalyticsAction("office-room-" + r.RoomId, "Lease", () => OpenOfficeControls(r.RoomId)));
+            title.AddChild(AnalyticsAction("office-room-" + r.RoomId, "Offer", () => OpenRenewals(r.RoomId)));
             title.AddChild(AnalyticsAction("office-locate-" + r.RoomId, "Locate", () => { CloseAnalytics(); LocateRoom(r.RoomId); }));
             body.AddChild(title);
             body.AddChild(Wrap($"{d.Name} #{r.RoomId}  ·  {OfficeSpan(room.Floor,d.Height)}  ·  {d.Width * d.Height} bay-floors", 14, Muted));
             body.AddChild(Wrap($"{r.Status}  ·  {r.Inside}/{r.Capacity} inside  ·  {r.OnSite} on site  ·  {r.HourlyArrivals.Sum()} entries", 15, Accent));
+            string signed = r.RenewalTick > 0 ? ExactMoney(r.SignedMinor) : "—";
+            body.AddChild(Wrap($"Signed {signed}   ·   Asking {ExactMoney(r.AskingMinor)} / day",15,Ink));
             body.AddChild(Wrap(r.AttendanceNote, 14, Ink));
             body.AddChild(Wrap($"Vacant {r.VacancyMinutes / 1440d:N2} days  ·  Net {FinanceMoney(r.RentMinor - r.UpkeepMinor)}\n" +
                 $"Rent {FinanceMoney(r.RentMinor)}  ·  Upkeep {FinanceMoney(r.UpkeepMinor)}", 14, Muted));

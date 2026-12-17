@@ -6,10 +6,6 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    private static readonly int[] OfficeOffers = [80, 100, 120];
-    private HBoxContainer _officeAsks = null!;
-    private readonly Dictionary<int, Button> _officeAskButtons = new();
-
     private string OfficeReview(OfficeReport r, TenantContract? tenant)
     {
         if (tenant?.Status == TenancyStatus.Departing) return "Leaving  ·  " + tenant.DepartureReason;
@@ -23,19 +19,23 @@ public partial class Main
         $"{FloorName(level.Floor)}   ·   {WithCapacity(level.Inside, level.Capacity)} here   ·   " +
         (level.Reachable ? $"{level.Trips} trips   ·   {ServiceAge(level.WaitSeconds)} waiting" : level.Reason);
 
-    private void UpdateOfficeRow(Button control, VBoxContainer suite, DirectoryRow row, OfficeReport r)
+    private void UpdateOfficeRow(Button control, VBoxContainer suite, DirectoryRow row)
     {
         var tenant = Session.TenantFor(row.RoomId);
-        long seconds = r.RenewalTick + Session.ClockOriginSeconds;
-        string end = tenant?.Status == TenancyStatus.Departing ? "Leaving" : tenant == null ? r.Status :
-            $"Due D{seconds / 86400 + 1} {seconds / 3600 % 24:00}:{seconds / 60 % 60:00}";
-        string rent = tenant == null ? "No rent" : "Rent " + ExactMoney(r.SignedMinor);
-        string price = $"{rent}   ·   Ask {ExactMoney(r.AskingMinor)}   ·   {end}";
-        string workers = $"{r.Inside}/{r.Capacity} in   ·   {r.Satisfaction}% satisfied   ·   {r.OpenOrders} open {(r.OpenOrders == 1 ? "order" : "orders")}";
+        var r = Session.OfficeFor(row.RoomId);
+        long ask = Session.OperationFor(row.RoomId)!.PriceMinor;
+        var quote = Session.OfficeProspect(row.RoomId, ask);
+        bool signed = tenant?.Status is TenancyStatus.Active or TenancyStatus.Notice;
+        string end = tenant?.Status == TenancyStatus.Departing ? "Leaving" :
+            (signed ? "Review " : "Offer ") + OfferTime(quote.DueTick);
+        string rent = signed ? "Rent " + ExactMoney(tenant!.AgreedRentMinor) : "No rent";
+        string price = $"{rent}   ·   Ask {ExactMoney(ask)}   ·   {end}";
+        string workers = r == null ? $"{row.Facility}   ·   {row.Satisfaction}% satisfied" :
+            $"{r.Inside}/{r.Capacity} in   ·   {r.Satisfaction}% satisfied   ·   {r.OpenOrders} open orders";
         suite.GetChild<Label>(1).Text = price;
         suite.GetChild<Label>(2).Text = workers;
         control.AccessibilityName = $"{row.Name}  ·  {row.Address}  ·  {price}  ·  {workers}";
-        DistrictHints.Set(control, $"{row.Facility} #{row.RoomId}  ·  {row.Name}\n{price}\n{workers}\n{r.AttendanceNote}" +
+        DistrictHints.Set(control, $"{row.Facility} #{row.RoomId}  ·  {row.Name}\n{price}\n{workers}\n{r?.AttendanceNote}" +
             (row.Issue.Length == 0 ? "" : "\n" + row.Issue));
     }
 
@@ -50,31 +50,6 @@ public partial class Main
         _roomDetailTab = "Lease";
         ManageWorldRoom(id);
         _manageDetailScroll.ScrollVertical = 0;
-    }
-
-    private void OfficeAsk(long roomId, int percent)
-    {
-        if (SelectedId != roomId || Session.OfficeFor(roomId) == null) return;
-        ApplyOperation(Session.SetOfficeAsk(roomId, percent));
-        if (Managing) RefreshManage();
-    }
-
-    private void BuildOfficeActions(VBoxContainer body)
-    {
-        _officeAsks = Row(5);
-        _officeAsks.Visible = false;
-        foreach (int percent in OfficeOffers)
-        {
-            var button = SidebarTab(percent + "%", () =>
-            {
-                if (_propertyView?.Room is { } room) OfficeAsk(room.Id, percent);
-            });
-            button.Name = "OfficeAsk" + percent;
-            button.CustomMinimumSize = new(0, 35);
-            _officeAskButtons[percent] = button;
-            _officeAsks.AddChild(button);
-        }
-        body.AddChild(_officeAsks);
     }
 
     private void OfficeMetrics(OfficeReport r, OfficeDefinition design, TenantContract? tenant)
@@ -92,17 +67,8 @@ public partial class Main
         DistrictHints.Set(_propertyMetrics[4].Value, r.AttendanceNote + "\n" + string.Join("\n", r.Levels.Select(OfficeLevelText)));
         _propertySignals.Visible = true;
         _propertySignals.Text = $"{r.AttendanceNote}\n{OfficeReview(r, tenant)}\n" +
-            $"Next lease  ·  {ExactMoney(r.AskingMinor)} / day  ·  {r.AskingPercent}% of base";
-        foreach (var (percent, button) in _officeAskButtons)
-        {
-            HighlightSidebarTab(button, percent == r.AskingPercent);
-            DistrictHints.Set(button, OfficeAskLabel(design, percent));
-        }
+            $"Next lease  ·  {ExactMoney(r.AskingMinor)} / day";
     }
-
-    private static string OfficeAskLabel(OfficeDefinition design, int percent) =>
-        $"{ExactMoney(GameSession.OfficeAskingMinor(design, percent))} per day on the next contract or renewal. " +
-        (percent == 80 ? "Shorter search." : percent == 120 ? "Longer search and more risk at renewal." : "Base asking rent.");
 
     private void OfficeOverview(VBoxContainer body, RoomInstance room, OfficeDefinition d, OfficeReport r,
         TenantContract? tenant, RoomOperation op)
@@ -121,7 +87,7 @@ public partial class Main
         RoomFact(facts, "Condition", $"{op.Condition}%", "wrench", op.Condition);
         RoomNote(facts, $"{OfficeReview(r, tenant)}  ·  {r.OpenOrders} open work {(r.OpenOrders == 1 ? "order" : "orders")}");
         body.AddChild(Surface(facts, "0e2238", 11, 8));
-        var lease = ManageButton("office-lease", "Lease and asking rent", () => OpenOfficeControls(room.Id));
+        var lease = ManageButton("office-lease", "Renewal offers", () => OpenRenewals(room.Id));
         lease.Icon = HudIcon("edit", 17, Blue);
         body.AddChild(lease);
         OfficeTraffic(body, room, r);
@@ -142,17 +108,8 @@ public partial class Main
         if (tenant != null)
             RoomNote(summary, $"{tenant.MemberIds.Length} assigned  ·  {r.OnSite} on site  ·  {r.Inside} in suite");
         body.AddChild(Surface(summary, "0e2238", 11, 8));
-        body.AddChild(Heading("Asking rent  ·  per day", 23));
-        var asks = Row(5);
-        foreach (var percent in OfficeOffers)
-        {
-            var amount = GameSession.OfficeAskingMinor(d, percent);
-            var button = ManageButton("office-ask-" + percent, $"{percent}%\n{ExactMoney(amount)}",
-                () => OfficeAsk(room.Id, percent), OfficeAskLabel(d, percent), r.AskingPercent == percent);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            asks.AddChild(button);
-        }
-        body.AddChild(asks);
+        body.AddChild(ManageButton("office-offers", $"Edit renewal offer   ·   {ExactMoney(r.AskingMinor)} / day",
+            () => OpenRenewals(room.Id)));
         RoomNote(body, tenant == null ? "Lower rent shortens the search. Changing the offer keeps the time already listed."
             : "Signed rent stays fixed through closed hours. The new rate applies only at renewal or on the next lease.");
         var actions = Row(6);

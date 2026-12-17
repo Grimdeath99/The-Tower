@@ -21,12 +21,12 @@ public partial class Main
     private void RoomAgreement(VBoxContainer body, RoomInstance room, RoomOperation op, TenantContract? tenant)
     {
         bool office = Session.Rules.For(room.DefinitionId)!.Model == "Office";
-        int reviewHour = office ? 8 : 18;
+        if (office) body.AddChild(ManageButton("office-offers","Renewal offers",() => OpenRenewals(room.Id)));
         if (tenant == null)
         {
             body.AddChild(Heading("Future applicants", 22));
             RoomFact(body, "Daily asking rent", FinanceMoney(op.PriceMinor));
-            RoomFact(body, "Applications", $"{reviewHour:00}:00");
+            RoomFact(body, "Next application", office ? DetailClock(Session.OfficeProspect(room.Id,op.PriceMinor).DueTick) : "18:00");
             RoomFact(body, "Initial term", $"{_rules.Management.LeaseDays} days");
             RoomFact(body, "Demand score", $"{Session.DemandFor(room.Id).Score} / 100");
             RoomNote(body, Session.DemandExplanation(room.Id));
@@ -38,7 +38,8 @@ public partial class Main
         RoomFact(body, "Agreed daily rent", FinanceMoney(tenant.AgreedRentMinor));
         if (tenant.Status != TenancyStatus.Departing)
         {
-            long review = (tenant.RenewalDay - 1) * 86400 + reviewHour * 3600 - Session.ClockOriginSeconds;
+            long review = office ? Session.OfficeProspect(room.Id,op.PriceMinor).DueTick :
+                (tenant.RenewalDay - 1) * 86400 + 18 * 3600 - Session.ClockOriginSeconds;
             long time = review - Session.Tick;
             RoomFact(body, "Next review", DetailClock(review));
             RoomFact(body, "Until review", time <= 0 ? "Due now" : $"{time / 86400}d {time / 3600 % 24}h {time / 60 % 60}m");

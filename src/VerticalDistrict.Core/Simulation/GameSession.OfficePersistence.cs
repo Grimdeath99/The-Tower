@@ -16,12 +16,12 @@ public sealed partial class GameSession
             var room = rooms[s.RoomId];
             var d = OfficeCatalog.Find(room.DefinitionId)!;
             var op = _operations[s.RoomId];
-            Require(OfficeTier(d, op.PriceMinor) != 0 && op.Staff == 0 && s.Arrivals is { Length: 24 }
+            Require(op.Staff == 0 && s.Arrivals is { Length: 24 }
                 && s.Arrivals.All(a => a is >= 0 and <= 100000) && s.Levels?.Length == d.Height
                 && s.Levels.All(l => l != null && l.Trips >= 0 && l.Late >= 0 && l.Late <= l.Trips
                     && l.Missed >= 0 && l.WaitSeconds >= 0) && s.Levels.Sum(l => (long)l.Trips) == s.Arrivals.Sum()
                 && s.Commuters >= 0 && s.Commuters <= s.Arrivals.Sum(),
-                "Invalid office price, traffic or staffing.");
+                "Invalid office traffic or staffing.");
             var t = TenantFor(s.RoomId);
             if (t == null)
                 Require(s.TenantId == 0 && string.IsNullOrEmpty(s.Company) && s.RenewalTick == 0 && s.AccountedAt == 0,
@@ -37,9 +37,9 @@ public sealed partial class GameSession
             _offices.Add(s.RoomId, s.Copy() with { Design = d, Company = null });
             foreach (var tenant in _tenants.Values.Where(t => t.RoomId == room.Id))
             {
-                Require(tenant.MemberIds.Length == d.Capacity && OfficeTier(d, tenant.AgreedRentMinor) != 0
+                Require(tenant.MemberIds.Length == d.Capacity
                     && tenant.MemberIds.Select((member, slot) => member == tenant.MemberIds[0] + slot).All(b => b),
-                    "Invalid assignment or signed office price.");
+                    "Invalid office assignment.");
                 foreach (long id in tenant.MemberIds)
                     if (_people.TryGetValue(id, out var p) && p.RoomId == room.Id
                         && p.Activity is PersonActivity.Arriving or PersonActivity.Visiting)

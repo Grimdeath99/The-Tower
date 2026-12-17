@@ -210,6 +210,8 @@ public sealed partial class GameSession
                 "Cleaning" => ("Utilities", "Cleaning overdue", $"Cleanliness {op.Cleanliness}/100"),
                 "Condition" => ("Utilities", "Maintenance needed", $"Condition {op.Condition}/100"),
                 "ServiceRoute" => ("Utilities", "No service route", complaint.Message),
+                "Price" when rule.Model == "Office" && op.ContractActive && TenantFor(room.Id) is { } lease =>
+                    ("Satisfaction", "High agreed rent", $"Signed ${(lease.AgreedRentMinor / 100m).ToString("N2", System.Globalization.CultureInfo.InvariantCulture)} · above reference price"),
                 "Price" => ("Satisfaction", "High asking price", $"Asking ${(op.PriceMinor / 100m).ToString("N2", System.Globalization.CultureInfo.InvariantCulture)} · above reference price"),
                 "Travel" => ("Traffic", "Long journeys or waits", $"Last journey {score.LastTravelSeconds:N0} s · check current queues"),
                 "Security" => ("Utilities", "Security shortfall", $"Coverage below peak of {PeakPopulation:N0} people"),

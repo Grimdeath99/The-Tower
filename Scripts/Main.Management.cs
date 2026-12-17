@@ -67,6 +67,8 @@ public partial class Main
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
         _reportText = new RichTextLabel { CustomMinimumSize = new Vector2(0, 580), FitContent = true, BbcodeEnabled = false, MouseFilter = MouseFilterEnum.Stop };
         reports.AddChild(Button("Open detailed finances", () => { _reportsDialog.Hide(); OpenFinances(); }));
+        _reportOffer = Button("Renewal offers", () => { _reportsDialog.Hide(); OpenRenewals(_reportOfferId); });
+        reports.AddChild(_reportOffer);
         reports.AddChild(_reportText);
         _newGame = Dialog("New district — choose your location", new Vector2I(760, 760), out var newBody);
         DistrictSetup.Populate(newBody, _locations, ConfirmNewDistrict);
@@ -104,7 +106,9 @@ public partial class Main
         var controls = new HBoxContainer(); controls.AddThemeConstantOverride("separation", 18);
         var priceControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var staffControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        priceControls.Visible = allowed.Contains(RoomEdit.Price);
+        priceControls.Visible = allowed.Contains(RoomEdit.Price) && !IsOffice(definition);
+        if (IsOffice(definition))
+            _facilityBody.AddChild(Button("Renewal offers", () => { _facility.Hide(); OpenRenewals(id); }));
         staffControls.Visible = allowed.Contains(RoomEdit.Staff);
         controls.Visible = priceControls.Visible || staffControls.Visible;
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
@@ -191,6 +195,10 @@ public partial class Main
     private void RefreshReports()
     {
         if (_reportsDialog == null || !_reportsDialog.Visible) return;
+        var next = Session.OfficeOffers().FirstOrDefault();
+        _reportOffer.Visible = next != null;
+        _reportOfferId = next?.RoomId;
+        if (next != null) _reportOffer.Text = OfferNotice(next);
         var metrics = Session.Transport.Metrics;
         var lines = new List<string> { Session.ClockText, $"Cash {Money(World.CashMinor)}  ·  Today operating result {Money(Session.TodayProfitMinor)}",
             $"People {Session.Population}  ·  Peak {Session.PeakPopulation}  ·  Satisfaction {Session.Satisfaction}%  ·  Cleanliness {Session.Cleanliness}%",
@@ -251,7 +259,7 @@ public partial class Main
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
         if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible ||
-            _companyNamesDialog?.Visible == true) return;
+            EditingOffers || _companyNamesDialog?.Visible == true) return;
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);

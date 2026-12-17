@@ -137,16 +137,27 @@ public partial class Main
         await Layout();
         Check(_manageMode == "Tenants" && _directoryReport.Rows.Count(x => x.RoomId == id) == 1 &&
             _directoryReport.Rows.Count(x => x.RoomId == hq.Id) == 1, "One row per suite");
+        _manageControls["office-offers"].EmitSignal(BaseButton.SignalName.Pressed);
+        await Layout();
+        Check(EditingOffers && _offerSelected == id && BlocksWorldInput, "Office editor");
         foreach (int percent in new[] { 80, 100, 120 })
         {
-            _manageControls["office-ask-" + percent].EmitSignal(BaseButton.SignalName.Pressed);
+            long previous = Session.OperationFor(id)!.PriceMinor;
+            _offerWindow!.FindChild("Pick" + percent,true,false)!.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(Session.OperationFor(id)!.PriceMinor == previous,"Quick pick changed the ask before Apply.");
+            _offerSingle.EmitSignal(BaseButton.SignalName.Pressed);
             var r = Session.OfficeFor(id)!;
             Check(r.AskingPercent == percent && r.SignedMinor == signed, "Asking rent and current contract");
         }
+        _offerWindow!.Hide(); await Layout();
         Check(_manageControls.ContainsKey("office-move") && _manageControls.ContainsKey("office-renovate"), "Lease controls");
         await Capture("tenants");
         OpenOfficeControls(hq.Id);
         await Layout();
+        OpenRenewals(RoomAt(6,8)!.Id);
+        await Layout();
+        Check(_offerSelected == hq.Id && _offerAll.Text.EndsWith("(1)"), "Headquarters upper floor");
+        _offerWindow!.Hide(); await Layout();
         Check(Canvas.GridCorner(hq.X,hq.Floor).X >= _manageDirectory.GetRect().End.X &&
             Canvas.GridCorner(hq.X+24,hq.Floor+5).X <= _manageDetails.Position.X, "HQ width framed in Manage");
         OpenOfficeControls(id);
@@ -196,6 +207,7 @@ public partial class Main
         await Confirm("office-move","OfficeMove");
         Check(Session.TenantFor(source) == null && Session.TenantFor(target)?.Id == lease.Id
             && SelectedId == target, "Moved tenant and selection");
+        await VerifyRenewalOffers();
         GD.Print("OFFICES_SMOKE_PASS: menu, original office, art, two UI scales, upper level demolition and paused undo, lease, renovation, move, daily arrivals and transit by level.");
     }
 }

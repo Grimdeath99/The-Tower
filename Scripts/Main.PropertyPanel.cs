@@ -176,7 +176,6 @@ public partial class Main
         _propertySignals = Wrap("", 14, PropertyMuted);
         _propertySummary.AddChild(_propertySignals);
         BuildLeisureActions(_propertySummary);
-        BuildOfficeActions(_propertySummary);
         _propertyAlternate = Wrap("", 15, PropertyInk);
         _propertyRoom.AddChild(_propertyAlternate);
         _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
@@ -316,7 +315,6 @@ public partial class Main
         var services = Session.ServiceFor(room.Id);
         var office = definition.Office == null ? null : Session.OfficeFor(room.Id);
         _leisureActions.Visible = leisure != null;
-        _officeAsks.Visible = office != null;
         var rule = _rules.For(room.DefinitionId)!;
         var op = Session.OperationFor(room.Id)!;
         var tenant = Session.TenantFor(room.Id);

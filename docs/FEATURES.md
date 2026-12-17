@@ -12,7 +12,7 @@ The [other 23 office types](OFFICES.md#choosing-an-office-layout) each have ten 
 
 **Build → Offices → Company names** lets you [browse suggestions, rename a company or change the location for future names](COMPANY_NAMES.md).
 
-**Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set the next asking rent under **Manage → Tenants & rooms → Tenants**, and use **Analytics → Offices** to investigate delays floor by floor.
+**Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set daily rent in **Manage → Tenants → Renewal offers**, and use **Analytics → Offices** to investigate delays floor by floor.
 
 ## Start playing
 
@@ -63,6 +63,10 @@ The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** an
 ## Manage rooms and services
 
 Open [Manage](MANAGE.md) and choose **Tenants & rooms**. **Rooms** lists built spaces, including vacancies. **Tenants** counts one lease per company or household. Select a row or click a room in the cutaway. **Locate** centers the camera. **Overview** shows available actions, including asking rent for a vacant rental or a renewal offer for an active lease.
+
+Open the [office renewal editor](renewal-offers.png) from **Manage → Tenants → Renewal offers**, the office inspector or **Alerts → Renewal due**. The clock pauses while you compare offers. Enter the daily rent for the entire office, including cents or zero. The quick picks fill the draft. **Enter** applies it to one office. **Apply to all of this type** includes every leased and vacant office of the same design in this tower, even those hidden by a filter. **Esc** discards an unapplied draft and restores your previous speed.
+
+Vacancies use the new price immediately. A signed tenant keeps paying the agreed rate until the next decision. Saves preserve both rates and the schedule. [See how Standard Office reviews and larger company searches work](OFFICES.md#rent-and-renewals).
 
 Choose **Operations** to review businesses, products and staffing. **Building health → Active jobs** shows work in progress and blocked assignments. **Policies** controls elevator bank access. **District** contains saved games, guides and journey tools.
 

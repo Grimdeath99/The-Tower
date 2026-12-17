@@ -275,6 +275,12 @@ public partial class Main
             i => { _alertTopic = i; RenderAnalytics(anchor:"alerts"); }, "Filter active issues by topic"));
         _analyticsControls["alerts"] = header;
         _analyticsBody.AddChild(header);
+        if (Session.NextOfficeRenewal() is { } next)
+        {
+            var renewal = AnalyticsAction("renewal", OfferNotice(next), () => OpenRenewals(next.RoomId));
+            renewal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _analyticsBody.AddChild(renewal);
+        }
         if (issues.Length == 0) _analyticsBody.AddChild(Text("No active issues in this selection.",15,Muted));
         foreach (var issue in issues) AlertLine(issue,false);
     }

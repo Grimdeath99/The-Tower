@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-17 · Office renewal offers
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Office-Renewals-Windows-x64.zip) · [Offer editor](renewal-offers.png) · [Player guide](OFFICES.md#rent-and-renewals)
+
+All 25 office types share one editor. It previews the same decision the simulation makes, preserves signed income, and applies an exact daily amount to a single office or every matching suite in this tower. The host save already stores separate signed and asking amounts in cents. Loading an office operation with only an `askingPercent` tier converts 80, 100 or 120 to the original rounded daily amount once.
+
 ## 2026-12-17 · Modern office interiors
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Glass-Offices-Windows-x64.zip) · [Ten layouts](office-variants.png) · [Multi-storey interiors](office-interiors.png) · [Editable sprites](../artifacts/VerticalDistrict-Room-Sprites.zip)

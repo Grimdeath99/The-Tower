@@ -59,7 +59,7 @@ public sealed partial class GameSession
             "Moving out" => "Waiting for the last employee to leave",
             "Vacant" when !op.Open => "Listing paused by manager",
             "Vacant" when !Ready(room, op, Rules.For(d.Id)!, false) => warning,
-            "Vacant" when s.SearchSeconds >= SearchTime(d, tier) => "Waiting for market demand",
+            "Vacant" when s.SearchSeconds >= SearchTime(d, op.PriceMinor) => "Waiting for market demand",
             "Vacant" => "Seeking an employer",
             "Closed" when !d.WorksOn(Day) && op.Open => "Weekend · outside working week",
             "Closed" => warning,
@@ -72,7 +72,7 @@ public sealed partial class GameSession
         return new(room.Id, OfficeCompany(room.Id), status, note, d.Capacity, inside, onSite, DemandFor(room.Id).Satisfaction,
             _serviceTasks.Values.Count(t => t.RoomId == room.Id && !ServiceTaskIsTerminal(t)), d.TermDays, tier,
             (int)Math.Min(int.MaxValue, s.VacantSeconds / 60), signed ? tenant!.AgreedRentMinor : 0, op.PriceMinor,
-            signed ? s.RenewalTick : 0, tenant == null ? Math.Max(0, SearchTime(d, tier) - s.SearchSeconds) : 0,
+            signed ? s.RenewalTick : 0, tenant == null ? OfficeSearchDue(s, op.PriceMinor) - Tick : 0,
             op.GrossRevenueMinor, upkeep, [.. s.Arrivals], levels);
     }
 
@@ -82,7 +82,7 @@ public sealed partial class GameSession
             .GroupBy(e => e.EntityId!.Value).ToDictionary(g => g.Key, g => g.Sum(e => -e.AmountMinor));
         var rooms = _offices.Values.Select(s => OfficeReportFor(s, expenses.GetValueOrDefault(s.RoomId))).ToArray();
         int Area(OfficeReport r) => World.RoomWidth(Room(r.RoomId)!) * r.Levels.Length;
-        var leased = rooms.Where(r => r.SignedMinor > 0).ToArray();
+        var leased = rooms.Where(r => r.RenewalTick > 0).ToArray();
         long rent = rooms.Sum(r => r.RentMinor), upkeep = rooms.Sum(r => r.UpkeepMinor);
         var levels = rooms.SelectMany(r => r.Levels).GroupBy(l => l.Floor).OrderBy(g => g.Key)
             .Select(g => new OfficeLevelReport(g.Key, g.Sum(l => l.Capacity), g.Sum(l => l.Inside), g.Sum(l => l.Trips),

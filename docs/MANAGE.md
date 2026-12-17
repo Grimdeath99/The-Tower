@@ -2,7 +2,9 @@
 
 Select an office and choose [Company names](COMPANY_NAMES.md) to change a current employer’s name. The company's number stays with the lease, including after a renewal or move. Open **Lease** or **Terms** to find former employers.
 
-For the 24 [large offices](OFFICES.md), choose **Tenants & rooms → Tenants → Lease**. Each suite has a single row, including when vacant. Review the current rent and renewal time before choosing 80%, 100% or 120% for the next contract. Use the same panel to move a company, renovate or end its lease.
+Use **Tenants & rooms → Tenants → Renewal offers** to [edit the daily offer](OFFICES.md#rent-and-renewals) for one office or every office of the same type. The list includes vacant offices even when the directory hides them. The 80%, 100% and 120% buttons fill the draft. Choose an Apply button to commit. For large suites, use the Lease tab to move a company, renovate or end its lease.
+
+![Set the next daily rate for a Standard Office](manage-renewal.png)
 
 Choose **Operations** to change [service shifts and fees](SERVICES.md), review a live queue or dispatch a worker.
 
@@ -50,7 +52,7 @@ Status filters can overlap. In **Rooms**, a leased office can also be **Off hour
 
 **Overview** offers actions for the current room and agreement. Review the terms before confirming. If the assignment or terms change while a form is open, reopen the action and check the new terms. Saves preserve committed changes and queued work. Unconfirmed edits stay in the form.
 
-- **Offices and rental homes** review applications at 08:00 and 18:00 respectively. **Set renewal offer** changes the proposed daily rent. The current rate holds until the tenant accepts a renewal. Check **Lease** for dates, payments and assigned members. **People in room now** counts those physically present. Eligible offices pay once per day starting at 09:00 after first occupancy, regardless of workforce size. Eligible households pay at midnight.
+- **Standard offices and rental homes** review applications at 08:00 and 18:00 respectively. Larger suites have individual search times. **Set renewal offer** changes the proposed daily rent. The current rate holds until the tenant accepts a renewal. Check **Lease** for dates, payments and assigned members. **People in room now** counts those physically present. Eligible offices pay once per day starting at 09:00 after first occupancy, regardless of workforce size. Eligible households pay at midnight.
 - **End lease** starts departure. Closing a leased room also ends its lease. People need time to leave. The room remains in the tower. [Demolition](DEMOLITION.md) is a separate Build action.
 - **Condos** have a sale price and no recurring owner charges. A pending buyer keeps the agreed amount. **Buy back unit** returns the recorded purchase price and starts move-out.
 - **Hotels and parking** can change rates for future visits. Existing reservations and drivers keep their agreed prices. Cinemas can change programs and event halls can schedule events. **Schedule event** charges the preparation cost immediately.

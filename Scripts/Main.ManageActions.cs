@@ -137,7 +137,9 @@ public partial class Main
     private void OpenRoomEdit(long id, RoomEdit edit)
     {
         if (_editDialog.Visible) return;
-        if (edit == RoomEdit.Price && Session.OfficeFor(id) != null) { OpenOfficeControls(id); return; }
+        if (edit == RoomEdit.Price && Session.OperationFor(id) != null &&
+            World.Rooms.FirstOrDefault(r => r.Id == id) is { } unit && IsOffice(Catalog.Get(unit.DefinitionId)))
+        { OpenRenewals(id); return; }
         if (SelectedId != id || Session.PrepareRoomEdit(id,edit) is not { } draft ||
             World.Rooms.FirstOrDefault(r => r.Id == id) is not { } room || Session.OperationFor(id) is not { } op)
         {
@@ -231,7 +233,7 @@ public partial class Main
     {
         string effect = model switch
         {
-            "Office" when Session.OfficeFor(id) is { SignedMinor: > 0 } =>
+            "Office" when Session.OfficeFor(id) is { RenewalTick: > 0 } =>
                 "The signed lease keeps earning rent until its next review.",
             "Office" or "Home" when Session.TenantFor(id) is { } t =>
                 $"Closing also ends lease #{t.Id} and releases {t.MemberIds.Length} assignments after departure.",

@@ -110,11 +110,16 @@ public sealed partial class GameSession
         return World.ValidateDemolishFloor(floor);
     }
     public CommandResult DemolishFloor(int floor) => ValidateDemolishFloor(floor).Success ? World.DemolishFloor(floor) : ValidateDemolishFloor(floor);
+    // Office asks may exceed any employer's budget. They remain inert until
+    // an affordable signed contract starts, so all nonnegative cents are valid.
+    private bool ValidAskingPrice(long id, long price) =>
+        price >= 0 && (price <= 100_000_000 ||
+            Room(id) is { } room && Rules.For(room.DefinitionId)?.Model == "Office");
+
     public CommandResult SetPrice(long id, long price)
     {
-        if (!_operations.TryGetValue(id, out var op) || price < 0 || price > 100_000_000) return new(false, "Choose a price from $0 to $1,000,000.");
-        if (_offices.ContainsKey(id) && OfficeTier(OfficeCatalog.Find(Room(id)!.DefinitionId)!, price) == 0)
-            return new(false, "Choose 80%, 100% or 120% of the suggested daily rent.");
+        if (!_operations.TryGetValue(id, out var op) || price < 0) return new(false, "Select a room and enter a non-negative amount.");
+        if (!ValidAskingPrice(id, price)) return new(false, "Choose a price from $0 to $1,000,000.");
         if (_facilities.TryGetValue(id, out var service) && ServiceCatalog.Find(service.DefinitionId)!.FeeMinor == 0 && price != 0)
             return new(false, "This service is always free.");
         SetOp(op with { PriceMinor = price }); return new(true, "Asking price updated. Existing leases, orders, hotel bookings and accepted ownership offers keep their agreed price; new decisions use this price.");

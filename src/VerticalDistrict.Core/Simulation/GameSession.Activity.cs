@@ -48,12 +48,19 @@ public sealed partial class GameSession
         if (TenantFor(id) is { } tenant)
             return tenant.BadDays > 0 ? $"Notice {tenant.BadDays}/{Rules.Management.TenantGraceDays} · {tenant.DepartureReason}"
                 : $"Lease #{tenant.Id} · Renewal day {tenant.RenewalDay}";
-        if (model is "Home" or "Office" or "Condo")
+        if (model == "Office")
+        {
+            var quote = OfficeProspect(id, op.PriceMinor);
+            if (quote.Chance == 0) return quote.Reason;
+            long seconds = quote.DueTick + ClockOriginSeconds;
+            return $"Next application · Day {seconds / 86400 + 1} {seconds / 3600 % 24:00}:{seconds / 60 % 60:00}";
+        }
+        if (model is "Home" or "Condo")
         {
             if (OwnershipFor(id) is { } sale) return $"Household #{sale.Id} · {sale.Status}";
             if (!CanAffordContract(model, op.PriceMinor)) return "Above the applicant budget";
             if (DemandFor(id).Score < Rules.Management.MinContractDemand) return "Demand too low for a contract";
-            return model == "Office" ? "Office applications at 08:00" : "Housing applications at 18:00";
+            return "Housing applications at 18:00";
         }
         if (model is "Food" or "Shop" or "Cinema" or "Event" or "Hotel" or "Parking")
         {

@@ -110,13 +110,14 @@ public partial class Main
         await Choose(office.Id);
         Check(!_demolitionConfirm.Visible && snapshot == Session.Serialize(), "Directory click entered construction.");
         await Press("edit-Price");
-        Check(_editDialog.Visible && _editTerms.Text.Contains(DistrictDate(lease.RenewalDay)),"Missing renewal date.");
-        _editValue.Text = "810.25";
-        _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);
+        Check(EditingOffers && _offerSelected == office.Id && _offerDue.Text.Contains("D" + lease.RenewalDay), "Missing renewal date.");
+        _offerDraft.Text = "810.25";
+        _offerDraft.EmitSignal(LineEdit.SignalName.TextChanged,_offerDraft.Text);
         await Layout(); await CaptureManagementView("manage-renewal");
-        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
-        Check(!_editDialog.Visible && Session.TenantFor(office.Id)!.AgreedRentMinor == lease.AgreedRentMinor &&
+        _offerDraft.EmitSignal(LineEdit.SignalName.TextSubmitted,_offerDraft.Text);
+        Check(Session.TenantFor(office.Id)!.AgreedRentMinor == lease.AgreedRentMinor &&
             Session.OperationFor(office.Id)!.PriceMinor == 81025,"Renewal edited current agreement.");
+        _offerWindow!.Hide(); await Layout();
         await Press("nav-Operations");
         await Choose(shop.Id); Fits();
         await CaptureManagementView("manage-shop");
@@ -206,15 +207,14 @@ public partial class Main
         Check(_directoryReport.Rows.Single().RoomId == empty,"Vacancy filter missed the office.");
         await Choose(empty);
         await Press("edit-Price");
-        _editValue.Text = "799.99";
-        _editValue.EmitSignal(LineEdit.SignalName.TextChanged,_editValue.Text);
-        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
+        _offerDraft.Text = "799.99";
+        _offerDraft.EmitSignal(LineEdit.SignalName.TextChanged,_offerDraft.Text);
+        _offerSingle.EmitSignal(BaseButton.SignalName.Pressed); await Layout();
         Check(Session.OperationFor(empty)!.PriceMinor == 79999 && Session.TenantFor(empty) == null,"Asking price was not committed.");
-        await Press("edit-Price");
         Session.SetPrice(empty,80300);
-        _editDialog.EmitSignal(AcceptDialog.SignalName.Confirmed); await Layout();
-        Check(_editDialog.Visible && _editSubmit.Disabled && Session.OperationFor(empty)!.PriceMinor == 80300,"A stale quote was accepted.");
-        _editDialog.Hide();
+        _offerSingle.EmitSignal(BaseButton.SignalName.Pressed); await Layout();
+        Check(EditingOffers && _offerFeedback.Text.Contains("changed") && Session.OperationFor(empty)!.PriceMinor == 80300,"A stale quote was accepted.");
+        _offerWindow!.Hide(); await Layout();
         Session.SetOpen(empty,false);
         while (!Session.RoomEdits(empty).Contains(RoomEdit.Maintenance) && Session.Tick < 17*3600) Session.Step();
         RefreshManage(); await Layout();

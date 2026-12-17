@@ -130,7 +130,8 @@ public sealed partial class GameSession
                 && tenant.Kind is "Office" or "Home" && Enum.IsDefined(tenant.Status), "Invalid tenant identity, room, or status.");
             var rule = Rules.For(Room(tenant.RoomId)!.DefinitionId)!;
             Require(tenant.StartDay >= 1 && tenant.StartDay <= Day && tenant.RenewalDay > tenant.StartDay
-                && tenant.RenewalDay <= Day + (OfficeCatalog.Find(rule.Id)?.TermDays ?? Rules.Management.LeaseDays) && tenant.AgreedRentMinor is >= 0 and <= 100_000_000
+                && tenant.RenewalDay <= Day + (OfficeCatalog.Find(rule.Id)?.TermDays ?? Rules.Management.LeaseDays)
+                && tenant.AgreedRentMinor >= 0 && tenant.AgreedRentMinor <= (tenant.Kind == "Office" ? 3_000_000_000L : 100_000_000L)
                 && (tenant.RentBudgetMinor is null || tenant.Kind == "Home" && tenant.RentBudgetMinor >= tenant.AgreedRentMinor
                     && tenant.RentBudgetMinor <= 3_000_000_000)
                 && tenant.MemberIds != null && tenant.MemberIds.Length is > 0 && tenant.MemberIds.Length <= rule.Capacity

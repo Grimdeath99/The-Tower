@@ -53,6 +53,10 @@ public partial class Main
             b.CustomMinimumSize = new(0,35); tabs.AddChild(b);
         }
         parent.AddChild(tabs);
+        _offerEntry = ManageButton("renewals","Renewal offers",() => OpenRenewals(_manageRoom ?? SelectedId));
+        _offerEntry.Icon = HudIcon("dollar",18,Blue);
+        _offerEntry.FocusMode = FocusModeEnum.All;
+        parent.AddChild(_offerEntry);
         var search = Row(4);
         _manageSearch = new LineEdit
         {
@@ -186,7 +190,8 @@ public partial class Main
     {
         var data = Session.ManagementDirectory(_directoryQuery,DirectoryTenantName);
         _directoryReport = data;
-        _officeDirectory = _manageMode == "Tenants" && World.Rooms.Any(r => OfficeCatalog.IsRoom(r.DefinitionId));
+        _offerEntry.Visible = _manageMode == "Tenants";
+        _officeDirectory = _offerEntry.Visible && World.Rooms.Any(r => IsOffice(Catalog.Get(r.DefinitionId)));
         _directoryStateHeading.Text = _officeDirectory ? "Floors / state" : "State";
         var match = data.Rows.FirstOrDefault(r => r.RoomId == _manageRoom);
         // A selected vacant suite keeps its room ID when a new employer signs.
@@ -290,9 +295,9 @@ public partial class Main
                 control.OffsetLeft = 0; control.OffsetRight = -2;
             }
             // A lease or operation row can remain unchanged as people come and go.
-            if (_officeDirectory && row.Model == "Office" && Session.OfficeFor(row.RoomId) is { } office &&
+            if (_officeDirectory && row.Model == "Office" &&
                 control!.GetNodeOrNull<VBoxContainer>("Suite") is { } suite)
-                UpdateOfficeRow(control, suite, row, office);
+                UpdateOfficeRow(control, suite, row);
             else if (Session.OperationFor(row.RoomId) != null)
                 DistrictHints.Set(control!, $"{row.Name} · {row.Facility} #{row.RoomId} · {row.State}\n"
                     + RoomNow(Session.PresentationFor(row.RoomId)) + (row.Issue.Length == 0 ? "" : "\n" + row.Issue));
@@ -329,7 +334,7 @@ public partial class Main
             RecycleDirectoryRows();
             if (_directoryVisible.TryGetValue(_directoryReport.Rows[i].Key,out var next)) next.Control.GrabFocus();
         };
-        if (_officeDirectory && row.Model == "Office" && Session.OfficeFor(row.RoomId) != null)
+        if (_officeDirectory && row.Model == "Office")
         {
             var suite = Column(1);
             suite.Name = "Suite";
@@ -341,7 +346,9 @@ public partial class Main
             title.AddChild(name);
             title.AddChild(Text(OfficeSpan(row.Floor, World.RoomHeight(World.Rooms.First(r => r.Id == row.RoomId))), 14, Accent));
             suite.AddChild(title);
-            suite.AddChild(Text("", 13, Ink));
+            var rents = Text("", 13, Ink);
+            rents.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            suite.AddChild(rents);
             suite.AddChild(Text("", 13, Muted));
             ButtonContent(b,suite,7,5);
             return b;

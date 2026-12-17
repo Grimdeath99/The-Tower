@@ -92,6 +92,29 @@ public sealed partial class GameSession
             },
             Analytics = new(1, CaptureTraffic(), CaptureConditions()) };
     public string Serialize() => JsonSerializer.Serialize(CaptureSnapshot(), SaveOptions);
+    // The main game already writes integer cents. Only convert a tier-only
+    // operation when there is no exact amount. Ambiguous or unknown tiers fail
+    // validation instead of silently overriding a custom offer.
+    private static bool UpgradeOfficeAsks(JsonObject root, JsonObject world, SimulationRules rules)
+    {
+        if (root["operations"] is not JsonArray operations || world["rooms"] is not JsonArray rooms) return false;
+        bool changed = false;
+        foreach (var op in operations.OfType<JsonObject>())
+        {
+            if (op["askingPercent"] == null || op.ContainsKey("priceMinor")) continue;
+            int tier = op["askingPercent"]!.GetValue<int>();
+            long id = op["roomId"]!.GetValue<long>();
+            var room = rooms.OfType<JsonObject>().FirstOrDefault(r => r["id"]?.GetValue<long>() == id);
+            string? type = room?["definitionId"]?.GetValue<string>();
+            if (type == null || rules.For(type) is not { Model: "Office" } rule || tier is not (80 or 100 or 120))
+                throw new SaveValidationException("Invalid legacy office rent tier.");
+            op["priceMinor"] = OfficePreset(rule.PriceMinor, tier);
+            op.Remove("askingPercent");
+            changed = true;
+        }
+        return changed;
+    }
+
     public static GameSession Deserialize(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations, string json)
     {
         try
@@ -192,7 +215,7 @@ public sealed partial class GameSession
                     legacyPlacement = true;
                     root["schemaVersion"] = 9;
                 }
-                if (legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
+                if (UpgradeOfficeAsks(root, worldJson, rules) || legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
             }
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
             Require(!document.RootElement.TryGetProperty("companies", out _) || save.Companies != null, "Missing company directory.");
@@ -239,7 +262,7 @@ public sealed partial class GameSession
             foreach (var op in save.Operations!)
             {
                 Require(op != null && world.Rooms.Any(r => r.Id == op.RoomId) && !session._operations.ContainsKey(op.RoomId), "Unknown or duplicate room operation.");
-                Require(op!.PriceMinor is >= 0 and <= 100_000_000 && op.Staff is >= 0 and <= 20 && op.Condition is >= 0 and <= 100 && op.Cleanliness is >= 0 and <= 100
+                Require(session.ValidAskingPrice(op!.RoomId, op.PriceMinor) && op.Staff is >= 0 and <= 20 && op.Condition is >= 0 and <= 100 && op.Cleanliness is >= 0 and <= 100
                     && op.LastRentDay >= -1 && op.LastArrivalTick <= save.Tick && op.LastArrivalTick >= -86400 && op.CondoSaleMinor >= 0 && op.GrossRevenueMinor >= 0 && op.CostsMinor >= 0
                     && op.Film is >= 0 and <= 2 && op.NextEventTick >= 0, "Invalid operating state.");
                 Require(!op.CondoSold || rules.For(session.Room(op.RoomId)!.DefinitionId)?.Model == "Condo", "Ownership on a non-condominium.");

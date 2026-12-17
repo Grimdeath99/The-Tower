@@ -61,7 +61,9 @@ public static partial class Program
             var close = Draft(game,id,RoomEdit.Open);
             Succeed(game.SetOpen(id,false));
             Check(!game.ApplyRoomEdit(close).Success && !game.OperationFor(id)!.Open,"Stale open toggle reopened the office.");
-            Check(!game.ApplyRoomEdit(Draft(game,id,RoomEdit.Price),100_000_001).Success, "Invalid price accepted.");
+            Check(!game.ApplyRoomEdit(Draft(game,id,RoomEdit.Price),-1).Success, "Negative rent accepted.");
+            Succeed(game.ApplyRoomEdit(Draft(game,id,RoomEdit.Price),100_000_001));
+            Check(Restore(game).OperationFor(id)!.PriceMinor == 100_000_001, "A custom office price was capped on reload.");
             var old = Draft(game,id,RoomEdit.Price);
             Succeed(game.DemolishRoom(id));
             var replacement = Build(game,"office",0,1);

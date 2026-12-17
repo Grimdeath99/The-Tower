@@ -33,8 +33,8 @@ All five use the same modern window panels as the Standard Office. Look for the 
 
 1. Build a lobby on G. Reserve eight adjacent bays outside it on the same level, or build a connected upper floor with a staircase or lift.
 2. Choose **Large → Open-Plan Office**. Click its lower left bay. The $3,200 charge covers the entire 8 × 1 suite. Scaffolding lasts one game minute and counts toward the listing time.
-3. At the suggested rent a qualified company can sign after four game hours for $162 per day. At **80%**, the same search takes two hours and the daily rent rounds to $130. A closed listing pauses its clock. A finished search still needs adequate demand, utilities, upkeep and two-way access.
-4. Choose **Manage → Tenants & rooms → Tenants → Lease**. Changing to **120%** proposes $194 for the next contract. The signed $130 lasts until renewal or departure. A company signing after its morning arrival window sends workers on the next working day.
+3. At the suggested rent a qualified company can sign after four game hours for $162 per day. To try a shorter search, open **Renewal offers** for the vacant office, choose **80%** and press **Enter**. The search now takes two hours and the daily rent rounds to $130. A closed listing pauses its clock. A finished search still needs adequate demand, utilities, upkeep and two-way access.
+4. Once the company signs at $130, open **Manage → Tenants → Renewal offers**. Select the office, choose **120%** and press **Enter** to propose $194 per day for the next term. The company keeps paying $130 until renewal or departure. A company signing after its morning arrival window sends workers on the next working day.
 
 The office costs $58 at each midnight even while vacant. At the suggested rate a full leased day leaves $104 after fixed upkeep. Repairs and other tower expenses are separate.
 
@@ -48,17 +48,42 @@ Click any level to select the whole company. Demolition removes the entire suite
 
 ## Rent and renewals
 
-![One row per suite, with the Law Firm's signed rent and next proposal](offices-tenants.png)
+Open **Manage → Tenants → Renewal offers**, use the rent action in an office inspector or choose **Renewal due** under **Alerts**. Each route opens the same editor. Click any floor of a suite to select the whole office. Without a selected office, the editor starts at the next renewal or, if none are due, the earliest vacancy. The schedule lists leased offices in review order, then vacancies in offer order.
 
-| Offer | Usual search time | Starting renewal chance |
-|---|---:|---:|
-| 80% | Half | 100% |
-| 100% | Listed time | 90% |
-| 120% | Double | 30% |
+![Office renewal schedule, daily rent field and choice of one office or all offices of the same type](renewal-offers.png)
 
-Offers round to the nearest dollar. A price change keeps the elapsed search time. Renewal also depends on market eligibility and satisfaction. Each satisfaction point below 75 reduces the chance by one percentage point. Poor access, excessive noise, outages, long waits and overdue care can cost you the next contract. A renewal keeps the employer and staff IDs. A departing employer stops paying when the contract ends and the last person must leave before the next search starts.
+### Offer the same rent to three Law Firms
 
-Rent accrues by the simulated second for one whole lease, including nights, weekends and temporary manager closures. The ledger posts at hourly lease intervals, at midnight and at contract changes. Fractional cents carry forward. The International Headquarters at base rent pays **$5,530 per full day**. Its $1,990 fixed upkeep leaves **$3,540** before other costs.
+1. Select one Law Firm. Check **Signed / day** for what the company pays today, **Base / day** for the catalogue rate and **Current ask / day** for the next contract.
+2. Type **625** for **$625 per day for the entire suite**. Watch the chance and date update as you type. You can enter cents, paste a grouped amount such as **$1,250.75** or enter **0** for a rent-free lease. The **80%**, **100%** and **120%** buttons only fill the draft.
+3. Press **Enter** or choose **Apply to this office**. Only this Law Firm's asking rent changes.
+4. Check the leased and vacant counts. Choose **Apply to all of this type (3)** to give all three Law Firms the same $625 offer, including any vacancy. You can reuse the amount you just saved. A neighboring Engineering Firm keeps its own price, even though both designs are duplexes.
+
+The count includes all built offices of that exact design in this tower, even those hidden by a directory filter. New construction keeps its catalogue rate. If the matching offices or their terms change before you apply, the editor refreshes the list and leaves every price untouched. Review the new count before trying again.
+
+The clock pauses while you edit. Switching rows loads that office's current ask. **Esc** or **Close** discards any unapplied draft and restores your previous clock speed. Applied offers stay in effect. Saves keep each ask separate from the signed rent, along with the tenant, due time, search progress and decision state. Reloading preserves the outcome for the same conditions.
+
+### When a company decides
+
+The preview uses current demand, the employer's budget, access and working conditions. These can change before the decision. A **0%** offer is valid. An active rent-free lease still counts as leased. A successful renewal keeps the company and its staff and starts the next term at the exact proposed amount. If the employer declines, payment stops and the next search starts once the last employee leaves.
+
+**Standard Office** checks vacancies each game minute from 08:00 through 08:59. Renewal reviews begin at 08:00 on the due day. Its demand, budget and operating checks give a 0% or 100% decision. It bills the signed daily rate once during working hours after a worker has reached the office.
+
+**Large, Duplex, Corporate and Headquarters** use the search time and term in the [catalogue](#catalogue). The table shows starting chances before market and service checks.
+
+| Daily ask | Search time | Renewal | New tenant signs |
+|---|---:|---:|---:|
+| Rent-free | ¼× | 100% | 100% |
+| 80% of base | ½× | 100% | 100% |
+| Base rent | 1× | 90% | 100% |
+| 120% of base | 2× | 30% | 100% |
+| Twice base | About 6× | 0% | 0% |
+
+Quick picks use whole-dollar prices. Custom amounts retain every cent. Search time and willingness vary between the listed prices. Renewal willingness reaches zero near 130% of base. Search time tops out at ten times the listed duration. Each satisfaction point below 75 reduces renewal chances by one percentage point.
+
+A vacant listing uses its new price immediately and keeps elapsed search time. If that time already covers the new wait, the game checks for a tenant on the next game minute. A rejected prospect restarts the search. Closing a listing pauses the search. Its displayed date assumes you reopen it now. Rent begins only when a company signs.
+
+These larger suites accrue signed rent by the simulated second, including nights, weekends and temporary manager closures. The ledger posts at hourly lease intervals, at midnight and at contract changes. Fractional cents carry forward. The International Headquarters at base rent pays **$5,530 per full day**. Its $1,990 fixed upkeep leaves **$3,540** before other costs.
 
 - **Move tenant** transfers the contract, proposed terms and staff to a finished, vacant office of the same design. Move outside work hours after everyone leaves. There is no moving fee. Previously posted rent stays with the original room.
 - **Renovate** restores condition and cleanliness for 10% of the build price. Wait for employees and assigned work crews to clear the suite. The lease continues.

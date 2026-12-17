@@ -18,6 +18,7 @@ public static partial class Program
         void Test(string name, Action run) => cases.Add((name, run));
         RegisterServiceExpansion(Test);
         RegisterOfficeLeases(Test);
+        RegisterOfficeOffers(Test);
         RegisterCompanyGenerator(Test);
         RegisterCompanyDirectory(Test);
         RegisterLeisure(Test);

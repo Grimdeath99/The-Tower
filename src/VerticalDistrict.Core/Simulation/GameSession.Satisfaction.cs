@@ -21,14 +21,24 @@ public sealed partial class GameSession
     }
 
     /// <summary>Pure assessment: actual conditions plus the last completed commute and activity outcomes.</summary>
-    public DemandAssessment DemandFor(long roomId)
+    public DemandAssessment DemandFor(long roomId) => AssessDemand(roomId, null);
+
+    private DemandAssessment AssessDemand(long roomId, long? proposedRent)
     {
         if (Room(roomId) is not { } room || OperationFor(roomId) is not { } op || Rules.For(room.DefinitionId) is not { } rule)
             return new(0, 0, [], ["Unknown room."]);
         var experience = _experiences.GetValueOrDefault(roomId) ?? new(roomId, Reputation, 0, 100);
         var product = ProductForRoom(roomId);
         var referencePrice = product == null ? rule.PriceMinor : ProductSuggestedPrice(roomId);
-        var ratio = referencePrice == 0 ? 1m : (decimal)op.PriceMinor / referencePrice;
+        // A proposed rent can change a future decision, but it does not change
+        // the incumbent's hourly satisfaction, complaints or attendance.
+        long? signedRent = null;
+        if (rule.Model == "Office" && op.ContractActive && proposedRent == null)
+            signedRent = _offices.TryGetValue(roomId, out var suite)
+                ? _tenants.GetValueOrDefault(suite.TenantId)?.AgreedRentMinor
+                : TenantFor(roomId)?.AgreedRentMinor;
+        long price = proposedRent ?? signedRent ?? op.PriceMinor;
+        var ratio = referencePrice == 0 ? 1m : (decimal)price / referencePrice;
         var value = Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, ratio - 1) * 50), 0, 100);
         var accessible = IsAccessible(roomId);
         var available = op.Open && accessible && HasUtilities(roomId) && op.Staff >= rule.Staff && !op.Dirty;
@@ -38,7 +48,7 @@ public sealed partial class GameSession
             .Select(j => Tick - j.WaitSinceTick).DefaultIfEmpty(0).Max();
         travel = Math.Min(travel, Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, waiting - Rules.Management.TravelComfortSeconds) / 6), 0, 100));
         var factors = new SatisfactionFactor[] {
-            new(product == null ? "Value at asking price" : "Value at offering price", value), new("Cleanliness", op.Cleanliness), new("Condition", op.Condition),
+            new(signedRent != null ? "Value at signed rent" : product == null ? "Value at asking price" : "Value at offering price", value), new("Cleanliness", op.Cleanliness), new("Condition", op.Condition),
             new("Service and access", available ? 100 : 0), new("Travel and elevator waits", travel), new("Completed activities", experience.CompletionScore)
         };
         var securityCapacity = World.Rooms.Where(r => r.DefinitionId == "security-room" && IsAccessible(r.Id)

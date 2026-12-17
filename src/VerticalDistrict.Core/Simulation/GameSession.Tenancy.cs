@@ -76,13 +76,16 @@ public sealed partial class GameSession
             // Renew at the normal arrival hour, after midnight has captured the final old-term home rent.
             if (Day >= current.RenewalDay && Hour == (current.Kind == "Office" ? 8 : 18))
             {
-                if (!Ready(room, op, rule, false) || !CanAffordContract(current.Kind, op.PriceMinor)
-                    || op.PriceMinor > current.RentBudgetMinor
-                    || DemandFor(room.Id).Score < Rules.Management.MinContractDemand)
+                bool accepted = current.Kind == "Office"
+                    ? OfficeProspect(room.Id, op.PriceMinor).Chance == 100
+                    : Ready(room, op, rule, false) && CanAffordContract(current.Kind, op.PriceMinor)
+                        && !(op.PriceMinor > current.RentBudgetMinor)
+                        && DemandFor(room.Id).Score >= Rules.Management.MinContractDemand;
+                if (!accepted)
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
                 current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };
                 _tenants[current.Id] = current;
-                Notice($"Tenant #{current.Id} renewed room {room.Id} at {op.PriceMinor / 100m:N0} per day.", "Tenancy", current.CompanyId);
+                Notice($"Tenant #{current.Id} renewed room {room.Id} at ${op.PriceMinor / 100m:N2} per day.", "Tenancy", current.CompanyId);
             }
             if (!Ready(room, op, rule, false)) continue;
             var arrivalHour = current.Kind == "Office" ? 8 : 18;
@@ -96,7 +99,8 @@ public sealed partial class GameSession
             }
             if (current.Kind == "Office" && Hour >= 9 && Hour < 18 && current.LastOccupiedDay > 0 && current.LastPaidDay < Day)
             {
-                if (Post(room.Id, current.AgreedRentMinor, "Lease.Office", $"Day {Day}: tenant #{current.Id} office lease, agreed daily rent."))
+                if (current.AgreedRentMinor == 0 ||
+                    Post(room.Id, current.AgreedRentMinor, "Lease.Office", $"Day {Day}: tenant #{current.Id} office lease, agreed daily rent."))
                 {
                     _tenants[current.Id] = current with { LastPaidDay = Day };
                     SetOp(_operations[room.Id] with { LastRentDay = Day, ContractActive = true });
@@ -107,8 +111,7 @@ public sealed partial class GameSession
         {
             var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
             if (rule?.Model != "Office" || _offices.ContainsKey(room.Id) || op == null || TenantFor(room.Id) != null
-                || Hour != 8 || !Ready(room, op, rule, false)
-                || !CanAffordContract(rule.Model, op.PriceMinor) || DemandFor(room.Id).Score < Rules.Management.MinContractDemand) continue;
+                || Hour != 8 || OfficeProspect(room.Id, op.PriceMinor).Chance == 0) continue;
             OfferLease(room, op, rule.Model, rule.Capacity);
         }
         if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Home");
