@@ -118,7 +118,7 @@ public sealed class ContentCatalog
 
     internal static bool IsSupportedOperatingModel(string? model) => model is
         "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "Condo"
-        or "Advertising" or "Parking" or "Service" or "Utility" or "Security" or "Public" or "Terminal"
+        or "HotelService" or "Advertising" or "Parking" or "Service" or "Utility" or "Security" or "Public" or "Terminal"
         or "PublicService" or "Operations";
 
     internal static bool RequiresOccupantCapacity(string? model) => model is
@@ -297,6 +297,17 @@ public sealed class ContentCatalog
                 facilities.Add(OfficeCatalog.Facility(office));
             }
         }
+        if (data.IncludeHotelTypes)
+        {
+            var original = facilities.FirstOrDefault(d => d.Id == "hotel-room" && d.Operations.Model == "Hotel")
+                ?? throw new ContentValidationException("A Hotel Room is required for the standard hotel types.");
+            var rooms = data.IncludeHotelExpansion ? HotelCatalog.All.Select(d => d.Facility) : HotelRoomTypes.StandardRooms(original);
+            foreach (var hotel in rooms)
+            {
+                Require(ids.Add(hotel.Id), $"Duplicate hotel ID: {hotel.Id}.");
+                facilities.Add(hotel);
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -322,7 +333,7 @@ public sealed class ContentCatalog
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
-        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false);
+        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false, bool IncludeHotelTypes = false, bool IncludeHotelExpansion = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

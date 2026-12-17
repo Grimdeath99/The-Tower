@@ -29,7 +29,7 @@ public sealed partial class GameSession
         {
             if (entry.Category == "Sales.Condo")
             {
-                Require(sale == null && entry.AmountMinor is >= 0 and <= 100_000_000,
+                Require(sale == null && entry.AmountMinor is >= 0 and <= WalletTuning.MaxBudgetMinor,
                     "A condominium has overlapping purchases or an invalid sale amount.");
                 sale = entry;
             }
@@ -63,9 +63,9 @@ public sealed partial class GameSession
             var rule = OwnershipRoomRule(ownership.RoomId)!;
             Require(ownership.ResidentIds != null && ownership.ResidentIds.Length <= rule.Capacity
                 && ownership.ResidentIds.Length > 0 && ownership.OwnerId == ownership.ResidentIds[0]
-                && ownership.AgreedPriceMinor is >= 0 and <= 100_000_000
+                && ownership.AgreedPriceMinor is >= 0 and <= WalletTuning.MaxBudgetMinor
                 && (ownership.PurchaseBudgetMinor is null || ownership.PurchaseBudgetMinor >= ownership.AgreedPriceMinor
-                    && ownership.PurchaseBudgetMinor <= 3_000_000_000)
+                    && ownership.PurchaseBudgetMinor <= WalletTuning.MaxBudgetMinor)
                 && ownership.OfferedAtTick >= 0 && ownership.OfferedAtTick <= Tick
                 && ownership.OfferExpiresAtTick > ownership.OfferedAtTick
                 && ownership.OfferExpiresAtTick <= checked(ownership.OfferedAtTick + 86400)

@@ -22,7 +22,7 @@ internal static partial class Program
         True(_catalog.Get("grand-concert-hall") is { MinimumRank: 7 }, "Rank 7 reward");
         True(_catalog.Get("home-gym-condo").Leisure == null && _catalog.Get("planet-gallery").Leisure == null,
             "Private or free activity became a ticketed venue");
-        var previous = AlterCatalog(root => { root.Remove("includeLeisure"); root.Remove("includeServices"); root.Remove("includeOffices"); });
+        var previous = AlterCatalog(root => { root.Remove("includeLeisure"); root.Remove("includeServices"); root.Remove("includeOffices"); root.Remove("includeHotelTypes"); });
         Equal(ContentFingerprint.ForCatalog(previous, beforeSubway: true), ContentFingerprint.ForCatalog(_catalog, beforeLeisure: true),
             "Older single-storey lobby fingerprints do not include Leisure");
     }

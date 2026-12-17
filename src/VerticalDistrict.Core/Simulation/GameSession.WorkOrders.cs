@@ -15,10 +15,11 @@ public sealed partial class GameSession
     private static bool HasCrew(string id, ServiceTaskKind kind) => id switch
     {
         "security-room" => kind == ServiceTaskKind.Assistance,
-        "service-room" => IsUpkeep(kind),
+        "service-room" or "hotel-housekeeping" => IsUpkeep(kind),
+        "hotel-pantry" => kind == ServiceTaskKind.HotelDelivery,
         "maintenance-shop" => kind == ServiceTaskKind.Maintenance,
         "tower-service-center" => IsUpkeep(kind) || kind == ServiceTaskKind.Assistance,
-        "central-laundry" => kind == ServiceTaskKind.Linen,
+        "central-laundry" or "hotel-laundry" => kind == ServiceTaskKind.Linen,
         "recycling-center" => kind == ServiceTaskKind.Recycling,
         _ => false
     };
@@ -37,15 +38,21 @@ public sealed partial class GameSession
         var d = ServiceCatalog.Find(f.DefinitionId)!;
         var op = _operations[id];
         return op.Open && OnShift(f) && ServiceCapacity(d, op.Staff) > 0 &&
-            (d.IsLegacy || HasUtilities(id) && op.Condition >= 30 && op.Cleanliness >= 35) &&
+            (d.IsLegacy || HasUtilities(id) && (d.Id == "hotel-housekeeping" || op.Condition >= 30 && op.Cleanliness >= 35)) &&
             IsAccessible(id, TransportActivity.StaffCommute);
     }
 
     private int FreeWorkers(long id) => ServiceCapacity(ServiceCatalog.Find(_facilities[id].DefinitionId)!,
         _operations[id].Staff) - _people.Values.Count(p => p.RoomId == id && p.Role == "Staff");
 
-    private int WorkDuration(RoomInstance depot) => depot.DefinitionId == "service-room" ? Rules.For(depot.DefinitionId)!.ServiceSeconds
-        : 60 * ServiceCatalog.Find(depot.DefinitionId)!.VisitMinutes;
+    private int WorkDuration(RoomInstance depot, RoomInstance target, ServiceTaskKind kind, long taskId)
+    {
+        if (kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
+            HotelCatalog.Find(target.DefinitionId) is { IsService: false } unit)
+            return _hotelWorkLeft.GetValueOrDefault(taskId, 60 * unit.CleanMinutes);
+        return depot.DefinitionId == "service-room" ? Rules.For(depot.DefinitionId)!.ServiceSeconds
+            : 60 * ServiceCatalog.Find(depot.DefinitionId)!.VisitMinutes;
+    }
     private ServiceTask NewTask(long roomId, ServiceTaskKind kind)
     {
         var id = _nextServiceTaskId;
@@ -59,6 +66,7 @@ public sealed partial class GameSession
     public CommandResult RequestServiceJob(long roomId, ServiceTaskKind kind)
     {
         if (!_operations.ContainsKey(roomId) || !Enum.IsDefined(kind)) return new(false, "Select an existing target.");
+        if (kind == ServiceTaskKind.HotelDelivery) return new(false,"Only an accepted guest order can dispatch a tray.");
         if (IsUpkeep(kind)) return RepairRoom(roomId);
         if (_serviceTasks.Values.Any(t => t.RoomId == roomId && t.Kind == kind && !ServiceTaskIsTerminal(t)))
             return new(false, "This request is already in the backlog.");
@@ -87,11 +95,14 @@ public sealed partial class GameSession
     {
         bool batch = task.Kind is ServiceTaskKind.Linen or ServiceTaskKind.Recycling;
         ServiceResult(worker.RoomId, worker.CreatedAt - task.CreatedTick, task.UpdatedTick - worker.CreatedAt, batch);
-        if (IsUpkeep(task.Kind)) return;
+        if (IsUpkeep(task.Kind) || task.Kind == ServiceTaskKind.HotelDelivery) return;
+        bool hotelLaundry = Room(worker.RoomId)?.DefinitionId == "hotel-laundry";
+        if (hotelLaundry && _facilities[worker.RoomId].Stock > 40)
+            _facilities[worker.RoomId] = _facilities[worker.RoomId] with { Stock = 40 };
         var s = _supplies[task.RoomId];
         _supplies[task.RoomId] = task.Kind switch
         {
-            ServiceTaskKind.Linen => s with { DirtyLinen = s.DirtyLinen - 1, CleanLinen = s.CleanLinen + 1 },
+            ServiceTaskKind.Linen => s with { DirtyLinen = s.DirtyLinen - 1, CleanLinen = s.CleanLinen + (hotelLaundry ? 0 : 1) },
             ServiceTaskKind.Recycling => s with { SortedLoads = s.SortedLoads - 1, RecycledLoads = s.RecycledLoads + 1 },
             _ => s with { Assistance = s.Assistance + 1 }
         };
@@ -102,7 +113,9 @@ public sealed partial class GameSession
     private RoomInstance? ChooseDepot(ServiceTask task, RoomInstance target, ServiceTaskKind kind, TransportActivity activity)
     {
         var staffed = World.Rooms.Where(r => HasCrew(r.DefinitionId, kind) && DepotOnShift(r.Id) &&
-            (!_facilities[r.Id].Paused || task.DepotRoomId == r.Id) && Tick + WorkDuration(r) <= LastFinish(_facilities[r.Id]))
+            (kind != ServiceTaskKind.HotelDelivery || TrayOrder(task.Id)?.FacilityId == r.Id) &&
+            (r.DefinitionId != "hotel-laundry" || _facilities[r.Id].Stock < 40) &&
+            (!_facilities[r.Id].Paused || task.DepotRoomId == r.Id) && Tick + WorkDuration(r, target, kind, task.Id) <= LastFinish(_facilities[r.Id]))
             .OrderBy(r => kind == ServiceTaskKind.Maintenance && r.DefinitionId == "service-room")
             .ThenBy(r => Math.Abs(r.Floor - target.Floor) * 20 + Math.Abs(r.X - target.X)).ThenBy(r => r.Id).ToArray();
         RoomInstance? line = null;

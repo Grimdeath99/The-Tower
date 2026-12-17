@@ -1,6 +1,6 @@
 # Editing room sprites
 
-All 206 room types use editable PNGs. The sprite collection contains 593 sheets with 10,069 distinct cells. Some states share artwork, so the frame index has 11,202 names. The browser lists 260 entries including props and overlays.
+All 238 room types use editable PNGs. The sprite collection contains 625 sheets with 10,285 indexed cells. Some states share artwork, so the frame index has 11,418 names. The browser lists 292 entries including props and overlays.
 
 ![An office, corner shop and café from vacancy or closing through the morning rush](sprite-tower.png)
 
@@ -22,6 +22,7 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 | Sheet folder | Contents |
 | --- | --- |
 | Classic | Original office, hotel, utilities, parking, terminal and lobby sections |
+| Hotel | 16 guest rooms, 8 suites and 8 hotel facilities |
 | Homes, Shops and Dining | Housing layouts, retail interiors, restaurants and cafés |
 | Offices, Services and Leisure | Catalogue previews, tower interiors, fitting work and activity frames |
 | Decor and Furnishings | Decor rooms, furniture, signs, fixtures and powered variants |
@@ -29,6 +30,24 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 | Props | Shutters, notices, cleanup equipment, meals, register effects, parked vehicles and cinema frames |
 
 In **frames.json**, look up the room ID, then its frame name. Each frame lists the sheet number, left edge, top edge, width and height in that order. Sheet numbers start at zero. Pixel coordinates start in the upper left.
+
+## Hotel rooms, suites and services
+
+[View all 32 designs](hotel-gallery.png) · [See the occupied and working frames](hotel-night.png)
+
+Choose **Hotel** in the sprite browser. The group contains 16 guest rooms, 8 suites and 8 hotel facilities. Each design has its own sheet under **Assets/Rooms/Hotel**. For example, edit **hotel-standard-double.png** or **hotel-standard-twin.png** to change their different bed layouts. Each of those sheets is 78 × 392 pixels, with seven frames stacked vertically. The original Hotel Room still uses **Classic/hotel-room.png**.
+
+Select **Stay cycle** to compare prepared, occupied and turnover frames in sheet order. Use the frame slider or **Frame key** to hold a particular state. These changes follow bookings, the clock and cleaning progress in the game.
+
+| Rows from top | Guest rooms and suites | Hotel services |
+| --- | --- | --- |
+| 1–2 | `day-0` and `night-0` show the prepared interior. The first row is also the Build card. | The same names show idle equipment. |
+| 3 | `reserved` keeps the bed ready. The night view uses the prepared night frame. | `work-0` begins a four-frame sequence. |
+| 4–5 | `stay-day` and `stay-night` include personal luggage even while guests are away. | `work-1` and `work-2` show service activity. |
+| 6 | `dirty` shows used linen until a cleaner has reached the room and started work. | `work-3` completes the sequence. |
+| 7 | `turnover` shows the second half of a cleaning job. | The service sheet ends at row 6. |
+
+A cell is **27 pixels per tower bay minus 3 pixels** wide. Single-floor cells are 56 pixels high. Two-floor cells are 120 pixels high with the lower level starting at y = 64. Keep the Duplex, Presidential and Seven-Star Sky Suite stairs aligned across both levels. Leave the Sky Suite opening clear above the salon from x = 25 through x = 78. Keep people out of the sheet. The game places guests, desk staff and visiting workers over the artwork.
 
 ## Standard Office
 
@@ -92,4 +111,4 @@ The old single-layout packs for these 23 offices need the new filenames and cell
 
 ## Verification
 
-The room scene check loads every sheet, validates each rectangle, builds each room and checks both its preview and live artwork. It also tests independent locker doors. Run **tools/verify.ps1** for the full check or launch the game with **--construction-smoke --rooms-smoke** after the Godot argument separator. The exported build repeats the room test.
+The room scene check loads every sheet, validates each rectangle, builds each room and checks both its preview and live artwork. It also tests independent locker doors, 216 hotel frames and the day and night positions of 70 hotel guests. Run **tools/verify.ps1** for the full check or launch the game with **--construction-smoke --rooms-smoke** after the Godot argument separator. The exported build repeats the room test.

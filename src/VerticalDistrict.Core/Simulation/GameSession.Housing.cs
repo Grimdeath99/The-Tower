@@ -23,16 +23,17 @@ public sealed partial class GameSession
         ResidentialProfile Layout, int TravelSeconds, DemandAssessment Demand);
     private readonly record struct Applicant(int People, long Budget, string Preference);
 
-    private HomeOffer? AvailableHome(RoomInstance room, string tenure)
+    private HomeOffer? AvailableHome(RoomInstance room, string tenure, long? proposed = null)
     {
         if (Rules.For(room.DefinitionId) is not { } rule || rule.Model != tenure
             || World.Catalog.Get(room.DefinitionId).Residential is not { } layout
             || OperationFor(room.Id) is not { Open: true, ContractActive: false, Dirty: false } op
-            || !CanAffordContract(tenure, op.PriceMinor) || !Ready(room, op, rule)
+            || !CanAffordContract(tenure, proposed ?? op.PriceMinor) || !Ready(room, op, rule)
             || (tenure == "Home" ? TenantFor(room.Id) != null : CondoStateFor(room.Id) != CondoAvailability.Available)
             || Entrance is not { } door
             || Transport.PublicTripSeconds(door.Floor, door.X, room.Floor, room.X) is not int seconds) return null;
-        var demand = DemandFor(room.Id);
+        if (proposed.HasValue) op = op with { PriceMinor = proposed.Value };
+        var demand = AssessDemand(room.Id, proposed);
         if (demand.Score < Rules.Management.MinContractDemand) return null;
         int previous = (int)(_experiences.GetValueOrDefault(room.Id)?.LastTravelSeconds ?? 0);
         return new(room, op, rule, layout, Math.Max(seconds, previous), demand);
@@ -61,12 +62,14 @@ public sealed partial class GameSession
     private static readonly int[] HouseholdSizes = [2, 1, 4, 2, 1, 3, 5, 2, 6, 1, 3, 7];
     private static readonly string[] Preferences = ["access", "shopping", "quiet", "services"];
 
-    private void MatchHouseholds(string tenure)
+    private IEnumerable<(HomeOffer Offer, Applicant Family)> HouseholdMatches(
+        string tenure, long intakeTick, long? editedRoom = null, long? proposed = null)
     {
-        var offers = World.Rooms.Select(room => AvailableHome(room, tenure)).OfType<HomeOffer>().OrderBy(o => o.Room.Id).ToList();
-        if (offers.Count == 0) return;
+        var offers = World.Rooms.Select(room => AvailableHome(room, tenure, room.Id == editedRoom ? proposed : null))
+            .OfType<HomeOffer>().OrderBy(o => o.Room.Id).ToList();
         long ceiling = HousingBudgetLimit(tenure);
-        int first = (int)(((Day - 1) * 5 + Minute / 15 * 3) % HouseholdSizes.Length);
+        long time = intakeTick + ClockOriginSeconds;
+        int first = (int)((time / 86400 * 5 + time % 3600 / 900 * 3) % HouseholdSizes.Length);
         for (int i = 0; i < 3 && offers.Count != 0; i++)
         {
             int index = (first + i) % HouseholdSizes.Length;
@@ -76,6 +79,15 @@ public sealed partial class GameSession
                 .MaxBy(o => PreferenceScore(o, applicant));
             if (chosen == null) continue;
             offers.Remove(chosen);
+            yield return (chosen, applicant);
+        }
+    }
+
+    private void MatchHouseholds(string tenure)
+    {
+        long ceiling = HousingBudgetLimit(tenure);
+        foreach (var (chosen, applicant) in HouseholdMatches(tenure, Tick))
+        {
             if (AvailableHome(chosen.Room, tenure) is not { } live || live.Operation.PriceMinor > applicant.Budget
                 || live.Rule.Capacity < applicant.People) continue;
             if (tenure == "Home") OfferLease(live.Room, live.Operation, tenure, applicant.People,

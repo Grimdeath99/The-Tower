@@ -4,6 +4,8 @@
     "includeLeisure": true,
     "includeServices": true,
     "includeOffices": true,
+    "includeHotelTypes": true,
+    "includeHotelExpansion": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,

@@ -32,7 +32,18 @@ public static class ServiceCatalog
     private static readonly Dictionary<string, ServiceDefinition> ById = Rooms.ToDictionary(d => d.Id, StringComparer.Ordinal);
     private static readonly Dictionary<string, string> Aliases = Rooms.ToDictionary(d => d.PackId, d => d.Id, StringComparer.Ordinal);
 
-    public static ServiceDefinition? Find(string id) => ById.GetValueOrDefault(id);
+    // Hotel operations reuse the dispatch system without adding a second build card to Services.
+    private static class HotelDepots
+    {
+        internal static readonly Dictionary<string, ServiceDefinition> Profiles = HotelCatalog.All
+            .Where(d => d.Id is "hotel-housekeeping" or "hotel-laundry" or "hotel-pantry")
+            .ToDictionary(d => d.Id, d => new ServiceDefinition(d.Id, d.Name, "Operations", d.Rank, d.Width, d.Height,
+                d.Id == "hotel-housekeeping" ? 3 : 1, d.Staff, 0, 24,
+                d.Id == "hotel-housekeeping" ? 25 : d.Id == "hotel-laundry" ? 5 : 1,
+                40, 0, d.CostMinor, d.UpkeepMinor, 0, d.Coverage));
+    }
+    public static ServiceDefinition? Find(string id) => ById.GetValueOrDefault(id) ??
+        (id is "hotel-housekeeping" or "hotel-laundry" or "hotel-pantry" ? HotelDepots.Profiles.GetValueOrDefault(id) : null);
     public static bool IsRoom(string id) => ById.ContainsKey(id);
     public static string? ResolvePackId(string id) => IsRoom(id) ? id : Aliases.GetValueOrDefault(id.Replace('-', '_'));
 

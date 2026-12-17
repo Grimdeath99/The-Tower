@@ -19,6 +19,10 @@ public static partial class Program
         RegisterServiceExpansion(Test);
         RegisterOfficeLeases(Test);
         RegisterOfficeOffers(Test);
+        RegisterRoomPricing(Test);
+        RegisterHotelStayCases(Test);
+        RegisterHotelServiceCases(Test);
+        RegisterHotelReportCases(Test);
         RegisterCompanyGenerator(Test);
         RegisterCompanyDirectory(Test);
         RegisterLeisure(Test);

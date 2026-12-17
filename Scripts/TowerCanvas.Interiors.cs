@@ -22,6 +22,7 @@ public partial class TowerCanvas
                 : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+        if (HotelCatalog.Find(definition.Id) is { } hotel) return HotelInterior(hotel, view);
         if (definition.Leisure != null) return LeisureInterior(definition, view);
         if (definition.Service != null) return ServiceInterior(definition, view);
         if (definition.Office != null) return OfficeInterior(definition, view);
@@ -63,7 +64,7 @@ public partial class TowerCanvas
         var frame = new Rect2(x, y, w, h);
         DrawTexture(RoomArtwork(view), frame.Position, RoomLight(view));
         if (definition.Dining != null) DrawDiningAssembly(view, x, y, w, h);
-        if (definition.Residential != null)
+        if (definition.Residential != null || HotelCatalog.Find(definition.Id) != null)
             for (int level = 0; level < definition.Height; level++)
                 DrawDiningAssembly(view, x, y + Story * level, w, Story - 8);
         DrawPieces(this, view, Vector2.Zero);

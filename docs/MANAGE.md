@@ -1,10 +1,10 @@
 # Managing your tower
 
-Select an office and choose [Company names](COMPANY_NAMES.md) to change a current employer’s name. The company's number stays with the lease, including after a renewal or move. Open **Lease** or **Terms** to find former employers.
+Open [**Manage → Pricing**](PRICING.md) to compare and change listings across your tower. **Offices** shows daily rent for entire suites. **Residential** covers daily rent and one-time condo sales. **Hotel** shows nightly rates for future bookings. Select a room and apply your amount to that unit or to every eligible room of the same type.
 
-Use **Tenants & rooms → Tenants → Renewal offers** to [edit the daily offer](OFFICES.md#rent-and-renewals) for one office or every office of the same type. The list includes vacant offices even when the directory hides them. The 80%, 100% and 120% buttons fill the draft. Choose an Apply button to commit. For large suites, use the Lease tab to move a company, renovate or end its lease.
+To start with a particular unit, select it in the tower and choose its price action. **Tenants & rooms → Tenants → Renewal offers** and renewal alerts open the same editor. The clock pauses during editing. **Esc** discards your unapplied draft and restores the previous speed.
 
-![Set the next daily rate for a Standard Office](manage-renewal.png)
+Select an office and choose [Company names](COMPANY_NAMES.md) to change a current employer’s name. The company's number stays with the lease, including after a renewal or move. Open **Lease** or **Terms** to find former employers. For large suites, use **Lease** to move a company, renovate or end its lease.
 
 Choose **Operations** to change [service shifts and fees](SERVICES.md), review a live queue or dispatch a worker.
 
@@ -27,6 +27,7 @@ Select **Operations** or **Building health** again to return to the tower summar
 | --- | --- | --- |
 | Tenants & rooms | Rooms | One built room, including vacant space, condos and hotel rooms. A tall lobby appears once on its base floor. |
 | Tenants & rooms | Tenants | One current company or household lease. Workers and family members share the contract. Notice and departing leases remain until departure finishes. |
+| Pricing | Offices, Residential, Hotel | One built suite, home or guest room, including vacancies. Owned condos show a read-only sale record. |
 | Operations | Businesses | One tower-operated facility, including shops, food outlets, hotel rooms, parking and service facilities. |
 | Operations | Staff | One workplace with tower-paid staff, a staffing requirement or a service crew. Office employees belong to their company. |
 | Building health | Rooms | One room with its condition, cleanliness and service needs. |
@@ -52,10 +53,10 @@ Status filters can overlap. In **Rooms**, a leased office can also be **Off hour
 
 **Overview** offers actions for the current room and agreement. Review the terms before confirming. If the assignment or terms change while a form is open, reopen the action and check the new terms. Saves preserve committed changes and queued work. Unconfirmed edits stay in the form.
 
-- **Standard offices and rental homes** review applications at 08:00 and 18:00 respectively. Larger suites have individual search times. **Set renewal offer** changes the proposed daily rent. The current rate holds until the tenant accepts a renewal. Check **Lease** for dates, payments and assigned members. **People in room now** counts those physically present. Eligible offices pay once per day starting at 09:00 after first occupancy, regardless of workforce size. Eligible households pay at midnight.
-- **End lease** starts departure. Closing a leased room also ends its lease. People need time to leave. The room remains in the tower. [Demolition](DEMOLITION.md) is a separate Build action.
+- **Standard offices and rental homes** start reviewing applications at 08:00 and 18:00 respectively. [Larger suites](OFFICES.md#rent-and-renewals) have individual search times and accrue rent throughout the lease. **Set renewal offer** changes the proposed daily rent. The current rate holds until the tenant accepts a renewal. Check **Lease** for dates, payments and assigned members. **People in room now** counts those physically present. Eligible Standard Offices pay once per day starting at 09:00 after first occupancy. Eligible households pay at midnight.
+- **End lease** starts departure. Closing a Standard Office or rental home also ends its lease. A larger suite keeps its signed lease during a temporary closure. People need time to leave. The room remains in the tower. [Demolition](DEMOLITION.md) is a separate Build action.
 - **Condos** have a sale price and no recurring owner charges. A pending buyer keeps the agreed amount. **Buy back unit** returns the recorded purchase price and starts move-out.
-- **Hotels and parking** can change rates for future visits. Existing reservations and drivers keep their agreed prices. Cinemas can change programs and event halls can schedule events. **Schedule event** charges the preparation cost immediately.
+- **Booking → Set nightly rate** changes a [hotel room’s](HOTEL.md) listing for new reservations. Reserved and checked-in guests keep their agreed prices. Parking fees also apply only to new arrivals. Cinemas can change programs and event halls can schedule events. **Schedule event** charges the preparation cost immediately.
 
 ## Running a business
 
@@ -67,7 +68,7 @@ Open **Operations → Businesses** and select a shop, restaurant or café. **Ord
 
 Use **Operations → Staff** to find understaffed workplaces. **Set staffing** previews daily wages. Midnight billing uses the staffing level then in effect. The depot’s **Crew** tab lists deployed workers and their jobs. Dispatch is automatic. Office workers belong to their employer.
 
-**Policies → Review or change bank access** opens the elevator controls for one bank. Review passenger and duty routes before a change. The policy covers every car and stop in that bank. Staffing and pricing are set per facility.
+**Policies → Review or change bank access** opens the elevator controls for one bank. Review passenger and duty routes before a change. The policy covers every car and stop in that bank. Set staffing separately for each facility.
 
 ### Restaurants and coffee shops
 

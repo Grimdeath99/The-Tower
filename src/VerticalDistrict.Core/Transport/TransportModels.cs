@@ -47,7 +47,11 @@ public sealed record JourneySnapshot(long PersonId, JourneyState State, int Floo
     int DestinationFloor, int DestinationX, bool Service, int PatienceTicks, RouteLeg[] Route,
     int LegIndex, int RemainingTicks, int LegDuration, long WaitSinceTick, int TotalWaitTicks, int RouteVersion,
     int? AssignedCarId = null, int CompletedRides = 0, TransportActivity Activity = TransportActivity.Public,
-    bool LegacyTraversalAdmission = false);
+    bool LegacyTraversalAdmission = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StepFree { get; init; }
+}
 public sealed record TransportSnapshot(int SchemaVersion, long CurrentTick, int TopologyVersion,
     int ObservedWorldTopologyVersion, BankSnapshot[] Banks, StairDefinition[] Stairs,
     JourneySnapshot[] Journeys, int[] WaitSamples, long AbandonedTrips, long OccupiedCarTicks,

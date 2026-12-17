@@ -20,7 +20,8 @@ public sealed partial class GameSession
     {
         var room = Room(roomId); var op = OperationFor(roomId);
         if (room == null || Rules.For(room.DefinitionId)?.Model != "Hotel" || op == null || !op.Open
-            || op.Condition < 30 || !IsAccessible(roomId) || !HasUtilities(roomId)) return HotelReadiness.Unavailable;
+            || op.Condition < 30 || !IsAccessible(roomId) || !HasUtilities(roomId)
+            || HotelCatalog.Find(room.DefinitionId)?.StepFree == true && !HotelPath(room,true)) return HotelReadiness.Unavailable;
         var booking = HotelBookingFor(roomId);
         bool guest = booking == null &&
             _people.Values.Any(p => p.RoomId == roomId && p.Role == "Guest" && p.Activity != PersonActivity.Leaving);
@@ -91,18 +92,22 @@ public sealed partial class GameSession
         var charge = checked(booking.AgreedNightlyPriceMinor * booking.Nights);
         if (!PayFromWallet(person.Id, new(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival.")))
         { CancelBooking(booking, "The check-in charge could not be completed."); return false; }
-        var checkout = checked(((Tick + ClockOriginSeconds) / 86400 + booking.Nights) * 86400 + 11 * 3600 - ClockOriginSeconds);
-        _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedIn, CheckedInAt = Tick, CheckoutAt = checkout, ChargedMinor = charge };
+        var checkout = HotelClock(FirstNight(booking) + booking.Nights,11);
+        _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedIn, CheckedInAt = Tick, CheckoutAt = checkout, ChargedMinor = charge,
+            Plan = booking.Plan is { } plan ? ReleaseDesk(plan) with { WaitSeconds = Tick - plan.WaitSince } : null };
         _activeHotelBookings.Remove(booking.Id);
-        _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = checkout, Satisfaction = DemandFor(person.RoomId).Satisfaction };
+        int satisfaction = DemandFor(person.RoomId).Satisfaction;
+        foreach (long member in booking.Members)
+            _people[member] = _people[member] with { Activity = PersonActivity.Visiting, ActionAt = checkout, Satisfaction = satisfaction };
         CountService();
         RecordManagementOutcome(person.RoomId, true);
         return true;
     }
     private void CancelBooking(HotelBooking booking, string reason)
     {
-        if (booking.Status != HotelBookingStatus.Reserved) return;
-        _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.Cancelled, FinishedAt = Tick, EndReason = reason };
+        if (booking.Status is not (HotelBookingStatus.Reserved or HotelBookingStatus.Scheduled)) return;
+        _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.Cancelled, FinishedAt = Tick, EndReason = reason,
+            Plan = booking.Plan is { } plan ? ReleaseDesk(plan) : null };
         _activeHotelBookings.Remove(booking.Id);
         if (_operations.TryGetValue(booking.RoomId, out var op) && op.ReservationPersonId == booking.PersonId)
             SetOp(op with { ReservationPersonId = null });
@@ -121,8 +126,7 @@ public sealed partial class GameSession
             EndReason = Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };
         if (_operations.TryGetValue(booking.RoomId, out var op))
             SetOp(op with { Dirty = true, Cleanliness = Math.Min(op.Cleanliness, 20), ReservationPersonId = null });
-        if (Room(booking.RoomId) != null && _facilities.Values.Any(f => f.DefinitionId == "central-laundry"))
-            BufferOrder(booking.RoomId, ServiceTaskKind.Linen);
+        if (Room(booking.RoomId) != null) HotelLinenFor(booking);
     }
     private void AbandonFoodOrder(FoodOrder order)
     {
@@ -139,9 +143,7 @@ public sealed partial class GameSession
     private void UpdateCommerce()
     {
         AdvanceDining();
-        foreach (var booking in _activeHotelBookings.Select(id => _hotelBookings[id]).ToArray())
-            if (Tick >= booking.CheckInDeadline || !_operations.TryGetValue(booking.RoomId, out var op) || !op.Open || op.Dirty || op.Condition < 30)
-                CancelBooking(booking, "Check-in cancelled because its deadline passed or the room became unavailable. No charge was taken.");
+        AdvanceHotelArrivals();
         foreach (var roomGroup in _activeFoodOrders.Select(id => _foodOrders[id])
             .GroupBy(o => o.RoomId).ToArray())
         {
@@ -230,7 +232,7 @@ public sealed partial class GameSession
     private bool BusinessActorMustLeave(PersonState person)
         => TenantForPerson(person.Id)?.Status is TenancyStatus.Departing or TenancyStatus.Ended
             || FoodForPerson(person.Id)?.Status == FoodOrderStatus.Abandoned
-            || BookingForPerson(person.Id)?.Status == HotelBookingStatus.Cancelled;
+            || BookingForPerson(person.Id)?.Status is HotelBookingStatus.Cancelled or HotelBookingStatus.CheckedOut;
     private void OnBusinessActorRemoved(PersonState person, bool abandoned)
     {
         if (FoodForPerson(person.Id) is { } order) AbandonFoodOrder(order);
@@ -242,10 +244,13 @@ public sealed partial class GameSession
     {
         if (!_offices.ContainsKey(roomId) && TenantFor(roomId) is { } tenant) RequestTenantDeparture(tenant, "The manager closed this facility.");
         foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) AbandonFoodOrder(order);
+        foreach (var hold in _hotelBookings.Values.Where(b => b.RoomId == roomId && b.Status == HotelBookingStatus.Scheduled).ToArray())
+            if (!MoveHotelBooking(hold.Id,0).Success) CancelBooking(hold,"Room closed before arrival. No payment taken.");
         if (HotelBookingFor(roomId) is { Status: HotelBookingStatus.Reserved } booking) CancelBooking(booking, "The manager closed the room before check-in. No charge was taken.");
     }
     private bool HasDemolitionObligations(long roomId)
         => TenantFor(roomId) != null || HotelBookingFor(roomId) != null
+            || _hotelBookings.Values.Any(b => b.RoomId == roomId && b.Status == HotelBookingStatus.Scheduled)
             || OperationFor(roomId)?.EventPrepared == true
             || _activeFoodOrders.Any(id => _foodOrders[id].RoomId == roomId)
             || _serviceTasks.Values.Any(task => ServiceTaskIsClaimed(task)
@@ -263,6 +268,8 @@ public sealed partial class GameSession
             else
                 consequences.Add(FormattableString.Invariant($"End stay #{stay.Id}. Keep the prepaid ${stay.ChargedMinor / 100m:N2}."));
         }
+        int holds = _hotelBookings.Values.Count(b => b.RoomId == roomId && b.Status == HotelBookingStatus.Scheduled);
+        if (holds > 0) consequences.Add($"Move {holds} future reservations where possible. Unmatched holds are cancelled without charge.");
         int orders = _activeFoodOrders.Count(id => _foodOrders[id].RoomId == roomId);
         if (orders > 0) consequences.Add(orders == 1 ? "Cancel 1 unpaid order." : $"Cancel {orders} unpaid orders.");
         if (OperationFor(roomId)?.EventPrepared == true)
@@ -290,13 +297,18 @@ public sealed partial class GameSession
     }
     private void RemoveBusinessRoom(long roomId)
     {
+        foreach (var b in _hotelBookings.Values.Where(b => b.LuggageRoomId == roomId || b.DeskRoomId == roomId).ToArray())
+        {
+            if (b.DeskRoomId == roomId) ReleaseKeyDesk(b);
+            else _hotelBookings[b.Id] = b with { Plan = b.Plan! with { LuggageRoomId = null } };
+        }
         _companyByRoom.Remove(roomId);
         _offices.Remove(roomId);
         _selectedProducts.Remove(roomId);
         foreach (var tenant in _tenants.Values.Where(t => t.RoomId == roomId).ToArray())
         { _tenants.Remove(tenant.Id); foreach (var id in tenant.MemberIds) { _tenantMembers.Remove(id); if (!_people.ContainsKey(id)) CloseWallet(id); } }
         foreach (var order in _foodOrders.Values.Where(o => o.RoomId == roomId).ToArray()) { ForgetOrder(order); _activeFoodOrders.Remove(order.Id); }
-        foreach (var booking in _hotelBookings.Values.Where(b => b.RoomId == roomId).ToArray()) { _hotelBookings.Remove(booking.Id); _bookingByPerson.Remove(booking.PersonId); _activeHotelBookings.Remove(booking.Id); }
+        foreach (var booking in _hotelBookings.Values.Where(b => b.RoomId == roomId).ToArray()) { _hotelBookings.Remove(booking.Id); foreach (long member in booking.Members) _bookingByPerson.Remove(member); _activeHotelBookings.Remove(booking.Id); }
     }
     private void ForgetOrder(FoodOrder order)
     {
@@ -310,8 +322,8 @@ public sealed partial class GameSession
             .Where(o => !_diningTimers.Contains(o.Id) && (!_people.ContainsKey(o.PersonId) || _foodByPerson.GetValueOrDefault(o.PersonId) != o.Id)).OrderByDescending(o => o.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
         { ForgetOrder(order); }
         foreach (var booking in _hotelBookings.Values.Where(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled)
-            .Where(b => !_people.ContainsKey(b.PersonId)).OrderByDescending(b => b.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
-        { _hotelBookings.Remove(booking.Id); _bookingByPerson.Remove(booking.PersonId); }
+            .Where(b => !b.Members.Any(_people.ContainsKey)).OrderByDescending(b => b.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
+        { _hotelBookings.Remove(booking.Id); foreach (long member in booking.Members) _bookingByPerson.Remove(member); }
         foreach (var tenant in _tenants.Values.Where(t => t.Status == TenancyStatus.Ended
             && !_pendingBilling.Any(batch => batch.Obligations.Any(o => o.TenantId == t.Id))).OrderByDescending(t => t.Id).Skip(Rules.Management.BusinessHistoryLimit).ToArray())
         { _tenants.Remove(tenant.Id); foreach (var id in tenant.MemberIds) _tenantMembers.Remove(id); }

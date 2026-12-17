@@ -60,6 +60,7 @@ public partial class Main
         foreach (var (key,name,icon,note) in new (string,string,string,string)[]
         {
             ("Directory","Tenants & rooms","people","Leases, ownership"),
+            ("Pricing","Pricing","cash","Rents, sales, rates"),
             ("Operations","Operations","service","Staff, businesses"),
             ("Finance","Finances","dollar","Income, bills"),
             ("Health","Building health","wrench","Condition, jobs"),
@@ -71,7 +72,7 @@ public partial class Main
         {
             var b = ManageButton("nav-" + key,"",() => VisitManagePage(key),name + " · " + note);
             b.Name = "Manage" + key;
-            b.CustomMinimumSize = new(0,78);
+            b.CustomMinimumSize = new(0,69);
             b.SizeFlagsVertical = SizeFlags.ExpandFill;
             var line = Row(9);
             var tile = Surface(Glyph(icon,31,"aad3f5"),"1b354e",6,6);
@@ -214,7 +215,7 @@ public partial class Main
             var style = SidebarStyle(current ? "173855" : "101f33",current ? "65d9ff" : "27405a",2);
             style.BorderWidthLeft = current ? 4 : 1;
             button.AddThemeStyleboxOverride("normal",style);
-            button.CustomMinimumSize = new(0,compact ? 61 : 78);
+            button.CustomMinimumSize = new(0,compact ? 61 : 69);
         }
     }
 
@@ -267,6 +268,7 @@ public partial class Main
 
     private void VisitManagePage(string page)
     {
+        if (page == "Pricing") { OpenPricing(); return; }
         if (page == "Settings") { OpenSettings(SettingsOrigin.Manage); return; }
         if (page == "Analytics") { ToggleAnalytics(); return; }
         if (AnalyticsOpen) CloseAnalytics();

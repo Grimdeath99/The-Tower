@@ -12,7 +12,7 @@ The [other 23 office types](OFFICES.md#choosing-an-office-layout) each have ten 
 
 **Build → Offices → Company names** lets you [browse suggestions, rename a company or change the location for future names](COMPANY_NAMES.md).
 
-**Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set daily rent in **Manage → Tenants → Renewal offers**, and use **Analytics → Offices** to investigate delays floor by floor.
+**Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set daily rent in **Manage → Pricing → Offices**, and use **Analytics → Offices** to investigate delays floor by floor.
 
 ## Start playing
 
@@ -64,9 +64,9 @@ The bottom toolbar also contains simulation speeds, fullscreen, **Blueprint** an
 
 Open [Manage](MANAGE.md) and choose **Tenants & rooms**. **Rooms** lists built spaces, including vacancies. **Tenants** counts one lease per company or household. Select a row or click a room in the cutaway. **Locate** centers the camera. **Overview** shows available actions, including asking rent for a vacant rental or a renewal offer for an active lease.
 
-Open the [office renewal editor](renewal-offers.png) from **Manage → Tenants → Renewal offers**, the office inspector or **Alerts → Renewal due**. The clock pauses while you compare offers. Enter the daily rent for the entire office, including cents or zero. The quick picks fill the draft. **Enter** applies it to one office. **Apply to all of this type** includes every leased and vacant office of the same design in this tower, even those hidden by a filter. **Esc** discards an unapplied draft and restores your previous speed.
+Open [**Manage → Pricing**](PRICING.md) and choose **Offices**, **Residential** or **Hotel**. Set a daily rent, a one-time condo sale price or a nightly rate. To start with a particular room, use its price action in the inspector. The clock pauses while you edit. **Enter** applies the amount to that unit. **Apply to all of this type** includes eligible rooms of the same design across the tower, even those hidden by search.
 
-Vacancies use the new price immediately. A signed tenant keeps paying the agreed rate until the next decision. Saves preserve both rates and the schedule. [See how Standard Office reviews and larger company searches work](OFFICES.md#rent-and-renewals).
+Vacancies use the new price immediately. Current tenants keep their signed rent until they accept a renewal. Guests with bookings and buyers with accepted offers keep their agreed prices. [See how Standard Office reviews and larger company searches work](OFFICES.md#rent-and-renewals).
 
 Choose **Operations** to review businesses, products and staffing. **Building health → Active jobs** shows work in progress and blocked assignments. **Policies** controls elevator bank access. **District** contains saved games, guides and journey tools.
 
@@ -146,7 +146,7 @@ Open [**Build → Services**](SERVICES.md) or press **G**. Compare [24 rooms](SE
 
 Open [**Build → Leisure**](LEISURE.md) or press **B**. Choose from [24 ticketed venues](leisure-gallery.png) or open Classic for the Screening Room and Event Hall. Inspect a venue and choose **Tickets** to see reservations, set admission prices and stagger group exits.
 
-Open [**Build → Hotel**](HOTEL.md) or press **J** to see Hotel Room, its build cost and its starting nightly rate. **Janitor Station ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
+Open [**Build → Hotel**](HOTEL.md) or press **J** to compare Hotel Room ($380/night), Standard Double ($200/night) and Standard Twin ($200/night). **Janitor Station ›** points to the shared cleaning and repair facility under **Services** (**G**). The lobby tool stays in **Rooms** (**R**).
 
 Open [**Build → Residential**](RESIDENTIAL.md) or press **H** to compare 16 rentals and 17 condominiums. Filter by tenure or star a favorite. The cards show the household limit, resident capacity, rank, footprint, construction cost, upkeep and asking rent or sale price. Reserve both rows for a two-storey home. Use Manage to move a rental household together once everyone is out. Selecting a card starts a preview. **Esc** cancels the preview and a second **Esc** returns to the categories.
 

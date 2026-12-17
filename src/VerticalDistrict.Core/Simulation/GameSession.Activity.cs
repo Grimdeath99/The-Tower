@@ -41,6 +41,7 @@ public sealed partial class GameSession
         var model = Rules.For(room.DefinitionId)!.Model;
         if (ServiceFor(id) is { } service) return service.Reason;
         if (model == "Leisure" && LeisureFor(id) is { } venue) return venue.Reason;
+        if (model == "Hotel" && op.ReservationPersonId.HasValue) return "Hotel · " + HotelStateFor(id);
         var warning = OperatingWarning(id);
         if (warning == "Outside opening hours")
             return $"Opens at {Rules.For(room.DefinitionId)!.OpenHour:00}:00";

@@ -22,6 +22,18 @@ public sealed partial class GameSession
             for (int i = rows.Count - 1; i >= 0; i--)
                 if (additions.Contains(rows[i]!["id"]!.GetValue<string>())) rows.RemoveAt(i);
         }
+        if (revision == CatalogueRevision.BeforeHotelExpansion)
+        {
+            var rows = prior["businesses"]!.AsArray();
+            var original = rows.First(b => b!["id"]!.GetValue<string>() == "hotel-room")!;
+            foreach (var b in rows.Where(row => HotelRoomTypes.IsStandard(row!["id"]!.GetValue<string>())).ToArray())
+            {
+                var old = original.DeepClone();
+                old["id"] = b!["id"]!.GetValue<string>();
+                old["priceMinor"] = 20_000;
+                rows[rows.IndexOf(b)] = old;
+            }
+        }
         return prior.Deserialize<SimulationRules>(SimulationRules.JsonOptions)!;
     }
 }

@@ -283,7 +283,7 @@ public partial class Main : Control
         {
             string empty = _sidebarCategory switch
             {
-                "Hotel" => "No matching guest rooms. Clear your search or change the filters.",
+                "Hotel" => "No matching hotel designs. Clear your search or change the filters.",
                 DiningCategory => "No matches in this tab. Try another tab or clear the filters.",
                 "Services" when _favoriteServicesOnly.ButtonPressed => "No matching favorites. Star a service or turn off Favorites only.",
                 "Offices" when _favoriteOfficesOnly.ButtonPressed => "No matching favorites. Star an office or turn off Favorites only.",

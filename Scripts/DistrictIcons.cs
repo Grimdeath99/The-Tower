@@ -1,3 +1,4 @@
+using VerticalDistrict.Core;
 using Godot;
 
 namespace VerticalDistrict.Game;
@@ -46,7 +47,7 @@ internal static class DistrictIcons
                 Frame(6,12,20,14); Block(4,8,24,6,ink);
                 for (var x=6;x<26;x+=6) Block(x,8,3,6,warm);
                 Block(9,17,7,5,ink); Block(18,16,5,10,fill); break;
-            case "hotel-room":
+            case "hotel-room" or HotelRoomTypes.Double or HotelRoomTypes.Twin:
                 Frame(3,17,25,6); Block(3,12,2,15,ink); Block(26,21,2,6,ink);
                 Block(7,13,5,3,warm); Block(14,13,12,4,ink); break;
             case "lobby": case "atrium":

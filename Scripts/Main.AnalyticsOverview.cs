@@ -275,9 +275,9 @@ public partial class Main
             i => { _alertTopic = i; RenderAnalytics(anchor:"alerts"); }, "Filter active issues by topic"));
         _analyticsControls["alerts"] = header;
         _analyticsBody.AddChild(header);
-        if (Session.NextOfficeRenewal() is { } next)
+        if (Session.NextRoomRenewal() is { } next)
         {
-            var renewal = AnalyticsAction("renewal", OfferNotice(next), () => OpenRenewals(next.RoomId));
+            var renewal = AnalyticsAction("renewal", OfferNotice(next), () => OpenPricing(next.RoomId));
             renewal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _analyticsBody.AddChild(renewal);
         }

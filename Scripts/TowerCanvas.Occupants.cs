@@ -79,6 +79,8 @@ public partial class TowerCanvas
         out Vector2 position, out PersonPose pose, out bool left)
     {
         var room = view.Room;
+        if (HotelCatalog.Find(room.DefinitionId) is { } hotel)
+            return HotelPost(hotel, view, person, focus, out position, out pose, out left);
         if (person.Activity != PersonActivity.Working && LeisureCatalog.IsVenue(room.DefinitionId))
             return LeisurePost(view, person, out position, out pose, out left);
         if (person.Activity != PersonActivity.Working && ServiceCatalog.IsRoom(room.DefinitionId))

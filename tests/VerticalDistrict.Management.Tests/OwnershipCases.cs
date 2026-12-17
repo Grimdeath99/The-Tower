@@ -60,7 +60,8 @@ internal static class OwnershipCases
             var (game, room) = Fixture(); var ownership = Purchase(game, room);
             var beforeInvalid = game.Serialize();
             Check(!game.SetOpen(room, false).Success && !game.DemolishRoom(room).Success && beforeInvalid == game.Serialize(), "Owned closure or demolition changed money or ownership.");
-            Must(game.SetPrice(room, 0)); var beforeCash = game.World.CashMinor;
+            Check(!game.SetPrice(room, 0).Success && beforeInvalid == game.Serialize(), "An owned unit accepted a new listing.");
+            var beforeCash = game.World.CashMinor;
             Must(game.BuyBackCondo(room));
             var bought = game.OwnershipFor(room)!;
             Check(bought.Status == CondoOwnershipStatus.Evacuating && game.World.CashMinor == beforeCash - ownership.AgreedPriceMinor
@@ -95,9 +96,10 @@ internal static class OwnershipCases
             var ownership = Purchase(game, room); var cash = game.World.CashMinor;
             Check(ownership.AgreedPriceMinor == 0 && game.World.Ledger.Single(e => e.Category == "Sales.Condo") is { AmountMinor: 0 }
                 && ownership.SaleLedgerSequence.HasValue, "Zero-price purchase lacked an explicit completed transaction.");
-            Must(game.SetPrice(room, rules.For("condo")!.PriceMinor)); Must(game.BuyBackCondo(room));
+            Check(!game.SetPrice(room, rules.For("condo")!.PriceMinor).Success, "An owned free unit accepted a new price.");
+            Must(game.BuyBackCondo(room));
             Check(game.World.CashMinor == cash && game.World.Ledger.Single(e => e.Category == "Condo.Buyback") is { AmountMinor: 0 }
-                && game.OwnershipFor(room)!.BuybackLedgerSequence.HasValue, "Zero-price buyback charged the edited asking price or omitted its transaction.");
+                && game.OwnershipFor(room)!.BuybackLedgerSequence.HasValue, "Zero-price buyback charged a different price or omitted its transaction.");
             Check(Restore(game).Serialize() == game.Serialize(), "Zero-valued ownership transactions did not persist.");
         });
         test("Ownership: cancelled pending riders return safely without a sale or a refund", () =>

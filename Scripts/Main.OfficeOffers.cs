@@ -21,7 +21,7 @@ public partial class Main
     private Button _reportOffer = null!;
     private long? _reportOfferId;
     private string OfferNotice(OfficeOffer row) => (row.IsLeased ? "Renewal due" : "Next listing") +
-        $"  ·  {OfferTime(row.DueTick)}  ·  {(row.IsLeased ? row.Company : row.Name)}   ›";
+        $"  ·  {OfferTime(row.DueTick)}  ·  {(row.IsLeased ? row.Occupant : row.Name)}   ›";
     private Window? _offerWindow;
     private Button _offerEntry = null!, _offerSingle = null!, _offerAll = null!;
     private LineEdit _offerDraft = null!;
@@ -40,12 +40,26 @@ public partial class Main
         return $"D{seconds / 86400 + 1}  {seconds / 3600 % 24:00}:{seconds / 60 % 60:00}";
     }
 
-    private void OpenRenewals(long? requested = null)
+    private LineEdit _pricingSearch = null!;
+    private Label _pricingScope = null!, _hiddenPrices = null!;
+    private static readonly string[] PriceTabs = ["Offices","Residential","Hotel"];
+
+    private void OpenRenewals(long? requested = null) => OpenPricing(requested,"Offices");
+
+    private void OpenPricing(long? requested = null, string? category = null)
     {
         if (EditingOffers || IsPlanning) return;
         var focus = GetViewport().GuiGetFocusOwner();
         string? origin = _manageControls.FirstOrDefault(e => e.Value == focus).Key;
-        var snapshot = Session.OfficeOffers();
+        var inventory = World.Rooms.Select(r => (r.Id, Tab: GameSession.PriceCategory(Catalog.Get(r.DefinitionId).Operations.Model)))
+            .Where(item => item.Tab != null).ToDictionary(item => item.Id,item => item.Tab!);
+        if (category == null) requested ??= SelectedId;
+        string tab = inventory.GetValueOrDefault(requested ?? 0) ?? category ??
+            PriceTabs.FirstOrDefault(t => inventory.ContainsValue(t)) ?? PriceTabs[0];
+        var snapshot = Session.RoomOffers(tab);
+        var visited = new Dictionary<string, long>();
+        var tabs = new Dictionary<string, Button>();
+        bool byName = false;
         var rows = new Dictionary<long, Button>();
         var draftPicks = new Dictionary<int, Button>();
         OfficeOffer? selected = null;
@@ -53,9 +67,9 @@ public partial class Main
         int matches = 0;
         var win = _offerWindow = new OfficeOfferWindow
         {
-            Name = "RenewalOffers", Title = "Office renewal offers", Borderless = true,
+            Name = "RenewalOffers", Title = "Room pricing", Borderless = true,
             Exclusive = true, Transient = true, Visible = false,
-            Size = new Vector2I(1140, 700).Min((Vector2I)GetViewportRect().Size - new Vector2I(32,32))
+            Size = new Vector2I(1220, 760).Min((Vector2I)GetViewportRect().Size - new Vector2I(32,32))
         };
         var veil = new ColorRect { Color = new Color("020e1fb8") };
         AddChild(veil);
@@ -90,8 +104,16 @@ public partial class Main
         win.AddChild(frame);
         frame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var top = Row(12);
-        top.AddChild(Glyph("office",34,Blue));
-        top.AddChild(Heading("Renewal offers",36));
+        top.AddChild(Glyph("dollar",30,Blue));
+        top.AddChild(Heading("Room pricing",36));
+        top.AddChild(Space());
+        foreach (var group in PriceTabs)
+        {
+            var tabButton = Action("Prices"+group,group,null);
+            tabs[group] = tabButton;
+            tabButton.CustomMinimumSize = new(144,42);
+            top.AddChild(tabButton);
+        }
         top.AddChild(Space());
         top.AddChild(Glyph("pause",16,Blue));
         top.AddChild(Text("Clock paused",15,Muted));
@@ -103,15 +125,28 @@ public partial class Main
         root.AddChild(columns);
         var left = Column(8);
         var header = Row();
-        header.AddChild(Heading("Office schedule",25));
+        var scheduleTitle = Heading("",25);
+        header.AddChild(scheduleTitle);
         header.AddChild(Space());
         var count = Text("",15,Accent);
         header.AddChild(count);
         left.AddChild(header);
+        var filters = Row(6);
+        var search = _pricingSearch = new LineEdit
+        {
+            Name = "PriceSearch", PlaceholderText = "Type, unit, occupant or status",
+            ClearButtonEnabled = true, RightIcon = HudIcon("search",16,Blue),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0,40)
+        };
+        filters.AddChild(search);
+        var sort = Action("PriceSort","By event",null);
+        sort.CustomMinimumSize = new(104,40);
+        filters.AddChild(sort);
+        left.AddChild(filters);
         var guide = Row();
-        guide.AddChild(Text("Tenant  /  Location",14,Muted));
+        guide.AddChild(Text("Unit  /  Location",14,Muted));
         guide.AddChild(Space());
-        guide.AddChild(Text("Daily ask  /  Next event",14,Muted));
+        guide.AddChild(Text("Listing  /  Next event",14,Muted));
         left.AddChild(guide);
         var list = _offerSchedule = new ScrollContainer
         {
@@ -131,9 +166,23 @@ public partial class Main
         var sheet = Surface(detail,"0e233a",16,13);
         sheet.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         columns.AddChild(sheet);
+        var blank = Column(12);
+        blank.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var noMatch = Heading("No matching units",32);
+        noMatch.HorizontalAlignment = HorizontalAlignment.Center;
+        blank.AddChild(noMatch);
+        var emptyHint = Wrap("",16,Muted);
+        emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
+        blank.AddChild(emptyHint);
+        sheet.AddChild(blank);
         var company = Heading("",31);
         company.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        detail.AddChild(company);
+        var identity = Row();
+        company.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        identity.AddChild(company);
+        var status = Text("",15,new Color(Green));
+        identity.AddChild(Surface(status,"0c323f",10,5));
+        detail.AddChild(identity);
         var location = Fit("",16,Accent);
         detail.AddChild(location);
         var preview = new TextureRect
@@ -145,30 +194,33 @@ public partial class Main
         };
         detail.AddChild(preview);
         var rents = Row(6);
-        Label Rent(string caption)
+        (Label Caption,Label Amount) Rent()
         {
             var cell = Column(3);
-            cell.AddChild(Text(caption,14,Muted));
+            var caption = Text("",14,Muted);
+            cell.AddChild(caption);
             var amount = Fit("",18,Ink);
             cell.AddChild(amount);
             var border = Surface(cell,"091a2c",10,8);
             border.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             rents.AddChild(border);
-            return amount;
+            return (caption,amount);
         }
-        var signed = Rent("Signed / day");
-        var basis = Rent("Base / day");
-        var asking = Rent("Current ask / day");
+        var signed = Rent();
+        var basis = Rent();
+        var asking = Rent();
         detail.AddChild(rents);
         var title = Row();
-        title.AddChild(Heading("Daily offer",25));
+        var fieldTitle = Heading("",25);
+        title.AddChild(fieldTitle);
         title.AddChild(Space());
-        title.AddChild(Text("USD  /  whole office",14,Muted));
+        var units = Text("",14,Muted);
+        title.AddChild(units);
         detail.AddChild(title);
         var controls = Row(6);
         var draft = _offerDraft = new LineEdit
         {
-            Name = "DailyAmount", PlaceholderText = "0.00", AccessibilityName = "Daily rent in dollars",
+            Name = "PriceAmount", PlaceholderText = "0.00", AccessibilityName = "Daily rent in dollars",
             SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0,43),
             SelectAllOnFocus = true, KeepEditingOnTextSubmit = true
         };
@@ -199,8 +251,10 @@ public partial class Main
         var hint = Wrap("",14,Muted);
         outcome.AddChild(hint);
         detail.AddChild(Surface(outcome,"091a2b",10,9));
-        var scope = Fit("",15,Accent);
+        var scope = _pricingScope = Wrap("",15,Accent);
         detail.AddChild(scope);
+        var hidden = _hiddenPrices = Wrap("",15,new Color(Gold));
+        detail.AddChild(hidden);
         var feedback = _offerFeedback = Wrap("",15,Muted);
         feedback.CustomMinimumSize = new(0,40);
         detail.AddChild(feedback);
@@ -216,8 +270,9 @@ public partial class Main
         detail.AddChild(buttons);
         var bottom = Row();
         bottom.AddChild(Glyph("dollar",16,Blue));
-        bottom.AddChild(Text("Signed rent stays fixed until renewal. Vacancies use the new offer immediately.",15,Muted));
-        bottom.AddChild(Space());
+        var note = Fit("",15,Muted);
+        bottom.AddChild(note);
+
         bottom.AddChild(Text("Enter   Apply one",15,Accent));
         root.AddChild(bottom);
 
@@ -228,7 +283,7 @@ public partial class Main
         }
         void Quote()
         {
-            bool valid = GameSession.TryParseOfficeRent(draft.Text, out long cents);
+            bool valid = GameSession.TryParseRoomPrice(draft.Text, out long cents);
             bool enabled = selected?.Editable == true;
             one.Disabled = !enabled || !valid;
             all.Disabled = one.Disabled || matches == 0;
@@ -238,77 +293,130 @@ public partial class Main
                 bool picked = valid && selected != null && cents == GameSession.OfficePreset(selected.BaseMinor,pct);
                 button.AddThemeStyleboxOverride("normal",picked ? Box("1d527e","75d9ff") : Box("122c47","406382"));
             }
-            if (selected == null || !valid)
+            if (selected == null) return;
+            meter.Visible = enabled && valid;
+            if (!enabled)
             {
-                chance.Text = "No estimate";
-                due.Text = "";
-                hint.Text = "Enter a daily amount to preview the next decision.";
-                meter.Value = 0;
-                Message(selected == null ? "Build an office to make a renewal offer."
-                    : "Enter $0 to $92,233,720,368,547,758.07 with at most two decimal places. Check the commas and decimal point.",new Color(Gold));
+                chance.Text = "Sale record";
+                due.Text = "Off market";
+                var ownership = Session.OwnershipFor(selected.RoomId);
+                hint.Text = ownership?.PurchasedAtTick is long purchased
+                    ? $"Purchased {OfferTime(purchased)}   ·   One-time sale   ·   No recurring rent"
+                    : "This unit has no active listing.";
+                Message("The sale is locked. Use the ownership controls to review buyback terms.",Muted);
                 return;
             }
-            var quote = Session.OfficeProspect(selected.RoomId,cents);
-            chance.Text = (selected.IsLeased ? "Renewal" : "Signing") + $" chance    {quote.Chance}%";
-            due.Text = (selected.IsLeased ? "Review  " : "Next offer  ") + OfferTime(quote.DueTick);
+            if (!valid)
+            {
+                chance.Text = "Check amount";
+                due.Text = selected.Event + "  " + OfferTime(selected.DueTick);
+                hint.Text = "Use digits, optional thousands separators and up to two decimal places.";
+                Message("Enter $0 to $92,233,720,368,547,758.07. For example, $1,275.50.",new Color(Gold));
+                return;
+            }
+            var quote = Session.RoomProspect(selected.RoomId,cents);
+            string forecast = selected.Model switch
+            {
+                "Hotel" => "Next booking", "Home" when !selected.IsLeased => "Next intake",
+                "Condo" => "Next buyer", _ => selected.IsLeased ? "Renewal" : "Signing"
+            };
+            chance.Text = $"{forecast} chance    {quote.Chance}%";
+            due.Text = quote.DueTick < 0 ? "On hold" : $"{selected.Event}  {OfferTime(quote.DueTick)}";
             meter.Value = quote.Chance;
             fill.BgColor = new(quote.Chance >= 70 ? Green : quote.Chance >= 30 ? Gold : "ff9288");
-            hint.Text = string.IsNullOrEmpty(quote.Reason) ? "Based on the current price, demand and office conditions." : quote.Reason;
-            Message(enabled ? $"Proposed rent   {ExactMoney(cents)} per day" : selected.Reason,enabled ? Ink : new Color(Gold));
+            hint.Text = string.IsNullOrEmpty(quote.Reason) ? "Based on the proposed price, demand and current conditions." : quote.Reason;
+            Message($"Proposed listing    {ExactMoney(cents)}{(selected.Model == "Condo" ? " one-time sale" : "/" + selected.Period)}",Ink);
         }
 
-        void Choose(OfficeOffer? offer)
+        void Choose(OfficeOffer? offer, bool focusAmount = true)
         {
             if (rows.TryGetValue(_offerSelected, out var previous)) previous.RemoveThemeStyleboxOverride("normal");
             selected = offer;
             _offerSelected = offer?.RoomId ?? 0;
-            draft.Editable = offer?.Editable == true;
+            bool editable = offer?.Editable == true;
+            draft.Editable = editable;
+            detail.Visible = offer != null;
+            blank.Visible = offer == null;
+            title.Visible = controls.Visible = buttons.Visible = editable;
             if (offer == null)
             {
-                company.Text = "No offices yet";
-                location.Text = "The schedule will show built offices in this tower.";
-                signed.Text = basis.Text = asking.Text = "—";
-                scope.Text = "No matching offices";
+                bool empty = snapshot.Count == 0;
+                noMatch.Text = empty ? "No units in this category" : "No matching units";
+                emptyHint.Text = empty ? "Build a unit in this category or choose another tab." : "Try another search or clear the search field.";
                 draft.Clear();
                 preview.Texture = null;
                 matches = 0;
                 Quote();
-                close.GrabFocus();
+                if (focusAmount) search.GrabFocus();
                 return;
             }
+            visited[tab] = offer.RoomId;
             var active = rows[offer.RoomId];
             active.AddThemeStyleboxOverride("normal",Box("194369","6cd8ff"));
-            company.Text = offer.IsLeased ? offer.Company : "Vacant office";
-            location.Text = offer.Name + "   ·   " + OfferAddress(offer);
+            company.Text = offer.Occupant.Length == 0 ? offer.Name : offer.Occupant;
+            location.Text = (offer.Occupant.Length == 0 ? "" : offer.Name + "   ·   ") + OfferAddress(offer);
+            status.Text = offer.Status;
             var def = Catalog.Get(offer.DefinitionId);
             preview.Texture = Canvas.RoomPreview(def,offer.X,offer.Floor);
-            signed.Text = offer.SignedMinor is long rate ? ExactMoney(rate) : "—";
-            basis.Text = ExactMoney(offer.BaseMinor);
-            asking.Text = ExactMoney(offer.AskingMinor);
-            asking.TooltipText = asking.Text;
-            asking.AddThemeFontSizeOverride("font_size",asking.Text.Length > 16 ? 12 : 18);
-            draft.Text = OfferDollars(offer.AskingMinor);
-            var group = snapshot.Where(o => o.DefinitionId == offer.DefinitionId).ToArray();
+            string period = offer.Model == "Condo" ? "sale" : offer.Period;
+            signed.Caption.Text = (offer.Model == "Hotel" || offer.Model == "Condo" ? "Agreed" : "Signed") + " / " + period;
+            basis.Caption.Text = "Base / " + period;
+            asking.Caption.Text = "Listing / " + period;
+            signed.Amount.Text = offer.SignedMinor is long rate ? ExactMoney(rate) : "—";
+            basis.Amount.Text = ExactMoney(offer.BaseMinor);
+            asking.Amount.Text = editable ? ExactMoney(offer.AskingMinor) : "Off market";
+            asking.Amount.AddThemeFontSizeOverride("font_size",asking.Amount.Text.Length > 16 ? 12 : 18);
+            fieldTitle.Text = offer.Model switch { "Hotel" => "Nightly rate", "Condo" => "Sale price", _ => "Daily rent" };
+            units.Text = $"USD  /  whole {offer.Unit}";
+            draft.AccessibilityName = fieldTitle.Text + " in dollars";
+            one.Text = "Apply to this " + offer.Unit;
+            draft.Text = editable ? OfferDollars(offer.AskingMinor) : "";
+            var group = snapshot.Where(o => o.Editable && o.DefinitionId == offer.DefinitionId).ToArray();
             matches = group.Length;
-            int leased = group.Count(o => o.IsLeased);
-            scope.Text = $"{offer.Name}   ·   {leased} leased   ·   {matches - leased} vacant";
+            int missing = group.Count(o => !rows.ContainsKey(o.RoomId));
+            var counts = group.GroupBy(o => o.Status).Select(g => $"{g.Count()} {g.Key.ToLowerInvariant()}");
+            scope.Text = editable ? offer.Name + "   ·   " + string.Join("   ·   ",counts) : "Owned units are excluded from bulk changes.";
+            hidden.Visible = editable && missing > 0;
+            hidden.Text = $"{missing} of {matches} matches hidden by search will also be updated.";
             all.Text = $"Apply to all of this type ({matches})";
             Quote();
-            draft.GrabFocus();
-            draft.SelectAll();
+            if (focusAmount)
+            {
+                if (editable) { draft.GrabFocus(); draft.SelectAll(); }
+                else active.GrabFocus();
+            }
             Callable.From(() =>
             {
                 if (IsInstanceValid(active) && active.IsInsideTree() && win.Visible) list.EnsureControlVisible(active);
             }).CallDeferred();
         }
 
-        void Populate(long? target)
+        void Populate(long? target, bool focusAmount = true)
         {
             Clear(items);
             rows.Clear();
-            count.Text = $"{snapshot.Count(o => o.IsLeased)} leased   ·   {snapshot.Count(o => !o.IsLeased)} vacant";
-            if (snapshot.Count == 0) items.AddChild(Wrap("No office renewals or vacancies are scheduled.",16,Muted));
-            foreach (var o in snapshot)
+            string query = search.Text.Trim();
+            bool Includes(string value) => value.Contains(query,StringComparison.OrdinalIgnoreCase);
+            bool Match(OfficeOffer o)
+            {
+                if (query.StartsWith('#')) return query == $"#{o.RoomId}";
+                return Includes(o.Name) || Includes(o.DefinitionId) || Includes(o.Status) || Includes(o.Occupant) ||
+                    Includes(o.Event) || Includes(OfferAddress(o)) || Includes($"{o.Unit} {o.RoomId}") || Includes(o.Model);
+            }
+            var matchesSearch = snapshot.Where(Match);
+            if (byName) matchesSearch = matchesSearch.OrderBy(o => o.Name,StringComparer.OrdinalIgnoreCase).ThenBy(o => o.RoomId);
+            var visible = matchesSearch.ToArray();
+            scheduleTitle.Text = tab switch { "Hotel" => "Guest rooms", "Residential" => "Homes", _ => "Office suites" };
+            count.Text = $"{visible.Length} of {snapshot.Count} units";
+            note.Text = tab switch
+            {
+                "Hotel" => "New bookings only. Confirmed reservations and checked-in guests keep their nightly rate.",
+                "Residential" => "New leases, accepted renewals and future sales only. Signed terms and agreed sale prices stay fixed.",
+                _ => "New leases and accepted renewals only. Signed rents stay fixed until renewal."
+            };
+            foreach (var (group,b) in tabs)
+                b.AddThemeStyleboxOverride("normal", group == tab ? Box("195583","6ccaff") : Box("122c47","406382"));
+            foreach (var o in visible)
             {
                 var row = Action("Suite"+o.RoomId,"",() => Choose(o));
                 rows[o.RoomId] = row;
@@ -316,33 +424,51 @@ public partial class Main
                 row.CustomMinimumSize = new(0,78);
                 var content = Column(1);
                 var nameLine = Row(5);
-                nameLine.AddChild(Glyph(o.IsLeased ? "office" : "dollar",17,o.IsLeased ? Blue : Gold));
-                string tenant = o.IsLeased ? o.Company : "Vacant";
-                nameLine.AddChild(Fit(tenant,16,o.IsLeased ? Ink : new Color(Gold)));
-                nameLine.AddChild(Text(ExactMoney(o.AskingMinor),o.AskingMinor > 99999999999 ? 13 : 16,new Color(Green)));
+                nameLine.AddChild(Glyph(o.Model == "Office" ? "office" : "dollar",17,o.Editable ? Blue : Gold));
+                string tenant = o.Occupant.Length == 0 ? o.Name : o.Occupant;
+                nameLine.AddChild(Fit(tenant,16,Ink));
+                string price = o.Editable ? ExactMoney(o.AskingMinor)+"/"+o.Period : "Sold  "+ExactMoney(o.SignedMinor ?? 0);
+                nameLine.AddChild(Text(price,price.Length > 20 ? 13 : 16,new Color(Green)));
                 content.AddChild(nameLine);
-                content.AddChild(Fit(o.Name,14,Muted));
+                content.AddChild(Fit(o.Occupant.Length == 0 ? o.Status : o.Name+"  ·  "+o.Status,14,Muted));
                 var footer = Row(4);
                 footer.AddChild(Fit(OfferAddress(o),14,Muted));
-                footer.AddChild(Text((o.IsLeased ? "Review  " : "Offer  ") + OfferTime(o.DueTick),14,Accent));
+                string when = o.Editable ? o.Event + "  " + OfferTime(o.DueTick) : o.Event;
+                footer.AddChild(Text(when,14,Accent));
                 content.AddChild(footer);
-                row.AccessibilityName = $"{tenant}   {o.Name}   {OfferAddress(o)}   {OfferTime(o.DueTick)}   {ExactMoney(o.AskingMinor)}";
+                row.AccessibilityName = $"{o.Name}   {o.Occupant}   {o.Status}   {OfferAddress(o)}   {when}   {price}";
                 ButtonContent(row,content,11,7);
                 items.AddChild(row);
             }
-            Choose(snapshot.FirstOrDefault(o => o.RoomId == target) ?? snapshot.FirstOrDefault());
+            Choose(visible.FirstOrDefault(o => o.RoomId == target) ?? visible.FirstOrDefault(),focusAmount);
         }
+
+        foreach (var (group,button) in tabs) button.Pressed += () =>
+        {
+            tab = group;
+            search.Text = "";
+            snapshot = Session.RoomOffers(tab);
+            Populate(visited.GetValueOrDefault(tab));
+        };
+        search.TextChanged += _ => Populate(_offerSelected,false);
+        search.TextSubmitted += _ => Choose(selected);
+        sort.Pressed += () =>
+        {
+            byName = !byName;
+            sort.Text = byName ? "By type" : "By event";
+            Populate(_offerSelected);
+        };
 
         void Apply(bool bulk)
         {
-            if (submitting || !win.Visible || selected == null || !GameSession.TryParseOfficeRent(draft.Text,out long value))
+            if (submitting || !win.Visible || selected?.Editable != true || !GameSession.TryParseRoomPrice(draft.Text,out long value))
             { Quote(); return; }
             submitting = true;
             try
             {
                 long id = selected.RoomId;
-                var result = Session.ApplyOfficeOffer(snapshot,id,value,bulk);
-                snapshot = Session.OfficeOffers();
+                var result = Session.ApplyRoomOffer(snapshot,id,value,bulk);
+                snapshot = Session.RoomOffers(tab);
                 Populate(id);
                 Message(result.Message,new Color(result.Success ? Green : Gold));
                 if (!result.Success) return;

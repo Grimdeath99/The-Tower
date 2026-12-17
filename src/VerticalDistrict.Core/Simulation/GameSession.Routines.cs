@@ -61,7 +61,8 @@ public sealed partial class GameSession
         foreach (var person in _people.Values.ToArray())
         {
             if (person.Activity != PersonActivity.Visiting || person.ActionAt <= Tick + 60 ||
-                _outings.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id) || OutingPurpose(person) is not { } purpose ||
+                _outings.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id) ||
+                person.Role == "Guest" && HotelTrayFor(person.Id) != null || OutingPurpose(person) is not { } purpose ||
                 BusinessActorMustLeave(person) || OwnershipActorMustLeave(person)) continue;
             var origin = WorkerOrigin(Room(person.RoomId)!, person.Id);
             var targets = World.Rooms.Where(r => purpose == "Restroom" ? r.DefinitionId == "public-restroom"
@@ -85,8 +86,9 @@ public sealed partial class GameSession
             foreach (var target in eligible)
             {
                 if (purpose != "Restroom" && _nextFoodOrderId == long.MaxValue) break;
-                var route = Transport.PrepareDiversion(person.Id, target.Floor, target.X);
-                if (route == null || !Transport.CanReach(target.Floor, target.X, origin.Floor, origin.X))
+                bool accessible = person.Role == "Guest" && BookingForPerson(person.Id)?.StepFree == true;
+                var route = Transport.PrepareDiversion(person.Id, target.Floor, target.X,stepFree:accessible);
+                if (route == null || !HotelRoute(target,origin,accessible))
                 { NoteBlock(target.Id, "No round trip from the assigned room."); continue; }
                 route();
                 var order = purpose == "Restroom" ? (long?)null : _nextFoodOrderId;
@@ -111,7 +113,8 @@ public sealed partial class GameSession
         // A seat is released even when a blocked passenger has to retry their return.
         if (outing.Decor != null) outing = outing with { Decor = null };
         var origin = WorkerOrigin(Room(outing.OriginRoomId)!, person.Id);
-        var redirect = planned ?? Transport.PrepareDiversion(person.Id, origin.Floor, origin.X);
+        var redirect = planned ?? Transport.PrepareDiversion(person.Id, origin.Floor, origin.X,
+            stepFree:person.Role == "Guest" && BookingForPerson(person.Id)?.StepFree == true);
         DetachOrder(person.Id);
         if (redirect == null)
         {
@@ -156,6 +159,7 @@ public sealed partial class GameSession
             _people[person.Id] = person with { Activity = PersonActivity.Visiting, ActionAt = outing.ResumeUntil };
             return;
         }
+        if (outing.Purpose == "HotelService") { ResolveHotelBenefit(person, outing, journey); return; }
         if (outing.Purpose is "Leisure" or "Service") { ReturnFromOuting(person, outing); return; }
         if (outing.Purpose == "Decor")
         {

@@ -198,7 +198,7 @@ public partial class Main
             {
                 var p = _rules.Promotions.Single(p => p.Rank == World.Rank + 1);
                 var diversity = World.Rooms.Where(r => Session.OperationFor(r.Id)?.Open == true && Session.IsAccessible(r.Id)).Select(r => _rules.For(r.DefinitionId)?.Model).Distinct().Count();
-                var hotels = World.Rooms.Count(r => r.DefinitionId == "hotel-room" && Session.IsAccessible(r.Id) && Session.OperationFor(r.Id)!.Condition >= 80);
+                var hotels = World.Rooms.Count(r => _rules.For(r.DefinitionId)?.Model == "Hotel" && Session.IsAccessible(r.Id) && Session.OperationFor(r.Id)!.Condition >= 80);
                 lines.Add($"NEXT · {Catalog.GetRank(p.Rank).Name}\nPeak occupants (excluding service staff) {Session.PeakPopulation} / {p.Population}\nLast closed operating profit {FinanceMoney(Session.Reports.LastOrDefault()?.ProfitMinor ?? 0)} / {FinanceMoney(p.DailyProfitMinor)}\nAccessible open facility types {diversity} / {p.Diversity}\nSatisfaction {Session.Satisfaction}% / {p.Satisfaction}%\nCleanliness {Session.Cleanliness}% / {p.Cleanliness}%\nQuality hotel rooms {hotels} / {p.HotelRooms}\nCompleted physical journeys {Session.CompletedTrips} / {p.SuccessfulTrips}");
                 var unmet = Session.UnmetRankRequirements();
                 lines.Add(unmet.Count == 0 ? "Requirements met. Award occurs at the next hourly progression review." : "STILL NEEDED\n" + string.Join("\n", unmet));
@@ -223,10 +223,18 @@ public partial class Main
         var dutyAccess = Session.DiagnoseServiceAccess(id);
         var assignment = rule.Model == "Condo" ? $"assigned residents {Session.CondoResidentCapacity(id)} · "
             : rule.Model is "Office" or "Home" ? $"contracted members {Session.ContractedOccupancy(id)} · " : "";
+        var price = rule.Model switch
+        {
+            "Hotel" => $"Nightly rate for new bookings {FinanceMoney(op.PriceMinor)}",
+            "Office" or "Home" => $"Daily asking rent {FinanceMoney(op.PriceMinor)}",
+            "Condo" when Session.OwnershipFor(id)?.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating => "Off market",
+            "Condo" => $"Listing price {FinanceMoney(op.PriceMinor)}",
+            _ => $"Asking price {FinanceMoney(op.PriceMinor)}"
+        };
         var lines = new List<string> { RoomNow(Session.PresentationFor(id)),
             $"{assignment}Places reserved including occupants {Session.ReservedCapacity(id)}",
             $"Cleanliness {op.Cleanliness}% · condition {op.Condition}% · demand {assessment.Score}% · satisfaction {assessment.Satisfaction}%",
-            $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\nAsking price {FinanceMoney(op.PriceMinor)} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
+            $"Public access: {(Session.IsAccessible(id) ? "connected" : "unreachable")} · duty access from staffed depot: {(dutyAccess.Status == RouteStatus.Reachable ? "connected" : "unreachable")}\n{price} · hired staff {op.Staff} · daily wages {FinanceMoney(op.Staff * rule.StaffSalaryMinor)}" };
         if (Session.LeisureFor(id) is { } leisure)
         {
             lines[1] = $"{leisure.Status}  ·  {WithCapacity(leisure.Occupied, leisure.Capacity)} admitted\n" + LeisurePulse(leisure);

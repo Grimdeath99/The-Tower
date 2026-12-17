@@ -69,7 +69,7 @@ public sealed partial class GameSession
             { FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The serviced room was removed."); continue; }
             if (IsUpkeep(task.Kind) && !NeedsCleaning(operation) && !NeedsMaintenance(operation))
             { FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The room no longer needs this work."); continue; }
-            if (task.Kind != ServiceTaskKind.Assistance && Rules.For(target.DefinitionId)?.Model == "Hotel"
+            if (task.Kind is not (ServiceTaskKind.Assistance or ServiceTaskKind.HotelDelivery) && Rules.For(target.DefinitionId)?.Model == "Hotel"
                 && (Occupancy(target.Id) > 0 || HotelBookingFor(target.Id) is { Status: HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn }))
             { BlockUnclaimedTask(task, "Waiting for the hotel guest to check out."); continue; }
 
@@ -106,6 +106,10 @@ public sealed partial class GameSession
     private void BlockUnclaimedTask(ServiceTask task, string reason)
     {
         if (task.Status == ServiceTaskStatus.Blocked && task.Reason == reason) return;
+        if (task.Status == ServiceTaskStatus.InProgress && task.WorkDueTick is long due &&
+            task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
+            Room(task.RoomId) is { } unit && HotelCatalog.Find(unit.DefinitionId) is { IsService: false })
+            _hotelWorkLeft[task.Id] = checked((int)Math.Max(1, due - Tick));
         _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.Blocked, WorkerPersonId = null,
             DepotRoomId = null, UpdatedTick = Tick, WorkDueTick = null, FinishedTick = null, Reason = reason };
     }
@@ -148,6 +152,12 @@ public sealed partial class GameSession
             }
             if (worker.Activity == PersonActivity.Working)
             {
+                if (Tick % 60 == 0 && HotelCatalog.Find(target.DefinitionId) is { IsService: false } &&
+                    !Transport.CanReach(target.Floor, target.X, depot.Floor, depot.X, ServiceActivity(task.Kind)))
+                {
+                    BlockUnclaimedTask(task, "Staff route interrupted. Work saved until access returns.");
+                    ReturnServiceWorker(worker); continue;
+                }
                 if (Tick >= worker.ActionAt) CompleteService(worker, task);
                 continue;
             }
@@ -160,13 +170,13 @@ public sealed partial class GameSession
             }
             CompletedTrips++;
             Activity = Activity with { Reached = Activity.Reached + 1 };
-            if (task.Kind != ServiceTaskKind.Assistance && Rules.For(target.DefinitionId)?.Model == "Hotel"
+            if (task.Kind is not (ServiceTaskKind.Assistance or ServiceTaskKind.HotelDelivery) && Rules.For(target.DefinitionId)?.Model == "Hotel"
                 && (Occupancy(target.Id) > 0 || HotelBookingFor(target.Id) is { Status: HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn }))
             {
                 BlockUnclaimedTask(task, "The hotel room is occupied; work must wait for checkout.");
                 ReturnServiceWorker(worker); continue;
             }
-            var workDue = checked(Tick + WorkDuration(depot));
+            var workDue = checked(Tick + WorkDuration(depot, target, task.Kind, task.Id));
             if (workDue > LastFinish(_facilities[depot.Id]))
             {
                 BlockUnclaimedTask(task, "Not enough shift remaining for this job.");
@@ -185,6 +195,7 @@ public sealed partial class GameSession
             FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The serviced room was removed.");
             ReturnServiceWorker(worker); return;
         }
+        if (task.Kind == ServiceTaskKind.HotelDelivery) { DeliverHotelTray(worker, task); return; }
         var clean = task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance;
         var repair = task.Kind is ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance;
         var postings = new List<FinancialPosting>();
@@ -246,12 +257,15 @@ public sealed partial class GameSession
 
     private void FinishServiceTask(ServiceTask task, ServiceTaskStatus status, string reason)
     {
+        _hotelWorkLeft.Remove(task.Id);
         _serviceTasks[task.Id] = task with { Status = status, UpdatedTick = Tick, FinishedTick = Tick, Reason = reason };
         TrimServiceHistory();
     }
 
     private void CancelRoomServiceTasks(long roomId)
     {
+        foreach (var order in _hotelOrders.Values.Where(o => o.Open && o.FacilityId == roomId).ToArray())
+            CancelHotelBenefit(order, "Guest service removed. No charge.");
         // The committed displacement plan owns the worker's route. Do not recall that worker a second
         // time here, especially when the car has not yet reached a safe landing.
         foreach (var task in _serviceTasks.Values.Where(task => !ServiceTaskIsTerminal(task)
@@ -269,7 +283,7 @@ public sealed partial class GameSession
     {
         foreach (var task in _serviceTasks.Values.Where(task => task.DepotRoomId == depotId && !ServiceTaskIsTerminal(task)).ToArray())
         {
-            if (Room(depotId)?.DefinitionId == "service-room" && IsUpkeep(task.Kind) && ServiceTaskIsClaimed(task))
+            if (Room(depotId)?.DefinitionId == "service-room" && HotelCatalog.Find(Room(task.RoomId)?.DefinitionId ?? "") == null && IsUpkeep(task.Kind) && ServiceTaskIsClaimed(task))
                 FinishServiceTask(task, ServiceTaskStatus.Cancelled, "The manager closed the service depot; worker is returning safely.");
             else BlockUnclaimedTask(task, "Depot closed. Awaiting reassignment.");
             if (task.WorkerPersonId is { } workerId && _people.TryGetValue(workerId, out var worker)) ReturnServiceWorker(worker);

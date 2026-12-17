@@ -26,7 +26,7 @@ public sealed partial class GameSession
 
     private void RestoreFacilities(FacilitySnapshot? snapshot)
     {
-        var sites = World.Rooms.Where(r => ServiceCatalog.IsRoom(r.DefinitionId)).ToArray();
+        var sites = World.Rooms.Where(r => ServiceCatalog.Find(r.DefinitionId) != null).ToArray();
         if (snapshot == null)
         {
             Require(sites.All(r => ServiceCatalog.Find(r.DefinitionId)!.IsLegacy) && !World.Ledger.Any(e => e.Category == "Sales.Services"), "Missing service facilities.");
@@ -38,7 +38,7 @@ public sealed partial class GameSession
         _nextVisit = snapshot.NextVisit;
         foreach (var f in snapshot.Rooms)
         {
-            Require(f != null && f.DefinitionId != null && ServiceCatalog.IsRoom(f.DefinitionId) &&
+            Require(f != null && f.DefinitionId != null && ServiceCatalog.Find(f.DefinitionId) != null &&
                 Room(f.RoomId)?.DefinitionId == f.DefinitionId && _facilities.TryAdd(f.RoomId, f),
                 "Unknown or duplicate service facility.");
             var d = ServiceCatalog.Find(f.DefinitionId)!;
@@ -115,7 +115,7 @@ public sealed partial class GameSession
 
     private void ValidateWorkStock()
     {
-        foreach (var task in _serviceTasks.Values.Where(j => !ServiceTaskIsTerminal(j) && !IsUpkeep(j.Kind)))
+        foreach (var task in _serviceTasks.Values.Where(j => !ServiceTaskIsTerminal(j) && !IsUpkeep(j.Kind) && j.Kind != ServiceTaskKind.HotelDelivery))
         {
             var s = StockFor(task.RoomId);
             Require(s != null && (task.Kind != ServiceTaskKind.Linen || s.DirtyLinen > 0) &&

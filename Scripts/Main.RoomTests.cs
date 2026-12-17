@@ -146,6 +146,7 @@ public partial class Main
     private void VerifyRoomSprites(Action<bool, string> check)
     {
         var summary = RoomSprites.ValidateCatalog(Catalog);
+        Canvas.VerifyHotelFrames(check);
         var sheets = new HashSet<Texture2D>();
         int suites = 0;
         var original = Session;
@@ -213,5 +214,55 @@ public partial class Main
 
         long bytes = sheets.Sum(s => 4L * s.GetWidth() * s.GetHeight());
         GD.Print($"ROOM_SPRITES: {summary} Preview and live samples use {sheets.Count} shared sheets ({bytes / 1048576d:F1} MiB RGBA8).");
+    }
+}
+
+public partial class TowerCanvas
+{
+    internal void VerifyHotelFrames(Action<bool, string> check)
+    {
+        int frames = 0, beds = 0;
+        var sheets = new HashSet<Texture2D>();
+        foreach (var hotel in HotelCatalog.All)
+        {
+            string[] keys = hotel.IsService
+                ? ["day-0", "night-0", "work-0", "work-1", "work-2", "work-3"]
+                : ["day-0", "night-0", "reserved", "stay-day", "stay-night", "dirty", "turnover"];
+            var size = new Vector2(hotel.Width * Bay - 3, hotel.Height * Story - 8);
+            var areas = new HashSet<Rect2>();
+            foreach (var key in keys)
+            {
+                var cell = (AtlasTexture)RoomSprites.Get(hotel.Id, key);
+                check(cell.GetSize() == size && areas.Add(cell.Region), $"Hotel cell geometry {hotel.Id}/{key}");
+                sheets.Add(cell.Atlas);
+                frames++;
+            }
+            if (hotel.IsService) continue;
+            var plan = HotelPlanFor(hotel);
+            check(plan.Stair.HasValue == (hotel.Height == 2), "Hotel internal stair " + hotel.Id);
+            foreach (var posts in new[] { plan.Day, plan.Beds })
+            {
+                var positions = new HashSet<(int X, int Level, int Lift)>();
+                foreach (var p in posts)
+                {
+                    check(p.X >= 8 && p.X <= size.X - 8 && p.Level >= 0 && p.Level < hotel.Height &&
+                        positions.Add((p.X, p.Level, p.Lift)), "Shared or off-site guest anchor " + hotel.Id);
+                    string level = hotel.LevelsBottomFirst[p.Level];
+                    int column = Math.Clamp((p.X - 2) * level.Length / ((int)size.X - 4), 0, level.Length - 1);
+                    if (hotel.Id == HotelCatalog.Sky)
+                    {
+                        column = 0;
+                        while (column + 1 < level.Length && SkyEdges[column + 1] <= p.X) column++;
+                        check(p.Level == 0 || (p.X + 2) / Bay is not (1 or 2), "Guest in upper salon opening");
+                    }
+                    check(level[column] is not ('U' or '-'), "Guest anchor in stair or void " + hotel.Id);
+                }
+                check(posts == plan.Beds ? posts.Length == hotel.Guests : posts.Length >= hotel.Guests,
+                    "Missing guest posts " + hotel.Id);
+            }
+            beds += plan.Beds.Length;
+        }
+        check(sheets.Count == 32 && frames == 216, "Missing independent Hotel sheets or states.");
+        GD.Print($"HOTEL_SPRITES_PASS: {sheets.Count} designs, {frames} frames and {beds} matched day/night guest spaces.");
     }
 }

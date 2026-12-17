@@ -79,7 +79,8 @@ public sealed partial class GameSession
             Require(task.WorkerPersonId == null || task.WorkerPersonId > 0 && task.WorkerPersonId < _nextPersonId,
                 "Invalid service worker reference.");
             Require(task.DepotRoomId == null || historicRooms.Contains(task.DepotRoomId.Value), "Invalid service depot reference.");
-            Require(task.WorkDueTick == null || task.WorkDueTick >= task.CreatedTick && task.WorkDueTick <= checked(Tick + 3600),
+            Require(task.WorkDueTick == null || task.WorkDueTick >= task.CreatedTick && task.WorkDueTick <= checked(Tick + Math.Max(3600,
+                (HotelCatalog.Find(Room(task.RoomId)?.DefinitionId ?? "")?.CleanMinutes ?? 0) * 60)),
                 "Invalid service work deadline.");
             if (ServiceTaskIsTerminal(task))
                 Require(task.FinishedTick != null && task.FinishedTick >= task.CreatedTick
@@ -131,9 +132,9 @@ public sealed partial class GameSession
             var rule = Rules.For(Room(tenant.RoomId)!.DefinitionId)!;
             Require(tenant.StartDay >= 1 && tenant.StartDay <= Day && tenant.RenewalDay > tenant.StartDay
                 && tenant.RenewalDay <= Day + (OfficeCatalog.Find(rule.Id)?.TermDays ?? Rules.Management.LeaseDays)
-                && tenant.AgreedRentMinor >= 0 && tenant.AgreedRentMinor <= (tenant.Kind == "Office" ? 3_000_000_000L : 100_000_000L)
+                && tenant.AgreedRentMinor is >= 0 and <= WalletTuning.MaxBudgetMinor
                 && (tenant.RentBudgetMinor is null || tenant.Kind == "Home" && tenant.RentBudgetMinor >= tenant.AgreedRentMinor
-                    && tenant.RentBudgetMinor <= 3_000_000_000)
+                    && tenant.RentBudgetMinor <= WalletTuning.MaxBudgetMinor)
                 && tenant.MemberIds != null && tenant.MemberIds.Length is > 0 && tenant.MemberIds.Length <= rule.Capacity
                 && tenant.LastArrivalDay >= 0 && tenant.LastArrivalDay <= Day && tenant.LastPaidDay >= 0 && tenant.LastPaidDay <= Day
                 && tenant.LastOccupiedDay >= 0 && tenant.LastOccupiedDay <= Day && tenant.LastReviewDay >= tenant.StartDay
@@ -225,19 +226,22 @@ public sealed partial class GameSession
                 && Room(booking.RoomId) is { } room && Rules.For(room.DefinitionId)?.Model == "Hotel"
                 && booking.PersonId > 0 && booking.PersonId < _nextPersonId && !_bookingByPerson.ContainsKey(booking.PersonId)
                 && !_tenantMembers.ContainsKey(booking.PersonId) && FoodForPerson(booking.PersonId) is null or { MemberVisit: true }
-                && Enum.IsDefined(booking.Status) && booking.AgreedNightlyPriceMinor is >= 0 and <= 100_000_000
-                && booking.Nights is >= 1 and <= 30 && booking.ReservedAt >= 0 && booking.ReservedAt <= Tick
-                && booking.CheckInDeadline >= booking.ReservedAt && booking.CheckInDeadline <= Tick + Rules.Management.HotelArrivalTimeoutSeconds
+                && Enum.IsDefined(booking.Status) && booking.Nights is >= 1 and <= 30
+                && booking.AgreedNightlyPriceMinor >= 0 && booking.AgreedNightlyPriceMinor <= WalletTuning.MaxBudgetMinor / booking.Nights
+                && booking.ReservedAt >= 0 && booking.ReservedAt <= Tick
+                && booking.CheckInDeadline >= booking.ReservedAt && booking.CheckInDeadline <= Math.Max(Tick,booking.Plan == null || booking.ArrivalDay < Day || booking.ArrivalDay > Day + 365 ? Tick : HotelClock(booking.ArrivalDay,14)) + Rules.Management.HotelArrivalTimeoutSeconds
                 && booking.EndReason != null && booking.EndReason.Length <= 500, "Invalid hotel booking identity, price, or reservation.");
+            ValidateHotelStay(booking);
             var active = booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn;
             _people.TryGetValue(booking.PersonId, out var guest);
             Require(guest == null ? !active : guest.Role == "Guest" && AssignmentRoom(guest) == booking.RoomId,
                 "Hotel booking has lost its active guest or references another room.");
-            Require(active ? assignedHotels.Add(booking.RoomId) && booking.FinishedAt == 0 && booking.EndReason.Length == 0
+            Require(booking.Status == HotelBookingStatus.Scheduled ? booking.FinishedAt == 0 && booking.EndReason.Length == 0 && guest == null :
+                active ? assignedHotels.Add(booking.RoomId) && booking.FinishedAt == 0 && booking.EndReason.Length == 0
                     && _operations[booking.RoomId].ReservationPersonId == booking.PersonId
                 : booking.FinishedAt >= booking.ReservedAt && booking.FinishedAt <= Tick && booking.EndReason.Length > 0,
                 "Overlapping hotel assignments or invalid completed stay.");
-            if (booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.Cancelled)
+            if (booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.Cancelled or HotelBookingStatus.Scheduled)
             {
                 Require(booking.CheckedInAt == 0 && booking.CheckoutAt == 0 && booking.ChargedMinor == 0
                     && (booking.Status != HotelBookingStatus.Reserved || guest!.Activity is PersonActivity.Arriving or PersonActivity.Stranded),
@@ -258,13 +262,15 @@ public sealed partial class GameSession
                         "Checked-in guest and checkout schedule disagree.");
                 RequireSale(booking.RoomId, booking.PersonId, "Sales.Hotel", booking.ChargedMinor, booking.CheckedInAt);
             }
-            _hotelBookings.Add(booking.Id, booking); _bookingByPerson.Add(booking.PersonId, booking.Id);
-            if (booking.Status == HotelBookingStatus.Reserved) _activeHotelBookings.Add(booking.Id);
+            _hotelBookings.Add(booking.Id, booking);
+            foreach (long person in booking.Members) _bookingByPerson.Add(person,booking.Id);
+            if (booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.Scheduled || booking.DeskRoomId.HasValue)
+                _activeHotelBookings.Add(booking.Id);
         }
         var pendingTenants = _pendingBilling.SelectMany(batch => batch.Obligations).Where(o => o.TenantId.HasValue).Select(o => o.TenantId!.Value).ToHashSet();
         Require(_tenants.Values.Count(t => t.Status == TenancyStatus.Ended && !pendingTenants.Contains(t.Id)) <= Rules.Management.BusinessHistoryLimit
             && _foodOrders.Values.Count(o => o.Status is FoodOrderStatus.Completed or FoodOrderStatus.Abandoned && o.Dining is not { Stage: "Clearing" } && !_people.ContainsKey(o.PersonId)) <= Rules.Management.BusinessHistoryLimit
-            && _hotelBookings.Values.Count(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled && !_people.ContainsKey(b.PersonId)) <= Rules.Management.BusinessHistoryLimit,
+            && _hotelBookings.Values.Count(b => b.Status is HotelBookingStatus.CheckedOut or HotelBookingStatus.Cancelled && !b.Members.Any(_people.ContainsKey)) <= Rules.Management.BusinessHistoryLimit,
             "Completed business history exceeds its configured limit.");
         _nextTenantId = saved.NextTenantId; _nextFoodOrderId = saved.NextFoodOrderId; _nextBookingId = saved.NextBookingId;
     }

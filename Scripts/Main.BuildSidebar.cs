@@ -12,7 +12,7 @@ public partial class Main
         ("Shops", "storefront", "Retail stores"),
         (DiningCategory, "dining", ""),
         ("Residential", "residential", "Apartments,\ncondominiums"),
-        ("Hotel", "bed", "Guest rooms"),
+        ("Hotel", "bed", "Rooms, suites,\nservice"),
         ("Transport", "lift", "Lifts, stairs,\nsubway"),
         ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
         ("Leisure", "film", "Fitness, games,\nshows, attractions"),
@@ -232,6 +232,7 @@ public partial class Main
         _sidebarPalette.AddChild(BuildLeisureTabs());
         _sidebarPalette.AddChild(BuildServiceTabs());
         _sidebarPalette.AddChild(BuildOfficeTabs());
+        _sidebarPalette.AddChild(BuildHotelTabs());
         _homeTenure = CatalogueSelector("HomeTenure", "All", ["Rentals", "Condominiums"]);
         _sidebarPalette.AddChild(_homeTenure);
         var filters = Column(4);
@@ -304,7 +305,7 @@ public partial class Main
         d.Category == "Homes" && d.Operations.Model is "Home" or "Condo";
 
     // Use the permanent operating model, even during vacancies and cleaning.
-    private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel";
+    private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel" || HotelCatalog.Find(d.Id) != null;
 
     private static string CatalogueGroup(FacilityDefinition d) =>
         IsOffice(d) ? "Offices" : IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" : IsServiceRoom(d) ? "Services" : d.Category;
@@ -336,7 +337,7 @@ public partial class Main
         {
             "Shops" => "Search name or tag…",
             "Residential" => "Search homes, features…",
-            "Hotel" => "Search guest rooms…",
+            "Hotel" => "Room, beds, service…",
             DiningCategory => "Name, dish or service…",
             "Leisure" => "Name or activity…",
             "Services" => "Room, visit or job…",
@@ -357,6 +358,9 @@ public partial class Main
         _leisureTabBar.Visible = category == "Leisure";
         _leisureFilter = leisureFilter ?? "all";
         _favoriteLeisureOnly.SetPressedNoSignal(false);
+        _hotelTabBar.Visible = category == "Hotel";
+        _hotelFilter = "all";
+        _favoriteHotelsOnly.SetPressedNoSignal(false);
         _homeTenure.Visible = category == "Residential";
         _homeTenure.Select(0);
         _homeTenure.TooltipText = "";
@@ -452,7 +456,7 @@ public partial class Main
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.AddChild(heading);
         info.AddChild(title);
-        info.AddChild(Wrap("After checkout, a cleaner must reach the room from a staffed Janitor Station.", 14, Muted));
+        info.AddChild(Wrap("Use a Hotel Housekeeping Station or the shared Janitor Station for checkout cleaning.", 14, Muted));
         var link = Button("Janitor Station  ›", () => FocusBuildEntry("Services", "service-room"),
             "Open the shared Janitor Station in Build → Services.");
         link.Name = "HotelCleaningLink";

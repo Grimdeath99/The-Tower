@@ -36,8 +36,9 @@ aside{display:flex;flex-direction:column;background:#0d1a2b;border-right:1px sol
 .filters{padding:17px 14px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
 .group-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:5px}
 .group-heading .tag{margin:0}
-#offices{height:25px;padding:2px 8px;font-size:13px;color:var(--sky)}
-#offices[aria-pressed=true]{color:white;border-color:var(--sky);background:#143959}
+.group-heading .filters-shortcuts{display:flex;gap:5px}
+.filters-shortcuts button{height:25px;padding:2px 8px;font-size:13px;color:var(--sky)}
+.filters-shortcuts button[aria-pressed=true]{color:white;border-color:var(--sky);background:#143959}
 #search::placeholder{color:#97aec8}
 #mobile{display:none}
 nav{padding:0 10px 18px;overflow:auto;scrollbar-color:#395574 transparent}
@@ -128,7 +129,10 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
     <div>
       <div class="group-heading">
         <label class="tag" for="group">Group</label>
-        <button id="offices" aria-pressed="false" title="Toggle the Offices group">Offices</button>
+        <div class="filters-shortcuts">
+          <button id="hotel" aria-pressed="false" title="Toggle the Hotel group">Hotel</button>
+          <button id="offices" aria-pressed="false" title="Toggle the Offices group">Offices</button>
+        </div>
       </div>
       <select id="group"></select>
     </div>
@@ -204,7 +208,8 @@ const keys = () => sequences.get($("sequence").value);
 const region = () => groups[current.id].frames[frame];
 
 function filter() {
-  $("offices").setAttribute("aria-pressed", String($("group").value === "Offices"));
+  for (const button of document.querySelectorAll(".filters-shortcuts button"))
+    button.setAttribute("aria-pressed", String($("group").value === button.textContent));
   const query = $("search").value.toLowerCase().trim().replace(/[-_]/g," ");
   const matches = rooms.filter(item => (!$("group").value || item.group === $("group").value) &&
     (item.group + " " + item.name + " " + item.id).toLowerCase().replace(/[-_]/g," ").includes(query));
@@ -246,6 +251,7 @@ function highlightRoom() {
 
 // Keep individual station overlays in separate loops.
 function family(key) {
+  if (current.group === "Hotel" && groups[current.id].frames["stay-day"]) return "Stay cycle";
   return key.replace(/-(\d+)(-slot\d+)?$/, "$2");
 }
 
@@ -257,7 +263,8 @@ function selectRoom(item) {
   $("title").textContent = item.name;
   $("room").textContent = item.id;
   const records = groups[item.id].frames;
-  frameNames = Object.keys(records).sort(order.compare);
+  frameNames = Object.keys(records).sort(item.group === "Hotel"
+    ? (a,b) => records[a][2] - records[b][2] : order.compare);
   const choices = [...new Set(frameNames.map(layoutOf).filter(Boolean))].sort(order.compare);
   $("layouts").hidden = !choices.length;
   $("layoutOptions").replaceChildren();
@@ -393,10 +400,12 @@ sheet.onclick = event => {
   }
   if (match) { pause(); show(match); }
 };
-$("offices").onclick = () => {
-  $("group").value = $("group").value === "Offices" ? "" : "Offices";
-  filter();
-};
+for (const button of document.querySelectorAll(".filters-shortcuts button")) {
+  button.onclick = () => {
+    $("group").value = $("group").value === button.textContent ? "" : button.textContent;
+    filter();
+  };
+}
 $("group").onchange = $("search").oninput = filter;
 $("picker").onchange = () => selectRoom(rooms.find(item => item.id === $("picker").value));
 $("list").onkeydown = event => {

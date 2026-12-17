@@ -23,6 +23,16 @@ public sealed partial class GameSession
     /// <summary>Pure assessment: actual conditions plus the last completed commute and activity outcomes.</summary>
     public DemandAssessment DemandFor(long roomId) => AssessDemand(roomId, null);
 
+    private long? CommittedRate(RoomOperation op, string model) => model switch
+    {
+        "Office" when op.ContractActive && _offices.TryGetValue(op.RoomId, out var suite) =>
+            _tenants.GetValueOrDefault(suite.TenantId)?.AgreedRentMinor,
+        "Office" or "Home" when op.ContractActive => TenantFor(op.RoomId)?.AgreedRentMinor,
+        "Hotel" when op.ReservationPersonId is long guest => BookingForPerson(guest)?.AgreedNightlyPriceMinor,
+        "Condo" => OwnershipFor(op.RoomId)?.AgreedPriceMinor,
+        _ => null
+    };
+
     private DemandAssessment AssessDemand(long roomId, long? proposedRent)
     {
         if (Room(roomId) is not { } room || OperationFor(roomId) is not { } op || Rules.For(room.DefinitionId) is not { } rule)
@@ -30,14 +40,15 @@ public sealed partial class GameSession
         var experience = _experiences.GetValueOrDefault(roomId) ?? new(roomId, Reputation, 0, 100);
         var product = ProductForRoom(roomId);
         var referencePrice = product == null ? rule.PriceMinor : ProductSuggestedPrice(roomId);
-        // A proposed rent can change a future decision, but it does not change
-        // the incumbent's hourly satisfaction, complaints or attendance.
-        long? signedRent = null;
-        if (rule.Model == "Office" && op.ContractActive && proposedRent == null)
-            signedRent = _offices.TryGetValue(roomId, out var suite)
-                ? _tenants.GetValueOrDefault(suite.TenantId)?.AgreedRentMinor
-                : TenantFor(roomId)?.AgreedRentMinor;
-        long price = proposedRent ?? signedRent ?? op.PriceMinor;
+        // Price previews concern the next decision. Current occupants keep their agreed terms.
+        long? agreed = proposedRent == null ? CommittedRate(op, rule.Model) : null;
+        long price = proposedRent ?? agreed ?? op.PriceMinor;
+        var priceLabel = agreed != null ? rule.Model switch
+        {
+            "Hotel" => "Value at booked rate",
+            "Condo" => "Value at agreed sale price",
+            _ => "Value at signed rent"
+        } : product == null ? "Value at asking price" : "Value at offering price";
         var ratio = referencePrice == 0 ? 1m : (decimal)price / referencePrice;
         var value = Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, ratio - 1) * 50), 0, 100);
         var accessible = IsAccessible(roomId);
@@ -48,7 +59,7 @@ public sealed partial class GameSession
             .Select(j => Tick - j.WaitSinceTick).DefaultIfEmpty(0).Max();
         travel = Math.Min(travel, Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, waiting - Rules.Management.TravelComfortSeconds) / 6), 0, 100));
         var factors = new SatisfactionFactor[] {
-            new(signedRent != null ? "Value at signed rent" : product == null ? "Value at asking price" : "Value at offering price", value), new("Cleanliness", op.Cleanliness), new("Condition", op.Condition),
+            new(priceLabel, value), new("Cleanliness", op.Cleanliness), new("Condition", op.Condition),
             new("Service and access", available ? 100 : 0), new("Travel and elevator waits", travel), new("Completed activities", experience.CompletionScore)
         };
         var securityCapacity = World.Rooms.Where(r => r.DefinitionId == "security-room" && IsAccessible(r.Id)

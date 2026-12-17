@@ -7,7 +7,7 @@ public sealed partial class TransportSystem
     /// No queues, riders, counters or simulation clocks change until the command commits.
     /// A stair user or rider completes the occupied leg before using the new onward route.
     /// </summary>
-    internal Action? PrepareDiversion(long personId, int destinationFloor, int destinationX)
+    internal Action? PrepareDiversion(long personId, int destinationFloor, int destinationX, bool stepFree = false)
     {
         if (!_journeys.TryGetValue(personId, out var current)) return null;
         var floor = current.Floor;
@@ -40,7 +40,9 @@ public sealed partial class TransportSystem
         }
         var fromFloor = retained?.ToFloor ?? floor;
         var fromX = retained?.ToX ?? x;
-        var onward = FindRoute(fromFloor, fromX, destinationFloor, destinationX, current.Activity);
+        stepFree |= current.StepFree;
+        if (stepFree && retained is { Kind: RouteKind.Stair }) return null;
+        var onward = FindRoute(fromFloor, fromX, destinationFloor, destinationX, current.Activity, stepFree: stepFree);
         if (onward == null || onward.Length + (retained == null ? 0 : 1) > 10000) return null;
         long waited = current.TotalWaitTicks;
         if (current.State == JourneyState.Waiting || current.State == JourneyState.Walking && current.AssignedCarId != null)
@@ -48,6 +50,7 @@ public sealed partial class TransportSystem
         if (waited > int.MaxValue) return null;
         var next = new Journey(personId, floor, x, destinationFloor, destinationX, current.Activity, 1200)
         {
+            StepFree = stepFree,
             Route = retained == null ? onward.ToArray() : [retained, .. onward],
             RouteVersion = current.LegacyTraversalAdmission ? -1 : _topologyVersion,
             CompletedRides = current.CompletedRides,

@@ -2120,6 +2120,336 @@
       "vacant-0": [0,0,0,213,56]
     }
   },
+  "hotel-breakfast": {
+    "name": "Guest Breakfast Room",
+    "sheets": ["Hotel/hotel-breakfast.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "work-0": [0,0,112,132,56],
+      "work-1": [0,0,168,132,56],
+      "work-2": [0,0,224,132,56],
+      "work-3": [0,0,280,132,56]
+    }
+  },
+  "hotel-business-king": {
+    "name": "Business King",
+    "sheets": ["Hotel/hotel-business-king.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-business-single": {
+    "name": "Business Single",
+    "sheets": ["Hotel/hotel-business-single.png"],
+    "frames": {
+      "day-0": [0,0,0,78,56],
+      "night-0": [0,0,56,78,56],
+      "reserved": [0,0,112,78,56],
+      "stay-day": [0,0,168,78,56],
+      "stay-night": [0,0,224,78,56],
+      "dirty": [0,0,280,78,56],
+      "turnover": [0,0,336,78,56]
+    }
+  },
+  "hotel-compact-single": {
+    "name": "Compact Single",
+    "sheets": ["Hotel/hotel-compact-single.png"],
+    "frames": {
+      "day-0": [0,0,0,24,56],
+      "night-0": [0,0,56,24,56],
+      "reserved": [0,0,112,24,56],
+      "stay-day": [0,0,168,24,56],
+      "stay-night": [0,0,224,24,56],
+      "dirty": [0,0,280,24,56],
+      "turnover": [0,0,336,24,56]
+    }
+  },
+  "hotel-concierge": {
+    "name": "Concierge Desk",
+    "sheets": ["Hotel/hotel-concierge.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
+  "hotel-connecting-family-room": {
+    "name": "Connecting Family Room",
+    "sheets": ["Hotel/hotel-connecting-family-room.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56],
+      "night-0": [0,0,56,159,56],
+      "reserved": [0,0,112,159,56],
+      "stay-day": [0,0,168,159,56],
+      "stay-night": [0,0,224,159,56],
+      "dirty": [0,0,280,159,56],
+      "turnover": [0,0,336,159,56]
+    }
+  },
+  "hotel-deluxe-king": {
+    "name": "Deluxe King",
+    "sheets": ["Hotel/hotel-deluxe-king.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-duplex-suite": {
+    "name": "Duplex Suite",
+    "sheets": ["Hotel/hotel-duplex-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,78,120],
+      "night-0": [0,0,120,78,120],
+      "reserved": [0,0,240,78,120],
+      "stay-day": [0,0,360,78,120],
+      "stay-night": [0,0,480,78,120],
+      "dirty": [0,0,600,78,120],
+      "turnover": [0,0,720,78,120]
+    }
+  },
+  "hotel-economy-double": {
+    "name": "Economy Double",
+    "sheets": ["Hotel/hotel-economy-double.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "reserved": [0,0,112,51,56],
+      "stay-day": [0,0,168,51,56],
+      "stay-night": [0,0,224,51,56],
+      "dirty": [0,0,280,51,56],
+      "turnover": [0,0,336,51,56]
+    }
+  },
+  "hotel-executive-club-room": {
+    "name": "Executive Club Room",
+    "sheets": ["Hotel/hotel-executive-club-room.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-executive-suite": {
+    "name": "Executive Suite",
+    "sheets": ["Hotel/hotel-executive-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-extended-stay-studio": {
+    "name": "Extended-Stay Studio",
+    "sheets": ["Hotel/hotel-extended-stay-studio.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-family-room": {
+    "name": "Family Room",
+    "sheets": ["Hotel/hotel-family-room.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-family-suite": {
+    "name": "Family Suite",
+    "sheets": ["Hotel/hotel-family-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56],
+      "night-0": [0,0,56,159,56],
+      "reserved": [0,0,112,159,56],
+      "stay-day": [0,0,168,159,56],
+      "stay-night": [0,0,224,159,56],
+      "dirty": [0,0,280,159,56],
+      "turnover": [0,0,336,159,56]
+    }
+  },
+  "hotel-group-bunk-room": {
+    "name": "Group Bunk Room",
+    "sheets": ["Hotel/hotel-group-bunk-room.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-housekeeping": {
+    "name": "Housekeeping Station",
+    "sheets": ["Hotel/hotel-housekeeping.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
+  "hotel-junior-suite": {
+    "name": "Junior Suite",
+    "sheets": ["Hotel/hotel-junior-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-laundry": {
+    "name": "Hotel Linen and Laundry",
+    "sheets": ["Hotel/hotel-laundry.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
+  "hotel-lounge": {
+    "name": "Executive Club Lounge",
+    "sheets": ["Hotel/hotel-lounge.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "work-0": [0,0,112,132,56],
+      "work-1": [0,0,168,132,56],
+      "work-2": [0,0,224,132,56],
+      "work-3": [0,0,280,132,56]
+    }
+  },
+  "hotel-luggage": {
+    "name": "Luggage Storage",
+    "sheets": ["Hotel/hotel-luggage.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
+  "hotel-one-bedroom-suite": {
+    "name": "One-Bedroom Suite",
+    "sheets": ["Hotel/hotel-one-bedroom-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-panorama-king": {
+    "name": "Panorama King",
+    "sheets": ["Hotel/hotel-panorama-king.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-pantry": {
+    "name": "Room Service Pantry",
+    "sheets": ["Hotel/hotel-pantry.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
+  "hotel-presidential-suite": {
+    "name": "Presidential Suite",
+    "sheets": ["Hotel/hotel-presidential-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,132,120],
+      "night-0": [0,0,120,132,120],
+      "reserved": [0,0,240,132,120],
+      "stay-day": [0,0,360,132,120],
+      "stay-night": [0,0,480,132,120],
+      "dirty": [0,0,600,132,120],
+      "turnover": [0,0,720,132,120]
+    }
+  },
+  "hotel-quiet-garden-room": {
+    "name": "Quiet Garden Room",
+    "sheets": ["Hotel/hotel-quiet-garden-room.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-reception": {
+    "name": "Hotel Reception",
+    "sheets": ["Hotel/hotel-reception.png"],
+    "frames": {
+      "day-0": [0,0,0,51,56],
+      "night-0": [0,0,56,51,56],
+      "work-0": [0,0,112,51,56],
+      "work-1": [0,0,168,51,56],
+      "work-2": [0,0,224,51,56],
+      "work-3": [0,0,280,51,56]
+    }
+  },
   "hotel-room": {
     "sheets": ["Classic/hotel-room.png"],
     "frames": {
@@ -2131,11 +2461,89 @@
       "vacant-2": [0,0,112,78,56]
     }
   },
+  "hotel-seven-star-sky-suite": {
+    "name": "Seven-Star Sky Suite",
+    "sheets": ["Hotel/hotel-seven-star-sky-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,159,120],
+      "night-0": [0,0,120,159,120],
+      "reserved": [0,0,240,159,120],
+      "stay-day": [0,0,360,159,120],
+      "stay-night": [0,0,480,159,120],
+      "dirty": [0,0,600,159,120],
+      "turnover": [0,0,720,159,120]
+    }
+  },
   "hotel-sign": {
     "sheets": ["Furnishings/hotel-sign.png"],
     "frames": {
       "piece-0": [0,0,0,40,48],
       "tower-0": [0,0,48,40,48]
+    }
+  },
+  "hotel-spa-suite": {
+    "name": "Spa Suite",
+    "sheets": ["Hotel/hotel-spa-suite.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56],
+      "night-0": [0,0,56,132,56],
+      "reserved": [0,0,112,132,56],
+      "stay-day": [0,0,168,132,56],
+      "stay-night": [0,0,224,132,56],
+      "dirty": [0,0,280,132,56],
+      "turnover": [0,0,336,132,56]
+    }
+  },
+  "hotel-standard-double": {
+    "name": "Standard Double",
+    "sheets": ["Hotel/hotel-standard-double.png"],
+    "frames": {
+      "day-0": [0,0,0,78,56],
+      "night-0": [0,0,56,78,56],
+      "reserved": [0,0,112,78,56],
+      "stay-day": [0,0,168,78,56],
+      "stay-night": [0,0,224,78,56],
+      "dirty": [0,0,280,78,56],
+      "turnover": [0,0,336,78,56]
+    }
+  },
+  "hotel-standard-twin": {
+    "name": "Standard Twin",
+    "sheets": ["Hotel/hotel-standard-twin.png"],
+    "frames": {
+      "day-0": [0,0,0,78,56],
+      "night-0": [0,0,56,78,56],
+      "reserved": [0,0,112,78,56],
+      "stay-day": [0,0,168,78,56],
+      "stay-night": [0,0,224,78,56],
+      "dirty": [0,0,280,78,56],
+      "turnover": [0,0,336,78,56]
+    }
+  },
+  "hotel-step-free-double": {
+    "name": "Step-Free Double",
+    "sheets": ["Hotel/hotel-step-free-double.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
+    }
+  },
+  "hotel-triple-room": {
+    "name": "Triple Room",
+    "sheets": ["Hotel/hotel-triple-room.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56],
+      "night-0": [0,0,56,105,56],
+      "reserved": [0,0,112,105,56],
+      "stay-day": [0,0,168,105,56],
+      "stay-night": [0,0,224,105,56],
+      "dirty": [0,0,280,105,56],
+      "turnover": [0,0,336,105,56]
     }
   },
   "household-essentials": {

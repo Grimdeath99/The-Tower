@@ -30,7 +30,7 @@ foreach ($entry in $sets.PSObject.Properties) {
     }
 }
 $guides = @('ROOM_SPRITES.md','sprite-tower.png','standard-offices.png','broadcast-offices.png',
-    'office-variants.png','office-interiors.png')
+    'office-variants.png','office-interiors.png','hotel-gallery.png','hotel-night.png')
 foreach ($name in $guides) {
     Copy-Item -LiteralPath (Join-Path $root ('docs/' + $name)) -Destination $guide
 }

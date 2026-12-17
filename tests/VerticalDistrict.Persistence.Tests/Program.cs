@@ -57,6 +57,7 @@ internal static class Program
             ("Elevator inspection shows transfer stops rather than final destinations", InspectTransferBank),
             ("Service inspection distinguishes assigned target, working deadline, and return depot", InspectServicePerson),
             .. new ManagementPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new HotelExpansionCases(_catalog,_rules,_locations,_catalogJson,File.ReadAllText(Path.Combine(dataDirectory,"simulation.rules.json"))).Cases(),
             .. new OwnershipPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new RetailPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases(),

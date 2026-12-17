@@ -60,6 +60,9 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
+        if (id == HotelCatalog.Sky && (Transport.OverlapsInstallation(x+1,floor+1,2,1) ||
+            Transport.Journeys.Any(j => j.Floor == floor+1 && j.X >= x+1 && j.X < x+3)))
+            return new(false,"Keep the two upper Sky Suite void bays free of transport and crossings.",result.CostMinor);
         // Every room shares the transport layer. Report the first affected level
         // if a custom district restricts a particular transport family.
         for (int level = floor; level < floor + d.Height; level++)
@@ -110,15 +113,16 @@ public sealed partial class GameSession
         return World.ValidateDemolishFloor(floor);
     }
     public CommandResult DemolishFloor(int floor) => ValidateDemolishFloor(floor).Success ? World.DemolishFloor(floor) : ValidateDemolishFloor(floor);
-    // Office asks may exceed any employer's budget. They remain inert until
-    // an affordable signed contract starts, so all nonnegative cents are valid.
+    // Unaffordable room listings remain proposals. No contract is signed above the market limits.
     private bool ValidAskingPrice(long id, long price) =>
         price >= 0 && (price <= 100_000_000 ||
-            Room(id) is { } room && Rules.For(room.DefinitionId)?.Model == "Office");
+            Room(id) is { } room && Rules.For(room.DefinitionId)?.Model is "Office" or "Home" or "Condo" or "Hotel");
 
     public CommandResult SetPrice(long id, long price)
     {
         if (!_operations.TryGetValue(id, out var op) || price < 0) return new(false, "Select a room and enter a non-negative amount.");
+        if (op.CondoSold || OwnershipFor(id)?.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating)
+            return new(false, "An owned condo has no active listing.");
         if (!ValidAskingPrice(id, price)) return new(false, "Choose a price from $0 to $1,000,000.");
         if (_facilities.TryGetValue(id, out var service) && ServiceCatalog.Find(service.DefinitionId)!.FeeMinor == 0 && price != 0)
             return new(false, "This service is always free.");

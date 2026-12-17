@@ -30,7 +30,7 @@ public partial class Main
     private Control _propertyPhoto = null!;
     private VBoxContainer _propertySummary = null!, _propertyRoom = null!, _propertyDefault = null!;
     private HBoxContainer _propertyTabStrip = null!, _propertyOtherActions = null!;
-    private Button _propertyService = null!, _propertyPrice = null!, _propertyEvict = null!,
+    private Button _propertyService = null!, _propertyPrice = null!, _propertySale = null!, _propertyEvict = null!,
         _propertyPeople = null!, _propertyLedger = null!, _propertyCompany = null!;
     private Control _propertyTenantRow = null!;
     private ScrollContainer _propertyScroll = null!;
@@ -197,8 +197,15 @@ public partial class Main
         _propertyPeople = PropertyButton("View tenants", "people", () => ShowPropertyTab(1));
         _propertyService = PropertyButton("Manage service", "upgrade", PropertyService);
         _propertyPrice = PropertyButton("Set Rent", "dollar", EditPropertyPrice);
+        _propertyPrice.FocusMode = FocusModeEnum.All;
+        _propertySale = PropertyButton("View sale record", "cash", () =>
+        {
+            if (SelectedId is long id) OpenPricing(id);
+        });
+        _propertySale.Name = "PropertySaleRecord";
+        _propertySale.FocusMode = FocusModeEnum.All;
         _propertyEvict = PropertyButton("Evict Tenant", "trash", PropertyCloseOrEvict, true);
-        foreach (var b in new[] { _propertyPeople, _propertyService, _propertyPrice, _propertyEvict }) actions.AddChild(b);
+        foreach (var b in new[] { _propertyPeople, _propertyService, _propertyPrice, _propertySale, _propertyEvict }) actions.AddChild(b);
         _propertyRoom.AddChild(actions);
 
         _propertyDefault = Column(6);
@@ -388,8 +395,10 @@ public partial class Main
         _propertyPeople.Text = services != null ? "View queue" : leaseRoom ? "View Tenants" : "View People";
         var choices = Session.RoomEdits(room.Id);
         _propertyPrice.Visible = office != null || choices.Contains(RoomEdit.Price);
+        _propertySale.Visible = deed != null && !_propertyPrice.Visible;
         _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer"
-            : rule.Model == "Condo" ? "Sale price" : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
+            : rule.Model == "Condo" ? "Sale price" : rule.Model == "Hotel" ? "Nightly rate"
+            : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
         _propertyService.Icon = HudIcon(services == null && office == null ? "upgrade" : "chart", 17, "d3e2f5");
         _propertyService.Text = office != null ? "Office report" : services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
@@ -453,8 +462,19 @@ public partial class Main
                 note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
                 color: attention ? new Color("efbd83") : PropertyGreen);
             _propertySignals.Text = RoomSignals(view);
+            if (tenant?.Status is TenancyStatus.Active or TenancyStatus.Notice)
+                _propertySignals.Text += $"\nRenewal offer   {ExactMoney(op.PriceMinor)} / day";
+            if (rule.Model == "Hotel")
+            {
+                _propertySignals.Text += $"\nNew bookings   {ExactMoney(op.PriceMinor)} / night";
+                if (Session.HotelBookingFor(room.Id) is { } stay)
+                    _propertySignals.Text += $"\nBooking #{stay.Id}   {ExactMoney(stay.AgreedNightlyPriceMinor)} / night";
+            }
+            if (deed?.Status == CondoOwnershipStatus.PendingSale && _propertyPrice.Visible)
+                _propertySignals.Text += $"\nNext listing   {ExactMoney(op.PriceMinor)}";
             if (IsHousing(definition) && tenant == null && deed == null && op.PriceMinor > Session.HousingBudgetLimit(rule.Model))
                 _propertySignals.Text += $"\nAbove budget. Ask at most {HomeBudget(rule.Model)}.";
+            _propertySignals.Text = _propertySignals.Text.TrimStart('\n');
             _propertySignals.Visible = _propertySignals.Text.Length > 0;
             DistrictHints.Set(_propertyMetrics[4].Value, RoomNow(view) + "\n" + RoomDemandNote(room.Id));
             _propertyMetrics[4].Icon.Texture = HudIcon("status", 24, attention ? "efbd83" : "73d79d");

@@ -77,7 +77,8 @@ public static partial class Program
         test("Demolition safety: sold units require a separate buyback and physical departure before salvage", () =>
         {
             var (game, room, deed) = SoldUnit();
-            Succeed(game.SetPrice(room, 0));
+            var owned = game.Serialize();
+            Check(!game.SetPrice(room, 0).Success && game.Serialize() == owned, "A sold home allowed a listing change.");
             ExpectBlocked(game, room, FormattableString.Invariant($"${deed.AgreedPriceMinor / 100m:N2}"));
             var cash = game.World.CashMinor;
             Succeed(game.BuyBackCondo(room));

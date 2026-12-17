@@ -181,10 +181,11 @@ public sealed partial class GameSession
         Tick = checked(Tick + 1);
         World.SetSimulationClock(Tick);
         Transport.Step(Tick);
-        if ((Tick + ClockOriginSeconds) % 86400 == 0) StartServiceDay();
+        if ((Tick + ClockOriginSeconds) % 86400 == 0) { CloseHotelNight(); StartServiceDay(); }
         AdvanceOffices();
         ResolveServiceWorkers();
         UpdateCommerce();
+        UpdateHotelServices();
         UpdateLeisure();
         UpdateServiceVisits();
         ResolvePeople();

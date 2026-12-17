@@ -14,7 +14,9 @@ Each unit takes **one household**. The people symbols in the gallery show the ma
 
 ## Fill, inspect and move
 
-New households compare reachable homes at 18:00, 18:15, 18:30 and 18:45. They consider household size, tenure, price, travel and local conditions. **Five rentals and nine condos start above the default household limits** of $850/day and $33,000 respectively. Lower the asking price in Manage to attract a household. Individual applicants can have smaller budgets. Existing districts retain their saved limits.
+New households compare reachable homes at 18:00, 18:15, 18:30 and 18:45. They consider household size, tenure, price, travel and local conditions. **Five rentals and nine condos start above the default household limits** of $850/day and $33,000 respectively. Individual applicants can have smaller budgets. Existing districts retain their saved limits.
+
+Open [**Manage → Pricing → Residential**](PRICING.md) to lower the daily rent or one-time sale price. You can also select a home on either floor and use its price action. **Apply to all of this type** changes matching listings only. A One-Bedroom Apartment and a One-Bedroom Condo have separate prices. For a sold condo, choose **View sale record** to see what the owner paid.
 
 The inspector distinguishes assignment, physical presence and availability. An absent owner keeps the home, sleeping members count as present and cleaners remain staff. Look for route, utility, cleaning and maintenance issues if applications stop.
 

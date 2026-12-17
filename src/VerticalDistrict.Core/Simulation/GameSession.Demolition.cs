@@ -121,6 +121,7 @@ public sealed partial class GameSession
                 or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving).Select(o => $"{o.Id}/{o.Status}")),
             string.Join(",", _serviceTasks.Values.Where(t => (t.RoomId == id || t.DepotRoomId == id) && !ServiceTaskIsTerminal(t))
                 .Select(t => $"{t.Id}/{t.Status}"))) : "";
+        if (confirm) scope += "|" + string.Join(",", _hotelBookings.Values.Where(b => b.RoomId == id && b.Status == HotelBookingStatus.Scheduled).Select(b => b.Id));
         if (care > 0) scope += "|" + string.Join(",", _serviceVisits.Values.Where(v => v.RoomId == id).Select(v => v.Id));
         if (attached.Length > 0) scope += "|" + string.Join<DecorPiece>(",", attached);
         return new(id, name, check with { CostMinor = check.CostMinor - departures - furnishingRefund }, detail, confirm)

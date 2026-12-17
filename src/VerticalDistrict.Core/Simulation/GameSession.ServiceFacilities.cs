@@ -43,7 +43,7 @@ public sealed partial class GameSession
     private long LastFinish(ServiceFacility f) => AlwaysOpen(f) ? long.MaxValue : Midnight(Tick) + f.CloseHour * 3600;
 
     private static int ServiceCapacity(ServiceDefinition d, int staff) =>
-        d.IsOperations ? Math.Clamp(staff - (d.Id == "tower-service-center" ? 1 : 0), 0, d.Capacity) :
+        d.IsOperations ? Math.Clamp(staff - (d.Id is "tower-service-center" or "hotel-pantry" ? 1 : 0), 0, d.Capacity) :
         d.Staff == 0 ? d.Capacity : Math.Min(d.Capacity, d.Capacity * staff / d.Staff);
 
     public CommandResult SetServiceHours(long roomId, int openHour, int closeHour)
@@ -70,6 +70,8 @@ public sealed partial class GameSession
         foreach (var t in _serviceVisits.Values.Where(v => v.RoomId == id).ToArray())
             EndServiceVisit(t, "Service interrupted. No fee taken.");
         CancelDepotServiceTasks(id);
+        foreach (var order in _hotelOrders.Values.Where(o => o.Open && o.FacilityId == id && o.Design == "hotel-pantry").ToArray())
+            CancelHotelBenefit(order,"Kitchen closed. No charge.");
     }
 
     private void ServiceRefusal(long roomId, string reason)
@@ -127,7 +129,7 @@ public sealed partial class GameSession
         long? due = d.IsOperations ? jobs.Min(j => j.WorkDueTick) : seats.Min(v => v.EndsAt);
         var stock = d.Id == "parcel-lockers" ? visits.Count(v => v.Locker.HasValue) : f.Stock;
         string supply = d.Id switch { "central-laundry" => "Clean loads returned", "recycling-center" => "Loads recycled",
-            "parcel-lockers" => "Lockers in use", "post-office" => "Mail accepted", "daycare" => "Pickups",
+            "hotel-laundry" => "Clean sets available", "parcel-lockers" => "Lockers in use", "post-office" => "Mail accepted", "daycare" => "Pickups",
             "laundromat" => "Washes", _ => "Items" };
         return new(state, status, reason, d.Capacity, active, waiting, traveling, staff, Math.Max(0, staff - busy),
             available, f.OpenHour, f.CloseHour, f.Paused, oldest, due, f.Completed, f.Refused, f.NoRoute, f.Full,

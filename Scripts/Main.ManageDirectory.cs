@@ -53,7 +53,7 @@ public partial class Main
             b.CustomMinimumSize = new(0,35); tabs.AddChild(b);
         }
         parent.AddChild(tabs);
-        _offerEntry = ManageButton("renewals","Renewal offers",() => OpenRenewals(_manageRoom ?? SelectedId));
+        _offerEntry = ManageButton("renewals","Renewal offers",() => OpenPricing(_manageRoom ?? SelectedId));
         _offerEntry.Icon = HudIcon("dollar",18,Blue);
         _offerEntry.FocusMode = FocusModeEnum.All;
         parent.AddChild(_offerEntry);

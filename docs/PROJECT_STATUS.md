@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-17 · Room pricing
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Room-Pricing-Windows-x64.zip) · [Pricing guide](PRICING.md) · [Hotel](pricing-hotel.png) · [Apartments](pricing-residential.png) · [Condos](pricing-condo.png)
+
+Manage → Pricing covers 25 office designs, 33 residential designs and 3 guest room types. The editor previews the simulation’s own decisions, counts hidden matches and protects signed terms. Standard Double and Standard Twin each start at $200 a night and share the original hotel sprites. The existing Hotel Room remains $380 a night.
+
 ## 2026-12-17 · Office renewal offers
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Office-Renewals-Windows-x64.zip) · [Offer editor](renewal-offers.png) · [Player guide](OFFICES.md#rent-and-renewals)

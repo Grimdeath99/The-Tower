@@ -18,6 +18,21 @@ public sealed partial class ConstructionWorld
     // No per-cell allocation for empty space. A missing ledger mask always means
     // the original 32 paid bays, regardless of the current parcel dimensions.
     private static readonly BigInteger LegacySlab = SpanMask(0, LegacyWidth);
+    private readonly Dictionary<int,BigInteger> _skyVoids = new();
+    private int _skyTopology = -1;
+    // Keep the paid underlying slab in structural replay. Walking and landings use the finished gallery.
+    public BigInteger SuiteVoidMask(int floor)
+    {
+        if (_skyTopology != TopologyVersion)
+        {
+            _skyVoids.Clear();
+            foreach (var room in _rooms.Where(r => r.DefinitionId == HotelCatalog.Sky))
+                _skyVoids[room.Floor+1] = _skyVoids.GetValueOrDefault(room.Floor+1) | SpanMask(room.X+1,room.X+3);
+            _skyTopology = TopologyVersion;
+        }
+        return _skyVoids.GetValueOrDefault(floor);
+    }
+
     public BigInteger FloorMask(int floor) => _floorMasks.GetValueOrDefault(floor);
     public bool HasFloor(int floor, int x) => (uint)x < SiteWidth && ((FloorMask(floor) >> x) & 1) != 0;
 

@@ -34,7 +34,7 @@ public sealed partial class GameSession
         foreach (var o in saved.Outings)
         {
             Require(o != null && _people.ContainsKey(o.PersonId) && Room(o.OriginRoomId) != null &&
-                o.StartedAt >= 0 && o.StartedAt <= Tick && o.ResumeUntil > o.StartedAt && o.ResumeUntil <= Tick + 31 * 86400L && o.Purpose is "Restroom" or "Shop" or "Food" or "Decor" or "Leisure" or "Service"
+                o.StartedAt >= 0 && o.StartedAt <= Tick && o.ResumeUntil > o.StartedAt && o.ResumeUntil <= Tick + 31 * 86400L && o.Purpose is "Restroom" or "Shop" or "Food" or "Decor" or "Leisure" or "Service" or "HotelService"
                 && _outings.TryAdd(o.PersonId, o), "Invalid or duplicate outing.");
             var p = _people[o.PersonId];
             var dest = Room(p.RoomId)!;
@@ -46,6 +46,12 @@ public sealed partial class GameSession
                 && (p.Activity is PersonActivity.Arriving or PersonActivity.Stranded
                     || p.Activity is PersonActivity.WaitingForService or PersonActivity.BeingServed or PersonActivity.Visiting
                         && route.State == JourneyState.Arrived), "An outing lost its actor, room or journey.");
+            if (o.Purpose == "HotelService" && !o.Returning)
+            {
+                Require(o.OriginRoomId != dest.Id && o.OrderId == null && HotelCatalog.Find(dest.DefinitionId)?.IsService == true
+                    && p.Role == "Guest", "Invalid hotel service visit.");
+                continue;
+            }
             if (o.Purpose == "Service" && !o.Returning)
             {
                 Require(o.OriginRoomId != dest.Id && o.OrderId == null && ServiceCatalog.Find(dest.DefinitionId) is { IsOperations: false }
@@ -116,7 +122,8 @@ public sealed partial class GameSession
             Require(p.Role switch
             {
                 "Driver" => Room(o.OriginRoomId)?.DefinitionId == "parking",
-                "Guest" => BookingForPerson(p.Id) is { Status: HotelBookingStatus.CheckedIn } b && b.RoomId == o.OriginRoomId,
+                "Guest" => BookingForPerson(p.Id) is { } b && b.RoomId == o.OriginRoomId &&
+                    (b.Status == HotelBookingStatus.CheckedIn || b.Status == HotelBookingStatus.CheckedOut && o.ResumeUntil <= Tick),
                 "Owner" => OwnershipForResident(p.Id) is { } owner && owner.RoomId == o.OriginRoomId && owner.PurchasedAtTick.HasValue,
                 _ => TenantForPerson(p.Id) is { } tenant && tenant.RoomId == o.OriginRoomId && tenant.Status != TenancyStatus.Ended
             }, "The person on a break has no valid assignment.");

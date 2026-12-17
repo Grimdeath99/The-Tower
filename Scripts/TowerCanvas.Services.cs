@@ -86,6 +86,7 @@ public partial class TowerCanvas
 
     private static PersonPose ServicePose(ServiceTaskKind kind) => kind switch
     {
+        ServiceTaskKind.HotelDelivery => PersonPose.Parcel,
         ServiceTaskKind.Assistance => PersonPose.Consult,
         ServiceTaskKind.Maintenance => PersonPose.Repair,
         ServiceTaskKind.Linen => PersonPose.Linen,

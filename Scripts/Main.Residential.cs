@@ -75,6 +75,7 @@ public partial class Main
         LoadLeisureFavorites();
         LoadServiceFavorites();
         LoadOfficeFavorites();
+        LoadHotelFavorites();
         _favoriteHomes.Clear();
         try
         {

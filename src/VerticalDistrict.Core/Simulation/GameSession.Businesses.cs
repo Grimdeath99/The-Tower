@@ -19,11 +19,7 @@ public sealed partial class GameSession
             switch (rule.Model)
             {
                 case "Hotel":
-                    if (HotelStateFor(room.Id) == HotelReadiness.Available && count == 0 && Tick - op.LastArrivalTick >= rule.ArrivalIntervalSeconds)
-                    {
-                        if (RandomValue() % 100 < DemandFor(room.Id).Score) Spawn(room, "Guest", rule.StayDays * 86400);
-                        else SetOp(op with { LastArrivalTick = Tick });
-                    }
+                    OfferHotelStay(room,rule,op);
                     break;
                 case "Parking":
                     if (count < rule.Capacity && Tick - op.LastArrivalTick >= rule.ArrivalIntervalSeconds)
@@ -100,6 +96,8 @@ public sealed partial class GameSession
                 ResolveOuting(person, outing, journeys[person.Id]);
                 continue;
             }
+            if (person.Role == "Guest" && BookingForPerson(person.Id) is { } stay &&
+                (stay.Status == HotelBookingStatus.Reserved && stay.Plan != null || stay.DeskRoomId.HasValue)) continue;
             if (person.Activity == PersonActivity.Arriving && (_leisure.ContainsKey(person.RoomId) || _facilities.ContainsKey(person.RoomId)))
             {
                 // A cancelled hold may leave a rider finishing the current leg.
@@ -176,13 +174,13 @@ public sealed partial class GameSession
     private void BeginLeave(PersonState person)
     {
         var journey = Transport.JourneyFor(person.Id);
-        if (journey?.State == JourneyState.Riding) return;
+        if (journey?.State == JourneyState.Riding || QueueKeyReturn(person)) return;
         if (FoodForPerson(person.Id) is { } order) AbandonFoodOrder(order);
         if (BookingForPerson(person.Id) is { Status: HotelBookingStatus.Reserved } reservation) CancelBooking(reservation, "The guest left before check-in. No charge was taken.");
         var entrance = Entrance;
         // A cancelled visit may be partway up a stair or between two bays.
         // Preserve the occupied leg and calculate the onward path from its safe end.
-        var redirect = entrance == null ? null : Transport.PrepareDiversion(person.Id, entrance.Floor, entrance.X);
+        var redirect = entrance == null ? null : Transport.PrepareDiversion(person.Id, entrance.Floor, entrance.X, stepFree: person.Role == "Guest" && BookingForPerson(person.Id)?.StepFree == true);
         if (redirect == null)
         {
             if (person.Activity != PersonActivity.Stranded) NoteBlock(person.RoomId, "No route back to the lobby.");
@@ -256,7 +254,7 @@ public sealed partial class GameSession
         if (diversity < p.Diversity) reasons.Add($"Accessible facility types {diversity}/{p.Diversity}");
         if (Satisfaction < p.Satisfaction) reasons.Add($"Satisfaction {Satisfaction}/{p.Satisfaction}");
         if (Cleanliness < p.Cleanliness) reasons.Add($"Cleanliness {Cleanliness}/{p.Cleanliness}");
-        var hotels = World.Rooms.Count(r => r.DefinitionId == "hotel-room" && IsAccessible(r.Id) && _operations[r.Id].Condition >= 80);
+        var hotels = World.Rooms.Count(r => Rules.For(r.DefinitionId)?.Model == "Hotel" && IsAccessible(r.Id) && _operations[r.Id].Condition >= 80);
         if (hotels < p.HotelRooms) reasons.Add($"Quality hotel rooms {hotels}/{p.HotelRooms}");
         if (CompletedTrips < p.SuccessfulTrips) reasons.Add($"Completed journeys {CompletedTrips}/{p.SuccessfulTrips}");
         return reasons.AsReadOnly();

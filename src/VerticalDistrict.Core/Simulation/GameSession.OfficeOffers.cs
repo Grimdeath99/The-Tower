@@ -3,8 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace VerticalDistrict.Core.Simulation;
 
-/// <summary>One read-only offer per built office. The session, time and terms are part of
-/// record equality so a form cannot be replayed against a different tower or agreement.</summary>
+/// <summary>The original office offer now represents one parent unit in any price list.
+/// Source session, clock, operation and contract identity participate in record equality.
+/// No views retain a writable reference to a household or booking.</summary>
 public sealed record OfficeOffer
 {
     internal GameSession Source { get; }
@@ -12,83 +13,137 @@ public sealed record OfficeOffer
     internal RoomOperation Operation { get; }
     internal TenancyStatus? Tenancy { get; }
     public long RoomId => Operation.RoomId;
+    public string Category { get; }
+    public string Model { get; }
     public string DefinitionId { get; }
     public string Name { get; }
     public int X { get; }
     public int Floor { get; }
     public long? TenantId { get; }
-    public string Company { get; }
+    public long? AgreementId { get; }
+    public string Company { get; } = "";
+    public string Occupant { get; } = "";
+    public string Status { get; }
+    public string Event { get; }
     public long BaseMinor { get; }
     public long AskingMinor => Operation.PriceMinor;
     public long? SignedMinor { get; }
-    public bool IsLeased => SignedMinor.HasValue;
+    public bool IsLeased => Model is "Home" or "Office" && SignedMinor.HasValue;
     public bool Editable { get; }
     public long DueTick { get; }
-    public int Chance { get; }
-    public string Reason { get; }
+    public string Unit => Model switch { "Hotel" => "room", "Condo" => "condo", "Home" => "home", _ => "office" };
+    public string Period => Model switch { "Hotel" => "night", "Condo" => "sale", _ => "day" };
+    public int Chance => Source.RoomProspect(RoomId, AskingMinor).Chance;
+    public string Reason => Editable ? Source.RoomProspect(RoomId, AskingMinor).Reason : "Owned condos have no active listing.";
 
     internal OfficeOffer(GameSession session, RoomInstance room, BusinessRule rule, RoomOperation op, TenantContract? tenant)
     {
         Source = session;
         CapturedTick = session.Tick;
         Operation = op;
-        Tenancy = tenant?.Status;
+        Model = rule.Model;
+        Category = GameSession.PriceCategory(Model)!;
         DefinitionId = room.DefinitionId;
         Name = session.World.Catalog.Get(DefinitionId).Name;
         X = room.X;
         Floor = room.Floor;
-        TenantId = tenant?.Id;
-        Company = "";
-        if (tenant is { Status: TenancyStatus.Active or TenancyStatus.Notice })
-        {
-            Company = session.CompanyName(tenant.CompanyId);
-            SignedMinor = tenant.AgreedRentMinor;
-        }
         BaseMinor = rule.PriceMinor;
-        Editable = session.RoomEdits(room.Id).Contains(RoomEdit.Price);
-        var quote = session.OfficeProspect(room.Id, op.PriceMinor);
-        DueTick = quote.DueTick;
-        Chance = quote.Chance;
-        Reason = Editable ? quote.Reason : "Rent editing is unavailable for this office.";
+        Editable = session.RoomEdits(room.Id).Contains(RoomEdit.Price) && !op.CondoSold;
+        DueTick = Model == "Office" ? session.OfficeProspect(room.Id, op.PriceMinor).DueTick : session.RoomPriceDue(room.Id);
+        if (Model == "Hotel")
+        {
+            var stay = session.HotelBookingFor(room.Id);
+            AgreementId = stay?.Id;
+            SignedMinor = stay?.AgreedNightlyPriceMinor;
+            if (stay != null) Occupant = $"Guest #{stay.PersonId}";
+            Status = stay?.Status switch
+            {
+                HotelBookingStatus.CheckedIn => "Occupied", HotelBookingStatus.Reserved => "Reserved",
+                _ => session.HotelStateFor(room.Id).ToString()
+            };
+            Event = stay?.Status switch
+            {
+                HotelBookingStatus.CheckedIn => "Checkout", HotelBookingStatus.Reserved => "Check in by", _ => "Booking"
+            };
+        }
+        else if (Model == "Condo")
+        {
+            var sale = session.OwnershipFor(room.Id);
+            AgreementId = sale?.Id;
+            SignedMinor = sale?.AgreedPriceMinor;
+            bool pending = sale?.Status == CondoOwnershipStatus.PendingSale;
+            if (sale != null) Occupant = (pending ? "Buyer #" : "Owner #") + sale.OwnerId;
+            Status = sale?.Status switch
+            {
+                CondoOwnershipStatus.Owned => "Owned", CondoOwnershipStatus.Evacuating => "Moving out",
+                CondoOwnershipStatus.PendingSale => "Pending sale", _ => "For sale"
+            };
+            Event = pending ? "Offer expires" : Editable ? "Intake" : "Off market";
+        }
+        else
+        {
+            Tenancy = tenant?.Status;
+            AgreementId = TenantId = tenant?.Id;
+            if (tenant != null)
+            {
+                if (Model == "Office") Company = session.CompanyName(tenant.CompanyId);
+                Occupant = Model == "Office" ? Company : $"Household #{tenant.Id}";
+                if (tenant.Status is TenancyStatus.Active or TenancyStatus.Notice) SignedMinor = tenant.AgreedRentMinor;
+            }
+            Status = Tenancy switch
+            {
+                TenancyStatus.Departing => "Moving out", TenancyStatus.Notice => "Notice",
+                TenancyStatus.Active => "Leased", _ => "Vacant"
+            };
+            Event = IsLeased ? "Review" : Model == "Home" ? "Intake" : "Offer";
+        }
     }
 }
 
 public sealed partial class GameSession
 {
-    // Alerts refresh during play. Locate the next lease from its saved clock without
-    // assessing demand or rebuilding the entire offer editor for every tick.
-    public OfficeOffer? NextOfficeRenewal()
+    public static string? PriceCategory(string model) => model switch
     {
-        var next = _tenants.Values.Where(t => t.Kind == "Office" && t.Status is TenancyStatus.Active or TenancyStatus.Notice)
-            .MinBy(t => (_offices.TryGetValue(t.RoomId, out var state) ? state.RenewalTick : StandardOfficeDue(t), t.RoomId));
+        "Office" => "Offices", "Home" or "Condo" => "Residential", "Hotel" => "Hotel", _ => null
+    };
+
+    // Alerts refresh during play. Locate the next lease from its saved clock.
+    public OfficeOffer? NextOfficeRenewal() => UpcomingRenewal(false);
+    public OfficeOffer? NextRoomRenewal() => UpcomingRenewal(true);
+    private OfficeOffer? UpcomingRenewal(bool includeHomes)
+    {
+        var next = _tenants.Values.Where(t => (t.Kind == "Office" || includeHomes && t.Kind == "Home") &&
+                t.Status is TenancyStatus.Active or TenancyStatus.Notice)
+            .MinBy(t => (t.Kind == "Home" ? RoomPriceDue(t.RoomId) :
+                _offices.TryGetValue(t.RoomId, out var state) ? state.RenewalTick : StandardOfficeDue(t), t.RoomId));
         if (next == null || Room(next.RoomId) is not { } room) return null;
         return new(this, room, Rules.For(room.DefinitionId)!, _operations[room.Id], next);
     }
 
-    /// <summary>Read the whole tower, independent of the directory filter or selected floor.</summary>
-    public IReadOnlyList<OfficeOffer> OfficeOffers()
+    public IReadOnlyList<OfficeOffer> OfficeOffers() => RoomOffers("Offices");
+
+    /// <summary>Always read the tower's parent placements, regardless of UI search and floor filters.</summary>
+    public IReadOnlyList<OfficeOffer> RoomOffers(string category)
     {
-        var tenants = _tenants.Values.Where(t => t.Kind == "Office" && t.Status != TenancyStatus.Ended)
-            .ToDictionary(t => t.RoomId);
+        var tenants = _tenants.Values.Where(t => t.Status != TenancyStatus.Ended).ToDictionary(t => t.RoomId);
         var offers = new List<OfficeOffer>();
-        // World.Rooms contains the parent placements, never the individual cells of a suite.
         foreach (var room in World.Rooms)
         {
-            if (Rules.For(room.DefinitionId) is not { Model: "Office" } rule ||
-                !_operations.TryGetValue(room.Id, out var op)) continue;
+            if (Rules.For(room.DefinitionId) is not { } rule || PriceCategory(rule.Model) is not { } tab ||
+                tab != category || !_operations.TryGetValue(room.Id, out var op)) continue;
             offers.Add(new(this, room, rule, op, tenants.GetValueOrDefault(room.Id)));
         }
-        return offers.OrderByDescending(row => row.IsLeased).ThenBy(row => row.DueTick)
-            .ThenBy(row => row.RoomId).ToArray();
+        return offers.OrderByDescending(row => row.Editable).ThenByDescending(row => row.SignedMinor.HasValue)
+            .ThenBy(row => row.DueTick < 0 ? long.MaxValue : row.DueTick).ThenBy(row => row.RoomId).ToArray();
     }
 
-    public static bool TryParseOfficeRent(string? text, out long minor)
+    public static bool TryParseOfficeRent(string? text, out long minor) => TryParseRoomPrice(text, out minor);
+    public static bool TryParseRoomPrice(string? text, out long minor)
     {
         minor = 0;
         if (string.IsNullOrWhiteSpace(text)) return false;
         string amount = text.Trim();
         if (amount.StartsWith('$')) amount = amount[1..];
-        // The numeric parser alone would accept misplaced commas or round extra digits.
         if (!Regex.IsMatch(amount, @"\A(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?\z")
             || !decimal.TryParse(amount, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands,
                 CultureInfo.InvariantCulture, out decimal dollars)
@@ -97,25 +152,31 @@ public sealed partial class GameSession
         return true;
     }
 
-    /// <summary>Validate the complete preview on the simulation thread before committing any prices.</summary>
-    public CommandResult ApplyOfficeOffer(IReadOnlyList<OfficeOffer> snapshot, long roomId, long askMinor, bool allOfType)
-    {
-        if (askMinor < 0) return new(false, "Enter a daily offer of $0 or more.");
-        var selected = snapshot.FirstOrDefault(row => row.RoomId == roomId);
-        if (selected == null || selected.Source != this)
-            return new(false, "Select an office in this tower.");
-        bool InScope(OfficeOffer row) => allOfType ? row.DefinitionId == selected.DefinitionId : row.RoomId == roomId;
-        var preview = snapshot.Where(InScope).Distinct().OrderBy(row => row.RoomId);
-        var targets = OfficeOffers().Where(InScope).OrderBy(row => row.RoomId).ToArray();
-        if (!preview.SequenceEqual(targets) || targets.Any(row => !row.Editable))
-            return new(false, "The offices or lease terms changed. Review the refreshed offers. No prices changed.");
+    public CommandResult ApplyOfficeOffer(IReadOnlyList<OfficeOffer> snapshot, long roomId, long askMinor, bool allOfType) =>
+        snapshot.Any(o => o.RoomId == roomId && o.Model == "Office")
+            ? ApplyRoomOffer(snapshot,roomId,askMinor,allOfType) : new(false,"Select an office in this tower.");
 
-        // Every target is now a live, price-editable office. Only change the proposed rent.
+    /// <summary>Compare the complete eligible set and captured terms before the first write.
+    /// The simulation thread owns these records. No callbacks or time steps occur between writes.</summary>
+    public CommandResult ApplyRoomOffer(IReadOnlyList<OfficeOffer> snapshot, long roomId, long askMinor, bool allOfType)
+    {
+        if (askMinor < 0) return new(false,"Enter a nonnegative amount.");
+        var selected = snapshot.FirstOrDefault(row => row.RoomId == roomId);
+        if (selected == null || selected.Source != this || !selected.Editable)
+            return new(false,"Select an editable listing in this tower.");
+        bool InScope(OfficeOffer row) => row.Editable && row.Category == selected.Category &&
+            (allOfType ? row.DefinitionId == selected.DefinitionId : row.RoomId == roomId);
+        var preview = snapshot.Where(InScope).Distinct().OrderBy(row => row.RoomId).ToArray();
+        var targets = RoomOffers(selected.Category).Where(InScope).OrderBy(row => row.RoomId).ToArray();
+        // A same-tick edit and reversal has equal values but a new immutable operation.
+        if (targets.Length == 0 || !preview.SequenceEqual(targets) ||
+            preview.Where((old,i) => !ReferenceEquals(old.Operation,targets[i].Operation)).Any())
+            return new(false,"The matching units or terms changed. Review the refreshed list. No prices changed.");
+
         foreach (var row in targets)
-            if (row.AskingMinor != askMinor)
-                SetOp(row.Operation with { PriceMinor = askMinor });
-        string unit = targets.Length == 1 ? "office" : "offices";
-        return new(true, FormattableString.Invariant($"Daily offer of ${askMinor / 100m:N2} saved for {targets.Length} {unit}."),
-            EntityId: roomId);
+            if (row.AskingMinor != askMinor) SetOp(row.Operation with { PriceMinor = askMinor });
+        string unit = selected.Unit + (targets.Length == 1 ? "" : "s");
+        string amount = FormattableString.Invariant($"${askMinor / 100m:N2}");
+        return new(true,$"Saved {amount} per {selected.Period} for {targets.Length} {unit}.",EntityId:roomId);
     }
 }

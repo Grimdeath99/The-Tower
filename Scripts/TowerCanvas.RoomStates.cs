@@ -1,3 +1,4 @@
+using VerticalDistrict.Core;
 using Godot;
 using VerticalDistrict.Core.Simulation;
 
@@ -69,6 +70,8 @@ public partial class TowerCanvas
              room.DefinitionId == "daycare" && OwnerGame.Session.DaycareSlots(room.Id).Length > 0)) return;
         int b = y + h - 3;
         if (room.DefinitionId == "parking") DrawParkedVehicles(surface, x, b, view);
+        if (HotelCatalog.Find(room.DefinitionId) is { IsService: true } hotel)
+            DrawHotelStaff(surface, hotel, view, x, b, w);
 
         if (view.Room.DefinitionId == "hotel-room" &&
             view.Hotel is HotelReadiness.Dirty or HotelReadiness.Cleaning)
@@ -117,7 +120,7 @@ public partial class TowerCanvas
             }
             if (closed) surface.DrawTexture(RoomPlaque("lock"), new(x + (gate ? (w - 18) / 2 : 5), b - 33));
         }
-        if (state == RoomVisualState.Vacant && room.DefinitionId != "hotel-room")
+        if (state == RoomVisualState.Vacant && view.Profile.Vacancy != RoomVacancyPolicy.HotelInventory)
         {
             var board = LettingBoard(view.Profile.Vacancy == RoomVacancyPolicy.Ownership,
                 view.Profile.Activity == RoomActivityPolicy.Household);
@@ -140,8 +143,9 @@ public partial class TowerCanvas
             };
             int top = b - 37 - Mathf.RoundToInt((1 - t) * 5);
             int signX = x + w - 22;
+            int cordTop = y + h - Math.Min(h, Story - 8) + 2;
             surface.DrawTextureRect(RoomSprites.Get("props-states", "cord"),
-                new Rect2(signX + 8, y + 2, 1, top - y - 2), false);
+                new Rect2(signX + 8, cordTop, 1, top - cordTop), false);
             surface.DrawTexture(RoomPlaque(sign), new(signX, top));
         }
     }

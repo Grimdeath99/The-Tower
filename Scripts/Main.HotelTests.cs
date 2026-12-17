@@ -46,7 +46,7 @@ public partial class Main
             "The new shortcut displaced a saved key.");
         var d = Catalog.Get("hotel-room");
         var rule = _rules.For(d.Id)!;
-        var expected = Catalog.Definitions.Where(f => f.Operations.Model == "Hotel").Select(f => f.Id).Order();
+        var expected = Catalog.Definitions.Where(IsHotel).Select(f => f.Id).Order();
         var row = _sidebarChoices["Hotel"].Row;
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).ToArray();
         Button Card() => _roomList.GetNode<Button>(d.Id);
@@ -180,6 +180,8 @@ public partial class Main
             World.CashMinor == cash - d.CostMinor && World.Ledger.Count == transactions + 1, "Build identity or charge.");
         await Press(Key.Escape);
         await VerifyHotelSave();
+        await VerifyRoomPricing();
+        await VerifyHotelExpansion();
         GD.Print("HOTEL_SMOKE_PASS: Hotel routing, guest card, search, shared services, keyboard, layout, preview, single charge and saved stays.");
     }
 }

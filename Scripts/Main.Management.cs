@@ -67,7 +67,7 @@ public partial class Main
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
         _reportText = new RichTextLabel { CustomMinimumSize = new Vector2(0, 580), FitContent = true, BbcodeEnabled = false, MouseFilter = MouseFilterEnum.Stop };
         reports.AddChild(Button("Open detailed finances", () => { _reportsDialog.Hide(); OpenFinances(); }));
-        _reportOffer = Button("Renewal offers", () => { _reportsDialog.Hide(); OpenRenewals(_reportOfferId); });
+        _reportOffer = Button("Renewal offers", () => { _reportsDialog.Hide(); OpenPricing(_reportOfferId); });
         reports.AddChild(_reportOffer);
         reports.AddChild(_reportText);
         _newGame = Dialog("New district — choose your location", new Vector2I(760, 760), out var newBody);
@@ -106,19 +106,26 @@ public partial class Main
         var controls = new HBoxContainer(); controls.AddThemeConstantOverride("separation", 18);
         var priceControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var staffControls = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        priceControls.Visible = allowed.Contains(RoomEdit.Price) && !IsOffice(definition);
-        if (IsOffice(definition))
-            _facilityBody.AddChild(Button("Renewal offers", () => { _facility.Hide(); OpenRenewals(id); }));
+        bool unified = GameSession.PriceCategory(definition.Operations.Model) != null;
+        priceControls.Visible = allowed.Contains(RoomEdit.Price) && !unified;
+        if (unified)
+        {
+            string caption = allowed.Contains(RoomEdit.Price)
+                ? EditLabel(id, RoomEdit.Price, definition.Operations.Model) : "View sale record";
+            _facilityBody.AddChild(Button(caption, () => { _facility.Hide(); OpenPricing(id); }));
+        }
         staffControls.Visible = allowed.Contains(RoomEdit.Staff);
         controls.Visible = priceControls.Visible || staffControls.Visible;
         controls.AddChild(priceControls); controls.AddChild(staffControls); _facilityBody.AddChild(controls);
-        var price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
-        priceControls.AddChild(Wrap(definition.Leisure != null ? "Ticket price for new reservations" :
-            definition.Shop != null ? "Basket price for new orders" :
-            definition.Operations.Model == "Condo" ? "Asking sale price (accepted offers keep their price)" :
-            definition.Operations.Model == "Home" ? "Daily asking rent for new or renewing leases" :
-            "Price / rent / contract amount", 14)); priceControls.AddChild(price);
-        priceControls.AddChild(Button("Apply price", () => ApplyOperation(Session.SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
+        SpinBox? price = null;
+        if (priceControls.Visible)
+        {
+            price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
+            priceControls.AddChild(Wrap(definition.Leisure != null ? "Ticket price for new reservations" :
+                definition.Shop != null ? "Basket price for new orders" : "Price / contract amount", 14));
+            priceControls.AddChild(price);
+            priceControls.AddChild(Button("Apply price", () => ApplyOperation(Session.SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
+        }
         var staff = new SpinBox { MinValue = 0, MaxValue = 20, Step = 1, Value = op.Staff };
         staffControls.AddChild(Wrap("Assigned staff (salaries charged daily)", 14)); staffControls.AddChild(staff);
         staffControls.AddChild(Button("Apply staffing", () => ApplyOperation(Session.SetStaff(id, (int)staff.Value))));
@@ -146,7 +153,7 @@ public partial class Main
         }
         if (_rules.For(room.DefinitionId)?.Model is "Food" or "Shop")
         {
-            if (allowed.Contains(RoomEdit.Offering)) BuildOfferingControls(id, room.DefinitionId, price);
+            if (price != null && allowed.Contains(RoomEdit.Offering)) BuildOfferingControls(id, room.DefinitionId, price);
             _facilityBody.MoveChild(_facilityLiveText, _facilityBody.GetChildCount() - 1);
         }
         if (definition.Leisure is { Scheduled: true } v && Session.LeisureFor(id) is { } report)
@@ -195,7 +202,7 @@ public partial class Main
     private void RefreshReports()
     {
         if (_reportsDialog == null || !_reportsDialog.Visible) return;
-        var next = Session.OfficeOffers().FirstOrDefault();
+        var next = Session.NextRoomRenewal() ?? Session.OfficeOffers().FirstOrDefault();
         _reportOffer.Visible = next != null;
         _reportOfferId = next?.RoomId;
         if (next != null) _reportOffer.Text = OfferNotice(next);
@@ -259,7 +266,7 @@ public partial class Main
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
         if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible ||
-            EditingOffers || _companyNamesDialog?.Visible == true) return;
+            _stayWindow != null || EditingOffers || _companyNamesDialog?.Visible == true) return;
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);

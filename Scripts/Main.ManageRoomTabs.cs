@@ -18,19 +18,28 @@ public partial class Main
     private LedgerEntry[] DetailPostings(long id) => Session.FinanceTransactions(Session.Billing.LastSettledDay + 1)
         .Where(e => e.EntityId == id && IsRoomTransaction(e)).ToArray();
 
+    private Button PricingAction(string key, string caption, long roomId)
+    {
+        var button = ManageButton(key, caption, () => OpenPricing(roomId));
+        button.Icon = HudIcon("cash", 18, Blue);
+        return button;
+    }
+
     private void RoomAgreement(VBoxContainer body, RoomInstance room, RoomOperation op, TenantContract? tenant)
     {
         bool office = Session.Rules.For(room.DefinitionId)!.Model == "Office";
-        if (office) body.AddChild(ManageButton("office-offers","Renewal offers",() => OpenRenewals(room.Id)));
+        body.AddChild(PricingAction(office ? "office-offers" : "home-offers",
+            tenant == null ? "Set asking rent" : "Renewal offers", room.Id));
         if (tenant == null)
         {
             body.AddChild(Heading("Future applicants", 22));
             RoomFact(body, "Daily asking rent", FinanceMoney(op.PriceMinor));
-            RoomFact(body, "Next application", office ? DetailClock(Session.OfficeProspect(room.Id,op.PriceMinor).DueTick) : "18:00");
+            long next = Session.RoomPriceDue(room.Id);
+            RoomFact(body, "Next application", next < 0 || next == long.MaxValue ? "On hold" : DetailClock(next));
             RoomFact(body, "Initial term", $"{_rules.Management.LeaseDays} days");
             RoomFact(body, "Demand score", $"{Session.DemandFor(room.Id).Score} / 100");
             RoomNote(body, Session.DemandExplanation(room.Id));
-            RoomNote(body, "Use Quick actions on Overview to update the asking rent. Applications depend on affordability, demand, access and room readiness.");
+            RoomNote(body, "Applications depend on affordability, demand, access and room readiness.");
             return;
         }
         body.AddChild(Heading($"Lease #{tenant.Id}  ·  {tenant.Status}", 23));
@@ -38,8 +47,7 @@ public partial class Main
         RoomFact(body, "Agreed daily rent", FinanceMoney(tenant.AgreedRentMinor));
         if (tenant.Status != TenancyStatus.Departing)
         {
-            long review = office ? Session.OfficeProspect(room.Id,op.PriceMinor).DueTick :
-                (tenant.RenewalDay - 1) * 86400 + 18 * 3600 - Session.ClockOriginSeconds;
+            long review = Session.RoomPriceDue(room.Id);
             long time = review - Session.Tick;
             RoomFact(body, "Next review", DetailClock(review));
             RoomFact(body, "Until review", time <= 0 ? "Due now" : $"{time / 86400}d {time / 3600 % 24}h {time / 60 % 60}m");
@@ -78,6 +86,8 @@ public partial class Main
     private void RoomDeed(VBoxContainer body, long id, RoomOperation op)
     {
         body.AddChild(Heading("Condominium ownership", 23));
+        bool listed = Session.RoomEdits(id).Contains(RoomEdit.Price);
+        body.AddChild(PricingAction("condo-price", listed ? "Set sale price" : "View sale record", id));
         if (Session.OwnershipFor(id) is { } deed)
         {
             RoomFact(body, "Agreement", $"#{deed.Id}");
@@ -90,6 +100,7 @@ public partial class Main
             if (deed.Status == CondoOwnershipStatus.PendingSale)
             {
                 RoomFact(body, "Offer expires", DetailClock(deed.OfferExpiresAtTick));
+                if (listed) RoomFact(body, "Next listing", FinanceMoney(op.PriceMinor));
                 RoomNote(body, "Payment is due on first arrival.");
             }
             if (deed.EndReason.Length > 0) RoomNote(body, deed.EndReason);
@@ -106,6 +117,10 @@ public partial class Main
     private void RoomBooking(VBoxContainer body, long id, RoomOperation op)
     {
         body.AddChild(Heading("Hotel operation", 23));
+        HotelActions(body,id);
+        string wait = Session.HotelWaitReason(id);
+        if (wait.Length > 0) RoomNote(body,wait);
+        body.AddChild(PricingAction("hotel-rate", "Set nightly rate", id));
         RoomFact(body, "Current room", Session.HotelStateFor(id).ToString());
         RoomFact(body, "New nightly rate", FinanceMoney(op.PriceMinor));
         RoomFact(body, "Cleanliness", $"{op.Cleanliness}%");
@@ -113,7 +128,7 @@ public partial class Main
         {
             PropertyLine(body);
             body.AddChild(Heading($"Booking #{stay.Id}", 22));
-            RoomFact(body, "Guest", $"#{stay.PersonId}");
+            HotelGuestActions(body,stay);
             RoomFact(body, "Nights booked", stay.Nights.ToString());
             RoomFact(body, "Agreed nightly rate", FinanceMoney(stay.AgreedNightlyPriceMinor));
             RoomFact(body, "Payment received", FinanceMoney(stay.ChargedMinor));
@@ -124,7 +139,13 @@ public partial class Main
                 RoomFact(body, "Check-out due", DetailClock(stay.CheckoutAt));
             }
         }
-        else RoomNote(body, "No active booking.");
+        else RoomNote(body, "No party currently assigned.");
+        foreach (var future in Session.HotelBookings.Where(b => b.RoomId == id && b.Status == HotelBookingStatus.Scheduled).OrderBy(StayStart))
+        {
+            PropertyLine(body);
+            RoomNote(body,$"Reservation #{future.Id}  ·  {ExactMoney(future.AgreedNightlyPriceMinor)}/night");
+            HotelGuestActions(body,future);
+        }
         PropertyLine(body);
         body.AddChild(Heading("Hotel inventory  ·  whole tower", 22));
         var inventory = World.Rooms.Where(r => _rules.For(r.DefinitionId)?.Model == "Hotel")

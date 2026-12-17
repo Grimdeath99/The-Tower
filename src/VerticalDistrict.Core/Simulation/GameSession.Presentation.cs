@@ -121,6 +121,7 @@ public sealed partial class GameSession
                     else _connected.Add(room.Id);
                     continue;
                 }
+                if (HotelCatalog.Find(room.DefinitionId)?.StepFree == true && !game.HotelPath(room,true)) continue;
                 if (entrance == null || !game.Transport.CanAccessAny(entrance.Floor, entrance.X,
                     room.X, [room.Floor], TransportActivity.Public)
                     || game.World.Catalog.Get(room.DefinitionId).RequiresReturnRoute(room)
@@ -156,7 +157,14 @@ public sealed partial class GameSession
                 bool outside = p.Activity == PersonActivity.WaitingForService
                     && game.DiningOrderFor(p.Id) is not { AtTable: true };
                 long id = p.RoomId;
-                if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
+                if (p.Role == "Guest" && game.BookingForPerson(p.Id) is { DeskRoomId: long desk, DeskArrivedAt: > 0 } ticketed)
+                {
+                    id = desk;
+                    outside = ticketed.Plan!.DeskDueAt == 0;
+                }
+                else if (p.Activity == PersonActivity.Arriving && p.Role == "Guest" && game.HotelOrderFor(p.Id) is
+                    { Status: "Waiting", Design: not "hotel-pantry" }) outside = true;
+                else if (p.Activity == PersonActivity.Working && p.ServiceTargetId is long jobSite)
                     id = jobSite;
                 else if (p.Activity == PersonActivity.Arriving && game._serviceVisits.TryGetValue(p.Id, out var ticket) &&
                     ticket.ArrivedAt != null && ticket.Slot == null)

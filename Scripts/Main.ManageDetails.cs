@@ -21,7 +21,7 @@ public partial class Main
         var tenant = Session.TenantFor(id);
         var tasks = Session.OpenServiceTasksFor(id).ToArray();
         var service = ServiceCatalog.Find(room.DefinitionId);
-        string context = service != null ? service.IsOperations ? "Crew" : "Visits" : rule.Model switch
+        string context = HotelCatalog.Find(room.DefinitionId)?.IsService == true ? "Hotel" : service != null ? service.IsOperations ? "Crew" : "Visits" : rule.Model switch
         {
             "Office" when OfficeCatalog.IsRoom(room.DefinitionId) => "Lease",
             "Office" or "Home" => tenant == null ? "Terms" : "Lease",
@@ -70,6 +70,7 @@ public partial class Main
                 if (rule.Model == "Office") FormerEmployers(body, id);
                 break;
             case "Owners": RoomDeed(body, id, op); break;
+            case "Hotel": ManageHotelService(body,room,op); break;
             case "Booking": RoomBooking(body, id, op); break;
             case "Orders": RoomOrders(body, room, rule, op); break;
             case "Visits": case "Crew" when service != null: ServiceControls(body, room, op); break;
@@ -269,13 +270,18 @@ public partial class Main
                 Fact(tenant == null ? "Daily asking rent" : "Daily agreed rent",
                     FinanceMoney(tenant?.AgreedRentMinor ?? op.PriceMinor), "dollar");
                 if (tenant is { Status: TenancyStatus.Active or TenancyStatus.Notice })
+                {
+                    Fact("Daily renewal offer", FinanceMoney(op.PriceMinor), "dollar");
                     Fact("Renewal review", DistrictDate(tenant.RenewalDay), "status");
+                }
                 break;
             case "Condo":
                 var owner = Session.OwnershipFor(id);
                 Fact("Assigned residents", $"{WithCapacity(owner?.ResidentIds.Length ?? 0, capacity)} places", "people");
                 Fact("Residents at home", present.ToString("N0"), "home");
                 Fact(owner == null ? "Asking price" : "Agreed sale price", FinanceMoney(owner?.AgreedPriceMinor ?? op.PriceMinor), "dollar");
+                if (owner?.Status == CondoOwnershipStatus.PendingSale && Session.RoomEdits(id).Contains(RoomEdit.Price))
+                    Fact("Next listing", FinanceMoney(op.PriceMinor), "dollar");
                 break;
             case "Hotel":
                 Fact("Guest in room", WithCapacity(present, capacity), "people");

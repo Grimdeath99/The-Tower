@@ -10,7 +10,7 @@ public sealed partial class TransportSystem
         _journeys.Values.Select(j => new JourneySnapshot(j.PersonId, j.State, j.Floor, j.X,
             j.DestinationFloor, j.DestinationX, j.Service, j.PatienceTicks, j.Route.ToArray(), j.LegIndex,
             j.RemainingTicks, j.LegDuration, j.WaitSinceTick, j.TotalWaitTicks, j.RouteVersion,
-            j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission)).ToArray(),
+            j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission) { StepFree = j.StepFree }).ToArray(),
         _waitSamples.ToArray(), _abandoned, _occupiedCarTicks, _availableSeatTicks);
 
     private static CarSnapshot CaptureCar(Bank bank, Car car) => new(bank.Definition.Id, car.State, car.Floor,
@@ -107,7 +107,7 @@ public sealed partial class TransportSystem
                     if (inProgress || currentPlan)
                         Require(result.HasCorridor(leg.FromFloor, leg.FromX, leg.ToX), "A walking route crosses missing floor coverage.");
                 }
-                if (leg.Kind == RouteKind.Stair) Require(Math.Abs(leg.FromFloor - leg.ToFloor) == 1 && leg.FromX == leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid stair route.");
+                if (leg.Kind == RouteKind.Stair) Require(!state.StepFree && Math.Abs(leg.FromFloor - leg.ToFloor) == 1 && leg.FromX == leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid stair route.");
                 if (leg.Kind == RouteKind.Elevator) Require(leg.FromFloor != leg.ToFloor && leg.FromX == leg.ToX && leg.BankId > 0 && leg.CarId >= 0, "Invalid elevator route.");
                 if (index >= state.LegIndex && leg.Kind == RouteKind.Stair
                     && state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding
@@ -136,6 +136,7 @@ public sealed partial class TransportSystem
             var journey = new Journey(state.PersonId, state.Floor, state.X, state.DestinationFloor,
                 state.DestinationX, state.Activity, state.PatienceTicks)
             {
+                StepFree = state.StepFree,
                 State = state.State, Route = state.Route.ToArray(), LegIndex = state.LegIndex,
                 RemainingTicks = state.RemainingTicks, LegDuration = state.LegDuration,
                 WaitSinceTick = state.WaitSinceTick, TotalWaitTicks = state.TotalWaitTicks, RouteVersion = state.RouteVersion,

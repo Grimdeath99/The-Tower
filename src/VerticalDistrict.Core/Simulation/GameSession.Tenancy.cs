@@ -78,9 +78,7 @@ public sealed partial class GameSession
             {
                 bool accepted = current.Kind == "Office"
                     ? OfficeProspect(room.Id, op.PriceMinor).Chance == 100
-                    : Ready(room, op, rule, false) && CanAffordContract(current.Kind, op.PriceMinor)
-                        && !(op.PriceMinor > current.RentBudgetMinor)
-                        && DemandFor(room.Id).Score >= Rules.Management.MinContractDemand;
+                    : AcceptHomeRenewal(room, op, rule, current, op.PriceMinor);
                 if (!accepted)
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
                 current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };

@@ -94,13 +94,16 @@ public partial class Main
     {
         bool shops = _sidebarCategory == "Shops";
         string[] words = SearchTerms(_search.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string? exactHotel = _sidebarCategory == "Hotel" && Catalog.TryGet(_search.Text.Trim(), out var exact) && IsHotel(exact!)
+            ? exact!.Id : null;
         bool browseRooms = _sidebarCategory == "Rooms" && _catalogueCategory.Selected == 0 && words.Length == 0;
         string? group = !UsesCards && _catalogueCategory.Selected > 0 &&
             _catalogueCategory.GetItemMetadata(_catalogueCategory.Selected).VariantType == Variant.Type.String
             ? _catalogueCategory.GetItemMetadata(_catalogueCategory.Selected).AsString() : null;
         bool Matches(FacilityDefinition d)
         {
-            if (!InSidebarCategory(d)) return false;
+            if (!InSidebarCategory(d) || exactHotel != null && d.Id != exactHotel) return false;
+            if (_sidebarCategory == "Hotel" && _favoriteHotelsOnly.ButtonPressed && !_favoriteHotels.Contains(d.Id)) return false;
             if (shops && _shopGroup.Selected > 0 && d.Shop?.Group != _shopGroup.GetItemText(_shopGroup.Selected)) return false;
             if (_sidebarCategory == "Residential" && _homeTenure.Selected > 0 &&
                 d.Operations.Model != (_homeTenure.Selected == 1 ? "Home" : "Condo")) return false;
@@ -116,7 +119,9 @@ public partial class Main
             var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
             if (DecorCatalog.IsRoom(d.Id)) terms += " " + DecorCatalog.Get(d.Id).Group + " " + d.Description;
             if (d.Id == "subway") terms += " " + SubwayTerms;
-            if (IsHotel(d)) terms += " guest rooms accommodation booking nightly";
+            if (IsHotel(d)) terms += HotelCatalog.Find(d.Id) is { } h
+                ? $" Hotel {h.Group} {h.Beds} {h.Description} {h.Coverage} {d.Width}x{d.Height} " + (h.IsService ? "" : "guest accommodation booking nightly")
+                : " guest rooms accommodation booking nightly";
             if (IsHousing(d)) terms += " Residential housing " +
                 (d.Operations.Model == "Home" ? "apartments rental lease" : "condominiums ownership buyer sale") +
                 (d.Id == "studio" ? " Studio Apartment" : "") + (d.Height == 2 ? " duplex two storey upstairs stair" : "") +
@@ -141,6 +146,7 @@ public partial class Main
         if (!UsesCards) return results;
         if (_sidebarCategory == DiningCategory) results = FilterDining(results);
         if (_sidebarCategory == "Services") results = FilterServices(results);
+        if (_sidebarCategory == "Hotel") results = FilterHotel(results);
         if (_sidebarCategory == "Offices") results = FilterOffices(results);
         if (_sidebarCategory == "Leisure") results = FilterLeisure(results);
         return _catalogueSort.Selected switch
@@ -177,7 +183,7 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office";
+        bool fullImage = hotel || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office";
         var body = Column(home || IsOffice(d) || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
@@ -189,7 +195,7 @@ public partial class Main
         body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
         var interior = PropertyPhoto(d.Id);
         var cardImage = new TextureRect { Name = "Interior", Texture = interior,
-            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? 86 :
+            MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? d.Height == 2 ? 132 : 86 :
                 fullImage ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
             TextureFilter = TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || fullImage
@@ -205,6 +211,7 @@ public partial class Main
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.AddChild(name);
         if (home) title.AddChild(HomeFavoriteButton(d));
+        if (hotel) title.AddChild(FavoriteStar(d.Id,d.Name,_favoriteHotels,_hotelFavoritesPath,_favoriteHotelsOnly));
         if (IsServiceRoom(d)) title.AddChild(FavoriteStar(d.Id, card.AccessibilityName, _favoriteServices, _favoriteServicesPath, _favoriteServicesOnly));
         if (IsOffice(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteOffices, _favoriteOfficesPath, _favoriteOfficesOnly));
         if (IsLeisure(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteLeisure, _favoriteLeisurePath, _favoriteLeisureOnly));
@@ -216,15 +223,7 @@ public partial class Main
         else if (d.Leisure is { } activity) LeisureCard(body, d, activity, rule);
         else if (_sidebarCategory is DiningCategory or "Leisure")
             VenueCard(body, d, rule);
-        else if (hotel)
-        {
-            body.AddChild(Wrap(StaySummary(d), 14, Accent));
-            body.AddChild(Wrap($"Build cost {ExactMoney(d.CostMinor)}", 15, new Color("a5eac5")));
-            body.AddChild(Wrap($"Nightly rate {ExactMoney(rule.PriceMinor)}", 14));
-            body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 14, Muted));
-            body.AddChild(Wrap($"{d.Width} × {d.Height} · Supported floor", 13, Muted));
-            body.AddChild(Wrap("Bookings need utilities and a route from the lobby.", 13, Muted));
-        }
+        else if (hotel) HotelCard(body,d,rule);
         else if (home)
         {
             string model = rule.Model == "Home" ? "Rental" : "Ownership";
@@ -339,19 +338,7 @@ public partial class Main
         if (d.Service is { } service) return ServiceGuide(service, rule, gate);
         if (IsOffice(d)) return OfficeGuide(d, rule, gate);
         if (d.Leisure is { } venue) return LeisureGuide(venue, rule, gate);
-        if (IsHotel(d))
-        {
-            var rank = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}";
-            return $"{d.Name} · {d.Id}\nHotel · {StaySummary(d)}\n\n" +
-                $"BUILD\nBuild cost {ExactMoney(d.CostMinor)} · {d.Width} × {d.Height} bays/floors\n{rank}\n" +
-                $"Choose a supported floor. The entrance is the leftmost bay. {RoomTransportHint}\n\n" +
-                $"OPERATE\nNightly rate {ExactMoney(rule.PriceMinor)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
-                $"Booking hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00. The guest pays for the stay at check-in.\n" +
-                "Guests need a route from a ground lobby and a clean, open room with utilities. " +
-                "After checkout, a cleaner must reach the room from a staffed Janitor Station. " +
-                "Inspect reservations and guest payments under Manage → Booking.\n\n" +
-                $"NEIGHBORHOOD\n{NeighborhoodGuidance(d.Id, rule.Model)}";
-        }
+        if (IsHotel(d)) return HotelGuide(d,rule,gate);
         if (IsHousing(d))
         {
             string policy = rule.Model == "Home"

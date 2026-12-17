@@ -134,12 +134,13 @@ public partial class Main
         },14,Muted));
     }
 
+
     private void OpenRoomEdit(long id, RoomEdit edit)
     {
         if (_editDialog.Visible) return;
         if (edit == RoomEdit.Price && Session.OperationFor(id) != null &&
-            World.Rooms.FirstOrDefault(r => r.Id == id) is { } unit && IsOffice(Catalog.Get(unit.DefinitionId)))
-        { OpenRenewals(id); return; }
+            World.Rooms.FirstOrDefault(r => r.Id == id) is { } unit && GameSession.PriceCategory(_rules.For(unit.DefinitionId)!.Model) != null)
+        { OpenPricing(id); return; }
         if (SelectedId != id || Session.PrepareRoomEdit(id,edit) is not { } draft ||
             World.Rooms.FirstOrDefault(r => r.Id == id) is not { } room || Session.OperationFor(id) is not { } op)
         {
@@ -175,10 +176,6 @@ public partial class Main
         }
         _editTerms.Text = edit switch
         {
-            RoomEdit.Price when lease?.Status is TenancyStatus.Active or TenancyStatus.Notice =>
-                $"Lease #{lease.Id}  ·  {FinanceMoney(lease.AgreedRentMinor)} per day until renewal.\n" +
-                $"Next review on {DistrictDate(lease.RenewalDay)} at {(lease.Kind == "Office" ? "08:00" : "18:00")}. " +
-                "The tenant can decline the offer and leave.\nCurrent asking rent  " + FinanceMoney(op.PriceMinor) + " per day",
             RoomEdit.Price when room.DefinitionId == "medical-center" => $"Clinic fee  {FinanceMoney(op.PriceMinor)}\nFirst aid remains free. Existing quotes stay fixed.",
             RoomEdit.Price => $"Current price  {FinanceMoney(op.PriceMinor)}\n" + PriceEffect(rule.Model),
             RoomEdit.Offering => $"Current offer  {Session.ProductForRoom(id)?.Name}  ·  {FinanceMoney(op.PriceMinor)}\n" +
@@ -218,9 +215,6 @@ public partial class Main
 
     private static string PriceEffect(string model) => model switch
     {
-        "Home" or "Office" => "Daily asking rent for future applicants. Demand and affordability affect acceptance.",
-        "Condo" => "Sale price for future buyers. Accepted offers keep their terms.",
-        "Hotel" => "Nightly rate for new reservations. Booked guests keep their rate.",
         "Advertising" => "Daily amount on future eligible billboard bills. Existing obligations stay fixed.",
         "PublicService" => "New fees post on completion. Existing bookings keep their quote.",
         "Parking" => "New arrivals use the new fee. Drivers pay their agreed fee on departure.",
@@ -281,9 +275,8 @@ public partial class Main
         {
             valid = ReadEditValue(out long amount) && amount != op.PriceMinor;
             message = !valid ? "Enter a new amount from $0 to $1,000,000. Use up to two decimals and no thousands separators."
-                : $"Proposed  {FinanceMoney(amount)}" + (rule.Model is "Office" or "Home" or "Advertising" ? " per day" : "")
-                    + (Session.CanAffordAskingTerms(id,amount) ? "" : rule.Model is "Home" or "Condo"
-                        ? $"   ·   Above the applicant budget of {HomeBudget(rule.Model)}." : "   ·   Above the applicant budget.");
+                : $"Proposed  {FinanceMoney(amount)}" + (rule.Model == "Advertising" ? " per day" : "")
+                    + (Session.CanAffordAskingTerms(id,amount) ? "" : "   ·   Above the applicant budget.");
         }
         else if (draft.Edit == RoomEdit.Staff)
         {

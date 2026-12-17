@@ -9,9 +9,11 @@ public sealed record WalletTuning(
     int WorkerLunchHour = 12, int ResidentShopHour = 19, int GuestMealHour = 8,
     int RestroomHour = 15, int RestroomSeconds = 120, int RestroomCapacity = 2, int ErrandWindowMinutes = 45)
 {
+    internal const long MaxBudgetMinor = 3_000_000_000L;
+
     internal bool IsValid() =>
         new[] { VisitorBudgetMinor, GuestBudgetMinor, WorkerAllowanceMinor, ResidentAllowanceMinor,
-            HouseholdRentLimitMinor, CompanyRentLimitMinor, PurchaseLimitMinor }.All(x => x is >= 0 and <= 3_000_000_000)
+            HouseholdRentLimitMinor, CompanyRentLimitMinor, PurchaseLimitMinor }.All(x => x is >= 0 and <= MaxBudgetMinor)
         && GoodsPercent is >= 1 and <= 100 && IngredientsPercent is >= 1 and <= 100
         && new[] { WorkerLunchHour, ResidentShopHour, GuestMealHour, RestroomHour }.All(x => x is >= 0 and < 24)
         && RestroomSeconds is >= 1 and <= 3600 && RestroomCapacity is >= 1 and <= 200

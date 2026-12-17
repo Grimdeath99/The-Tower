@@ -29,6 +29,10 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public OfficeState[]? Offices { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CompanyDirectorySnapshot? Companies { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HotelServicesSnapshot? HotelServices { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HotelNight[]? HotelNights { get; init; }
     public AnalyticsArchive? Analytics { get; init; }
 }
 
@@ -42,7 +46,9 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights")
+                    && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
+                    && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
@@ -83,7 +89,8 @@ public sealed partial class GameSession
         _operations.Values.ToArray(), _people.Values.ToArray(), _reports.ToArray(), _notices.ToArray(),
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
-        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(),
+        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
+            HotelNights = _hotelNights.Count > 0 ? _hotelNights.ToArray() : null,
             Companies = CaptureCompanies(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
             {
@@ -95,19 +102,21 @@ public sealed partial class GameSession
     // The main game already writes integer cents. Only convert a tier-only
     // operation when there is no exact amount. Ambiguous or unknown tiers fail
     // validation instead of silently overriding a custom offer.
-    private static bool UpgradeOfficeAsks(JsonObject root, JsonObject world, SimulationRules rules)
+    private static bool UpgradeRoomAsks(JsonObject root, JsonObject world, SimulationRules rules)
     {
         if (root["operations"] is not JsonArray operations || world["rooms"] is not JsonArray rooms) return false;
         bool changed = false;
         foreach (var op in operations.OfType<JsonObject>())
         {
             if (op["askingPercent"] == null || op.ContainsKey("priceMinor")) continue;
-            int tier = op["askingPercent"]!.GetValue<int>();
-            long id = op["roomId"]!.GetValue<long>();
-            var room = rooms.OfType<JsonObject>().FirstOrDefault(r => r["id"]?.GetValue<long>() == id);
-            string? type = room?["definitionId"]?.GetValue<string>();
-            if (type == null || rules.For(type) is not { Model: "Office" } rule || tier is not (80 or 100 or 120))
-                throw new SaveValidationException("Invalid legacy office rent tier.");
+            if (op["askingPercent"] is not JsonValue ask || !ask.TryGetValue<int>(out int tier) || tier is not (80 or 100 or 120) ||
+                op["roomId"] is not JsonValue key || !key.TryGetValue<long>(out long id))
+                throw new SaveValidationException("Invalid legacy room price tier or room ID.");
+            var room = rooms.OfType<JsonObject>().FirstOrDefault(r => r["id"] is JsonValue field &&
+                field.TryGetValue<long>(out long placed) && placed == id);
+            if (room?["definitionId"] is not JsonValue definition || !definition.TryGetValue<string>(out string? type) ||
+                type == null || rules.For(type) is not { } rule || PriceCategory(rule.Model) == null)
+                throw new SaveValidationException("Invalid legacy room price target.");
             op["priceMinor"] = OfficePreset(rule.PriceMinor, tier);
             op.Remove("askingPercent");
             changed = true;
@@ -215,7 +224,7 @@ public sealed partial class GameSession
                     legacyPlacement = true;
                     root["schemaVersion"] = 9;
                 }
-                if (UpgradeOfficeAsks(root, worldJson, rules) || legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
+                if (UpgradeRoomAsks(root, worldJson, rules) || legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
             }
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
             Require(!document.RootElement.TryGetProperty("companies", out _) || save.Companies != null, "Missing company directory.");
@@ -320,6 +329,8 @@ public sealed partial class GameSession
             session.RestoreShoppingHistory();
             session.ConnectCompanies(save);
             session.RestoreOffices(save.Offices);
+            session.RestoreHotelServices(save.HotelServices);
+            session.RestoreHotelNights(save.HotelNights);
             session.ValidateOutings();
             session.ValidateTickets();
             if (save.CivicCommutes is { } history)

@@ -133,6 +133,8 @@ public sealed partial class TransportSystem
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {
+                if ((needed & _world.SuiteVoidMask(floor)) != 0)
+                    return Fail("The Sky Suite salon is open to the gallery. Keep both bays clear.");
                 var missing = needed & ~_world.FloorMask(floor);
                 if (missing != 0 && (missing & _world.LobbyVoidMask(floor)) != 0)
                 {

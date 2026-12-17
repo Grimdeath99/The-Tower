@@ -58,18 +58,24 @@ public partial class TowerCanvas
         };
         int frame = pose is PersonPose.Stand or PersonPose.Sleep ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
         var key = new PersonFrame(variant, person.Role == "Staff", pose, frame);
-        if (!_personFrames.TryGetValue(key, out var sprite))
-        {
-            using var pixels = new PixelArt(16, 29);
-            PaintResident(pixels, key);
-            _personFrames.Add(key, sprite = pixels.Finish());
-        }
+        var sprite = ResidentSprite(key);
         var at = (feet - new Vector2(8, 29)).Round();
         if (pose != PersonPose.Sleep) Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
         if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
             Rect(surface, at.X + 4, at.Y + 29, 8, 1, "edbc75");
         if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
         else surface.DrawTexture(sprite, at);
+    }
+
+    private ImageTexture ResidentSprite(PersonFrame key)
+    {
+        if (!_personFrames.TryGetValue(key, out var sprite))
+        {
+            using var pixels = new PixelArt(16, 29);
+            PaintResident(pixels, key);
+            _personFrames.Add(key, sprite = pixels.Finish());
+        }
+        return sprite;
     }
 
     private const string PersonInk = "191b36";

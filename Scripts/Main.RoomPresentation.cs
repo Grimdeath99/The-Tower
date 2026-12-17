@@ -25,7 +25,8 @@ public partial class Main
             details.Add($"{view.StaffInside} staff");
             string who = view.Room.DefinitionId switch
             {
-                "office" => "Workers", "hotel-room" => "Guests",
+                "office" => "Workers",
+                _ when view.Profile.Activity == RoomActivityPolicy.Hotel => "Guests",
                 _ when OfficeCatalog.IsRoom(view.Room.DefinitionId) => "Workers",
                 _ when view.Profile.Activity == RoomActivityPolicy.Household => "Residents",
                 _ when view.Profile.Activity == RoomActivityPolicy.Counter => "Customers", _ => "Visitors"

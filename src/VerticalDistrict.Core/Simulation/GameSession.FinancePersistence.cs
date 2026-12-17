@@ -75,7 +75,7 @@ public sealed partial class GameSession
                     "Operations.Wages" => rule.StaffSalaryMinor > 0 && obligation.AmountMinor < 0
                         && obligation.AmountMinor >= checked(-20 * rule.StaffSalaryMinor)
                         && obligation.AmountMinor % rule.StaffSalaryMinor == 0,
-                    "Lease.Home" => rule.Model == "Home" && obligation.AmountMinor is >= 0 and <= 100_000_000,
+                    "Lease.Home" => rule.Model == "Home" && obligation.AmountMinor is >= 0 and <= WalletTuning.MaxBudgetMinor,
                     "Advertising.Contract" => rule.Model == "Advertising" && obligation.AmountMinor is >= 0 and <= 100_000_000,
                     _ => false
                 };

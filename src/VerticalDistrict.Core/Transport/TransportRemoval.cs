@@ -5,7 +5,7 @@ public sealed partial class TransportSystem
     // Keep hypothetical reachability out of the passenger route cache. A new target or
     // either topology changing invalidates the last preview, even while the game is paused.
     private (int Topology, int WorldTopology, int BankId, StairDefinition? Connection)? _removalKey;
-    private readonly Dictionary<(int, int, int, int, TransportActivity), bool> _removalAccess = [];
+    private readonly Dictionary<(int, int, int, int, TransportActivity, bool), bool> _removalAccess = [];
 
     private bool CanFinishAfterRemoval(int floor, int x, Journey journey, int bankId, StairDefinition? connection)
     {
@@ -15,10 +15,10 @@ public sealed partial class TransportSystem
             _removalKey = proposal;
             _removalAccess.Clear();
         }
-        var key = (floor, x, journey.DestinationFloor, journey.DestinationX, journey.Activity);
+        var key = (floor, x, journey.DestinationFloor, journey.DestinationX, journey.Activity, journey.StepFree);
         if (_removalAccess.TryGetValue(key, out var cached)) return cached;
         var goal = (journey.DestinationFloor, journey.DestinationX);
-        var reachable = SearchRoutes((floor, x), goal, journey.Activity, false, false, bankId, connection).ContainsKey(goal);
+        var reachable = SearchRoutes((floor, x), goal, journey.Activity, false, false, bankId, connection, journey.StepFree).ContainsKey(goal);
         _removalAccess[key] = reachable;
         return reachable;
     }
@@ -50,7 +50,7 @@ public sealed partial class TransportSystem
             // so re-check stale onward legs against the actual present-day network.
             var route = journey.RouteVersion == _topologyVersion && _observedWorldVersion == _world.TopologyVersion
                 ? journey.Route.Skip(journey.LegIndex + 1)
-                : FindRoute(floor, x, journey.DestinationFloor, journey.DestinationX, journey.Activity);
+                : FindRoute(floor, x, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree);
             if (route == null || !route.Any(UsesTarget)) continue;
             if (!CanFinishAfterRemoval(floor, x, journey, bankId, connection))
                 return Fail($"Passenger #{journey.PersonId} needs this transfer to reach floor {journey.DestinationFloor}. Wait for arrival or provide another route.");

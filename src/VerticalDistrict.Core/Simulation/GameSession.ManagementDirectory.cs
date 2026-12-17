@@ -268,6 +268,7 @@ public sealed partial class GameSession
         ServiceTaskKind.Assistance => "Assistance",
         ServiceTaskKind.Linen => "Linen",
         ServiceTaskKind.Recycling => "Recycling",
+        ServiceTaskKind.HotelDelivery => "Room service delivery",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 

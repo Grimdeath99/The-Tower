@@ -23,7 +23,8 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
             or "courtyard-condo" or "chefs-kitchen-condo" or "multigenerational-condo" or "tower-townhouse"
             or "gallery-residence" or "winter-garden-residence" or "grand-family-residence" or "salon-duplex"
             or "sky-penthouse" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Ownership),
-        "hotel-room" => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
+        _ when HotelCatalog.Find(definitionId)?.IsService == true => new(RoomActivityPolicy.ServiceOnly),
+        _ when definitionId == "hotel-room" || HotelCatalog.Find(definitionId) != null => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
         "rice-bowl-counter" or "sandwich-deli" or "noodle-bar" or "burger-grill"
         or "dumpling-kitchen" or "taco-counter" or "family-diner" or "pizza-kitchen"
         or "curry-house" or "pasta-trattoria" or "tower-canteen" or "conveyor-sushi"

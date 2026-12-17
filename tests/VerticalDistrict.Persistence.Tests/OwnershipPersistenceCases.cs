@@ -11,6 +11,7 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
 {
     public (string Name, Action Test)[] Cases() =>
     [
+        ("Pre-hotel expansion preserves a paid stay, its newer listing and the office tower", HotelTypesMigration),
         ("Pre-expansion office keeps its signed lease, asking price, employees and full station", OfficesMigration),
         ("Pre-expansion subways retain old geometry and coexist with new stations", SubwayMigration),
         ("Pre-services depots retain staff, edits and ledger under their original IDs", ServicesMigration),
@@ -27,6 +28,42 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         ("Completed ownership survives real demolition and rejects fabricated historical room references", HistoricalOwnership),
         ("Invalid ownership saves preserve the live session and both last-good files", LastGoodOwnershipSave)
     ];
+
+    private void HotelTypesMigration()
+    {
+        var old = Fixture("schema10-before-hotel-types.json");
+        var original = JsonNode.Parse(old)!;
+        var oldCatalog = original["world"]!["contentFingerprint"]!.GetValue<string>();
+        var oldRules = original["rulesFingerprint"]!.GetValue<string>();
+        Equal(ContentFingerprint.ForLobbyCatalog(catalog, beforeHotelTypes: true), oldCatalog);
+        var game = Read(old);
+        var booking = game.HotelBookingFor(2);
+        Check(booking is { Status: HotelBookingStatus.CheckedIn, PersonId: 13, AgreedNightlyPriceMinor: 38000,
+            ChargedMinor: 76000, CheckoutAt: 183900 } && game.OperationFor(2) is { PriceMinor: 27000 },
+            "The original hotel lost its guest, prepaid rate or newer listing.");
+        var migrated = game.Serialize();
+        var current = JsonNode.Parse(migrated)!;
+        var newRules = current["rulesFingerprint"]!.GetValue<string>();
+        Check(oldRules != newRules, "Adding two hotel rules should change the balance fingerprint.");
+        Reject(migrated, root => root["rulesFingerprint"] = oldRules);
+        Reject(old, root => root["rulesFingerprint"] = newRules);
+        original["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(catalog);
+        original["rulesFingerprint"] = newRules;
+        Check(JsonNode.DeepEquals(original, current), "Migration changed more than the two fingerprints.");
+
+        var copy = Read(migrated);
+        Must(copy.BuildRoom("hotel-standard-double", 32, 0));
+        Must(copy.BuildRoom("hotel-standard-twin", 35, 0));
+        var expanded = copy.Serialize();
+        var resumed = Read(expanded);
+        Equal(expanded, resumed.Serialize());
+        Equal(booking, resumed.HotelBookingFor(2));
+        Reject(expanded, root =>
+        {
+            root["rulesFingerprint"] = oldRules;
+            root["world"]!["contentFingerprint"] = oldCatalog;
+        });
+    }
 
     private void OfficesMigration()
     {

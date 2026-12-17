@@ -88,7 +88,7 @@ internal static class RoomPresentationCases
                     && room.Powered == game.HasUtilities(id) && room.Profile == RoomVisualProfile.For(name),
                     $"Incorrect initial facts in {name}.");
                 var definition = catalog.Get(name);
-                Check((room.State == RoomVisualState.Vacant) == (name is "office" or "hotel-room" || definition.Residential != null),
+                Check((room.State == RoomVisualState.Vacant) == (name == "office" || definition.Operations.Model == "Hotel" || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
                 if (definition.Office != null)
                     Check(room.State == RoomVisualState.Construction && room.Capacity == definition.Office.Capacity

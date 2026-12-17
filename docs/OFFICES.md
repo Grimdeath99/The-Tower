@@ -33,8 +33,8 @@ All five use the same modern window panels as the Standard Office. Look for the 
 
 1. Build a lobby on G. Reserve eight adjacent bays outside it on the same level, or build a connected upper floor with a staircase or lift.
 2. Choose **Large → Open-Plan Office**. Click its lower left bay. The $3,200 charge covers the entire 8 × 1 suite. Scaffolding lasts one game minute and counts toward the listing time.
-3. At the suggested rent a qualified company can sign after four game hours for $162 per day. To try a shorter search, open **Renewal offers** for the vacant office, choose **80%** and press **Enter**. The search now takes two hours and the daily rent rounds to $130. A closed listing pauses its clock. A finished search still needs adequate demand, utilities, upkeep and two-way access.
-4. Once the company signs at $130, open **Manage → Tenants → Renewal offers**. Select the office, choose **120%** and press **Enter** to propose $194 per day for the next term. The company keeps paying $130 until renewal or departure. A company signing after its morning arrival window sends workers on the next working day.
+3. At the suggested rent a qualified company can sign after four game hours for $162 per day. To try a shorter search, select the vacant office in **Manage → Pricing → Offices**, choose **80%** and press **Enter**. The search now takes two hours and the daily rent rounds to $130. A closed listing pauses its clock. A finished search still needs adequate demand, utilities, upkeep and two-way access.
+4. Close the editor to let the clock run. Once the company signs at $130, return to **Manage → Pricing → Offices**. Select the office, choose **120%** and press **Enter** to propose $194 per day for the next term. The company keeps paying $130 until renewal or departure. A company signing after its morning arrival window sends workers on the next working day.
 
 The office costs $58 at each midnight even while vacant. At the suggested rate a full leased day leaves $104 after fixed upkeep. Repairs and other tower expenses are separate.
 
@@ -48,13 +48,13 @@ Click any level to select the whole company. Demolition removes the entire suite
 
 ## Rent and renewals
 
-Open **Manage → Tenants → Renewal offers**, use the rent action in an office inspector or choose **Renewal due** under **Alerts**. Each route opens the same editor. Click any floor of a suite to select the whole office. Without a selected office, the editor starts at the next renewal or, if none are due, the earliest vacancy. The schedule lists leased offices in review order, then vacancies in offer order.
+Open [**Manage → Pricing → Offices**](PRICING.md) to review daily rent for the whole tower. To start with a specific company, use the office inspector’s rent action, **Tenants & rooms → Tenants → Renewal offers** or a **Renewal due** alert. Click any floor of a suite to select the whole office. The schedule lists leased offices in review order, then vacancies in offer order.
 
 ![Office renewal schedule, daily rent field and choice of one office or all offices of the same type](renewal-offers.png)
 
 ### Offer the same rent to three Law Firms
 
-1. Select one Law Firm. Check **Signed / day** for what the company pays today, **Base / day** for the catalogue rate and **Current ask / day** for the next contract.
+1. Select one Law Firm. Compare what the company pays today with the catalogue rate and the current asking rent for the next contract.
 2. Type **625** for **$625 per day for the entire suite**. Watch the chance and date update as you type. You can enter cents, paste a grouped amount such as **$1,250.75** or enter **0** for a rent-free lease. The **80%**, **100%** and **120%** buttons only fill the draft.
 3. Press **Enter** or choose **Apply to this office**. Only this Law Firm's asking rent changes.
 4. Check the leased and vacant counts. Choose **Apply to all of this type (3)** to give all three Law Firms the same $625 offer, including any vacancy. You can reuse the amount you just saved. A neighboring Engineering Firm keeps its own price, even though both designs are duplexes.

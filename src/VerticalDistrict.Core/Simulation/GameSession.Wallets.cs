@@ -43,11 +43,12 @@ public sealed partial class GameSession
     // use these funds. Cancelling the order/booking releases it without a treasury entry.
     private long CommittedFunds(long id)
     {
+        if (HotelTrayFor(id) is { } tray) return tray.PriceMinor;
         if (_serviceVisits.TryGetValue(id, out var request)) return request.Cancelled ? 0 : request.PriceMinor;
         if (_visits.TryGetValue(id, out var visit) && visit.Receipt == null) return visit.PriceMinor;
         if (FoodForPerson(id) is { Status: FoodOrderStatus.Traveling or FoodOrderStatus.Browsing or FoodOrderStatus.Queued or FoodOrderStatus.Serving } order)
             return checked(order.AgreedPriceMinor + (_wallets.GetValueOrDefault(id)?.AdmissionQuoteMinor ?? 0));
-        if (BookingForPerson(id) is { Status: HotelBookingStatus.Reserved } booking)
+        if (BookingForPerson(id) is { Status: HotelBookingStatus.Reserved } booking && booking.PersonId == id)
             return checked(booking.AgreedNightlyPriceMinor * booking.Nights);
         return _wallets.GetValueOrDefault(id)?.AdmissionQuoteMinor ?? 0;
     }
@@ -60,10 +61,9 @@ public sealed partial class GameSession
         var rule = Rules.For(room.DefinitionId)!;
         if (rule.Model is not ("Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure")) return true;
         var price = _operations[room.Id].PriceMinor;
-        if (rule.Model == "Hotel") price = checked(price * rule.StayDays);
-        if (!_wallets.TryGetValue(personId, out var wallet))
-            return price <= Funds(rule.Model == "Hotel" ? "Guest" : "Customer");
-        return price <= wallet.BalanceMinor - CommittedFunds(personId);
+        long budget = _wallets.TryGetValue(personId, out var wallet)
+            ? wallet.BalanceMinor - CommittedFunds(personId) : Funds(rule.Model == "Hotel" ? "Guest" : "Customer");
+        return budget >= 0 && price <= (rule.Model == "Hotel" ? budget / rule.StayDays : budget);
     }
 
     private void OpenWallet(long personId, RoomInstance room)

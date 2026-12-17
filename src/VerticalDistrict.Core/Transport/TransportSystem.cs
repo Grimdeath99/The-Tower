@@ -19,7 +19,7 @@ public sealed partial class TransportSystem
     private readonly List<StairDefinition> _stairs = [];
     private readonly SortedDictionary<long, Journey> _journeys = [];
     private readonly Queue<int> _waitSamples = [];
-    private readonly Dictionary<(int, int, int, int, TransportActivity, bool, bool), RouteLeg[]?> _routes = [];
+    private readonly Dictionary<(int, int, int, int, TransportActivity, bool, bool, bool), RouteLeg[]?> _routes = [];
     private int _topologyVersion;
     private int _observedWorldVersion;
     private int _routeWorldVersion;
@@ -225,20 +225,23 @@ public sealed partial class TransportSystem
         return new(RouteStatus.Disconnected, "No connected route joins these endpoints through the configured stops and supported corridors.", []);
     }
 
-    public CommandResult RequestJourney(long personId, int fromFloor, int fromX, int toFloor, int toX,
-        bool service = false, int patienceTicks = 300)
-        => RequestJourney(personId, fromFloor, fromX, toFloor, toX,
-            service ? TransportActivity.MaintenanceDuty : TransportActivity.Public, patienceTicks);
+    public bool CanTravelStepFree(int startFloor, int startX, int targetFloor, int targetX)
+        => FindRoute(startFloor, startX, targetFloor, targetX, TransportActivity.Public, stepFree: true) != null;
 
     public CommandResult RequestJourney(long personId, int fromFloor, int fromX, int toFloor, int toX,
-        TransportActivity activity, int patienceTicks = 300)
+        bool service = false, int patienceTicks = 300, bool stepFree = false)
+        => RequestJourney(personId, fromFloor, fromX, toFloor, toX,
+            service ? TransportActivity.MaintenanceDuty : TransportActivity.Public, patienceTicks, stepFree);
+
+    public CommandResult RequestJourney(long personId, int fromFloor, int fromX, int toFloor, int toX,
+        TransportActivity activity, int patienceTicks = 300, bool stepFree = false)
     {
         if (personId <= 0 || patienceTicks is < 1 or > 86400 || !Enum.IsDefined(activity)) return Fail("Invalid person ID, activity, or patience.");
         if (!EndpointsValid(fromFloor, fromX, toFloor, toX)) return Fail("Both journey endpoints need a supported floor bay.");
         if (_journeys.TryGetValue(personId, out var previous) && previous.State is not (JourneyState.Arrived or JourneyState.Abandoned or JourneyState.Unreachable))
             return Fail("This person already owns an active journey.");
         ObserveWorld();
-        var journey = new Journey(personId, fromFloor, fromX, toFloor, toX, activity, patienceTicks);
+        var journey = new Journey(personId, fromFloor, fromX, toFloor, toX, activity, patienceTicks) { StepFree = stepFree };
         _journeys[personId] = journey;
         Replan(journey);
         return new CommandResult(true, journey.State == JourneyState.Unreachable ? "Destination is unreachable." : "Journey requested.", EntityId: personId);
@@ -461,7 +464,7 @@ public sealed partial class TransportSystem
         if (previousLeg is { Kind: RouteKind.Elevator } queuedLeg
             && _banks.TryGetValue(queuedLeg.BankId, out var queuedBank)
             && CanEnterElevator(journey, queuedLeg, queuedBank)
-            && FindRoute(queuedLeg.ToFloor, queuedLeg.ToX, journey.DestinationFloor, journey.DestinationX, journey.Activity) is { } onward)
+            && FindRoute(queuedLeg.ToFloor, queuedLeg.ToX, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree) is { } onward)
         {
             if (journey.AssignedCarId is { } assigned && (!queuedBank.Cars.TryGetValue(assigned, out var queuedCar)
                 || IsUnavailable(queuedBank, queuedCar) || queuedCar.X != queuedLeg.FromX))
@@ -470,7 +473,7 @@ public sealed partial class TransportSystem
             return;
         }
         journey.AssignedCarId = null;
-        var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Activity);
+        var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree);
         journey.Route = route ?? [];
         journey.LegIndex = 0;
         journey.RouteVersion = _topologyVersion;
@@ -530,7 +533,7 @@ public sealed partial class TransportSystem
     }
 
     private RouteLeg[]? FindRoute(int fromFloor, int fromX, int toFloor, int toX, TransportActivity activity,
-        bool ignoreAvailability = false, bool ignorePermissions = false)
+        bool ignoreAvailability = false, bool ignorePermissions = false, bool stepFree = false)
     {
         // Inspection uses current construction without advancing the serialized simulation
         // topology. Only this derived cache may change until a command or Step observes it.
@@ -539,12 +542,12 @@ public sealed partial class TransportSystem
             _routeWorldVersion = _world.TopologyVersion;
             _routes.Clear();
         }
-        var key = (fromFloor, fromX, toFloor, toX, activity, ignoreAvailability, ignorePermissions);
+        var key = (fromFloor, fromX, toFloor, toX, activity, ignoreAvailability, ignorePermissions, stepFree);
         if (_routes.TryGetValue(key, out var cached)) return cached;
         if (!EndpointsValid(fromFloor, fromX, toFloor, toX)) return null;
         var start = (Floor: fromFloor, X: fromX);
         var goal = (Floor: toFloor, X: toX);
-        var previous = SearchRoutes(start, goal, activity, ignoreAvailability, ignorePermissions);
+        var previous = SearchRoutes(start, goal, activity, ignoreAvailability, ignorePermissions, stepFree: stepFree);
         RouteLeg[]? result = null;
         if (start == goal || previous.ContainsKey(goal))
         {
@@ -588,7 +591,7 @@ public sealed partial class TransportSystem
 
     private Dictionary<(int Floor, int X), RouteLeg> SearchRoutes((int Floor, int X) start, (int Floor, int X)? goal,
         TransportActivity activity, bool ignoreAvailability, bool ignorePermissions,
-        int excludedBankId = 0, StairDefinition? excludedConnection = null)
+        int excludedBankId = 0, StairDefinition? excludedConnection = null, bool stepFree = false)
     {
         var points = new HashSet<(int Floor, int X)> { start };
         if (goal.HasValue) points.Add(goal.Value);
@@ -596,7 +599,7 @@ public sealed partial class TransportSystem
             && (ignoreAvailability || b.Cars.Values.Any(car => !IsUnavailable(b, car)))
             && (ignorePermissions || Allows(activity, b))).ToArray();
         var halls = usable.SelectMany(bank => HallBays(bank).Select(x => (Bank: bank, X: x))).ToArray();
-        var connections = _stairs.Where(s => s != excludedConnection && (ignorePermissions || Allows(activity, s))).ToArray();
+        var connections = _stairs.Where(s => !stepFree && s != excludedConnection && (ignorePermissions || Allows(activity, s))).ToArray();
         foreach (var hall in halls) foreach (var floor in hall.Bank.Definition.Stops) points.Add((floor, hall.X));
         foreach (var stair in connections) { points.Add((stair.LowerFloor, stair.X)); points.Add((stair.LowerFloor + 1, stair.X)); }
         var byFloor = points.GroupBy(p => p.Floor).ToDictionary(g => g.Key, g => g.OrderBy(p => p.X).ToArray());
@@ -676,9 +679,14 @@ public sealed partial class TransportSystem
 
     private IEnumerable<Journey> Waiting(int bankId, int? carId = null) => _journeys.Values.Where(j => j.State == JourneyState.Waiting
         && j.CurrentLeg?.BankId == bankId && (!carId.HasValue || j.AssignedCarId == carId));
-    private bool EndpointsValid(int ff, int fx, int tf, int tx) => _world.HasFloor(ff, fx) && _world.HasFloor(tf, tx);
+    private bool EndpointsValid(int ff, int fx, int tf, int tx) => _world.HasFloor(ff, fx) && _world.HasFloor(tf, tx) && OutsideVoid(ff,fx,fx) && OutsideVoid(tf,tx,tx);
+    private bool OutsideVoid(int floor, int firstX, int secondX)
+    {
+        var mask = _world.SuiteVoidMask(floor);
+        return mask.IsZero || (mask & ConstructionWorld.SpanMask(Math.Min(firstX,secondX), Math.Max(firstX,secondX)+1)).IsZero;
+    }
     private bool HasCorridor(int floor, int firstX, int secondX)
-        => _world.Covers(floor, Math.Min(firstX, secondX), Math.Max(firstX, secondX) + 1);
+        => _world.Covers(floor, Math.Min(firstX, secondX), Math.Max(firstX, secondX) + 1) && OutsideVoid(floor,firstX,secondX);
     private bool HasRoom(int x, int floor) => _world.Rooms.Any(r => x >= r.X && x < r.X + _world.RoomWidth(r)
         && floor >= r.Floor && floor < r.Floor + _world.RoomHeight(r));
     private CommandResult Charge(long cost, string description)
@@ -719,6 +727,7 @@ public sealed partial class TransportSystem
     {
         public readonly long PersonId = personId;
         public readonly int DestinationFloor = destinationFloor, DestinationX = destinationX, PatienceTicks = patienceTicks;
+        public bool StepFree { get; init; }
         public readonly TransportActivity Activity = activity;
         public bool Service => TransportRuleset.IsDuty(Activity);
         public bool LegacyTraversalAdmission;

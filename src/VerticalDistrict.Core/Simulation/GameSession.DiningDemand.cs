@@ -3,12 +3,14 @@ namespace VerticalDistrict.Core.Simulation;
 public sealed partial class GameSession
 {
     // One finite allowance for each type of need, on the same wallet used for spending.
-    private void FulfilNeed(FoodOrder order, string need)
+    private void FulfilNeed(FoodOrder order, string need) => FulfilNeed(order.PersonId,need,order.ProductId);
+
+    private void FulfilNeed(long personId, string need, string productId)
     {
-        if (!_wallets.TryGetValue(order.PersonId, out var wallet)) return;
+        if (!_wallets.TryGetValue(personId, out var wallet)) return;
         var prior = wallet.Dining is { } n && n.Day == Day ? n : new DiningNeeds(Day, false, false, false);
-        _wallets[order.PersonId] = wallet with { Dining = new(Day, prior.Meal || need == "Meal",
-            prior.Drink || need == "Drink" || order.ProductId == "breakfast-cafe-1",
+        _wallets[personId] = wallet with { Dining = new(Day, prior.Meal || need == "Meal",
+            prior.Drink || need == "Drink" || productId == "breakfast-cafe-1",
             prior.Snack || need == "Snack") };
     }
 

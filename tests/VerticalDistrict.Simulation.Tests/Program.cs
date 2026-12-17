@@ -180,7 +180,7 @@ cases.Add(("Condominium sale and buyback preserve the original ownership price",
     var salePrice = Op(game, condo).CondoSaleMinor;
     Check(salePrice > 0, "Missing recorded ownership price.");
     Check(!game.DemolishRoom(condo).Success && !game.SetOpen(condo, false).Success, "Owned condo allowed destructive closure.");
-    Succeed(game.SetPrice(condo, 0));
+    Check(!game.SetPrice(condo, 0).Success, "Owned unit accepted a new listing.");
     var beforeBuyback = game.World.CashMinor;
     Succeed(game.BuyBackCondo(condo));
     Check(game.World.CashMinor == beforeBuyback - salePrice, "Buyback used the edited asking price instead of recorded sale price.");

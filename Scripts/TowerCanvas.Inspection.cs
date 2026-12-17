@@ -63,7 +63,9 @@ public partial class TowerCanvas
             // a reservation or an assigned service destination cannot move somebody inside.
             if (journey.State == JourneyState.Arrived &&
                 OwnerGame.Session.RoomForPerson(person.Id) is { } room &&
-                (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working ||
+                (HotelCatalog.Find(room.Room.DefinitionId) is { IsService: true } &&
+                    (room.Occupants.Contains(person) || room.WaitingOutside.Contains(person)) ||
+                person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed or PersonActivity.WaitingForService or PersonActivity.Working ||
                 person.Activity == PersonActivity.Arriving && room.OutsideQueue != 0 &&
                 (LeisureCatalog.IsVenue(room.Room.DefinitionId) || ServiceCatalog.IsRoom(room.Room.DefinitionId))))
             {

@@ -70,6 +70,15 @@ public sealed class SimulationRules
         if (catalog.Definitions.Any(d => d.Office != null) &&
             !rules.Businesses.Any(b => b?.Id != null && OfficeCatalog.IsRoom(b.Id)))
             rules._businesses = [.. rules.Businesses, .. OfficeCatalog.Rooms.Select(OfficeCatalog.Rule)];
+        if (catalog.TryGet(HotelCatalog.Sky, out _) && !rules.Businesses.Any(b => b?.Id == HotelCatalog.Sky))
+            rules._businesses = [.. rules.Businesses, .. HotelCatalog.All.Select(d => d.Rule)];
+        else if (catalog.TryGet(HotelRoomTypes.Double, out _) && !rules.Businesses.Any(b => b?.Id != null && HotelRoomTypes.IsStandard(b.Id)))
+        {
+            var hotel = rules.Businesses.FirstOrDefault(b => b?.Id == "hotel-room")
+                ?? throw new ContentValidationException("Missing hotel room pricing.");
+            rules._businesses = [.. rules.Businesses, hotel with { Id = HotelRoomTypes.Double, PriceMinor = 20_000 },
+                hotel with { Id = HotelRoomTypes.Twin, PriceMinor = 20_000 }];
+        }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {
