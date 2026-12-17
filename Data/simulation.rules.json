@@ -1471,7 +1471,7 @@
     {
       "id": "subway",
       "model": "Terminal",
-      "capacity": 20,
+      "capacity": 1300,
       "priceMinor": 0,
       "upkeepMinor": 8500,
       "staffSalaryMinor": 6000,

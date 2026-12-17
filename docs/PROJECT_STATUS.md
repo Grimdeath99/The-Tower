@@ -1,5 +1,37 @@
 # Vertical District project status
 
+## 2026-12-17 · Subway rush hours
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Subway-Rush-Windows-x64.zip) · [Guide](SUBWAY.md) · [In Godot](subway-game.png) · [Ten animated stations](../artifacts/Subway-Studio.html) · [Tokyo](../artifacts/Subway-Tokyo.gif)
+
+All ten subway locations use new PNG artwork. Each station holds 1,300 people. The 24 × 3 stations share a three-level plan with local signs, interiors, safety equipment, platform displays and six-car trains. The game clock drives the doors, gate lights, departures and commuters. Service runs from 06:00 to midnight, with two commuter peaks and a lunch surge. The inspector shows the number still in the station and how many entered on the last train. The simulation tests cover [1,300 simultaneous arrivals](subway-full.png), individual routes, wallets and orders, destination limits and save recovery.
+
+For the comparison viewer, run the game with the user flags `--construction-smoke --subway-smoke --subway-capture --subway-film` using a graphical display, then run `node tools/export-subway-studio.cjs`. The [capture tool](../Scripts/Main.SubwayGallery.cs) records 100 frames per city from the same layers as the game. The [viewer generator](../tools/export-subway-studio.cjs) packages the frames for offline use.
+
+## 2026-12-17 · Small Decor rooms
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Small-Decor-Windows-x64.zip) · [Player guide](DECOR.md#small-rooms) · [Gallery](decor-small-gallery.png) · [Studio](../artifacts/Small-Decor-Studio.html) · [Studio and artwork ZIP](../artifacts/Small-Decor-Studio.zip) · [Animations](../artifacts/Small-Decor.gif)
+
+Decor now offers 42 rooms and 48 pieces. Twelve new one-bay rooms and six two-bay rooms use the tower’s existing construction, visitor reservations, billing and save systems. Their two-minute installation, activity previews, closures and live visits use PNG frames. Tests cover gaps, boundary placement, independent removal, occupancy, copying, undo and older saves.
+
+The brief referenced a companion studio and sprite directory that were absent from the supplied files. The project includes original artwork in the room registry and a separate offline, single-floor studio. The studio supports experimenting with layouts and browsing artwork. Visitor routing, game saves, construction and payments run in Godot.
+
+### Files changed for small rooms
+
+| Area | Files and changes |
+|---|---|
+| Room catalogue | [DecorCatalog.cs](../src/VerticalDistrict.Core/DecorCatalog.cs), [ContentCatalog.cs](../src/VerticalDistrict.Core/ContentCatalog.cs) and [construction.catalog.json](../Data/construction.catalog.json) register the new IDs, capacities, costs and ranks. |
+| Simulation and saves | [GameSession.DecorVisits.cs](../src/VerticalDistrict.Core/Simulation/GameSession.DecorVisits.cs), [GameSession.DecorPersistence.cs](../src/VerticalDistrict.Core/Simulation/GameSession.DecorPersistence.cs) and [catalogue migration](../src/VerticalDistrict.Core/Simulation/GameSession.CatalogueMigration.cs) connect fitting and visits to the purchase ledger and preserve existing rooms. |
+| Player controls | [Main.Decor.cs](../Scripts/Main.Decor.cs), [Main.SmallDecorPreview.cs](../Scripts/Main.SmallDecorPreview.cs) and [Main.PropertyPanel.cs](../Scripts/Main.PropertyPanel.cs) handle paging, copying and animation controls. |
+| Artwork | [Decor sheets](../Assets/Rooms/Decor), [frame index](../Assets/Rooms/frames.json), [DecorArt.cs](../Scripts/DecorArt.cs) and [TowerCanvas.Decor.cs](../Scripts/TowerCanvas.Decor.cs) provide 18 interiors, shared worksites and a visitor sheet. |
+| Checks and packaging | [Placement tests](../tests/VerticalDistrict.Core.Tests/SmallDecorTests.cs), [visitor tests](../tests/VerticalDistrict.Management.Tests/SmallDecorCases.cs), [scene checks](../Scripts/Main.DecorTests.cs), [verification](../tools/verify.ps1), [Windows export](../tools/export-windows.ps1), [sprite pack](../tools/export-room-sprites.ps1) and [studio generator](../tools/export-small-decor-studio.cjs) cover the feature and its deliverables. |
+
+## 2026-12-17 · Cinema construction and screenings
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Balcony-Cinema-Windows-x64.zip) · [Playing in Godot](leisure-cinema.png) · [Artwork and editing](CINEMA_ART.md) · [Venue guide](LEISURE.md#modern-cinema)
+
+The new 16 × 3 Cinema seats 230 across the stalls and balcony. Its 48-frame construction sequence follows the saved installation deadline. Guests sit in their ticketed places and react to the film in groups. The projector cycles through 50 original animated shorts. The inspector lets you try each film with any audience size and replay construction or closing. Existing compact Cinemas keep their footprints and original projection. The Classic Screening Room is unchanged.
+
 ## 2026-12-17 · Hotel expansion
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Hotel-Expansion-Windows-x64.zip) · [Player guide](HOTEL.md) · [Catalogue](HOTEL_CATALOGUE.md) · [Rooms](hotel-gallery.png) · [Report](hotel-performance.png) · [Implementation and checks](HOTEL_IMPLEMENTATION.md)

@@ -345,7 +345,11 @@ public partial class Main
         SetTool("select");
         if (Managing) { ManageWorldRoom(id); LocateManagedRoom(id); }
         else if (OfficeCatalog.IsRoom(room.DefinitionId)) Canvas.FrameOffice(room);
-        else Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
+        else
+        {
+            if (DecorCatalog.IsSmallRoom(room.DefinitionId)) FocusBuildEntry("Decor", room.DefinitionId);
+            Canvas.Pan(Canvas.Size * .5f - Canvas.CellCenter(room.X + World.RoomWidth(room) / 2,room.Floor));
+        }
         Refresh();
     }
 

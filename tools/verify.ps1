@@ -47,6 +47,10 @@ try {
         if ($smoke.ExitCode -ne 0) { throw "Godot exited with code $($smoke.ExitCode). Log: $logPath" }
         if ($errors.Count -gt 0) { throw "Godot reported errors: $($errors -join [Environment]::NewLine). Log: $logPath" }
         # Require a fresh marker in this process, even if a stale log was present.
+        if ($Scenario -eq 'subway' -and $processOutput -cnotmatch '(?m)^SUBWAY_ANIMATION_PASS:') { throw "Subway animation checks failed. Log: $logPath" }
+        if ($Scenario -eq 'subway' -and $processOutput -cnotmatch '(?m)^SUBWAY_DEMAND_PASS:') { throw "Subway demand checks failed. Log: $logPath" }
+        if ($Scenario -eq 'decor' -and $processOutput -cnotmatch '(?m)^SMALL_DECOR_PASS:') { throw "Small Decor checks failed. Log: $logPath" }
+        if ($Scenario -eq 'leisure' -and ($processOutput -cnotmatch '(?m)^CINEMA_PASS:' -or $processOutput -cnotmatch '(?m)^CINEMA_PROGRAMME_PASS:' -or $processOutput -cnotmatch '(?m)^CINEMA_CONSTRUCTION_PASS:')) { throw "Cinema checks failed. Log: $logPath" }
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^ROOM_PRICING_PASS:') { throw "Room pricing controls did not pass. Log: $logPath" }
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^HOTEL_EXPANSION_PASS:') { throw "Hotel calendar did not pass. Log: $logPath" }
         if ($Scenario -eq 'rooms' -and $processOutput -cnotmatch '(?m)^HOTEL_SPRITES_PASS:') { throw "Hotel sprite checks did not pass. Log: $logPath" }

@@ -221,7 +221,11 @@ public partial class Main
         BuildTransportToolPalette(_sidebarTransport);
         _sidebarPalette.AddChild(_sidebarTransport);
         _search = new LineEdit { Name = "FacilitySearch", PlaceholderText = "Search facilities…", ClearButtonEnabled = true };
-        _search.TextChanged += _ => RefreshRoomList();
+        _search.TextChanged += _ =>
+        {
+            if (_sidebarCategory == "Decor") ResetDecorFilter();
+            else RefreshRoomList();
+        };
         _sidebarPalette.AddChild(BuildDecorTabs());
         _sidebarPalette.AddChild(_search);
         _sidebarPalette.AddChild(BuildDecorFilters());
@@ -429,6 +433,7 @@ public partial class Main
             else if (id == "cafe") category = "Rooms";
         }
         ShowBuildCategory(category);
+        if (category == "Decor") ShowDecorDesign(id);
         var card = _roomList.GetNodeOrNull<Button>(id);
         if (card == null) return;
         card.GrabFocus();

@@ -121,8 +121,9 @@ public partial class TowerCanvas
     private bool TryInspectAt(Vector2 point)
     {
         var person = PersonVisuals().Where(p => p.Journey.State != JourneyState.Riding)
-            .Select(p => (p.Person.Id, Point: Origin + (p.Position + new Vector2(0, -13)) * Zoom))
-            .Where(p => Math.Abs(p.Point.X - point.X) <= Math.Max(5, 6 * Zoom) && Math.Abs(p.Point.Y - point.Y) <= Math.Max(7, 15 * Zoom))
+            .Select(p => (p.Person.Id, Point: Origin + (p.Position + new Vector2(0, p.Pose == PersonPose.Spectator ? -6 : -13)) * Zoom,
+                Small: p.Pose == PersonPose.Spectator))
+            .Where(p => Math.Abs(p.Point.X - point.X) <= Math.Max(5, (p.Small ? 4 : 6) * Zoom) && Math.Abs(p.Point.Y - point.Y) <= Math.Max(7, (p.Small ? 6 : 15) * Zoom))
             .OrderBy(p => p.Point.DistanceSquaredTo(point)).ThenBy(p => p.Id).FirstOrDefault();
         if (person.Id > 0) { OwnerGame.SelectPerson(person.Id); return true; }
         foreach (var car in OwnerGame.Session.Transport.Cars)

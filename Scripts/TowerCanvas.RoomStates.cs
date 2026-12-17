@@ -8,7 +8,7 @@ public partial class TowerCanvas
 {
     // Keep transitions for two consecutive visible frames only. Re-entry and loading
     // display the current facts immediately, even when the new session reuses IDs.
-    private readonly record struct EntrancePose(RoomVisualState State, long Since, bool Opening);
+    private readonly record struct EntrancePose(RoomVisualState State, long Since, bool Opening, double? MotionStart = null);
     private Dictionary<long, EntrancePose> _entrances = [], _lastEntrances = [];
     private GameSession? _roomSession;
 
@@ -36,10 +36,16 @@ public partial class TowerCanvas
 
     private Color RoomLight(RoomPresentation view)
     {
+        if (DecorCatalog.IsSmallRoom(view.Room.DefinitionId) &&
+            (view.State is RoomVisualState.Construction or RoomVisualState.Closed || !view.Powered))
+            return Colors.White;
         float daylight = view.Room.Floor < 0 ? 0 : CurrentSky.Atmosphere.X;
         if (!view.Powered) return new Color(.41f, .46f, .56f).Lightened(daylight * .21f);
+        // The Cinema frames already fade the house lights and retain lit exits.
+        if (view.State == RoomVisualState.Closed && view.Room is { DefinitionId: "multiplex-cinema", LegacyCinema: false })
+            return Colors.White;
         if (view.Room.DefinitionId == "subway")
-            return view.State == RoomVisualState.Closed ? SubwayArt.Night : Colors.White;
+            return view.Room.LegacySubway && SubwayArt.IsDark(view) ? SubwayArt.Night : Colors.White;
         Color lamp = view.State switch
         {
             RoomVisualState.Closed => new(.43f, .50f, .65f),
@@ -56,11 +62,37 @@ public partial class TowerCanvas
         return lamp * new Color(1, .93f + .07f * daylight, .87f + .13f * daylight);
     }
 
+    private EntrancePose EntranceFor(RoomPresentation view, bool animate)
+    {
+        var state = view.State;
+        long now = OwnerGame.Session.Tick;
+        if (animate && RoomMotion && _roomSession == OwnerGame.Session &&
+            _lastEntrances.TryGetValue(view.Room.Id, out var previous))
+        {
+            if (previous.State == state) return previous;
+            if (!OwnerGame.SimulationPaused &&
+                (previous.State is RoomVisualState.Closed or RoomVisualState.Vacant ||
+                 state is RoomVisualState.Closed or RoomVisualState.Vacant))
+                return new(state, now, previous.State == RoomVisualState.Closed, _decorSeconds);
+        }
+        return new(state, now - 20, false);
+    }
+
     private void DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
     {
         var room = view.Room;
         if (room.DefinitionId == "subway") { DrawSubway(surface, x, y, view); return; }
         var state = view.State;
+        if (DecorCatalog.IsSmallRoom(room.DefinitionId))
+        {
+            if (state == RoomVisualState.Construction) return;
+            if (state == RoomVisualState.Closed || !view.Powered)
+            {
+                int bays = DecorCatalog.Get(room.DefinitionId).Width;
+                surface.DrawTexture(RoomSprites.Get("decor-states", $"tower-shutter-{bays}"), new Vector2(x, y));
+                return;
+            }
+        }
         // Construction already paints its own workers and barriers. Keep
         // shutters up until the last occupant has actually cleared the room.
         if (OwnerGame.Session.FittingService(room.Id)) return;
@@ -91,19 +123,24 @@ public partial class TowerCanvas
 
         // The small plaques are physical props. Keep the doorway clear if staff
         // or visitors are still leaving. Room names and warning overlays go above.
-        long now = OwnerGame.Session.Tick;
-        bool seen = _lastEntrances.TryGetValue(room.Id, out var previous);
-        var pose = new EntrancePose(state, now - 20, false);
-        if (surface == this && seen && RoomMotion)
-        {
-            if (previous.State == state) pose = previous;
-            else if (!OwnerGame.SimulationPaused &&
-                (previous.State is RoomVisualState.Closed or RoomVisualState.Vacant ||
-                 state is RoomVisualState.Closed or RoomVisualState.Vacant))
-                pose = new(state, now, previous.State == RoomVisualState.Closed);
-        }
+        var pose = EntranceFor(view, surface == this);
         if (surface == this) _entrances[room.Id] = pose;
-        float t = Mathf.Clamp((now - pose.Since) / 20f, 0, 1);
+        if (room.DefinitionId == "multiplex-cinema")
+        {
+            if (!closed && view.Powered && view.VisitorsInside > 0 && !OwnerGame.Session.FittingVenue(room.Id))
+            {
+                if (!room.LegacyCinema)
+                {
+                    int reel = CinemaFilms.Current(OwnerGame.Session, room.Id);
+                    int phase = RoomMotion ? CinemaFilms.Phase(_decorSeconds) : 0;
+                    surface.DrawTexture(CinemaFilms.Frame(reel, phase), new Vector2(x, y) + CinemaFilms.Screen);
+                }
+                CinemaAudience.Live(surface, new Vector2(x,y), view, OwnerGame.Session,
+                    RoomMotion ? (int)(_decorSeconds * CinemaFilms.Fps) : -1);
+            }
+            if (!room.LegacyCinema) return;
+        }
+        float t = Mathf.Clamp((OwnerGame.Session.Tick - pose.Since) / 20f, 0, 1);
         if (closed || pose.Opening && t < 1)
         {
             bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||

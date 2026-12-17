@@ -98,11 +98,11 @@
     "description": "A small stage and six seats bring a regular evening audience."
   },
   {
-    "id": "multiplex-cinema", "name": "Cinema", "group": "Shows", "rank": 3, "width": 6, "height": 2,
-    "capacity": 10, "staff": 2, "openHour": 10, "closeHour": 24,
+    "id": "multiplex-cinema", "name": "Cinema", "group": "Shows", "rank": 3, "width": 16, "height": 3,
+    "capacity": 230, "staff": 2, "openHour": 10, "closeHour": 24,
     "scheduled": true, "minimumGuests": 1, "visitMinutes": 100, "resetMinutes": 20,
     "priceMinor": 1600, "costMinor": 560000, "upkeepMinor": 15500, "noise": 10,
-    "description": "Ten seats fill when the feature starts. Plan for a crowd when the film ends."
+    "description": "A 230-seat auditorium. Stagger showtimes to ease the rush for the lifts when the film ends."
   },
   {
     "id": "jazz-club", "name": "Jazz Club", "group": "Shows", "rank": 4, "width": 5, "height": 2,

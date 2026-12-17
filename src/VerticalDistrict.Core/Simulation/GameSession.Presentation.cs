@@ -221,7 +221,8 @@ public sealed partial class GameSession
             string reason = op == null ? "Not commissioned" : !op.Open ? "Closed by manager" :
                 _blockedOfficeFloors.TryGetValue(id, out int blocked) ? OfficeAccessWarning(blocked, room.X) :
                 !connected && HotelCatalog.Find(room.DefinitionId)?.StepFree == true ? "No step-free route" :
-                !connected ? LeisureCatalog.IsVenue(room.DefinitionId) || room is { DefinitionId: "subway", LegacySubway: false }
+                !connected ? LeisureCatalog.IsVenue(room.DefinitionId) || DecorCatalog.IsSmallRoom(room.DefinitionId) ||
+                    room is { DefinitionId: "subway", LegacySubway: false }
                     ? "No round trip to a ground lobby" : "No route from a ground lobby" :
                 game.OperationIssue(op, rule, powered, checkHours: profile.Activity != RoomActivityPolicy.Hotel) ?? "";
 
@@ -237,6 +238,7 @@ public sealed partial class GameSession
             int capacity = profile.Activity switch
             {
                 RoomActivityPolicy.Restroom => game.CurrentTuning.RestroomCapacity,
+                RoomActivityPolicy.Circulation when room.DefinitionId == "subway" => rule.Capacity,
                 RoomActivityPolicy.Circulation or RoomActivityPolicy.Plant or RoomActivityPolicy.Dispatch
                     or RoomActivityPolicy.ServiceOnly => 0,
                 _ => rule.Capacity
@@ -254,6 +256,11 @@ public sealed partial class GameSession
             string assignment = "";
             long agreement = 0;
             RoomVisualState? primary = null;
+            if (game.FittingDecor(id))
+            {
+                assignment = "Under construction";
+                primary = RoomVisualState.Construction;
+            }
             HotelReadiness? hotel = null;
             switch (profile.Vacancy)
             {

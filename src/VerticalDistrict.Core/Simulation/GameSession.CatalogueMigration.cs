@@ -22,6 +22,12 @@ public sealed partial class GameSession
             for (int i = rows.Count - 1; i >= 0; i--)
                 if (additions.Contains(rows[i]!["id"]!.GetValue<string>())) rows.RemoveAt(i);
         }
+        if (revision <= CatalogueRevision.BeforeStationCapacity && prior["businesses"]!.AsArray()
+            .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "subway") is { } station)
+            station["capacity"] = ContentFingerprint.PreviousStationCapacity;
+        if (revision <= CatalogueRevision.BeforeCinemaSeating && prior["businesses"]!.AsArray()
+            .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "multiplex-cinema") is { } cinema)
+            cinema["capacity"] = LeisureCatalog.LegacyCinemaCapacity;
         if (revision == CatalogueRevision.BeforeHotelExpansion)
         {
             var rows = prior["businesses"]!.AsArray();

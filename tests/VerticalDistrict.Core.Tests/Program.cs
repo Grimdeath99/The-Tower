@@ -44,6 +44,10 @@ internal static partial class Program
         ("Services resolve 24 unique profiles and carry forward two existing depots", ServicesRegistry),
         ("Leisure contains four complete groups and keeps the original cinema distinct", LeisureRegistry),
         ("Tall Leisure blocks every level for one commission and one salvage", LeisureConstruction),
+        ("Cinema reserves 16 bays on all three levels and rejects one-bay upper conflicts", CinemaFootprint),
+        ("Small Decor: 18 whole-room designs preserve prior rooms and furnishings", SmallDecorRegistry),
+        ("Small Decor: each one-bay design fits independently between two occupied neighbors", SmallDecorGap),
+        ("Small Decor: extreme bounds, partial support and exact construction budgets", SmallDecorEdges),
         ("Rooms can occupy valid basement and top floors", RoomVerticalBoundaries),
         ("Validation never changes authoritative state", ValidationIsReadOnly),
         ("Operating transaction previews match commit validation without ledger mutation", OperatingPreflight),
@@ -551,6 +555,17 @@ internal static partial class Program
 
     private static JsonObject Facility(JsonObject root, string id)
         => root["facilities"]!.AsArray().Select(node => node!.AsObject()).Single(node => node["id"]!.GetValue<string>() == id);
+
+    private static ContentCatalog BeforePricing(params string[] earlierExpansions) => AlterCatalog(root =>
+    {
+        Facility(root, "subway")["operations"]!["capacity"] = 20;
+        root.Remove("includeSmallDecorRooms");
+        root.Remove("includeCinemaSeating");
+        root.Remove("includeExpandedCinema");
+        root.Remove("includeHotelExpansion");
+        root.Remove("includeHotelTypes");
+        foreach (var expansion in earlierExpansions) root.Remove(expansion);
+    });
 
     private static ContentCatalog AlterCatalog(Action<JsonObject> mutate)
     {

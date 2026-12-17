@@ -20,6 +20,9 @@ public sealed record RoomOperation(long RoomId, long PriceMinor, bool Open, int 
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long OvertimeDay { get; init; }
+    // Null for a station that has not seen a train since the arrival report was introduced.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? LastSubwayArrivals { get; init; }
     // Logical seconds multiplied by the venue's preparation rate, preserving fractional start intervals.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long KitchenNext { get; init; }

@@ -12,6 +12,31 @@ public partial class TowerCanvas
 
     private static Texture2D DecorInterior(string id, int frame) => RoomSprites.Get(id, $"tower-{frame & 3}");
 
+    private Texture2D SmallDecorInterior(RoomPresentation view, DecorDesign design)
+    {
+        if (OwnerGame.Session.DecorFittingProgress(view.Room) is double progress)
+        {
+            int frame = RoomMotion ? Math.Clamp((int)(progress * 4), 0, 3) : 0;
+            return RoomSprites.Get("decor-states", $"tower-construction-{design.Width}-{frame}");
+        }
+        if (view.State == RoomVisualState.Closed || !view.Powered)
+            return RoomSprites.Get(design.Id, "tower-unlit");
+
+        // A fixed offset keeps animation independent of placement order or undo.
+        int phase = RoomMotion ? (DecorFrame(design) + (int)(view.Room.Id & 3)) & 3 : 0;
+        return DecorInterior(design.Id, phase);
+    }
+
+    private void DrawSmallDecorVisitor(CanvasItem surface, PersonVisual visual, int look)
+    {
+        bool seated = visual.Pose == PersonPose.DecorSeat;
+        int phase = RoomPhase(visual.Person.Id, 30, 4);
+        var sprite = RoomSprites.Get("decor-states", $"{(seated ? "seat" : "stand")}-{look}-{phase}");
+        // Narrower than a corridor sprite so two viewers fit in one bay.
+        var corner = (visual.Position - new Vector2(6, 25)).Round();
+        surface.DrawTextureRect(sprite, new Rect2(corner, new Vector2(visual.FacingLeft ? -12 : 12, 25)), false);
+    }
+
     private static Rect2 PieceRect(DecorDesign d, int x, int floor) =>
         new(x * Bay, -(floor + d.Height) * Story + 2, d.Width * Bay, d.Height * Story - 8);
 
@@ -47,7 +72,13 @@ public partial class TowerCanvas
         var foot = DecorArt.Marker(d.Id, marker.Index);
         position = (bounds.Position + foot * bounds.Size / new Vector2(d.Width * 40, d.Height * 48)).Round();
         left = foot.X > d.Width * 20;
-        pose = marker.Seated ? PersonPose.Read : PersonPose.Stand;
+        if (piece == null && DecorCatalog.IsSmallRoom(d.Id))
+        {
+            // The visitor sprite's hip is seven pixels above the feet.
+            if (marker.Seated) position.Y += 7;
+            pose = marker.Seated ? PersonPose.DecorSeat : PersonPose.DecorView;
+        }
+        else pose = marker.Seated ? PersonPose.Read : PersonPose.Stand;
         return true;
     }
 

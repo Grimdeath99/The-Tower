@@ -128,6 +128,7 @@ public sealed partial class GameSession
         if (op == null || room == null) return "Not commissioned";
         var rule = Rules.For(room.DefinitionId)!;
         if (!op.Open) return "Closed by manager";
+        if (FittingDecor(id)) return "Under construction";
         if (FittingVenue(id) || FittingService(id)) return "Installing equipment";
         if (OfficeCatalog.Find(rule.Id) is { } office)
         {
@@ -157,7 +158,7 @@ public sealed partial class GameSession
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
         => rule.Model == "PublicService" ? OperatingWarning(room.Id) == "Operating"
-           : op.Open && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
+           : op.Open && !FittingDecor(room.Id) && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
            && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < ClosingHour(op, rule));
     public void SynchronizeConstruction()
     {
@@ -167,12 +168,21 @@ public sealed partial class GameSession
             {
                 if (OfficeCatalog.Find(room.DefinitionId) is { } office) AddOffice(room, office);
                 if (ServiceCatalog.Find(room.DefinitionId) is { } service) AddService(room, service);
-                if (LeisureCatalog.Find(room.DefinitionId) is { } v) AddVenue(room, v);
+                if (World.Catalog.Get(room.DefinitionId).Leisure is { } v) AddVenue(room, v);
+                if (DecorCatalog.IsSmallRoom(room.DefinitionId))
+                    TrackDecorConstruction(World.Ledger.Last(e => e.Category == "Construction.Room" && e.EntityId == room.Id));
                 _operations.Add(room.Id, new RoomOperation(room.Id, World.Catalog.Get(room.DefinitionId).Dining == null
                     ? rule.PriceMinor : Rules.DefaultProductForFacility(room.DefinitionId)!.PriceFor(rule), true, rule.Staff, 100, 100,
                     false, null, false, -1, -86400, false, 0, 0, 0, false, 0, 0));
             }
-        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray()) { _operations.Remove(id); _offices.Remove(id); _leisure.Remove(id); RemoveService(id); }
+        foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray())
+        {
+            _operations.Remove(id);
+            _offices.Remove(id);
+            _leisure.Remove(id);
+            RemoveService(id);
+            ForgetDecorVisits(id);
+        }
         if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);
         SynchronizeSatisfaction();
     }

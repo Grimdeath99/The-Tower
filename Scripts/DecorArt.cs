@@ -17,6 +17,45 @@ internal static partial class DecorArt
 
     internal static Texture2D Room(string id, int frame = 0) => RoomSprites.Get(id, $"catalog-{frame & 3}");
 
+    // Sample visitors exist only in the catalogue. The live room draws the
+    // real visitors who have reached a reserved position.
+    internal static Texture2D Preview(string id, string state, int frame = 0)
+    {
+        int phase = frame & 3;
+        return state switch
+        {
+            "construction" => RoomSprites.Get("decor-states", $"construction-{DecorCatalog.Get(id).Width}-{phase}"),
+            "closed" => RoomSprites.Get(id, "catalog-closed"),
+            "some" or "busy" => RoomSprites.Get(id, $"catalog-{state}-{phase}"),
+            _ => Room(id, phase)
+        };
+    }
+
+    // Coordinates in the native 40 × 48 grid. Chair positions are hips.
+    // Other positions are feet. Their order matches the simulation's slots.
+    private static Vector2[] SmallRoomPlaces(string id) => id switch
+    {
+        "bonsai-nook" => [new(10, 45)],
+        "reading-seat" => [new(19, 36)],
+        "porcelain-niche" => [new(10, 45)],
+        "moon-window" => [new(21, 36)],
+        "jellyfish-tank" => [new(11, 45), new(29, 45)],
+        "clock-niche" => [new(11, 45)],
+        "orchid-corner" => [new(28, 45)],
+        "hearth-nook" => [new(29, 45)],
+        "lantern-cove" => [new(12, 45)],
+        "glass-mosaic" => [new(10, 45)],
+        "bamboo-spring" => [new(29, 45)],
+        "velvet-seat" => [new(20, 36)],
+        "fern-bench" => [new(27, 36), new(53, 36)],
+        "map-gallery" => [new(14, 45), new(40, 45), new(66, 45)],
+        "sunset-sofa" => [new(23, 36), new(48, 36), new(68, 45)],
+        "rain-wall" => [new(18, 45), new(61, 45)],
+        "record-lounge" => [new(20, 36), new(59, 45)],
+        "star-alcove" => [new(17, 45), new(60, 45)],
+        _ => throw new ArgumentOutOfRangeException(nameof(id))
+    };
+
     internal static Texture2D Piece(string id, int frame = 0, bool powered = true, bool left = false) =>
         PieceTexture(id, frame, powered, left, "piece");
 
@@ -56,6 +95,7 @@ internal static partial class DecorArt
     {
         if (!Places.TryGetValue(id, out var markers))
         {
+            if (DecorCatalog.IsSmallRoom(id)) return (Places[id] = SmallRoomPlaces(id))[index];
             var d = DecorCatalog.Get(id);
             int w = d.Width * 40, h = d.Height * 48;
             int[] seats = SeatCenters(id, w);

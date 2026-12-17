@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
+using VerticalDistrict.Core.Persistence;
 using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
@@ -336,6 +337,119 @@ cases.Add(("Session construction keeps all geography restrictions in sandbox", (
     }
     var normal = new GameSession(catalog, rules, locations, "hawaii", "waterfront");
     Check(!normal.ValidateRoom("dock", 0, 0).Success, "Normal rank-one tower bypassed optional dock rank.");
+}));
+cases.Add(("Subway demand follows the local clock, service hours and station capacity", () =>
+{
+    var station = rules.For("subway")!;
+    int[] hourly = [0, 0, 0, 0, 0, 0, 8, 40, 40, 40, 16, 24, 24, 24, 16, 16, 16, 40, 40, 40, 16, 8, 8, 8];
+    for (int hour = 0; hour < hourly.Length; hour++)
+        Check(SubwayDemand.BaseVisitorsPerTrain(station, hour) == hourly[hour], $"Incorrect subway demand at {hour:D2}:00.");
+    Check(SubwayDemand.BaseVisitorsPerTrain(station with { Capacity = 5 }, 8) == 5, "Train exceeded station capacity.");
+    Check(SubwayDemand.BaseVisitorsPerTrain(station with { OpenHour = 9 }, 8) == 0 &&
+        SubwayDemand.BaseVisitorsPerTrain(station with { CloseHour = 18 }, 18) == 0, "Outside service hours.");
+}));
+cases.Add(("Subway demand can fill all 1,300 places with real passengers on a single train", () =>
+{
+    var game = new GameSession(catalog, rules, locations, "tokyo", "transit", sandbox: true);
+    game.Advance(8 * 3600 - game.ClockOriginSeconds);
+    Succeed(game.BuildLobby(0, 0, 8, 1));
+    for (int floor = -1; floor >= -3; floor--)
+    {
+        Succeed(game.BuildFloorSpan(floor, 0, 32));
+        Succeed(game.Transport.BuildStair(floor, 2, rules.StairCostMinor));
+    }
+    long station = Build(game, "subway", 6, -3);
+    // Five food courts provide 2,160 places. Commission the block together
+    // so the test exercises real construction and prices with a single sync.
+    for (int i = 0; i < 7; i++) Succeed(game.World.BuildRoom("utility-room", 8 + i * 4, 0));
+    for (int floor = 1; floor <= 5; floor++)
+    {
+        Succeed(game.World.BuildFloorSpan(floor, 0, 224));
+        Succeed(game.Transport.BuildStair(floor - 1, 2, rules.StairCostMinor));
+        for (int x = 8; x < 224; x += catalog.Get("cafe").Width)
+            Succeed(game.World.BuildRoom("cafe", x, floor));
+    }
+    game.SynchronizeConstruction();
+    game.Advance(60);
+    int capacity = rules.For("subway")!.Capacity;
+    var passengers = game.People.Where(p => p.Role == "Tourist").ToArray();
+    Check(capacity == 1300 && passengers.Length == capacity && Op(game, station).LastSubwayArrivals == capacity &&
+        game.SubwayPassengers(station) == capacity, $"High-demand train brought {passengers.Length}, platform holds {game.SubwayPassengers(station)}.");
+    var orders = game.FoodOrders.ToDictionary(order => order.PersonId);
+    Check(passengers.All(p => p.CreatedAt == game.Tick && game.WalletBalance(p.Id).HasValue &&
+        game.Transport.JourneyFor(p.Id) != null && orders.TryGetValue(p.Id, out var order) && order.RoomId == p.RoomId),
+        "A subway passenger lacks a wallet, journey or matching café order.");
+    Check(game.World.Rooms.Where(r => r.DefinitionId == "cafe").All(r => game.ReservedCapacity(r.Id) <= rules.For("cafe")!.Capacity),
+        "A train overbooked a destination.");
+    ValidateOwnership(game);
+    string save = game.Serialize();
+    var resumed = GameSession.Deserialize(catalog, rules, locations, save);
+    Check(resumed.SubwayPassengers(station) == capacity && resumed.Serialize() == save, "Full station changed on reload.");
+    Console.WriteLine($"Subway station · {passengers.Length} passengers from one train with {orders.Count} total café orders.");
+}));
+cases.Add(("Subway demand sends more people at rush hour, survives reload and stops on closure", () =>
+{
+    (GameSession Game, long Station, int Visitors) FirstTrain(int hour)
+    {
+        var game = new GameSession(catalog, rules, locations, "tokyo", "transit", sandbox: true);
+        game.Advance(hour * 3600 - game.ClockOriginSeconds);
+        Succeed(game.BuildLobby(0, 0, 8, 1));
+        for (int floor = -1; floor >= -3; floor--)
+        {
+            Succeed(game.BuildFloorSpan(floor, 0, 32));
+            Succeed(game.Transport.BuildStair(floor, 2, rules.StairCostMinor));
+        }
+        var id = Build(game, "subway", 6, -3);
+        // Same destination mix and spare capacity for both trains. Street customers
+        // have a different role and must not inflate the subway headcount.
+        for (int i = 0; i < 6; i++) Build(game, "cafe", 8 + i * catalog.Get("cafe").Width, 0);
+        game.Advance(60);
+        int visitors = game.People.Count(p => p.Role == "Tourist");
+        Check(Op(game, id).LastArrivalTick == game.Tick && Op(game, id).LastSubwayArrivals == visitors && visitors > 0 &&
+            visitors <= rules.For("subway")!.Capacity, $"Invalid {hour}:00 train ({visitors}).");
+        ValidateOwnership(game);
+        return (game, id, visitors);
+    }
+
+    var (game, id, peak) = FirstTrain(8);
+    int late = FirstTrain(21).Visitors;
+    Check(peak > 8 && peak > late, $"Expected a larger morning wave, got {peak} morning and {late} late.");
+    Console.WriteLine($"Subway station · {peak} visitors in the morning and {late} late in the evening.");
+    long first = game.Tick;
+    int interval = rules.For("subway")!.ArrivalIntervalSeconds;
+    var beforeCounts = game.CaptureSnapshot();
+    int stationIndex = Array.FindIndex(beforeCounts.Operations, o => o.RoomId == id);
+    beforeCounts.Operations[stationIndex] = Op(game, id) with { LastSubwayArrivals = null };
+    var legacy = GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(beforeCounts, SimulationRules.JsonOptions));
+    Check(Op(legacy, id).LastSubwayArrivals == null && Op(legacy, id).LastArrivalTick == first, "Legacy station lost its schedule.");
+    beforeCounts.Operations[stationIndex] = Op(game, id) with { LastSubwayArrivals = 1301 };
+    try
+    {
+        GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(beforeCounts, SimulationRules.JsonOptions));
+        throw new Exception("A corrupted passenger count was accepted.");
+    }
+    catch (SaveValidationException) { }
+    var resumed = GameSession.Deserialize(catalog, rules, locations, game.Serialize());
+    Check(Op(resumed, id).LastSubwayArrivals == peak && resumed.SubwayPassengers(id) == peak,
+        "Saved station headcount changed on reload.");
+    var noDestinations = GameSession.Deserialize(catalog, rules, locations, game.Serialize());
+    foreach (var room in noDestinations.World.Rooms.Where(r => r.DefinitionId == "cafe"))
+        Succeed(noDestinations.SetOpen(room.Id, false));
+    noDestinations.Advance(interval);
+    Check(Op(noDestinations, id).LastArrivalTick == first + interval && Op(noDestinations, id).LastSubwayArrivals == 0 &&
+        noDestinations.SubwayPassengers(id) == 0, "A rush-hour train admitted visitors without open destinations.");
+    game.Advance(interval);
+    legacy.Advance(interval);
+    resumed.Advance(interval);
+    Check(Op(resumed, id).LastArrivalTick == first + interval &&
+        Op(resumed, id).LastSubwayArrivals == resumed.People.Count(p => p.Role == "Tourist" && p.CreatedAt == resumed.Tick) &&
+        resumed.Serialize() == game.Serialize() && resumed.Serialize() == legacy.Serialize(),
+        "Resuming a live train duplicated or lost arrivals.");
+    Succeed(resumed.SetOpen(id, false));
+    long closed = resumed.Tick;
+    resumed.Advance(interval);
+    Check(Op(resumed, id).LastArrivalTick == closed && !resumed.People.Any(p => p.Role == "Tourist" && p.CreatedAt > closed),
+        "A closed station admitted another train.");
 }));
 cases.Add(("Subway rank-four permit, three basement floors, shared transport and one purchase", () =>
 {

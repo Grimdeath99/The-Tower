@@ -166,7 +166,7 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
       <span id="position"></span>
       <select id="rate" aria-label="Frames per second">
         <option value="2">2 fps</option><option value="4">4 fps</option><option value="6" selected>6 fps</option>
-        <option value="9">9 fps</option><option value="12">12 fps</option>
+        <option value="8">8 fps</option><option value="9">9 fps</option><option value="12">12 fps</option>
       </select>
     </div>
   </section>
@@ -191,6 +191,7 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
 <script>
 "use strict";
 const groups = /*ROOM_FRAME_INDEX*/{};
+const movies = /*CINEMA_FILMS*/[];
 const $ = id => document.getElementById(id);
 const canvas = $("preview"), ctx = canvas.getContext("2d"), sheet = $("sheet");
 const order = new Intl.Collator("en", {numeric:true});
@@ -257,6 +258,7 @@ function family(key) {
 
 function selectRoom(item) {
   pause();
+  if (item.id === "cinema-films" || item.id === "multiplex-cinema") $("rate").value = "8";
   current = item;
   highlightRoom();
   $("category").textContent = item.group;
@@ -300,8 +302,11 @@ function listSequences(number) {
     sequences.get(name).push(key);
     $("frame").add(new Option(key,key));
   }
-  for (const [name, frames] of sequences)
-    $("sequence").add(new Option(name.replace(layoutPattern,"$1-") + (frames.length > 1 ? "  ·  "+frames.length : ""),name));
+  for (const [name, frames] of sequences) {
+    const title = current.id === "cinema-films" && movies[Number(name.slice(5)) - 1];
+    const label = title ? name.slice(5) + "  " + title : name.replace(layoutPattern,"$1-");
+    $("sequence").add(new Option(label + (frames.length > 1 ? "  ·  "+frames.length : ""),name));
+  }
 }
 
 function show(key) {

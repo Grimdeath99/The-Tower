@@ -41,6 +41,24 @@ public static class DecorCatalog
         new("clock-hall", "Clock Hall", "Atriums", 5, 6, 2, "room", 2, 8, 3590, 30, false, 2, "A large clock and swinging pendulum mark a meeting point in the tower."),
         new("sky-cascade", "Sky Cascade", "Atriums", 6, 7, 3, "room", 2, 10, 6920, 79, false, 2, "Three tiers of moving water descend through a tall, open court."),
         new("starlight-atrium", "Starlight Atrium", "Atriums", 7, 8, 3, "room", 2, 12, 8840, 84, false, 2, "A faceted chandelier hangs below an illuminated constellation ceiling."),
+        new("bonsai-nook", "Bonsai Nook", "1 Bay", 1, 1, 1, "room", 0, 1, 150, 2, false, 2, "Leaves drift past a pine bonsai. One visitor can pause beside the branches."),
+        new("reading-seat", "Reading Seat", "1 Bay", 1, 1, 1, "room", 1, 1, 165, 2, false, 2, "A lamp lights a single armchair beside a wall of books."),
+        new("porcelain-niche", "Porcelain Niche", "1 Bay", 2, 1, 1, "room", 0, 1, 190, 2, false, 2, "A cobalt vase catches the light beneath a brass arch."),
+        new("moon-window", "Moon Window", "1 Bay", 1, 1, 1, "room", 1, 1, 145, 2, false, 2, "A low bench overlooks a moonlit skyline dotted with flickering windows."),
+        new("jellyfish-tank", "Jellyfish Tank", "1 Bay", 3, 1, 1, "room", 0, 2, 295, 5, false, 2, "Two visitors can watch bubbles rise between pink and orange jellyfish."),
+        new("clock-niche", "Clock Niche", "1 Bay", 2, 1, 1, "room", 0, 1, 215, 3, false, 2, "A swinging brass pendulum marks a meeting point beside a lift or corridor."),
+        new("orchid-corner", "Orchid Corner", "1 Bay", 1, 1, 1, "room", 0, 1, 155, 2, false, 2, "Sunlight falls on pink and white orchids by a tall city window."),
+        new("hearth-nook", "Hearth Nook", "1 Bay", 2, 1, 1, "room", 0, 1, 240, 4, false, 2, "A fire flickers beneath a mountain painting."),
+        new("lantern-cove", "Lantern Cove", "1 Bay", 1, 1, 1, "room", 0, 1, 145, 2, false, 2, "A red paper lantern lights a narrow window framed by bamboo and timber."),
+        new("glass-mosaic", "Glass Mosaic", "1 Bay", 2, 1, 1, "room", 0, 1, 205, 2, false, 2, "Light travels across a stained-glass sun and waves."),
+        new("bamboo-spring", "Bamboo Spring", "1 Bay", 2, 1, 1, "room", 0, 1, 235, 4, false, 2, "A bamboo spout fills a stone basin beside a flowering shrub."),
+        new("velvet-seat", "Velvet Seat", "1 Bay", 1, 1, 1, "room", 1, 1, 170, 2, false, 2, "A brass lamp casts a warm glow over a red velvet armchair."),
+        new("fern-bench", "Fern Bench", "2 Bays", 1, 2, 1, "room", 2, 2, 285, 3, false, 2, "Hanging ferns shade a two-seat bench between leafy planters."),
+        new("map-gallery", "Map Gallery", "2 Bays", 1, 2, 1, "room", 0, 3, 310, 3, false, 2, "Three visitors can browse a spotlit world map together."),
+        new("sunset-sofa", "Sunset Sofa", "2 Bays", 2, 2, 1, "room", 2, 3, 350, 4, false, 2, "Two seats and one standing place share a sunset view between indoor palms."),
+        new("rain-wall", "Rain Wall", "2 Bays", 3, 2, 1, "room", 0, 2, 475, 7, false, 2, "Two visitors can watch water tumble into a stone basin."),
+        new("record-lounge", "Record Lounge", "2 Bays", 2, 2, 1, "room", 1, 2, 385, 5, false, 2, "One listener can sit while another browses the records beside the turntable."),
+        new("star-alcove", "Star Alcove", "2 Bays", 3, 2, 1, "room", 0, 2, 445, 5, false, 2, "Two stargazers share a brass telescope and a panoramic night sky."),
     ]);
 
     public static readonly IReadOnlyList<DecorDesign> Pieces = Array.AsReadOnly<DecorDesign>(
@@ -99,6 +117,7 @@ public static class DecorCatalog
         Rooms.Concat(Pieces).ToDictionary(d => d.Id, StringComparer.Ordinal);
     public static DecorDesign Get(string id) => Items[id];
     public static bool IsRoom(string id) => Items.TryGetValue(id, out var item) && item.Mount == "room";
+    public static bool IsSmallRoom(string id) => Items.TryGetValue(id, out var item) && item.Group is "1 Bay" or "2 Bays";
     public static bool IsPiece(string id) => Items.TryGetValue(id, out var item) && item.Mount != "room";
 
     internal static FacilityDefinition Facility(DecorDesign design)

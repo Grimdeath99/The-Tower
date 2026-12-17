@@ -9,7 +9,7 @@ public partial class TowerCanvas
     private enum PersonPose
     {
         Stand, Walk, Wait, Type, File, Read, Watch, Order, Dine, Cup, Eat, AwaitPlate, Browse, Compare, InspectDevice, Consult, Checkout, Wash, Sweep, Repair,
-        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf, Parcel, Linen, Recycle
+        Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf, Parcel, Linen, Recycle, Spectator, DecorSeat, DecorView
     }
 
     // Local x coordinates in the room sprite's native pixels. The first seats are the

@@ -176,6 +176,7 @@ public partial class Main
         _propertySignals = Wrap("", 14, PropertyMuted);
         _propertySummary.AddChild(_propertySignals);
         BuildLeisureActions(_propertySummary);
+        BuildDecorActions(_propertySummary);
         _propertyAlternate = Wrap("", 15, PropertyInk);
         _propertyRoom.AddChild(_propertyAlternate);
         _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
@@ -322,6 +323,9 @@ public partial class Main
         var services = Session.ServiceFor(room.Id);
         var office = definition.Office == null ? null : Session.OfficeFor(room.Id);
         _leisureActions.Visible = leisure != null;
+        _decorActions.Visible = DecorCatalog.IsSmallRoom(definition.Id);
+        // A 2× portrait leaves both action rows visible at the standard HUD scale.
+        _propertyPhoto.CustomMinimumSize = new Vector2(0, _decorActions.Visible ? 96 : _interfaceTextSize > 17 ? 118 : 128);
         var rule = _rules.For(room.DefinitionId)!;
         var op = Session.OperationFor(room.Id)!;
         var tenant = Session.TenantFor(room.Id);
@@ -350,7 +354,7 @@ public partial class Main
         else if (definition.Id == "subway")
         {
             _propertyEmblem.Texture = HudIcon("subway", 36, SubwayColor);
-            _propertyTenant.Text = SubwayLine;
+            _propertyTenant.Text = $"{SubwayStation} · {SubwayLine}";
             _propertyIndustry.Text = $"{_locations.Get(Session.LocationId).Name}  ·  {SubwaySize(room)}";
         }
         else if (definition.Service is { } service && services != null)
@@ -360,11 +364,20 @@ public partial class Main
             _propertyTenant.Text = service.Group;
             _propertyIndustry.Text = $"{ServiceHours(services.OpenHour, services.CloseHour)}  ·  {service.VisitMinutes} min per request";
         }
+        else if (DecorCatalog.IsSmallRoom(definition.Id))
+        {
+            var amenity = DecorCatalog.Get(definition.Id);
+            _propertyEmblem.Texture = HudIcon("plant", 36, "8cffe3");
+            _propertyTenant.Text = "Public amenity";
+            _propertyIndustry.Text = $"{amenity.Width} × 1  ·  {DecorCapacityText(amenity)}";
+        }
         else if (definition.Leisure is { } venue)
         {
             var mark = LeisureMark(venue);
             _propertyEmblem.Texture = HudIcon(mark.Icon, 36, mark.Ink);
-            _propertyTenant.Text = $"{venue.Group}  ·  {LeisureEntry(venue)}";
+            _propertyTenant.Text = room is { DefinitionId: "multiplex-cinema", LegacyCinema: false } && leisure?.Occupied > 0
+                ? CinemaFilms.Titles[CinemaFilms.Current(Session, room.Id)]
+                : $"{venue.Group}  ·  {LeisureEntry(venue)}";
             _propertyIndustry.Text = $"{RoomHours(rule)}  ·  {venue.VisitMinutes} min + {venue.ResetMinutes} min reset";
         }
         else if (IsHousing(definition))
@@ -461,6 +474,8 @@ public partial class Main
             SetPropertyMetric(4, "Status", view.Label,
                 note: tenant == null ? "" : $"Day {Session.Day - tenant.StartDay + 1} of lease",
                 color: attention ? new Color("efbd83") : PropertyGreen);
+            if (Session.DecorFittingProgress(room) is double installation)
+                SetPropertyMetric(4, "Installing", $"{(int)(installation * 100)}%", (int)(installation * 100), "No visits");
             _propertySignals.Text = RoomSignals(view);
             if (tenant?.Status is TenancyStatus.Active or TenancyStatus.Notice)
                 _propertySignals.Text += $"\nRenewal offer   {ExactMoney(op.PriceMinor)} / day";

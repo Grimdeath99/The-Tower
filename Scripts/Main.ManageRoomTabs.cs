@@ -259,12 +259,19 @@ public partial class Main
             case "Terminal":
                 if (room.DefinitionId == "subway")
                 {
+                    RoomFact(body, "Station", SubwayStation, "subway");
                     RoomFact(body, "Line", SubwayLine, "subway");
-                    RoomFact(body, "Station", SubwaySize(room));
+                    RoomFact(body, "Size", SubwaySize(room));
+                    RoomFact(body, "Station capacity", SubwayCapacity(rule), "people");
+                    RoomFact(body, "At station", SubwayLoad(room.Id), "people");
+                    RoomFact(body, "Train service", Session.OperatingWarning(room.Id) == "Operating" ? SubwayFlow(rule) : "Closed");
+                    if (op.LastSubwayArrivals is int arrivals)
+                        RoomFact(body, "Last train", FormattableString.Invariant($"{arrivals:N0} visitors  ·  {DetailClock(op.LastArrivalTick)}"));
                     RoomNote(body, SubwayEntrance(room));
+                    RoomNote(body, SubwayTimetable(rule));
                 }
+                else RoomFact(body, "Tower arrivals", $"{Math.Min(4,rule.Capacity)} visitors");
                 RoomFact(body, "Arrival interval", $"{rule.ArrivalIntervalSeconds:N0} s");
-                RoomFact(body, "Batch limit", $"{Math.Min(4,rule.Capacity)} visitors");
                 break;
         }
         if (rule.Model is "Event" or "Cinema" or "Parking" || room.DefinitionId == "public-restroom")

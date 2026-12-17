@@ -4,11 +4,11 @@
 
 All 24 venues use the same embedded catalogue (`vd_leisure/catalogue.json`) in Godot and in the headless simulator. Construction, saves and favourites use the room ID. The import aliases follow the venue names in lower case with underscores. Only Leisure imports use those aliases.
 
-**Cinema and Screening Room** have different schedules and footprints. The Leisure alias `cinema` resolves to `multiplex-cinema`, a six-bay, two-level Cinema that seats ten. Existing towers keep `cinema` for their eight-bay, single-level Screening Room with 16 seats, the selected film and the owner's asking price. The separate Event Hall also keeps its original operation.
+**Cinema and Screening Room** have different schedules and footprints. The Leisure alias `cinema` resolves to `multiplex-cinema`, a 16-bay, three-level Cinema that seats 230. An existing 6 × 2 Cinema keeps its original footprint and cutaway. Existing towers keep `cinema` for their eight-bay, single-level Screening Room with 16 seats, the selected film and the owner's asking price. The separate Event Hall also keeps its original operation.
 
 ## Defaults
 
-Footprints give bays × levels, starting at the bottom left. Each bay spans 40 native pixels and each level spans 48. The guest count excludes staff. Hours are local and 24:00 means midnight. Visit and reset durations are in game minutes. A **2+** session needs two eligible people. Other sessions can start with one guest.
+Footprints give bays × levels, starting at the bottom left. Venue cards use 40 × 48 pixels per module except the modern Cinema, which reuses its native 429 × 184 tower proportions. The guest count excludes staff. Hours are local and 24:00 means midnight. Visit and reset durations are in game minutes. A **2+** session needs two eligible people. Other sessions can start with one guest.
 
 All prices are in dollars. Tickets are per admission. Daily upkeep excludes payroll and utilities. The daily wage follows the Screening Room rate of $60 per assigned staff member. Noise uses the original Screening Room’s value of 10 as a reference. These relative ratings apply while guests are inside. Distance and insulation reduce its effect on neighbours.
 
@@ -40,7 +40,7 @@ All prices are in dollars. Tickets are per admission. Daily upkeep excludes payr
 |---|---|---|---:|:---:|:---:|:---:|---|:---:|---:|---:|---:|---:|
 | Karaoke Room | `karaoke_room` | `karaoke-room` | 1 | 3 × 1 | 3 / 1 | 11:00–24:00 | Session | 30 + 10 | $10 | $1,150 | $47 | 9 |
 | Comedy Club | `comedy_club` | `comedy-club` | 2 | 4 × 1 | 6 / 1 | 12:00–24:00 | Session | 45 + 15 | $13 | $2,150 | $70 | 7 |
-| Cinema | `cinema` | `multiplex-cinema` | 3 | 6 × 2 | 10 / 2 | 10:00–24:00 | Session | 100 + 20 | $16 | $5,600 | $155 | 10 |
+| Cinema | `cinema` | `multiplex-cinema` | 3 | 16 × 3 | 230 / 2 | 10:00–24:00 | Session | 100 + 20 | $16 | $5,600 | $155 | 10 |
 | Jazz Club | `jazz_club` | `jazz-club` | 4 | 5 × 2 | 6 / 2 | 14:00–24:00 | Session | 60 + 15 | $24 | $5,600 | $160 | 9 |
 | Playhouse | `playhouse` | `playhouse` | 5 | 7 × 2 | 12 / 3 | 12:00–24:00 | Session | 100 + 20 | $29 | $9,200 | $238 | 8 |
 | Grand Concert Hall | `grand_concert_hall` | `grand-concert-hall` | 7 | 8 × 3 | 14 / 5 | 13:00–24:00 | Session | 120 + 30 | $48 | $18,100 | $420 | 12 |

@@ -19,6 +19,20 @@ public sealed record LeisureVenue(string Id, string Name, string Group, int Rank
 /// <summary>The shipped resource is also the source for tools, tests and headless simulation.</summary>
 public static class LeisureCatalog
 {
+    internal const int LegacyCinemaCapacity = 10;
+    internal static int MaximumCapacity(string id) => id == "multiplex-cinema" ? 230 : 200;
+
+    // Both earlier footprints used the original ten-seat schedule. This exact text and
+    // capacity participate in their catalogue and operating rule fingerprints.
+    internal static LeisureVenue EarlierCinema(LeisureVenue venue, bool expanded)
+        => venue with
+        {
+            Width = expanded ? venue.Width : ConstructionWorld.LegacyCinemaWidth,
+            Height = expanded ? venue.Height : ConstructionWorld.LegacyCinemaHeight,
+            Capacity = LegacyCinemaCapacity,
+            Description = "Ten seats fill when the feature starts. Plan for a crowd when the film ends."
+        };
+
     public const int BayPixels = 40, FloorPixels = 48;
     public static IReadOnlyList<string> Groups { get; } =
         Array.AsReadOnly<string>(["Fitness", "Games", "Shows", "Attractions"]);
@@ -49,7 +63,7 @@ public static class LeisureCatalog
                 || !Groups.Contains(v.Group) || v.Rank is < 1 or > 7 || v.Width is < 1 or > ConstructionWorld.MaximumSiteWidth
                 || v.Height is < 1 or > 3 || v.Noise is < 0 or > 100)
                 throw new ContentValidationException($"Invalid or duplicate Leisure venue '{v?.Id}'.");
-            if (v.Capacity is < 1 or > 200 || v.Staff is < 1 or > 20 || v.MinimumGuests < 1 || v.MinimumGuests > v.Capacity
+            if (v.Capacity < 1 || v.Capacity > MaximumCapacity(v.Id) || v.Staff is < 1 or > 20 || v.MinimumGuests < 1 || v.MinimumGuests > v.Capacity
                 || !v.Scheduled && v.MinimumGuests != 1 || v.VisitMinutes is < 1 or > 1440 || v.ResetMinutes is < 1 or > 60
                 || v.OpenHour is < 0 or > 23 || v.CloseHour is < 1 or > 24
                 || v.VisitMinutes + (v.Scheduled ? 15 : 0) > (v.CloseHour - v.OpenHour) * 60

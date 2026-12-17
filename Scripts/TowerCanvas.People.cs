@@ -46,8 +46,15 @@ public partial class TowerCanvas
 
     private void DrawResident(CanvasItem surface, PersonVisual visual)
     {
+        // Seated ticket holders have already been drawn in depth order with their room.
+        if (visual.Pose == PersonPose.Spectator) return;
         var (person, _, feet, pose, left) = visual;
         int variant = (int)(person.Id % Wardrobe.Length);
+        if (pose is PersonPose.DecorSeat or PersonPose.DecorView)
+        {
+            DrawSmallDecorVisitor(surface, visual, variant);
+            return;
+        }
         int ticksPerFrame = pose switch
         {
             PersonPose.Walk => 4,

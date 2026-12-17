@@ -49,7 +49,7 @@ public partial class Main
                 Check(Card(v.Id).FindChild("Preview",true,false)==null, v.Name+" has an extra preview button");
                 var d=Catalog.Get(v.Id);
                 foreach(var state in new[]{"construction","vacant","closed","quiet","some","busy"})
-                    Check(LeisureArt.Preview(d,0,state).GetSize()==new Vector2(40*v.Width,48*v.Height),v.Name+" dimensions");
+                    Check(LeisureArt.Preview(d,0,state).GetSize()==(Vector2)LeisureArt.PreviewSize(d),v.Name+" dimensions");
             }
         }
         await ClickPlacementControl(_leisureTabs["classic"]);
@@ -62,6 +62,51 @@ public partial class Main
         Check(Session.Serialize()==original,"Browsing changed simulation");
         var court=Catalog.Get("badminton-court");
         Check(LeisureArt.Marker(court,0).X<120 && LeisureArt.Marker(court,1).X>120,"Players not opposite");
+        var cinema=Catalog.Get("multiplex-cinema");
+        Check(cinema is { Width:16, Height:3 } && LeisureArt.PreviewSize(cinema)==new Vector2I(429,184),"Cinema size");
+        var seats=Enumerable.Range(0,CinemaAudience.Capacity).Select(i=>LeisureArt.Marker(cinema,i)).ToArray();
+        Check(cinema.Leisure?.Capacity==230 && seats.Distinct().Count()==230 &&
+            seats.Count(p=>p.Y<120)==80 && seats.All(p=>new Rect2(0,0,429,184).HasPoint(p)) &&
+            Enumerable.Range(0,230).Select(i=>CinemaAudience.Seat(i,true)).Distinct().Count()==230,
+            "Tier capacity or seat collision");
+        Check(Enumerable.Range(0,230).Select(i=>CinemaAudience.Pose(43,i,230)).Distinct().Count()>5 &&
+            Enumerable.Range(0,230).All(i=>CinemaAudience.Pose(-1,i,230)==0) &&
+            Enumerable.Range(0,230).All(i=>CinemaAudience.Pose(43,i,10)<8), "Audience motion and reduced motion");
+        Check(LeisureArt.Interior(cinema.Leisure!,0,"quiet",2,true).GetSize()==new Vector2(159,120),
+            "Existing Cinema cutaway");
+        var closures=Enumerable.Range(0,32).Select(frame=>
+        {
+            var art=LeisureArt.Interior(cinema.Leisure!,frame,"closed",2);
+            Check(art.GetSize()==new Vector2(429,184),"Cinema live dimensions");
+            using var image=art.GetImage();
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image.GetData()));
+        }).ToArray();
+        Check(closures.Take(16).Distinct().Count()==16 && closures.Skip(16).Distinct().Count()==16 &&
+            LeisureArt.CinemaClosedFrame(1.9)==15 && LeisureArt.CinemaClosedFrame(2)==16 &&
+            LeisureArt.CinemaClosedFrame(6)==16,"Cinema should stay closed after the curtains meet");
+        var construction=Enumerable.Range(0,48).Select(frame=>
+        {
+            var live=(AtlasTexture)LeisureArt.Interior(cinema.Leisure!,frame,"construction",2);
+            var preview=LeisureArt.Preview(cinema,frame,"construction");
+            Check(live.GetSize()==new Vector2(429,184) && preview.GetSize()==live.GetSize() &&
+                live==RoomSprites.Get(cinema.Id,$"tower-construction-staff0-{frame}") &&
+                preview==RoomSprites.Get(cinema.Id,$"catalog-construction-{frame}") &&
+                LeisureArt.CinemaBuildFrame(frame/48d,true)==frame &&
+                LeisureArt.CinemaBuildFrame(frame/48d,false)==16,"Construction frame "+frame);
+            return (live.Atlas,live.Region);
+        });
+        Check(construction.Distinct().Count()==48 && LeisureArt.CinemaBuildFrame(1,true)==47 &&
+            LeisureArt.Interior(cinema.Leisure!,47,"construction",2,true)==
+                RoomSprites.Get(cinema.Id,"legacy-tower-construction-staff0-0"),"Cinema fitting art or legacy fallback");
+        Check(CinemaFilms.Titles.Length==50 && CinemaFilms.Phase(6)==0,"Film count and loop");
+        for (int i=0;i<50;i++)
+        {
+            var reel=Enumerable.Range(0,48).Select(phase=>(AtlasTexture)CinemaFilms.Frame(i,phase));
+            Check(reel.Select(frame=>frame.Region).Distinct().Count()==48,"Missing frames for film "+i);
+        }
+        Check(Enumerable.Range(0,50).Select(n=>CinemaFilms.At(Session,7,
+            (n/7)*86400+(10+n%7*2)*3600+900-Session.ClockOriginSeconds)).Distinct().Count()==50,
+            "The scheduled programme should play all 50 films");
         var wheel=Catalog.Get("indoor-sky-wheel");
         for (int frame=0;frame<96;frame++)
         {
@@ -80,7 +125,7 @@ public partial class Main
         _catalogueDialog.Hide();
         Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
         Build(Session.BuildLobby(0,0,4,1));
-        for (int f=1;f<=3;f++) Build(Session.BuildFloorSpan(f,0,36));
+        for (int f=1;f<=3;f++) Build(Session.BuildFloorSpan(f,0,52));
         ResetSessionView();
         ShowBuildCategory("Leisure");
         FramePlacement(8,0);
@@ -108,10 +153,37 @@ public partial class Main
         GD.Print("LEISURE_PLACEMENT_PASS: rank locks, overlap, single charge, tall room selection and undo.");
 
         for(int f=0;f<3;f++) Build(Session.Transport.BuildStair(f,7,_rules.StairCostMinor));
+        long cinemaCash=World.CashMinor;
+        Build(Session.BuildRoom(cinema.Id,16,0));
+        FramePlacement(25,1);
+        Check(RoomAt(16,0)?.Id==RoomAt(31,2)?.Id && RoomAt(31,2)?.DefinitionId==cinema.Id &&
+            World.CashMinor==cinemaCash-cinema.CostMinor, "Cinema upper-right corner or cost");
+        await Remove(31,2);
+        Check(RoomAt(31,2)?.DefinitionId==cinema.Id, "Cinema undo");
+        var auditorium=RoomAt(16,0)!;
+        bool reduced=EnvironmentPreferences.ReducedMotion;
+        Check(Session.VenueFittingProgress(auditorium)==0 &&
+            Canvas.RoomArtwork(Session.PresentationFor(auditorium.Id))==
+                LeisureArt.Interior(cinema.Leisure!,reduced || Canvas.Zoom<.55f ? 16 : 0,"construction",0),
+            "Cinema fitting did not start at placement");
+        var fitting=GameSession.Deserialize(Catalog,_rules,_locations,Session.Serialize());
+        fitting.Advance(180);
+        string halfway=fitting.Serialize();
+        fitting=GameSession.Deserialize(Catalog,_rules,_locations,halfway);
+        var restored=fitting.PresentationFor(auditorium.Id).Room;
+        Check(fitting.Serialize()==halfway && fitting.VenueFittingProgress(restored)==.5 &&
+            fitting.LeisureFor(restored.Id)?.State=="construction","Restored Cinema fitting progress");
+        fitting.Advance(179);
+        Check(fitting.VenueFittingProgress(restored) is double progress && LeisureArt.CinemaBuildFrame(progress,true)==47,
+            "Cinema fitting ended early");
+        fitting.Advance(1);
+        Check(!fitting.FittingVenue(restored.Id) && fitting.VenueFittingProgress(restored)==null,
+            "Cinema fitting did not finish in six game minutes");
+        GD.Print("CINEMA_PASS: 16 by 3, top corner removal and undo, 230 seats, 32 closure frames and compact legacy art.");
         foreach (var (id,x,f) in new (string,int,int)[] {
-            ("multiplex-cinema",16,0),("climbing-gym",22,0),("badminton-court",27,0),
-            ("cardio-club",0,1),("board-game-room",0,2),("video-arcade",16,2),
-            ("yoga-studio",20,2),("photo-studio",24,2),("mini-golf",27,2),
+            ("climbing-gym",32,0),("badminton-court",37,0),
+            ("cardio-club",0,1),("board-game-room",0,2),("video-arcade",32,2),
+            ("yoga-studio",36,2),("photo-studio",40,2),("mini-golf",43,2),
             ("bowling-club",8,3),("cycling-studio",14,3),("strength-gym",19,3)
         }) Build(Session.BuildRoom(id,x,f));
         Session.Advance(10*3600+16*60-Session.ClockOriginSeconds);
@@ -125,6 +197,58 @@ public partial class Main
         Search("");
         await ClickPlacementControl(_leisureTabs["attractions"]);
         await Capture("venues");
+        if (capture)
+        {
+            FocusBuildEntry("Leisure",cinema.Id);
+            Canvas.ChangeZoom(1.86f / Canvas.Zoom);
+            FramePlacement(24,1);
+            ClickAt(24,1);
+            await Capture("cinema");
+        }
+        OpenLeisurePreview(cinema);
+        Check(_filmPicker.ItemCount==50 && _audienceSlider.Value==230 && SimulationPaused, "Cinema preview audience");
+        _filmPicker.EmitSignal(OptionButton.SignalName.ItemSelected,18L);
+        Check(_previewFilm==18 && _filmPicker.Selected==18,"Choose film 19");
+        AdvanceLeisurePreview(.5);
+        Check(_cinemaPreviewFrame==(EnvironmentPreferences.ReducedMotion ? 0 : 4),"Preview film clock");
+        await Capture("cinema-preview");
+        _audienceSlider.Value=73;
+        SelectFilm(50);
+        Check(_previewFilm==0 && _audienceSlider.Value==73,"Film selection changed the crowd");
+        await Capture("cinema-audience");
+        PreviewLeisureState("closed");
+        Check(!_filmSurface.Visible && !_audienceBar.Visible, "Closed preview still running film");
+        AdvanceLeisurePreview(1);
+        Check(_cinemaPreviewFrame==(EnvironmentPreferences.ReducedMotion ? 16 : 8),"Curtain movement");
+        AdvanceLeisurePreview(1.5);
+        Check(_cinemaPreviewFrame>=16,"Closed animation did not settle");
+        await Capture("cinema-closed");
+        PreviewLeisureState("closed");
+        Check(_cinemaPreviewFrame==(EnvironmentPreferences.ReducedMotion ? 16 : 0),"Replay closing");
+        _leisurePreviewTabs["construction"].EmitSignal(BaseButton.SignalName.Pressed);
+        Check(SimulationPaused && !_filmSurface.Visible && !_audienceBar.Visible &&
+            _cinemaPreviewFrame==(reduced ? 16 : 0),"Start construction preview");
+        AdvanceLeisurePreview(3);
+        Check(_cinemaPreviewFrame==(reduced ? 16 : 24) &&
+            _leisurePreviewPicture.Texture==LeisureArt.Preview(cinema,_cinemaPreviewFrame,"construction"),
+            "Construction preview midpoint");
+        await Capture("cinema-construction");
+        AdvanceLeisurePreview(3);
+        Check(_cinemaPreviewFrame==(reduced ? 16 : 47),"Finish construction preview");
+        AdvanceLeisurePreview(6);
+        Check(_cinemaPreviewFrame==(reduced ? 16 : 47),"Construction should hold on its final frame");
+        _leisurePreviewTabs["construction"].EmitSignal(BaseButton.SignalName.Pressed);
+        Check(_cinemaPreviewFrame==(reduced ? 16 : 0),"Replay construction");
+        _leisurePreviewDialog.Hide();
+        Check(active==Session.Serialize(),"Cinema preview must not change live attendance, clock or film");
+        GD.Print("CINEMA_CONSTRUCTION_PASS: 48 frames, six game minutes, saved progress, preview replay and reduced motion.");
+        if (capture)
+        {
+            Canvas.ChangeZoom(1.38f / Canvas.Zoom);
+            FramePlacement(17,1);
+            ClickAt(10,2);
+        }
+        GD.Print("CINEMA_PROGRAMME_PASS: 50 movies, 2400 frames, 230 individual seats, audience slider, closing, replay and idle.");
         OpenLeisurePreview(wheel);
         foreach (var state in new[]{"construction","vacant","closed","quiet","some","busy"})
         {

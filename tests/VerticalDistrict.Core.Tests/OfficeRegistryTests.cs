@@ -6,10 +6,10 @@ internal static partial class Program
 {
     private static void OfficeRegistry()
     {
-        var previous = AlterCatalog(root => root.Remove("includeHotelTypes"));
+        var previous = BeforePricing();
         Equal(206, previous.Definitions.Count, "Pre-pricing inventory");
         Equal(ContentFingerprint.ForCatalog(previous), ContentFingerprint.ForCatalog(_catalog,beforeHotelTypes:true), "Hotel upgrade fingerprint");
-        var old = AlterCatalog(root => { root.Remove("includeOffices"); root.Remove("includeHotelTypes"); });
+        var old = BeforePricing("includeOffices");
         Equal(182, old.Definitions.Count, "Pre-office inventory");
         Equal(ContentFingerprint.ForCatalog(old), ContentFingerprint.ForCatalog(_catalog, beforeOffices: true),
             "Legacy fixed-width lobby fingerprint");

@@ -58,7 +58,7 @@ public partial class Main
                 labels.Add((v.Name,x+14,y+1,32,"f4f6ff"));
                 labels.Add(($"RANK {v.Rank}",x+pitch-gap-116,y+5,25,ink));
                 using var art = v.Texture.GetImage();
-                if (art.GetWidth()!=d.Width*40 || art.GetHeight()!=d.Height*48 ||
+                if (art.GetSize()!=LeisureArt.PreviewSize(d) ||
                     !seen.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(art.GetData()))))
                     throw new InvalidOperationException("Bad gallery cutaway for " + v.Name);
                 int scale = Math.Min((pitch-gap-14)/art.GetWidth(),area/art.GetHeight());

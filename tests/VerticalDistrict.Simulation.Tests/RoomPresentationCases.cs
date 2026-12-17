@@ -49,7 +49,10 @@ internal static class RoomPresentationCases
             }
             var ids = new Dictionary<string, long>();
             // A commissioned public room at the end verifies a utility loss still forces closure.
-            foreach (var def in catalog.Definitions.OrderBy(d => d.Id == "public-restroom" ? int.MaxValue : d.Height))
+            // An upper hotel suite is a private void. Place these after the offices
+            // so no office entrance is cut off from the stair when the catalogue grows.
+            foreach (var def in catalog.Definitions.OrderBy(d => d.Id == "public-restroom" ? 2 :
+                         d.Height > 1 && HotelCatalog.Find(d.Id) != null ? 1 : 0).ThenBy(d => d.Height))
             {
                 if (def.Id == "subway")
                 {
@@ -98,7 +101,7 @@ internal static class RoomPresentationCases
                     $"Wrong initial vacancy policy for {name}.");
                 if (definition.Office != null)
                     Check(room.State == RoomVisualState.Construction && room.Capacity == definition.Office.Capacity
-                        && game.BlockedOfficeFloor(id) == null, $"Missing office fit-out or door in {name}.");
+                        && game.BlockedOfficeFloor(id) == null, $"Missing office fit-out or door in {name} at {room.Room.X}/{room.Room.Floor}. Blocked level {game.BlockedOfficeFloor(id)}, state {room.State}, capacity {room.Capacity} vs {definition.Office.Capacity}.");
                 if (definition.Service is { } service)
                     Check(service.IsOperations
                         ? room.Profile.Activity == RoomActivityPolicy.Dispatch && room.Capacity == 0

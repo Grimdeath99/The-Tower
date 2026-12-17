@@ -19,6 +19,7 @@ public partial class TowerCanvas
         var room = view.Room;
         if (room.DefinitionId == "subway")
             return room.LegacySubway ? SubwayArt.Compact(OwnerGame.Session.LocationId)
+                : SubwayArt.IsDark(view) ? SubwayArt.Closed(OwnerGame.Session.LocationId)
                 : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
@@ -26,6 +27,7 @@ public partial class TowerCanvas
         if (definition.Leisure != null) return LeisureInterior(definition, view);
         if (definition.Service != null) return ServiceInterior(definition, view);
         if (definition.Office != null) return OfficeInterior(definition, view);
+        if (DecorCatalog.IsSmallRoom(definition.Id)) return SmallDecorInterior(view, DecorCatalog.Get(definition.Id));
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id,
             view.State == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
         int style = room.DefinitionId == "office" ? StandardOfficeStyle(room.X, room.Floor)
@@ -85,7 +87,8 @@ public partial class TowerCanvas
                 Caption(new Vector2(band.X + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
             }
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id != "subway")
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id != "subway"
+            && !DecorCatalog.IsSmallRoom(definition.Id))
         {
             string name = definition.Id switch
             {

@@ -19,7 +19,7 @@ public sealed partial class GameSession
         RoomInstance room, long returnBy, out string reason)
     {
         var op = _leisure[room.Id];
-        var v = LeisureCatalog.Find(op.VenueId)!;
+        var v = World.Catalog.Get(op.VenueId).Leisure!;
         long? start = v.Scheduled ? NextSession(v, op, Tick + 1) : null;
         long last = Midnight(Tick) + v.CloseHour * 3600 - 60 * v.VisitMinutes;
         reason = "Outside the booking window";
@@ -36,10 +36,13 @@ public sealed partial class GameSession
         if ((start ?? arrival) + v.VisitMinutes * 60 + back > returnBy) return null;
         // A scheduled place may be held for the following session while the current
         // audience is still seated. Never allocate it twice for the same start.
+        Span<bool> held = stackalloc bool[v.Capacity];
+        held.Clear();
+        foreach (var t in _visits.Values)
+            if (t.RoomId == room.Id && t.StartTick == start) held[t.Slot] = true;
         for (int i = 0; i < v.Capacity; i++)
         {
-            if (op.ResetUntil[i] > (start ?? Tick) ||
-                _visits.Values.Any(t => t.RoomId == room.Id && t.Slot == i && t.StartTick == start)) continue;
+            if (op.ResetUntil[i] > (start ?? Tick) || held[i]) continue;
             return new(person, room.Id, i, Tick, start, start ?? Math.Min(last, Tick + 600),
                 returnBy, _operations[room.Id].PriceMinor);
         }
@@ -57,7 +60,7 @@ public sealed partial class GameSession
         {
             if (op.RoomId == skip) continue;
             var room = Room(op.RoomId)!;
-            var v = LeisureCatalog.Find(op.VenueId)!;
+            var v = World.Catalog.Get(op.VenueId).Leisure!;
             if (!_operations[room.Id].Open || Hour < v.OpenHour || Hour >= v.CloseHour) continue;
             var plan = PlanVisit(id, origin, home, room, returnBy, out var reason);
             if (plan == null)
@@ -98,6 +101,34 @@ public sealed partial class GameSession
             return false;
         _visits.Add(id, plan);
         return true;
+    }
+
+    // Large public showings attract advance ticket buyers as well as the shared
+    // stream of passers-by. Spread requests over the selling window. Every booking
+    // still needs a place, an affordable quote, a route and enough time to return.
+    private void CinemaArrivals()
+    {
+        if (_leisure.Count == 0 || Entrance is not { } door) return;
+        foreach (var op in _leisure.Values)
+        {
+            if (op.VenueId != "multiplex-cinema") continue;
+            var v = World.Catalog.Get(op.VenueId).Leisure!;
+            if (v.Capacity <= LeisureCatalog.LegacyCinemaCapacity || Hour < v.OpenHour ||
+                NextSession(v, op, Tick + 1) > Tick + 1800 || VenueBlock(op.RoomId) != null) continue;
+            var room = Room(op.RoomId)!;
+            int appeal = Math.Clamp(DemandFor(room.Id).Score, 0, 98);
+            // At full interest, about twenty minutes of demand sells the additional seats.
+            int requests = (v.Capacity - LeisureCatalog.LegacyCinemaCapacity + 19) / 20;
+            for (int request = 0; request < requests; request++)
+            {
+                long id = _nextPersonId;
+                if (Preference(id, Tick + request, v.Id) >= appeal) continue;
+                if (PlanVisit(id, door, door, room, Tick + 3 * 3600, out _) is not { } ticket) break;
+                CountCandidate();
+                if (Spawn(room, "Customer", 0) != id) break;
+                _visits.Add(id, ticket);
+            }
+        }
     }
 
     private void ScheduleLeisureBreaks()
@@ -181,13 +212,13 @@ public sealed partial class GameSession
             RecordTravelExperience(p with { CreatedAt = t.ReservedAt });
             var arrived = t with { ArrivedAt = Tick };
             _visits[p.Id] = arrived;
-            if (t.StartTick == null) AdmitGroup(t.RoomId, LeisureCatalog.Find(_leisure[t.RoomId].VenueId)!, [arrived]);
+            if (t.StartTick == null) AdmitGroup(t.RoomId, World.Catalog.Get(_leisure[t.RoomId].VenueId).Leisure!, [arrived]);
         }
         if (Tick % 60 != 0) return;
         foreach (long id in _leisure.Keys.ToArray())
         {
             var op = _leisure[id];
-            var v = LeisureCatalog.Find(op.VenueId)!;
+            var v = World.Catalog.Get(op.VenueId).Leisure!;
             if (_visits.Values.Any(t => t.RoomId == id) && VenueBlock(id) != null)
             {
                 CancelLeisure(id);

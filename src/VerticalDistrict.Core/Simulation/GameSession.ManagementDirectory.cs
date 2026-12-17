@@ -105,7 +105,7 @@ public sealed partial class GameSession
                 var shift = _facilities.GetValueOrDefault(id);
                 bool offHours = shift == null ? Hour < rule.OpenHour || Hour >= ClosingHour(op, rule)
                     || definition.Office?.WorksOn(Day) == false : !OnShift(shift);
-                string operating = OfficeFitting(id) ? "Construction" : !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
+                string operating = OfficeFitting(id) || FittingDecor(id) ? "Construction" : !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
                     blocked ? "Blocked" : offHours ? "Off hours" : shift?.Paused == true ? "Intake paused" : "Open";
                 string state = query.Mode switch
                 {

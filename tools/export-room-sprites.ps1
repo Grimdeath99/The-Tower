@@ -30,11 +30,13 @@ foreach ($entry in $sets.PSObject.Properties) {
     }
 }
 $guides = @('ROOM_SPRITES.md','sprite-tower.png','standard-offices.png','broadcast-offices.png',
-    'office-variants.png','office-interiors.png','hotel-gallery.png','hotel-night.png')
+    'office-variants.png','office-interiors.png','hotel-gallery.png','hotel-night.png','cinema.png','subway-tokyo.png','subway-gallery.png','decor-small-gallery.png','cinema-closed.png','cinema-construction.png','cinema-films.png')
 foreach ($name in $guides) {
     Copy-Item -LiteralPath (Join-Path $root ('docs/' + $name)) -Destination $guide
 }
 [IO.File]::WriteAllText((Join-Path $pack 'frames.json'), $manifest, $utf8)
+$films = [IO.File]::ReadAllText((Join-Path $root 'Data/cinema-films.json'))
+$template = $template.Replace('/*CINEMA_FILMS*/[]', $films.Replace('</', '<\/'))
 $html = $template.Replace($marker, $manifest.Replace('</', '<\/'))
 [IO.File]::WriteAllText((Join-Path $pack 'index.html'), $html, $utf8)
 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))

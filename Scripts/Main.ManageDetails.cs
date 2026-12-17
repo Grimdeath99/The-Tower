@@ -325,8 +325,12 @@ public partial class Main
                 break;
             case "Terminal" when room.DefinitionId == "subway":
                 Fact("Station levels", SubwaySize(room), "layers");
+                Fact("Station capacity", SubwayCapacity(rule), "people");
                 Fact("Staff assigned", WithCapacity(op.Staff, rule.Staff), "people");
-                Fact("Visitor limit", $"Up to {Math.Min(4, rule.Capacity)} every {rule.ArrivalIntervalSeconds/60} min", "subway");
+                Fact("At station", SubwayLoad(id), "people");
+                Fact("Train service", Session.OperatingWarning(id) == "Operating" ? SubwayFlow(rule) : "Closed", "subway");
+                if (op.LastSubwayArrivals is int visitors)
+                    Fact("Last train", FormattableString.Invariant($"{visitors:N0} visitors"), "people");
                 RoomNote(metrics, SubwayEntrance(room));
                 break;
             case "Parking":
@@ -370,7 +374,8 @@ public partial class Main
         var secondary = Row(10);
         var preview = new TextureRect
         {
-            Texture = room.LegacySubway ? SubwayArt.Compact(Session.LocationId) :
+            Texture = room.LegacyCinema ? Canvas.RoomArtwork(view) :
+                room.LegacySubway ? SubwayArt.Compact(Session.LocationId) :
                 room.DefinitionId == "subway" || rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
                     ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId == "subway"

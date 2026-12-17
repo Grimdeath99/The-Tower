@@ -27,7 +27,7 @@ public sealed partial class GameSession
         {
             Require(total != null && total.Visits > 0 && total.Visits <= CompletedTrips &&
                 (total.IsPiece ? PieceFor(total.Id) is { } piece && DecorCatalog.Get(piece.DefinitionId).Seats > 0
-                    : Room(total.Id) is { } room && DecorCatalog.IsRoom(room.DefinitionId)) &&
+                    : Room(total.Id) is { } room && DecorCatalog.IsRoom(room.DefinitionId) && !FittingDecor(room.Id)) &&
                 _decorVisits.TryAdd((total.Id, total.IsPiece), total.Visits), "Invalid decor visit total.");
         }
         var held = new HashSet<DecorMarker>();
@@ -93,7 +93,9 @@ public sealed partial class GameSession
                 "A decor visitor lost their reservation.");
             return;
         }
-        Require(marker.RoomId == dest.Id && held.Add(marker) && person.Activity != PersonActivity.Stranded,
+        Require(marker.RoomId == dest.Id && held.Add(marker) && person.Activity != PersonActivity.Stranded &&
+            (!_decorBuiltAt.TryGetValue(dest.Id, out long built) ||
+                outing.StartedAt - built >= DecorFittingSeconds && _operations[dest.Id].Open),
             "Invalid or duplicated decor reservation.");
         string id = dest.DefinitionId;
         int x = dest.X;

@@ -4,11 +4,27 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Hotel-Expansion-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Subway-Rush-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
 For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
+
+## Animated Subway
+
+Choose a connected transit site and build a **24 × 3 Subway Concourse** for **1,300 people** under **Transport**. Trains run every ten minutes. Rush hour, lunch and late service bring different crowds. A single train can [fill all 1,300 places](docs/subway-full.png) when your businesses draw enough visitors. [Play the Tokyo loop](artifacts/Subway-Tokyo.gif) · [Compare ten animated cities offline](artifacts/Subway-Studio.html) · [Station artwork and animations](artifacts/Subway-Rush-Studio.zip) · [Station guide](docs/SUBWAY.md)
+
+## Small Decor rooms
+
+Press **O** and choose **Rooms → 1 × 1 Rooms** or **2 × 1 Rooms**. Turn a gap into a miniature garden, a reading seat or a glowing jellyfish tank. Inspect either bay to copy a room or preview its animation. [See the rooms in play](docs/decor-small-page-1.png) · [Watch the animations](artifacts/Small-Decor.gif) · [Designs and prices](docs/DECOR.md#small-rooms) · [Editable sprites](artifacts/VerticalDistrict-Room-Sprites.zip)
+
+Open the [standalone studio](artifacts/Small-Decor-Studio.html) or extract the [studio, artwork and guide](artifacts/Small-Decor-Studio.zip) to try the one-bay gap on floor 1. **Place all 12** fills the floor with different designs. Use **Copy**, **Remove** and **Undo** to experiment without changing a tower. The game handles billing and travel. Run `node tools/export-small-decor-studio.cjs` to recreate the studio from the catalogue and PNGs.
+
+## Modern Cinema
+
+Choose **Build → Leisure → Shows → Cinema** at rank 3. Watch the [construction crew](artifacts/Cinema-Construction.gif) fit out the [16 × 3 auditorium](docs/leisure-cinema.png), then see [up to 230 guests watching films](artifacts/Cinema-Movie.gif). Use **Preview activity** to try [all 50 animated shorts](docs/cinema-films.png), adjust the audience or replay [closing time](artifacts/Cinema-Closing.gif). The [Cinema guide](docs/LEISURE.md#modern-cinema) covers showtimes, admissions and older towers.
+
+[Interactive offline preview](artifacts/Cinema-Preview.html) · [Editable Cinema art](artifacts/VerticalDistrict-Balcony-Cinema-Art.zip) · [Sprite layouts and art source](docs/CINEMA_ART.md)
 
 ## Hotels
 
@@ -40,7 +56,7 @@ Each Standard Office has six modern window panels. Move the placement preview fi
 
 [Download the editable PNGs and offline browser](artifacts/VerticalDistrict-Room-Sprites.zip) · [Editing guide](docs/ROOM_SPRITES.md) · [Room states](docs/sprite-tower.png)
 
-All 238 room types use sprite sheets in [Assets/Rooms](Assets/Rooms). Open the companion pack’s **Assets/Rooms/index.html** to find a frame. Windows players can replace an individual PNG beside the game without rebuilding.
+All 256 room types use sprite sheets in [Assets/Rooms](Assets/Rooms). Open the companion pack’s **Assets/Rooms/index.html** to find a frame. Windows players can replace an individual PNG beside the game without rebuilding.
 
 In the project, open the [local sprite browser](artifacts/RoomSpriteBrowser.html) to preview the source PNGs. Run `tools/export-room-sprites.ps1` to rebuild the browser and the companion ZIP.
 
@@ -59,9 +75,9 @@ All locations offer **256 buildable bays**. Pan with the middle mouse button or 
 - **Lobby** comes first. On an empty foundation, press **L**, choose **1 Floor**, **2 Floors** or **3 Floors**, and drag along **G**. Extend using the same height. A lobby unlocks upper floors and basements. [Lobby guide and verification](docs/LOBBY_CONSTRUCTION.md)
 - **Floor** is available under **Build → Rooms** or with **F**. Drag across a supported level in either direction and release to buy just the new bays. A click buys one bay. **Escape** cancels a held drag. [Floor construction and test notes](docs/FLOOR_CONSTRUCTION.md)
 - **Build → Transport** lets you [run elevators, stairs and escalators through any room](docs/FEATURES.md#transport-through-any-room). Drag vertically for an elevator or click each lower landing for stairs or escalators. New extensions start with their additional stops disabled. [Controls and test scene](docs/TRANSPORT_PLACEMENT.md)
-- **Build → [Decor](docs/DECOR.md)** or **O** opens 24 public rooms and 48 individual pieces. Place a garden by the offices or install a bench inside a lobby. Choose **Inspect** to move a piece or select the finish underneath it. [Rooms](docs/decor-rooms.png) · [Pieces](docs/decor-pieces.png)
+- **Build → [Decor](docs/DECOR.md)** or **O** opens 42 public rooms and 48 individual pieces. Place a garden by the offices or install a bench inside a lobby. Choose **Inspect** to move a piece or select the finish underneath it. [Rooms](docs/decor-rooms.png) · [Pieces](docs/decor-pieces.png)
 - **Build → [Restaurants & Cafés](docs/DINING.md)** or **N** opens 20 restaurants and 12 cafés. Look just below **Shops** in the [Build menu](docs/dining-home.png).
-- **Build → Transport → [Subway Concourse](docs/SUBWAY.md)** places one 24 × 3 station on a connected plot at Rank 4. Click the bottom-left bay on B3 or deeper. Compare [all ten cities](docs/subway-gallery.png) or [follow Tokyo through rush hour](docs/subway-tokyo.png).
+- **Build → Transport → [Subway Concourse](docs/SUBWAY.md)** places one 24 × 3 station for 1,300 people on a connected plot at Rank 4. Click the bottom-left bay on B3 or deeper. Compare [all ten cities](docs/subway-gallery.png) or [follow Tokyo through rush hour](docs/subway-tokyo.png).
 - **Build → [Services](docs/SERVICES.md)** or **G** opens [24 service facilities](docs/services-gallery.png). Place clinics, schools, convenience services and operations crews. Monitor demand and dispatch in **Analytics → Services**.
 - **Build → [Leisure](docs/LEISURE.md)** or **B** opens [24 ticketed venues](docs/leisure-gallery.png) in Fitness, Games, Shows and Attractions. Classic keeps the Screening Room and Event Hall.
 - **Shops** offers 32 stores in seven groups. Search by merchandise or sort by rank, size and cost. **Residential** or **H** opens [16 rentals and 17 condominiums](docs/RESIDENTIAL.md), including five two-storey homes. [Compare the cutaways](docs/residential-gallery.png). **Hotel** or **J** opens the guest room card and a shortcut to housekeeping. **Blueprint** lets you price a plan and undo placements before buying.

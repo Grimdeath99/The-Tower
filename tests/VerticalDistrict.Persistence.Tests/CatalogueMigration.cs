@@ -6,10 +6,24 @@ namespace VerticalDistrict.Persistence.Tests;
 
 internal static class CatalogueMigration
 {
+    internal static (string Catalog, string Rules) BeforeStationCapacity(string catalog, string rules)
+    {
+        var old = JsonNode.Parse(catalog)!;
+        var station = old["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "subway")!;
+        station["operations"]!["capacity"] = 20;
+        var balances = JsonNode.Parse(rules)!.AsObject();
+        PreviousStationRule(balances);
+        return (old.ToJsonString(), balances.ToJsonString());
+    }
+
+    private static void PreviousStationRule(JsonObject rules) =>
+        rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "subway")!["capacity"] = 20;
+
     // Reconstruct the frozen inventory independently of the runtime migration,
     // whose selection is based on the saved world fingerprint.
     internal static void BeforeLeisure(JsonObject projected)
     {
+        PreviousStationRule(projected);
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>().Where(b =>
             (string?)b["model"] is "Leisure" or "Operations" or "PublicService"

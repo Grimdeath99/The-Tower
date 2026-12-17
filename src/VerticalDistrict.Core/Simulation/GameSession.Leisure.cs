@@ -26,15 +26,28 @@ public sealed partial class GameSession
     private readonly SortedDictionary<long, LeisureOperation> _leisure = new();
     private readonly SortedDictionary<long, LeisureVisit> _visits = new();
     public IReadOnlyList<LeisureVisit> LeisureVisits => _visits.Values.ToArray();
+    public long? LastLeisureStart(long roomId) => _leisure.GetValueOrDefault(roomId)?.LastSessionTick;
     public int? LeisureSlotFor(long personId) =>
         _visits.TryGetValue(personId, out var v) && v.Receipt.HasValue ? v.Slot : null;
 
-    // The host's short fitting animation runs for 18 simulation seconds. A reload
-    // resumes the remaining interval, even with motion effects switched off.
+    // The full-size Cinema takes six game minutes. Earlier auditoriums retain
+    // the same 18-second installation as other venues.
+    private int VenueFittingSeconds(RoomInstance room) =>
+        room.DefinitionId == "multiplex-cinema" && World.RoomWidth(room) > ConstructionWorld.LegacyCinemaWidth
+            ? 6 * 60 : 18;
+
     private void AddVenue(RoomInstance room, LeisureVenue venue) =>
-        _leisure.Add(room.Id, new(room.Id, venue.Id, "Player", new long[venue.Capacity], Tick + 18));
+        _leisure.Add(room.Id, new(room.Id, venue.Id, "Player", new long[venue.Capacity], Tick + VenueFittingSeconds(room)));
 
     public bool FittingVenue(long id) => _leisure.TryGetValue(id, out var op) && Tick < op.OpensAt;
+
+    // The saved opening deadline governs both admission and the cutaway.
+    public double? VenueFittingProgress(RoomInstance room)
+    {
+        if (!_leisure.TryGetValue(room.Id, out var op) || Tick >= op.OpensAt) return null;
+        int duration = VenueFittingSeconds(room);
+        return (duration - (op.OpensAt - Tick)) / (double)duration;
+    }
 
     private long Midnight(long tick) => (tick + ClockOriginSeconds) / 86400 * 86400 - ClockOriginSeconds;
 
@@ -60,7 +73,7 @@ public sealed partial class GameSession
     public LeisureReport? LeisureFor(long roomId)
     {
         if (!_leisure.TryGetValue(roomId, out var op)) return null;
-        var v = LeisureCatalog.Find(op.VenueId)!;
+        var v = World.Catalog.Get(op.VenueId).Leisure!;
         var room = _operations[roomId];
         var visits = _visits.Values.Where(t => t.RoomId == roomId).OrderBy(t => t.Slot).ToArray();
         var paid = visits.Where(t => t.Receipt.HasValue).ToArray();
@@ -90,7 +103,7 @@ public sealed partial class GameSession
 
     public CommandResult SetLeisureOffset(long roomId, int minutes)
     {
-        if (!_leisure.TryGetValue(roomId, out var op) || !LeisureCatalog.Find(op.VenueId)!.Scheduled)
+        if (!_leisure.TryGetValue(roomId, out var op) || !World.Catalog.Get(op.VenueId).Leisure!.Scheduled)
             return new(false, "Only scheduled venues have a start time.");
         if (minutes is < 0 or > 30) return new(false, "Choose an extra delay of 0 to 30 minutes.");
         if (_visits.Values.Any(t => t.RoomId == roomId) || op.ResetUntil.Any(end => end > Tick))
@@ -111,7 +124,7 @@ public sealed partial class GameSession
     private void ReleasePlace(long personId)
     {
         if (!_visits.Remove(personId, out var t) || t.Receipt == null || !_leisure.TryGetValue(t.RoomId, out var op)) return;
-        var v = LeisureCatalog.Find(op.VenueId)!;
+        var v = World.Catalog.Get(op.VenueId).Leisure!;
         long until = Tick + 60 * v.ResetMinutes;
         // One person can leave early if their home closes. The remaining audience
         // still owns its places until the end of the show.
@@ -183,7 +196,12 @@ public sealed partial class GameSession
         var state = _leisure[roomId];
         _leisure[roomId] = state with { Admissions = state.Admissions + admitted.Length, LastReason = "" };
         var op = _operations[roomId];
-        SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - admitted.Length), LastArrivalTick = Tick });
+        // Scale auditorium wear by occupied seats. A sellout still costs ten points,
+        // so an otherwise clean theatre can finish a full screening before cleaning.
+        int wear = venue.Id == "multiplex-cinema"
+            ? (admitted.Length * LeisureCatalog.LegacyCinemaCapacity + venue.Capacity - 1) / venue.Capacity
+            : admitted.Length;
+        SetOp(op with { Cleanliness = Math.Max(0, op.Cleanliness - wear), LastArrivalTick = Tick });
         foreach (var t in group.Except(admitted)) EndLeisure(t, t.ArrivedAt == null ?
             "Missed the admission cutoff" : "Payment or return journey unavailable", true);
     }

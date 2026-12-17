@@ -44,17 +44,33 @@ public sealed partial class GameSession
                     break;
                 case "Terminal":
                     if (Tick - op.LastArrivalTick >= rule.ArrivalIntervalSeconds)
-                    {
-                        SetOp(op with { LastArrivalTick = Tick });
-                        // Each batch is bounded by terminal capacity; the arrivals still use normal transport.
-                        for (var i = 0; i < Math.Min(4, rule.Capacity); i++)
-                            if (!ServiceCustomer(room) && (_leisure.Count == 0 || !LeisureCustomer(room)) && ChooseCustomerDestination(World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop"), room) is { } target)
-                                Spawn(target, "Tourist", 1200, room.Floor, room.X);
-                    }
+                        ReceiveTerminalVisitors(room, rule, op);
                     break;
             }
         }
     }
+
+    private void ReceiveTerminalVisitors(RoomInstance terminal, BusinessRule rule, RoomOperation op)
+    {
+        if (terminal.DefinitionId == "subway")
+        {
+            int arrivals = ReceiveTrain(terminal, rule);
+            SetOp(op with { LastArrivalTick = Tick, LastSubwayArrivals = arrivals });
+            return;
+        }
+        int requests = Math.Min(4, rule.Capacity);
+        // Discover storefronts once per arrival. Each visitor still checks current
+        // reservations, route, wallet and demand after the previous admission.
+        var stores = World.Rooms.Where(r => Rules.For(r.DefinitionId)?.Model is "Food" or "Shop").ToArray();
+        for (int i = 0; i < requests; i++)
+        {
+            if (ServiceCustomer(terminal) || LeisureCustomer(terminal)) continue;
+            if (stores.Length > 0 && ChooseCustomerDestination(stores, terminal) is { } target)
+                Spawn(target, "Tourist", 1200, terminal.Floor, terminal.X);
+        }
+        SetOp(op with { LastArrivalTick = Tick });
+    }
+
     private long? Spawn(RoomInstance room, string role, long duration, int? sourceFloor = null, int? sourceX = null, long? memberId = null)
     {
         var rule = Rules.For(room.DefinitionId)!; var op = _operations[room.Id]; var entrance = Entrance;

@@ -86,6 +86,7 @@ public sealed partial class GameSession
         DiningRush();
         ServiceCustomer();
         LeisureCustomer();
+        CinemaArrivals();
         foreach (var model in new[] { "Food", "Shop" })
         {
             var cursor = _customerDemand[model];

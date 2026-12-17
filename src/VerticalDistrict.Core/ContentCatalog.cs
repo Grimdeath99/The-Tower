@@ -18,7 +18,8 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null)
 {
     internal bool RequiresConnectedSite(bool legacySubway = false) =>
-        Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
+        Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway ||
+        DecorCatalog.IsSmallRoom(Id);
 
     internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || RequiresConnectedSite(room.LegacySubway);
 }
@@ -255,8 +256,19 @@ public sealed class ContentCatalog
         {
             foreach (var room in DecorCatalog.Rooms)
             {
-                Require(ids.Add(room.Id), $"Duplicate facility ID '{room.Id}'.");
-                facilities.Add(DecorCatalog.Facility(room));
+                if (!data.IncludeSmallDecorRooms && DecorCatalog.IsSmallRoom(room.Id)) continue;
+                if (ids.Add(room.Id))
+                {
+                    facilities.Add(DecorCatalog.Facility(room));
+                    continue;
+                }
+                // A populated registry can already carry this design. Preserve its
+                // metadata, but never silently mix two footprints or price lists.
+                var existing = facilities.Single(d => d.Id == room.Id);
+                Require(existing.Category == "Decor" && existing.Operations.Model == "Public" &&
+                    existing.Width == room.Width && existing.Height == room.Height && existing.MinimumRank == room.Rank &&
+                    existing.CostMinor == room.CostMinor && existing.Operations.DailyUpkeepMinor == room.UpkeepMinor &&
+                    existing.Operations.Capacity == room.Capacity, $"{room.Id}: conflicting Decor room definition.");
             }
         }
         if (data.IncludeLeisure)
@@ -264,7 +276,9 @@ public sealed class ContentCatalog
             foreach (var venue in LeisureCatalog.Venues)
             {
                 Require(ids.Add(venue.Id), $"Duplicate facility ID '{venue.Id}'.");
-                facilities.Add(LeisureCatalog.Facility(venue));
+                bool earlier = venue.Id == "multiplex-cinema" && (!data.IncludeExpandedCinema || !data.IncludeCinemaSeating);
+                facilities.Add(LeisureCatalog.Facility(earlier
+                    ? LeisureCatalog.EarlierCinema(venue, data.IncludeExpandedCinema) : venue));
             }
         }
         if (data.IncludeServices)
@@ -333,7 +347,9 @@ public sealed class ContentCatalog
 
     private sealed record CatalogData(int SchemaVersion, string? CurrencyCode, int MinorUnitsPerMajor,
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
-        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false, bool IncludeHotelTypes = false, bool IncludeHotelExpansion = false);
+        bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false,
+        bool IncludeHotelTypes = false, bool IncludeHotelExpansion = false, bool IncludeExpandedCinema = false,
+        bool IncludeCinemaSeating = false, bool IncludeSmallDecorRooms = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

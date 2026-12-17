@@ -25,7 +25,7 @@ internal static partial class Program
         True(_catalog.Get("tower-service-center") is { Width: 6, Height: 3, MinimumRank: 7,
             Service: { Capacity: 8, Staff: 9, FeeMinor: 0 } }, "Tower Service Center specification");
         True(_catalog.Get("parcel-lockers").Service is { Staff: 0 }, "Unattended pickup");
-        var previous = AlterCatalog(root => { root.Remove("includeServices"); root.Remove("includeOffices"); root.Remove("includeHotelTypes"); });
+        var previous = BeforePricing("includeOffices", "includeServices");
         Equal(160, previous.Definitions.Count, "Pre-Services registered rooms");
         Equal(ContentFingerprint.ForCatalog(previous, beforeSubway: true), ContentFingerprint.ForCatalog(_catalog, beforeServices: true),
             "Pre-Services fingerprint includes new rooms or aliases");

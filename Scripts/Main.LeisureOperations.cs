@@ -98,6 +98,9 @@ public partial class Main
         var status = Heading(now.Status, 24);
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         counter.AddChild(status);
+        bool hasFilms = room is { DefinitionId: "multiplex-cinema", LegacyCinema: false };
+        if (hasFilms && now.Occupied > 0)
+            RoomFact(counter, "Now showing", CinemaFilms.Titles[CinemaFilms.Current(Session, id)], "film");
         if (now.Reason != now.Status) counter.AddChild(Wrap(now.Reason, 15, Muted));
         RoomFact(counter, "Admitted guests", WithCapacity(now.Occupied, now.Capacity), "people", now.Occupied * 100 / now.Capacity);
         RoomFact(counter, "Pending reservations", $"{now.Reserved}  ·  {now.Waiting} here", "status");
@@ -111,6 +114,7 @@ public partial class Main
         {
             var next = Column(5);
             next.AddChild(Heading($"Next start  ·  {LeisureTime(tick)}", 23));
+            if (hasFilms) RoomFact(next, "Next film", CinemaFilms.Titles[CinemaFilms.At(Session, id, tick)], "film");
             RoomFact(next, "Daily first start", FirstStart(v, now.ScheduleOffsetMinutes));
             RoomFact(next, "Activity / reset", $"{v.VisitMinutes} min / {v.ResetMinutes} min");
             RoomNote(next, $"Bookings open up to 30 minutes ahead. At least {v.MinimumGuests} " +

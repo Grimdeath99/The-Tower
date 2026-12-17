@@ -14,6 +14,13 @@ public static partial class Program
         test("Decor visitors: viewing a gallery needs no ticket, seat or duplicate actor", DecorGallery);
         test("Decor visitors: upstairs closure, lost route and reachable return", DecorStairs);
         test("Decor visitors: a mixed tower is identical at normal and accelerated speed", DecorClock);
+        test("Small Decor: no spending without two-way public access and utilities", SmallDecorAccess);
+        test("Small Decor: installation delays reservations and resumes halfway through", SmallDecorInstallation);
+        test("Small Decor: two viewers and no third place at the Jellyfish Tank", SmallDecorViewers);
+        test("Small Decor: competing readers take separate seats, release and return", SmallDecorSeats);
+        test("Small Decor: mixed use, closure and midnight expenses", SmallDecorBills);
+        test("Small Decor: loss of the return path releases a marker and redirects the visitor", SmallDecorInterruptedRoute);
+        test("Small Decor: all 18 designs accept real guests with the correct seat counts", SmallDecorGuests);
     }
 
     private static GameSession DecorOfficeBlock()

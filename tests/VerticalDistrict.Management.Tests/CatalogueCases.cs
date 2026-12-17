@@ -94,9 +94,9 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 238 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 256 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 238, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 256, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
@@ -236,8 +236,9 @@ public static partial class Program
             long room = Build(game, "karaoke-room", 4, 0); // Bays 05 through 07.
             Check(!game.BuildRoom("karaoke-room", 4, 0).Success && game.IsAccessible(room),
                 $"{location.Id}/{site.Id}: duplicate footprint or unreachable karaoke.");
-            Succeed(game.BuildFloorSpan(1, 0, 24));
-            Succeed(game.BuildFloorSpan(2, 0, 24));
+            int end = 10 + LeisureCatalog.Venues.Max(v => v.Width);
+            Succeed(game.BuildFloorSpan(1, 0, end));
+            Succeed(game.BuildFloorSpan(2, 0, end));
             foreach (var venue in LeisureCatalog.Venues)
                 Check(game.ValidateRoom(venue.Id, 10, 0).Success == (venue.Rank == 1),
                     $"Incorrect rank 1 permit for {venue.Id} in {location.Id}/{site.Id}.");

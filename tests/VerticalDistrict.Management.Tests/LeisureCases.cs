@@ -9,6 +9,8 @@ public static partial class Program
     {
         test("Leisure: one player misses, two start together and pay only once", LeisureBoard);
         test("Leisure: cinema schedule, group release, cleaning, closure and no backdating", LeisureCinema);
+        test("Leisure: Cinema construction survives reload and blocks admission for six minutes", CinemaConstruction);
+        test("Leisure: 230 paid Cinema seats survive a full showing and leave together", CinemaFullHouse);
         test("Leisure: independent stations, hold cancellation and demolition", LeisureWalk);
         test("Leisure: actual tenants and shop visitors, budgets and replay in a mixed tower", LeisureTower);
         test("Leisure: a midnight finish settles wages and a free ticket only once", LeisureMidnight);
@@ -81,25 +83,78 @@ public static partial class Program
         var g = VenueSite("multiplex-cinema",out var id);
         Check(g.LeisureFor(id)!.NextStartTick==10*3600+900-g.ClockOriginSeconds,"First screening.");
         LeisureClock(g,9,59);
-        Until(g,()=>g.LeisureVisits.Count==7,935,"No audience of seven.");
+        Until(g,()=>g.LeisureVisits.Count>=7,935,"No initial audience.");
+        int group = g.LeisureVisits.Count;
+        Check(group < 230, "The first wave filled the entire Cinema.");
         Succeed(g.SetPrice(id,999999));
         Check(!g.SetLeisureOffset(id,5).Success,"Retimed holds.");
         LeisureClock(g,10,15);
-        Check(g.LeisureFor(id) is { RevenueMinor:11200, Occupied:7 },"Seven cinema tickets.");
+        Check(g.LeisureFor(id) is { } show && show.Occupied == group && show.RevenueMinor == 1600L * group,
+            "The original ticket price or size of the first group changed.");
         LeisureClock(g,11,55);
-        Check(g.LeisureFor(id) is { LastExitSize:7, Cleaning:10, Occupied:0 } &&
-            g.People.Count(p => p.Activity==PersonActivity.Leaving)==7,"Audience did not leave together.");
+        Check(g.LeisureFor(id) is { Cleaning:230, Occupied:0 } ended && ended.LastExitSize == group &&
+            g.People.Count(p => p.Activity==PersonActivity.Leaving)==group,"Audience did not leave together.");
         g=Restore(g);
         LeisureClock(g,12,15);
-        Check(g.LeisureFor(id) is { Cleaning:0, Admissions:7 },"Cleaning clock or receipt changed.");
-        var extra=Build(g,"multiplex-cinema",16,0);
+        Check(g.LeisureFor(id) is { Cleaning:0 } reset && reset.Admissions == group,"Cleaning clock or receipt changed.");
+        // Extend both upper floors for a second auditorium directly beside the first.
+        for (int level = 1; level < 3; level++) Succeed(g.BuildFloorSpan(level, 25, 41));
+        var extra=Build(g,"multiplex-cinema",25,0);
         Check(g.LeisureFor(extra)!.NextStartTick==14*3600+900-g.ClockOriginSeconds,"New cinema joined a live show.");
         Succeed(g.SetLeisureOffset(extra,5));
         Check(Restore(g).LeisureFor(extra)!.ScheduleOffsetMinutes==5,"Lost schedule edit.");
+        Succeed(g.SetOpen(extra, false));
         LeisureClock(g,20,16);
         Check(g.LeisureFor(id)!.NextStartTick==22*3600+900-g.ClockOriginSeconds,"Last screening.");
         LeisureClock(g,22,16);
         Check(g.LeisureFor(id)!.NextStartTick==86400+10*3600+900-g.ClockOriginSeconds,"Past last screening.");
+    }
+
+    private static void CinemaConstruction()
+    {
+        var g = new GameSession(Catalog, Rules, Locations, sandbox: true);
+        Succeed(g.BuildLobby(0,0,8,1));
+        for (int floor=1; floor<=2; floor++) Succeed(g.BuildFloorSpan(floor,0,28));
+        LeisureClock(g, 10);
+        long id = Build(g, "multiplex-cinema", 9, 0);
+        var room = g.World.Rooms.Single(r => r.Id == id);
+        Check(g.VenueFittingProgress(room) == 0 && g.LeisureFor(id) is { State: "construction", Occupied: 0 },
+            "The Cinema should start with an empty construction site.");
+        g.Advance(180);
+        g = Restore(g);
+        room = g.World.Rooms.Single(r => r.Id == id);
+        Check(g.VenueFittingProgress(room) == .5, "The installation did not resume halfway through.");
+        g.Advance(179);
+        Check(g.FittingVenue(id) && g.LeisureFor(id) is { Reserved: 0, Occupied: 0, RevenueMinor: 0 },
+            "The Cinema admitted guests before the installation finished.");
+        g.Advance(1);
+        Check(!g.FittingVenue(id) && g.VenueFittingProgress(room) == null && g.LeisureFor(id)!.State != "construction",
+            "The Cinema did not finish its six-minute installation.");
+    }
+
+    private static void CinemaFullHouse()
+    {
+        var g = VenueSite("multiplex-cinema", out long id);
+        // Give the opening show one complete booking window at the normal $16 price.
+        Succeed(g.SetLeisureOffset(id, 15));
+        LeisureClock(g, 10, 29);
+        var presale = g.LeisureFor(id)!;
+        Check(presale is { Capacity: 230, Reserved: <= 230, Occupied: 0, RevenueMinor: 0 } &&
+            presale.Reserved + presale.Available == 230, "Presale charged or oversold a seat.");
+        LeisureClock(g, 10, 30);
+        var show = g.LeisureFor(id)!;
+        Check(show is { State: "busy", Occupied: 230, Admissions: 230, RevenueMinor: 368000 } &&
+            show.OccupiedSlots.SequenceEqual(Enumerable.Range(0, 230)) && show.OccupantIds.Distinct().Count() == 230,
+            $"Expected 230 unique paid seats, got {show.Occupied} from {presale.Reserved} holds. {show.Reason}");
+        g = Restore(g);
+        Succeed(g.SetPrice(id, 999999)); // Prevent a second presale while checking the first show.
+        LeisureClock(g, 12, 9);
+        Check(g.Occupancy(id) == 230 && g.LeisureFor(id)!.OccupantIds.SequenceEqual(show.OccupantIds),
+            "Reload or maintenance interrupted a full movie.");
+        LeisureClock(g, 12, 10);
+        Check(g.LeisureFor(id) is { LastExitSize: 230, Occupied: 0, Cleaning: 230 } &&
+            g.World.Ledger.Count(e => e.EntityId == id && e.Category == "Sales.Leisure") == 230,
+            "The full audience did not leave together or the payment count changed.");
     }
 
     private static void LeisureWalk()

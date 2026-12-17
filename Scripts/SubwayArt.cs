@@ -7,21 +7,22 @@ namespace VerticalDistrict.Game;
 internal static partial class SubwayArt
 {
     internal const int Width = 24 * 27 - 3, Height = 3 * 64 - 8;
-    private static readonly Dictionary<string, (string Route, string Line)> Network = new()
+    private static readonly Dictionary<string, (string Route, string Line, string Station)> Network = new()
     {
-        ["tokyo"] = ("Ginza Line", "ff9018"),
-        ["osaka"] = ("Midosuji Line", "e62645"),
-        ["seoul"] = ("Line 2", "10aa69"),
-        ["dubai"] = ("Red Line", "ee3247"),
-        ["new-york"] = ("A train", "2362cc"),
-        ["shanghai"] = ("Line 2", "88c733"),
-        ["hong-kong"] = ("Tsuen Wan Line", "ff3244"),
-        ["beijing"] = ("Line 1", "be292b"),
-        ["san-francisco"] = ("BART Yellow Line", "ffd148"),
-        ["chicago"] = ("Blue Line", "189ee7")
+        ["tokyo"] = ("Ginza Line", "ff9018", "Ginza"),
+        ["osaka"] = ("Midosuji Line", "e62645", "Umeda"),
+        ["seoul"] = ("Line 2", "10aa69", "Gangnam"),
+        ["dubai"] = ("Red Line", "ee3247", "BurJuman"),
+        ["new-york"] = ("A train", "2362cc", "42 St"),
+        ["shanghai"] = ("Line 2", "88c733", "Lujiazui"),
+        ["hong-kong"] = ("Tsuen Wan Line", "ff3244", "Central"),
+        ["beijing"] = ("Line 1", "be292b", "Tiananmen East"),
+        ["san-francisco"] = ("BART Yellow Line", "ffd148", "Powell St"),
+        ["chicago"] = ("Blue Line", "189ee7", "Washington")
     };
 
     internal static string LineColor(string locationId) => Network.TryGetValue(locationId, out var s) ? s.Line : "8cdbff";
+    internal static string StationName(string locationId) => Network.TryGetValue(locationId, out var s) ? s.Station : "Subway";
     internal static string LineName(string locationId) => Network.TryGetValue(locationId, out var s) ? s.Route : "Subway";
     internal static bool HasStation(string locationId) => Network.ContainsKey(locationId);
     internal static Texture2D Preview(string locationId) => Layer(locationId, "station");

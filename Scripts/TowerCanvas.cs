@@ -479,10 +479,11 @@ public partial class TowerCanvas : Control
             if (OwnerGame.SelectedPersonId == person.Id)
             {
                 DrawResident(this, visual);
-                DrawRect(new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
+                DrawRect(visual.Pose == PersonPose.Spectator ? new Rect2(x - 5, y - 13, 11, 14) :
+                    new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
                 Caption(new Vector2(x - 8, y - 34), "#" + person.Id, 10, C("b1f0cc"));
             }
-            else if (Zoom >= .65f) DrawActivityMark(person, journey, visual.Position.Round());
+            else if (Zoom >= .65f && visual.Pose != PersonPose.Spectator) DrawActivityMark(person, journey, visual.Position.Round());
         }
         if (OwnerGame.Overlay == "Traffic")
             foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => j.Floor))

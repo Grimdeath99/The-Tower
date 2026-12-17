@@ -11,7 +11,7 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
-    internal bool SimulationPaused => _runner.Speed == 0 || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
+    internal bool SimulationPaused => _runner.Speed == 0 || _smallPreview?.Visible == true || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
     public string ActiveTool { get; private set; } = "select";
@@ -416,8 +416,10 @@ public partial class Main : Control
         if (ActiveTool is "select" or "inspect-room")
         {
             ClearEntitySelection();
-            SelectedId = RoomAt(x, floor)?.Id;
+            var selected = RoomAt(x, floor);
+            SelectedId = selected?.Id;
             if (Managing) ManageWorldRoom(SelectedId);
+            else if (selected != null && DecorCatalog.IsSmallRoom(selected.DefinitionId)) FocusBuildEntry("Decor", selected.DefinitionId);
             Refresh();
             if (SelectedId == null) SetStatus(World.HasFloor(floor, x) ? $"Floor {FloorName(floor)} · bay {x + 1} · {ConstructionWorld.BayCount(World.FloorMask(floor))} of {World.SiteWidth} bays built. Choose a room to build here." : $"Unbuilt space. Choose Floor or press {BoundKey("floor")} to extend your tower.");
             return;

@@ -1,6 +1,6 @@
 # Editing room sprites
 
-All 238 room types use editable PNGs. The sprite collection contains 625 sheets with 10,285 indexed cells. Some states share artwork, so the frame index has 11,418 names. The browser lists 292 entries including props and overlays.
+All 256 room types use editable PNGs. The sprite collection contains 653 sheets with 13,691 indexed cells. Some states share artwork, so the frame index has 14,904 names. The browser lists 313 entries including props and overlays.
 
 ![An office, corner shop and café from vacancy or closing through the morning rush](sprite-tower.png)
 
@@ -30,6 +30,51 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 | Props | Shutters, notices, cleanup equipment, meals, register effects, parked vehicles and cinema frames |
 
 In **frames.json**, look up the room ID, then its frame name. Each frame lists the sheet number, left edge, top edge, width and height in that order. Sheet numbers start at zero. Pixel coordinates start in the upper left.
+
+## Subway Concourse
+
+[Compare the ten stations](subway-gallery.png) · [Tokyo service levels](subway-tokyo.png)
+
+The **Transit** folder has six PNG sheets. Check the 463 names under **subway** in the frame index. Use the same dimensions and leave transparent areas clear for moving trains and passengers.
+
+| Sheet | Contents |
+|---|---|
+| subway.png | Each city’s 645 × 184 hall, platform foreground and stair handrails |
+| subway-2.png | The compact station in older saves |
+| subway-3.png | 1,008 × 38 train strips with closed and open doors, lit windows and riders |
+| subway-4.png | Platform countdown and arrival messages |
+| subway-5.png | Sixteen commuters facing both directions with walking and waiting poses |
+| subway-6.png | Sliding doors, platform gates, machine lights, seated and phone poses, and the ten closed interiors |
+
+The stopped train starts 182 pixels left of the station. Its first visible door is centered at x = 14. The other doors repeat every 56 pixels. Train and platform doors use four matching positions. The floor lines are at y = 49, 113 and 177. Keep those heights to align the people and steps.
+
+## Small Decor rooms
+
+[View all 18 designs](decor-small-gallery.png). Each has one PNG under **Assets/Rooms/Decor** named after the room ID, such as **bonsai-nook.png** or **fern-bench.png**. The origin is at the top left. Keep hard pixel edges and use nearest-neighbor scaling.
+
+| Top pixel | Contents |
+|---:|---|
+| 0, 48, 96 | Four frames per row at 40 × 48 or 80 × 48 pixels. The three rows show Quiet, Some people and Busy for the catalogue and preview. |
+| 144 | Unlit and shuttered previews, followed by the unlit tower interior. |
+| 200 | Four empty tower interiors fitted to the game grid. These are 24 × 56 or 51 × 56 pixels. |
+
+**small-works.png** contains four construction frames and the locked shutters for each width. **small-visitors.png** has 17 looks per row with 14 × 25 pixel cells. The first four rows are standing poses and the next four are seated. Standing markers anchor the feet and seated markers anchor the hips. The tower draws people only after they arrive. Edit the preview rows separately if you change the furniture layout.
+
+## Modern Cinema
+
+![Fit-out crew installing the auditorium](cinema-construction.png)
+
+The **Leisure** folder contains separate sheets for the auditorium, construction, viewers and films. The game places the spectators and projected film over the room. Keep the projector opening, balcony and seating rows aligned when you edit them.
+
+| File | Layout | How the game uses it |
+| --- | --- | --- |
+| `multiplex-cinema.png` | 429 × 184 pixels per cell, 8 across | The room has 118 indexed cells, including previews and interiors with zero, one or two staff. Leave the live seats empty for ticket holders. Closing frames 0–15 draw the curtains. Frames 16–31 keep them closed and cycle the safety lights. |
+| `cinema-construction.png` | 429 × 184, 8 across and 6 down | Frames 0–47 run once during installation. Frame 16 doubles as the reduced-motion sprite. The live and preview sequences use the same cells. |
+| `cinema-audience.png` | 9 × 12 per person | Each of 17 looks has 12 poses. Preserve the transparent background and bottom-center anchor. |
+| `cinema-films-1.png` through `cinema-films-5.png` | 74 × 117, 24 across and 20 down | Each film uses two consecutive rows, 48 frames at eight frames per second. The projected picture starts 12 pixels from the left and 43 from the top. Preserve the transparent edges. |
+| `multiplex-cinema-2.png` | 159 × 120 per cell | Older 6 × 2 rooms use `legacy-tower-` frames. The separate Screening Room uses `Classic/cinema.png`. |
+
+[Full audience](cinema.png) · [After closing](cinema-closed.png) · [Film gallery](cinema-films.png)
 
 ## Hotel rooms, suites and services
 

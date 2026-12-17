@@ -2,6 +2,15 @@ namespace VerticalDistrict.Core.Simulation;
 
 public sealed partial class GameSession
 {
+    private void RestoreDecorConstruction()
+    {
+        var active = World.Rooms.Where(room => DecorCatalog.IsSmallRoom(room.DefinitionId)).Select(room => room.Id).ToHashSet();
+        if (active.Count == 0) return;
+        foreach (var entry in World.Ledger)
+            if (entry.Category == "Construction.Room" && entry.EntityId is long id && active.Contains(id))
+                TrackDecorConstruction(entry);
+    }
+
     private void ResolveDecorAttachments(long roomId)
     {
         foreach (var piece in PiecesFor(roomId).ToArray()) ForgetPiece(piece);

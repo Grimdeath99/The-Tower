@@ -48,6 +48,8 @@ internal sealed class HotelExpansionCases(ContentCatalog current, SimulationRule
         // Construct the previous catalogue independently of the compatibility
         // fingerprint projection, then play it to produce a real paid receipt.
         var data = JsonNode.Parse(catalogueJson)!.AsObject();
+        Check(data.Remove("includeSmallDecorRooms"), "Missing small Decor revision.");
+        Check(data.Remove("includeCinemaSeating") && data.Remove("includeExpandedCinema"), "Missing cinema revision.");
         Check(data.Remove("includeHotelExpansion") && (bool)data["includeHotelTypes"]!, "Missing catalogue revisions.");
         var prior = ContentCatalog.Load(data.ToJsonString());
         var oldRules = SimulationRules.Load(rulesJson,prior);

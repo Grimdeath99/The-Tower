@@ -11,27 +11,37 @@ public sealed partial class GameSession
         _visits.Values.ToArray());
 
     // Attach places before checking guest ownership, capacity and the wallet holds.
-    private void RestoreLeisure(LeisureSnapshot? snapshot)
+    private void RestoreLeisure(LeisureSnapshot? snapshot, SimulationRules savedRules)
     {
         int count = World.Rooms.Count(r => LeisureCatalog.IsVenue(r.DefinitionId));
         if (snapshot == null) { Require(count == 0, "Missing leisure records."); return; }
         Require(snapshot is { Rooms: not null, Visits: not null } && snapshot.Rooms.Length == count,
             "Incomplete leisure records.");
+        // Validate the historical seat limits before extending any shared reset clock.
+        int? oldSeats = savedRules.Businesses.FirstOrDefault(b => b.Id == "multiplex-cinema")?.Capacity;
+        int SavedCapacity(LeisureVenue v) => v.Id == "multiplex-cinema" ? oldSeats ?? 0 : v.Capacity;
         foreach (var op in snapshot.Rooms)
         {
-            Require(op != null && op.VenueId != null && Room(op.RoomId)?.DefinitionId == op.VenueId &&
+            var room = op == null ? null : Room(op.RoomId);
+            Require(op != null && op.VenueId != null && room != null && room.DefinitionId == op.VenueId &&
                 LeisureCatalog.IsVenue(op.VenueId) && op.Owner == "Player" && _leisure.TryAdd(op.RoomId, op),
                 "Unknown or duplicate leisure venue.");
-            var v = LeisureCatalog.Find(op.VenueId)!;
-            Require(op.OpensAt >= 0 && op.OpensAt <= Tick + 18 && op.ScheduleOffsetMinutes is >= 0 and <= 30 && (v.Scheduled || op.ScheduleOffsetMinutes == 0) &&
-                op.ResetUntil != null && op.ResetUntil.Length == v.Capacity &&
+            var v = World.Catalog.Get(op.VenueId).Leisure!;
+            Require(op.OpensAt >= 0 && op.OpensAt <= Tick + VenueFittingSeconds(room) && op.ScheduleOffsetMinutes is >= 0 and <= 30 && (v.Scheduled || op.ScheduleOffsetMinutes == 0) &&
+                op.ResetUntil != null && op.ResetUntil.Length == SavedCapacity(v) &&
                 op.ResetUntil.All(until => until >= 0 && until <= Tick + 60 * v.ResetMinutes) &&
                 (!v.Scheduled || op.ResetUntil.Distinct().Count() == 1) &&
                 (op.LastSessionTick == null || v.Scheduled && op.LastSessionTick >= 0 && op.LastSessionTick <= Tick) &&
                 op.Admissions >= 0 && op.Denied >= 0 && op.LastReason is { Length: <= 256 } &&
-                op.LastExitSize >= 0 && op.LastExitSize <= v.Capacity && (op.LastExitSize == 0
+                op.LastExitSize >= 0 && op.LastExitSize <= SavedCapacity(v) && (op.LastExitSize == 0
                     ? op.LastExitTick == null : op.LastExitTick >= 0 && op.LastExitTick <= Tick),
                 "Invalid session or cleaning clock.");
+            if (op.ResetUntil.Length != v.Capacity)
+            {
+                Require(v.Id == "multiplex-cinema" && op.ResetUntil.Length == LeisureCatalog.LegacyCinemaCapacity &&
+                    v.Capacity > op.ResetUntil.Length, "Invalid Cinema seating upgrade.");
+                _leisure[op.RoomId] = op with { ResetUntil = Enumerable.Repeat(op.ResetUntil[0], v.Capacity).ToArray() };
+            }
             var tickets = World.Ledger.Where(e => e.EntityId == op.RoomId && e.Category == "Sales.Leisure").ToArray();
             Require(tickets.Length == op.Admissions && tickets.Sum(e => e.AmountMinor) == _operations[op.RoomId].GrossRevenueMinor,
                 "Admission totals disagree with the ledger.");
@@ -44,7 +54,7 @@ public sealed partial class GameSession
                 "Missing person, repeated visit or duplicate place.");
             var p = _people[t.PersonId];
             var op = _leisure[t.RoomId];
-            var v = LeisureCatalog.Find(op.VenueId)!;
+            var v = World.Catalog.Get(op.VenueId).Leisure!;
             var room = Room(t.RoomId)!;
             var trip = Transport.JourneyFor(t.PersonId)!;
             var outing = OutingFor(t.PersonId);
@@ -52,7 +62,7 @@ public sealed partial class GameSession
                 (outing == null ? p.Role is "Customer" or "Tourist" :
                     outing is { Purpose: "Leisure", Returning: false } && t.ReturnBy <= outing.ResumeUntil) &&
                 trip.DestinationFloor == room.Floor && trip.DestinationX == room.X &&
-                t.Slot >= 0 && t.Slot < v.Capacity && t.PriceMinor is >= 0 and <= 100_000_000 &&
+                t.Slot >= 0 && t.Slot < SavedCapacity(v) && t.PriceMinor is >= 0 and <= 100_000_000 &&
                 t.ReservedAt >= op.OpensAt && t.ReservedAt >= p.CreatedAt && t.ReservedAt <= Tick && t.ReturnBy > Tick &&
                 t.ReturnBy <= Tick + 31 * 86400L && t.Deadline >= t.ReservedAt &&
                 (t.ArrivedAt == null || trip.State == JourneyState.Arrived && t.ArrivedAt >= t.ReservedAt &&

@@ -9,6 +9,22 @@ public sealed record DecorAttendance(long Id, bool IsPiece, long Visits);
 
 public sealed partial class GameSession
 {
+    // The existing purchase ledger is the sole source of construction dates.
+    // Index them once so drawing a group of rooms never scans the transaction log.
+    public const int DecorFittingSeconds = 120;
+    private readonly Dictionary<long, long> _decorBuiltAt = new();
+
+    public bool FittingDecor(long roomId) =>
+        _decorBuiltAt.TryGetValue(roomId, out long built) && Tick - built < DecorFittingSeconds;
+
+    public double? DecorFittingProgress(RoomInstance room) =>
+        FittingDecor(room.Id) ? (Tick - _decorBuiltAt[room.Id]) / (double)DecorFittingSeconds : null;
+
+    // A standalone structure uses command ordinals. When imported, the
+    // simulation starts at tick zero and the old ordinal is never a deadline.
+    private void TrackDecorConstruction(LedgerEntry purchase) =>
+        _decorBuiltAt[purchase.EntityId!.Value] = World.UsesSimulationTimestamp(purchase) ? purchase.TimestampTicks : 0;
+
     // The outing owns the reservation, so displacing a worker or ending a trip cannot
     // leave a second record behind. Only lifetime counts survive a completed trip.
     private readonly SortedDictionary<(long Id, bool IsPiece), long> _decorVisits = new();
@@ -186,6 +202,7 @@ public sealed partial class GameSession
 
     private void ForgetDecorVisits(long roomId)
     {
+        _decorBuiltAt.Remove(roomId);
         _decorVisits.Remove((roomId, false));
         foreach (var piece in PiecesFor(roomId)) _decorVisits.Remove((piece.Id, true));
     }

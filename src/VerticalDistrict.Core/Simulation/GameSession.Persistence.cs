@@ -50,7 +50,7 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
-                    && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
+                    && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext" or "lastSubwayArrivals")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
                     && !(type.Type == typeof(PersonalWallet) && p.Name is "dining" or "savingsMinor")
@@ -64,8 +64,8 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(Outing) && p.Name == "decor")
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
-                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "companyId")
-                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway")
+                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "companyId")
+                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };
@@ -275,6 +275,12 @@ public sealed partial class GameSession
                     && op.LastRentDay >= -1 && op.LastArrivalTick <= save.Tick && op.LastArrivalTick >= -86400 && op.CondoSaleMinor >= 0 && op.GrossRevenueMinor >= 0 && op.CostsMinor >= 0
                     && op.Film is >= 0 and <= 2 && op.NextEventTick >= 0, "Invalid operating state.");
                 Require(!op.CondoSold || rules.For(session.Room(op.RoomId)!.DefinitionId)?.Model == "Condo", "Ownership on a non-condominium.");
+                if (op.LastSubwayArrivals is int arrivals)
+                {
+                    Require(session.Room(op.RoomId)!.DefinitionId == "subway" && op.LastArrivalTick >= 0 &&
+                        arrivals >= 0 && arrivals <= rules.For("subway")!.Capacity,
+                        "Invalid subway arrival count.");
+                }
                 session.ValidateOvertime(op);
                 session._operations.Add(op.RoomId, op);
             }
@@ -290,9 +296,10 @@ public sealed partial class GameSession
                 if (person.IsDisplaced) session.ValidateDisplacement(person);
                 session._people.Add(person.Id, person);
             }
+            session.RestoreDecorConstruction();
             session.RestoreDecorPieces();
             session.RestoreOutings(save.Population);
-            session.RestoreLeisure(save.Leisure);
+            session.RestoreLeisure(save.Leisure, fingerprintRules);
             session.RestoreFacilities(save.Facilities);
             Require(transport.Journeys.All(j => session._people.ContainsKey(j.PersonId)), "Orphaned transport passenger.");
             foreach (var room in world.Rooms)

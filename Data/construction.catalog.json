@@ -1,11 +1,14 @@
 {
     "schemaVersion":  1,
     "includeDecorRooms": true,
+    "includeSmallDecorRooms": true,
     "includeLeisure": true,
     "includeServices": true,
     "includeOffices": true,
     "includeHotelTypes": true,
     "includeHotelExpansion": true,
+    "includeExpandedCinema": true,
+    "includeCinemaSeating": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,
@@ -552,7 +555,7 @@
                                               "model":  "Terminal",
                                               "status":  "Prototype",
                                               "dailyUpkeepMinor":  8500,
-                                              "capacity":  20,
+                                              "capacity":  1300,
                                               "staffRequired":  2,
                                               "utilities":  [
                                                                 "Power",

@@ -20,7 +20,9 @@ internal static class Program
         _catalogJson = File.ReadAllText(path);
         _catalog = ContentCatalog.Load(_catalogJson);
         var dataDirectory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        _rules = SimulationRules.Load(File.ReadAllText(Path.Combine(dataDirectory, "simulation.rules.json")), _catalog);
+        var rulesJson = File.ReadAllText(Path.Combine(dataDirectory, "simulation.rules.json"));
+        _rules = SimulationRules.Load(rulesJson, _catalog);
+        var previous = CatalogueMigration.BeforeStationCapacity(_catalogJson, rulesJson);
         _locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataDirectory, "locations.json")));
         (string Name, Action Test)[] cases =
         [
@@ -57,7 +59,12 @@ internal static class Program
             ("Elevator inspection shows transfer stops rather than final destinations", InspectTransferBank),
             ("Service inspection distinguishes assigned target, working deadline, and return depot", InspectServicePerson),
             .. new ManagementPersistenceCases(_catalog, _rules, _locations).Cases(),
-            .. new HotelExpansionCases(_catalog,_rules,_locations,_catalogJson,File.ReadAllText(Path.Combine(dataDirectory,"simulation.rules.json"))).Cases(),
+            ("Subway capacity expands in place while preserving the original station and train schedule",
+                () => StationCapacityMigration(previous.Catalog, previous.Rules)),
+            ("Small Decor migration preserves existing visitors and furnishings across a mixed expansion",
+                () => SmallDecorMigration(previous.Catalog, previous.Rules)),
+            .. new CinemaMigrationCases(_catalog, _rules, _locations, previous.Catalog, previous.Rules).Cases(),
+            .. new HotelExpansionCases(_catalog, _rules, _locations, previous.Catalog, previous.Rules).Cases(),
             .. new OwnershipPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new RetailPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases(),
@@ -74,6 +81,78 @@ internal static class Program
         }
         Console.WriteLine($"{cases.Length - failures}/{cases.Length} persistence tests passed.");
         return failures == 0 ? 0 : 1;
+    }
+
+    private static void StationCapacityMigration(string catalogueJson, string rulesJson)
+    {
+        var prior = ContentCatalog.Load(catalogueJson);
+        var oldRules = SimulationRules.Load(rulesJson, prior);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeStationCapacity: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeStationCapacity: true));
+        var source = new GameSession(prior, oldRules, _locations, "tokyo", "transit", sandbox: true);
+        Success(source.BuildLobby(0, 0, 8, 1));
+        for (int level = -1; level >= -3; level--)
+        {
+            Success(source.BuildFloorSpan(level, 0, 32));
+            Success(source.Transport.BuildStair(level, 2, oldRules.StairCostMinor));
+        }
+        Success(source.BuildRoom("subway", 6, -3));
+        var station = source.World.Rooms.Single(r => r.DefinitionId == "subway");
+        source.Advance(700);
+        Equal(20, source.PresentationFor(station.Id).Capacity);
+        var upgraded = GameSession.Deserialize(_catalog, _rules, _locations, source.Serialize());
+        Equal(1_300, _catalog.Get("subway").Operations.Capacity);
+        Equal(1_300, upgraded.PresentationFor(station.Id).Capacity);
+        Equal(oldRules.For("subway")! with { Capacity = 1_300 }, upgraded.Rules.For("subway")!);
+        Equal(oldRules.For("dock")!, upgraded.Rules.For("dock")!);
+        Equal(source.OperationFor(station.Id)!, upgraded.OperationFor(station.Id)!);
+        Require(source.World.Ledger.SequenceEqual(upgraded.World.Ledger) &&
+            source.World.Rooms.SequenceEqual(upgraded.World.Rooms));
+        var saved = upgraded.Serialize();
+        Equal(saved, GameSession.Deserialize(_catalog, _rules, _locations, saved).Serialize());
+    }
+
+    private static void SmallDecorMigration(string catalogueJson, string rulesJson)
+    {
+        var oldData = JsonNode.Parse(catalogueJson)!.AsObject();
+        Require(oldData.Remove("includeSmallDecorRooms"));
+        var prior = ContentCatalog.Load(oldData.ToJsonString());
+        var oldRules = SimulationRules.Load(rulesJson, prior);
+        Equal(238, prior.Definitions.Count);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeSmallDecorRooms: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeSmallDecorRooms: true));
+        var source = new GameSession(prior, oldRules, _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 12, 1));
+        Success(source.BuildPiece("oak-bench", 6, 0));
+        Success(source.BuildRoom("office", 13, 0));
+        Success(source.BuildRoom("office", 18, 0));
+        Success(source.BuildRoom("reading-lounge", 24, 0));
+        long reading = source.World.Rooms.Last().Id;
+        for (int i = 0; i < 1800 && source.DecorUseFor(reading).Occupied == 0; i++) source.Step();
+        var use = source.DecorUseFor(reading);
+        Require(use.Occupied > 0);
+
+        GameSession Read(string json) => GameSession.Deserialize(_catalog, _rules, _locations, json);
+        var upgraded = Read(source.Serialize());
+        Equal(use, upgraded.DecorUseFor(reading));
+        Require(source.World.Ledger.SequenceEqual(upgraded.World.Ledger) &&
+            source.DecorPieces.SequenceEqual(upgraded.DecorPieces) && source.World.Rooms.SequenceEqual(upgraded.World.Rooms));
+        Success(upgraded.BuildRoom("velvet-seat", 28, 0));
+        Success(upgraded.BuildRoom("fern-bench", 29, 0));
+        upgraded.Advance(GameSession.DecorFittingSeconds / 2);
+        string mixed = upgraded.Serialize();
+        var resumed = Read(mixed);
+        Equal(mixed, resumed.Serialize());
+        Require(resumed.World.Rooms.TakeLast(2).All(r => resumed.DecorFittingProgress(r) == .5));
+        upgraded.Advance(300);
+        resumed.Advance(300);
+        Equal(upgraded.Serialize(), resumed.Serialize());
+
+        // The old revision could not have bought either room.
+        var damaged = JsonNode.Parse(mixed)!;
+        damaged["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(prior);
+        try { Read(damaged.ToJsonString()); throw new InvalidOperationException("Accepted an unregistered Decor purchase."); }
+        catch (SaveValidationException) { }
     }
 
     private static ConstructionWorld World(int slabWidth = ConstructionWorld.Width)

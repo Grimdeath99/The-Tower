@@ -1,10 +1,47 @@
 # Decor
 
-Open **Build → Decor** or press **O**. **Rooms** offers 24 public spaces with built-in furnishings. **Pieces** offers 48 individual items for a lobby or the original Double-height Atrium. To build that atrium or the Billboard Studio, choose **Rooms → Original tools (2)**.
+Open **Build → Decor** or press **O**. **Rooms** offers 42 public spaces with built-in furnishings. **Pieces** offers 48 individual items for a lobby or the original Double-height Atrium. To build that atrium or the Billboard Studio, choose **Rooms → Original tools (2)**.
 
 [Room menu](decor-rooms.png) · [Piece menu](decor-pieces.png) · [Pixel art gallery](decor-gallery.png)
 
 Filter by group or search for a name, feature or attachment such as `seats`, `wall` or `power`. Click the star on a card to save a favorite. The star beside the group list shows only favorites. Locked cards show the required rank.
+
+## Small rooms
+
+Open **Build → Decor → Rooms** and choose **1 × 1 Rooms** or **2 × 1 Rooms** in the group list. Use the arrows above the cards to see the next six. Choose the room name to build it. Click its picture to watch the animation.
+
+![All twelve one-bay and six two-bay designs, including occupied benches and standing visitors](decor-small-gallery.png)
+
+[One bay, page 1](decor-small-page-1.png) · [One bay, page 2](decor-small-page-2.png) · [Two bays](decor-small-double.png) · [Construction](decor-small-construction.png) · [Activity preview](decor-small-preview.png)
+
+Try building a Reading Lounge, leaving one bay free, then building a Fern Bench. A Bonsai Nook fits the gap. A two-bay design would overlap the bench, so the game declines the purchase. Each click buys a complete room with its furniture. The tool stays active for another copy.
+
+- Each room needs a supported floor, a return route to the lobby and utility capacity. A one-bay room can use the final column on floor 250. A two-bay room needs a second free bay to the right.
+- Fitting takes two in-game minutes. One worker builds the smaller rooms and two build the larger ones. Visitors wait until the room opens. Closed rooms have dark interiors and a locked shutter.
+- A complete set of twelve one-bay rooms accommodates 13 people, including three seated guests. Jellyfish Tank has two standing places. Reading Seat has one chair. A guest who needs a chair must find another seat if it is reserved.
+- Inspect either bay to reopen the matching card. **Copy room** picks up the design. Switching to **Pieces** and back keeps the page and selection. Use **Preview activity** to pause or step through the five states. Preview guests never take a real place or earn benefits.
+- A two-bay room has one bill. Removing either half removes the whole room. Pause before demolition to keep the option to undo. Saved games resume fitting and visits, while menu choices stay outside the save.
+
+| Room | Size | Page | Rank | People | Seats | Build | Daily upkeep |
+|---|:---:|---:|---:|---:|---:|---:|---:|
+| Bonsai Nook | 1 × 1 | 1 | 1 | 1 | 0 | $300 | $4 |
+| Reading Seat | 1 × 1 | 1 | 1 | 1 | 1 | $330 | $4 |
+| Porcelain Niche | 1 × 1 | 1 | 2 | 1 | 0 | $380 | $4 |
+| Moon Window | 1 × 1 | 1 | 1 | 1 | 1 | $290 | $4 |
+| Jellyfish Tank | 1 × 1 | 1 | 3 | 2 | 0 | $590 | $10 |
+| Clock Niche | 1 × 1 | 1 | 2 | 1 | 0 | $430 | $6 |
+| Orchid Corner | 1 × 1 | 2 | 1 | 1 | 0 | $310 | $4 |
+| Hearth Nook | 1 × 1 | 2 | 2 | 1 | 0 | $480 | $8 |
+| Lantern Cove | 1 × 1 | 2 | 1 | 1 | 0 | $290 | $4 |
+| Glass Mosaic | 1 × 1 | 2 | 2 | 1 | 0 | $410 | $4 |
+| Bamboo Spring | 1 × 1 | 2 | 2 | 1 | 0 | $470 | $8 |
+| Velvet Seat | 1 × 1 | 2 | 1 | 1 | 1 | $340 | $4 |
+| Fern Bench | 2 × 1 | 1 | 1 | 2 | 2 | $570 | $6 |
+| Map Gallery | 2 × 1 | 1 | 1 | 3 | 0 | $620 | $6 |
+| Sunset Sofa | 2 × 1 | 1 | 2 | 3 | 2 | $700 | $8 |
+| Rain Wall | 2 × 1 | 1 | 3 | 2 | 0 | $950 | $14 |
+| Record Lounge | 2 × 1 | 1 | 2 | 2 | 1 | $770 | $10 |
+| Star Alcove | 2 × 1 | 1 | 3 | 2 | 0 | $890 | $10 |
 
 ## Plan a public room
 

@@ -15,15 +15,41 @@ internal static class LeisureArt
         _ => 8
     };
 
+    // The full-size Cinema uses its tower pixels for previews to keep the screen
+    // and recliners in proportion. Other venues have separate 40 × 48 card art.
+    internal static Vector2I PreviewSize(FacilityDefinition d) => d.Id == "multiplex-cinema"
+        ? new(429, 184) : new(d.Width * LeisureCatalog.BayPixels, d.Height * LeisureCatalog.FloorPixels);
+
+    // Close the curtains once, then leave them shut while the aisle lights cycle.
+    internal const int CinemaDark = 16;
+    internal static int CinemaClosedFrame(double elapsedSeconds) => elapsedSeconds < 2
+        ? Math.Max(0, (int)(elapsedSeconds * 8))
+        : CinemaDark + (int)((elapsedSeconds - 2) * 4) % 16;
+
+    internal const int CinemaBuildFrames = 48;
+    internal const int CinemaBuildStill = 16;
+    internal const double CinemaBuildPreviewSeconds = 6;
+
+    internal static int CinemaBuildFrame(double progress, bool motion) => motion
+        ? Math.Min(CinemaBuildFrames - 1, (int)(Math.Clamp(progress, 0, 1) * CinemaBuildFrames))
+        : CinemaBuildStill;
+
     internal static Texture2D Preview(FacilityDefinition d, int frame = 0, string state = "quiet")
     {
-        int phase = state is "some" or "busy" ? frame % Cycle(d.Id) : 0;
+        int phase = state == "closed" && d.Id == "multiplex-cinema" ? Math.Clamp(frame, 0, 31)
+            : state == "construction" && d.Id == "multiplex-cinema" ? Math.Clamp(frame, 0, CinemaBuildFrames - 1)
+            : state is "some" or "busy" ? frame % Cycle(d.Id) : 0;
         return RoomSprites.Get(d.Id, $"catalog-{state}-{phase}");
     }
 
-    internal static Texture2D Interior(LeisureVenue venue, int frame, string state, int staff)
+    internal static Texture2D Interior(LeisureVenue venue, int frame, string state, int staff, bool legacyCinema = false)
     {
-        // The live cutaway draws the shutters and visitors separately. The
+        if (state == "closed" && venue.Id == "multiplex-cinema" && !legacyCinema)
+            return RoomSprites.Get(venue.Id, $"tower-closed-staff0-{Math.Clamp(frame, 0, 31)}");
+        if (state == "construction" && venue.Id == "multiplex-cinema" && !legacyCinema)
+            return RoomSprites.Get(venue.Id, $"tower-construction-staff0-{Math.Clamp(frame, 0, CinemaBuildFrames - 1)}");
+
+        // Other venues use the shared shutter overlay. The
         // eight identical wheel cabins repeat after one eighth of a turn.
         if (state is "vacant" or "construction" or "closed") staff = 0;
         staff = Math.Clamp(staff, 0, venue.Staff);
@@ -31,7 +57,8 @@ internal static class LeisureArt
         if (state == "busy") state = "some";
         int period = venue.Id == "indoor-sky-wheel" ? 12 : Cycle(venue.Id);
         int phase = state == "some" ? frame % period : 0;
-        return RoomSprites.Get(venue.Id, $"tower-{state}-staff{staff}-{phase}");
+        string prefix = legacyCinema ? "legacy-tower" : "tower";
+        return RoomSprites.Get(venue.Id, $"{prefix}-{state}-staff{staff}-{phase}");
     }
 
     // Markers are returned at the foot of the standing figure or the lower
@@ -59,7 +86,7 @@ internal static class LeisureArt
             "esports-arena" => new(37 + i*41, 90),
             "karaoke-room" => new(i switch { 0 => 51, 1 => 89, _ => 106 }, 43),
             "comedy-club" => new(63 + i*17, 43),
-            "multiplex-cinema" => new(47 + i*19, 90 - 3*Math.Abs(5-i)),
+            "multiplex-cinema" => CinemaAudience.Seat(i),
             "jazz-club" => new(89 + i*19, 90 - i*3),
             "playhouse" => new(70 + 17*i, 90 - i*3),
             "grand-concert-hall" => new(84 + 17*i, 137 - 4*i),
@@ -92,7 +119,8 @@ internal static class LeisureArt
     {
         "badminton-court" or "board-game-room" or "billiards-hall" => i%2 != 0,
         "comedy-club" or "jazz-club" or "playhouse" or "grand-concert-hall" => true,
-        "multiplex-cinema" or "planetarium" => i >= 5,
+        "multiplex-cinema" => true,
+        "planetarium" => i >= 5,
         "karaoke-room" => i > 0,
         _ => false
     };

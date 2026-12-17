@@ -58,12 +58,12 @@ public sealed class SimulationRules
             throw new ContentValidationException("Invalid simulation timing, costs, or progression rules.");
         // Add the compiled public-space rules only for catalogues containing that collection.
         // Serialized rules already contain the expanded rows.
-        if (catalog.TryGet(DecorCatalog.Rooms[0].Id, out _) &&
-            !rules.Businesses.Any(b => b?.Id != null && DecorCatalog.IsRoom(b.Id)))
-            rules._businesses = [.. rules.Businesses, .. DecorCatalog.Rooms.Select(DecorCatalog.Rule)];
+        var known = rules.Businesses.Select(b => b?.Id).ToHashSet(StringComparer.Ordinal);
+        rules._businesses = [.. rules.Businesses, .. DecorCatalog.Rooms
+            .Where(d => catalog.TryGet(d.Id, out _) && !known.Contains(d.Id)).Select(DecorCatalog.Rule)];
         if (catalog.TryGet(LeisureCatalog.Venues[0].Id, out _) &&
             !rules.Businesses.Any(b => b?.Model == "Leisure"))
-            rules._businesses = [.. rules.Businesses, .. LeisureCatalog.Venues.Select(LeisureCatalog.Rule)];
+            rules._businesses = [.. rules.Businesses, .. LeisureCatalog.Venues.Select(v => LeisureCatalog.Rule(catalog.Get(v.Id).Leisure!))];
         if (catalog.Definitions.Any(d => d.Service is { IsLegacy: false }) &&
             !rules.Businesses.Any(b => b?.Model is "PublicService" or "Operations"))
             rules._businesses = [.. rules.Businesses, .. ServiceCatalog.Rooms.Where(d => !d.IsLegacy).Select(ServiceCatalog.Rule)];
@@ -91,12 +91,17 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: unsupported operating model '{b.Model}'.");
             if (b.Model != facility!.Operations.Model)
                 throw new ContentValidationException($"{b.Id}: runtime model '{b.Model}' contradicts catalogue model '{facility.Operations.Model}'.");
-            if (b.Capacity is < 0 or > 200)
-                throw new ContentValidationException($"{b.Id}: capacity must be between 0 and 200.");
+            int limit = b.Id == "subway" ? 1_300 : LeisureCatalog.MaximumCapacity(b.Id);
+            if (b.Capacity < 0 || b.Capacity > limit)
+                throw new ContentValidationException($"{b.Id}: capacity must be between 0 and {limit}.");
             if (ContentCatalog.RequiresOccupantCapacity(b.Model) && b.Capacity == 0)
                 throw new ContentValidationException($"{b.Id}: operating model '{b.Model}' requires positive capacity.");
+            if (b.Id == "subway" && b.Capacity != facility.Operations.Capacity)
+                throw new ContentValidationException("Subway station capacity must agree with the construction catalogue.");
             if (facility.Residential != null && b.Capacity != facility.Operations.Capacity)
                 throw new ContentValidationException($"{b.Id}: residential capacity must agree with the sleeping plan.");
+            if (DecorCatalog.IsSmallRoom(b.Id) && b != DecorCatalog.Rule(DecorCatalog.Get(b.Id)))
+                throw new ContentValidationException($"{b.Id}: conflicting public room capacity, price or hours.");
             if (facility.Office is { } office && b != OfficeCatalog.Rule(office))
                 throw new ContentValidationException($"{b.Id}: conflicting office capacity, hours or lease pricing.");
             if (facility.Leisure is { } venue && b != LeisureCatalog.Rule(venue))

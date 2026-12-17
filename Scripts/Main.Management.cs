@@ -62,6 +62,7 @@ public partial class Main
         BuildManagementLoopDialog();
         BuildCatalogueDialog();
         BuildLeisurePreview();
+        BuildSmallDecorPreview();
         _facility = Dialog("Facility operations", new Vector2I(650, 650), out _facilityBody);
         _saves = Dialog("Saved districts", new Vector2I(620, 540), out _saveBody);
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
@@ -265,8 +266,18 @@ public partial class Main
     {
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
-        if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible ||
+        if (!_initialized || SettingsActive || _demolitionConfirm.Visible ||
             _stayWindow != null || EditingOffers || _companyNamesDialog?.Visible == true) return;
+        if (_smallPreview.Visible)
+        {
+            AdvanceSmallDecorPreview(delta);
+            return;
+        }
+        if (_leisurePreviewDialog.Visible)
+        {
+            AdvanceLeisurePreview(delta);
+            return;
+        }
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);

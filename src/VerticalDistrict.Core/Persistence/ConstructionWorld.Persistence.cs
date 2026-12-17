@@ -41,6 +41,13 @@ public sealed partial class ConstructionWorld
                 if (rooms[i] is { DefinitionId: "subway" } compact)
                     rooms[i] = compact with { LegacySubway = true };
         }
+        if (revision <= CatalogueRevision.BeforeCinemaExpansion)
+        {
+            // Never take a neighbouring bay or add a new floor when loading an existing show.
+            for (int i = 0; i < rooms.Length; i++)
+                if (rooms[i] is { DefinitionId: "multiplex-cinema" } cinema)
+                    rooms[i] = cinema with { LegacyCinema = true };
+        }
         RequireSave((snapshot.SchemaVersion == 4) == ledger.Any(e => e?.Category is "Construction.Lobby" or "Construction.LobbyExtension")
             && (snapshot.SchemaVersion == 4 || (snapshot.SchemaVersion == 3) == ledger.Any(e => e?.AddedFloorMask != null)),
             "The construction schema and floor or lobby history disagree.");
@@ -69,6 +76,7 @@ public sealed partial class ConstructionWorld
             var definition = catalog.Get(room.DefinitionId);
             RequireSave(ContentFingerprint.Includes(revision, definition), "This room did not exist in the saved catalogue.");
             RequireSave(!room.LegacySubway || room.DefinitionId == "subway", "Only subway stations can use the legacy footprint.");
+            RequireSave(!room.LegacyCinema || room.DefinitionId == "multiplex-cinema", "Only Cinema can use the compact auditorium.");
             RequireSave(definition.MinimumRank <= snapshot.Rank, "Save contains a rank-locked room.");
             // Legacy lobbies really were fixed catalogue rooms, including upper transfer rooms.
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
@@ -124,6 +132,9 @@ public sealed partial class ConstructionWorld
                 && entry.EntityId is not <= 0, "Save ledger metadata is invalid.");
             RequireSave(!entry.ExpandedSubway || revision >= CatalogueRevision.BeforeOffices && entry.Category == "Construction.Room"
                 && entry.AmountMinor == -catalog.Get("subway").CostMinor, "Invalid subway station purchase marker.");
+            RequireSave(!entry.ExpandedCinema || revision > CatalogueRevision.BeforeCinemaExpansion && !entry.ExpandedSubway
+                && entry.Category == "Construction.Room" && catalog.TryGet("multiplex-cinema", out var cinema)
+                && cinema!.Width > LegacyCinemaWidth && entry.AmountMinor == -cinema.CostMinor, "Invalid Cinema purchase marker.");
             RequireSave(entry.AddedFloorMask == null || entry.Category == "Construction.Floor"
                 && entry.AddedFloorMask > 0 && entry.AddedFloorMask <= SiteMask && entry.AddedFloorMask != LegacySlab,
                 "Only partial floor purchases carry a nonempty mask of added bays.");
@@ -202,7 +213,9 @@ public sealed partial class ConstructionWorld
                     {
                         RequireSave(entry.ExpandedSubway == (savedRoom.DefinitionId == "subway" && !savedRoom.LegacySubway),
                             "Station footprint differs from its purchase.");
-                        var placement = ValidateRoom(savedRoom.DefinitionId, savedRoom.X, floor, savedRoom.LegacySubway);
+                        RequireSave(entry.ExpandedCinema == (savedRoom.DefinitionId == "multiplex-cinema" && !savedRoom.LegacyCinema
+                            && catalog.Get(savedRoom.DefinitionId).Width > LegacyCinemaWidth), "Cinema footprint differs from its purchase.");
+                        var placement = ValidateRoom(savedRoom.DefinitionId, savedRoom.X, floor, savedRoom.LegacySubway, savedRoom.LegacyCinema);
                         RequireSave(savedRoom.LobbyHeight == null && floor == savedRoom.Floor && placement.Success
                             && entry.AmountMinor == -placement.CostMinor, "Save room differs from its original supported purchase.");
                         height = RoomHeight(savedRoom);
@@ -214,8 +227,11 @@ public sealed partial class ConstructionWorld
                         // room of the recorded price must actually fit the coverage available then.
                         height = catalog.Definitions.Where(d => ContentFingerprint.Includes(revision, d)
                             && d.MinimumRank <= snapshot.Rank && entry.AmountMinor == -d.CostMinor
-                            && (!entry.ExpandedSubway || d.Id == "subway"))
+                            && (!entry.ExpandedSubway || d.Id == "subway")
+                            && (!entry.ExpandedCinema || d.Id == "multiplex-cinema"))
                             .Select(d => d.Id == "subway" && !entry.ExpandedSubway ? d with { Width = LegacySubwayWidth, Height = 1 } : d)
+                            .Select(d => d.Id == "multiplex-cinema" && !entry.ExpandedCinema
+                                ? d with { Width = LegacyCinemaWidth, Height = LegacyCinemaHeight } : d)
                             .Where(d => (d.Id != "subway" || floor + d.Height <= 0) && RoomCouldFit(coverage, d, floor))
                             .Select(d => d.Height).DefaultIfEmpty().Min();
                         RequireSave(height > 0, "Save historical room purchase lacks space for any room of the recorded price.");

@@ -184,7 +184,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
+    foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-full.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'cinema.png', 'cinema-closed.png', 'cinema-construction.png', 'leisure-cinema-construction.png', 'cinema-films.png', 'leisure-cinema-audience.png', 'leisure-cinema-closed.png', 'leisure-cinema.png', 'leisure-cinema-preview.png', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-small-gallery.png', 'decor-small-page-1.png', 'decor-small-page-2.png', 'decor-small-double.png', 'decor-small-preview.png', 'decor-small-construction.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
         'HOTEL.md', 'HOTEL_CATALOGUE.md', 'HOTEL_SERVICES.md', 'hotel-gallery.png', 'hotel-night.png', 'hotel-calendar.png', 'hotel-suites.png', 'hotel-facilities.png', 'hotel-performance.png', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
@@ -247,7 +247,7 @@ try {
     $decorLog = Join-Path $artifactsRoot 'export-decor.log'
     $decor = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $decorLog, '--', '--construction-smoke', '--decor-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $decorOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-decor-process.log') -Result $decor
-    if ($decor.ExitCode -ne 0 -or $decorOutput -notmatch '(?m)^DECOR_SMOKE_PASS:') {
+    if ($decor.ExitCode -ne 0 -or $decorOutput -notmatch '(?m)^DECOR_SMOKE_PASS:' -or $decorOutput -notmatch '(?m)^SMALL_DECOR_PASS:') {
         throw 'Exported Decor check failed. See artifacts/export-decor-process.log.'
     }
     Assert-NoEngineErrors -Text $decorOutput -Context 'Exported Decor checks'
@@ -292,7 +292,7 @@ try {
     $subwayLog = Join-Path $artifactsRoot 'export-subway.log'
     $subway = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $subwayLog, '--', '--construction-smoke', '--subway-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $subwayOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-subway-process.log') -Result $subway
-    if ($subway.ExitCode -ne 0 -or $subwayOutput -notmatch '(?m)^SUBWAY_SMOKE_PASS:') {
+    if ($subway.ExitCode -ne 0 -or $subwayOutput -notmatch '(?m)^SUBWAY_SMOKE_PASS:' -or $subwayOutput -notmatch '(?m)^SUBWAY_ANIMATION_PASS:' -or $subwayOutput -notmatch '(?m)^SUBWAY_DEMAND_PASS:') {
         throw 'Exported Subway check failed. See artifacts/export-subway-process.log.'
     }
     Assert-NoEngineErrors -Text $subwayOutput -Context 'Exported Subway checks'
@@ -308,7 +308,10 @@ try {
     $leisureLog = Join-Path $artifactsRoot 'export-leisure.log'
     $leisure = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $leisureLog, '--', '--construction-smoke', '--leisure-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $leisureOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-leisure-process.log') -Result $leisure
-    if ($leisure.ExitCode -ne 0 -or $leisureOutput -notmatch '(?m)^LEISURE_SMOKE_PASS:') {
+    if ($leisure.ExitCode -ne 0 -or $leisureOutput -notmatch '(?m)^LEISURE_SMOKE_PASS:' -or
+        $leisureOutput -notmatch '(?m)^CINEMA_PASS:' -or
+        $leisureOutput -notmatch '(?m)^CINEMA_PROGRAMME_PASS:' -or
+        $leisureOutput -notmatch '(?m)^CINEMA_CONSTRUCTION_PASS:') {
         throw 'Exported Leisure check failed. See artifacts/export-leisure-process.log.'
     }
     Assert-NoEngineErrors -Text $leisureOutput -Context 'Exported Leisure checks'

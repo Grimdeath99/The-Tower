@@ -12,15 +12,40 @@ Press **B** or choose **Build → Leisure**. All 13 locations have the same four
 |---|---|---|
 | Fitness | Cardio Club | Four treadmills run independently. A guest who starts at 08:00 leaves at 08:30. Their treadmill is ready again at 08:35. |
 | Games | Video Arcade | Four cabinets offer short visits. For a group activity, try Board Game Room. It needs two players at the start. |
-| Shows | Karaoke Room | Three bays fit a microphone and two side seats. At rank 3, a two-level Cinema can release ten people at once. |
+| Shows | Karaoke Room | Three bays fit a microphone and two side seats. At rank 3, the Cinema needs 16 bays across three levels. Up to 230 guests can leave at once. |
 | Attractions | Photo Studio | Two booths work well near shops. The rank 6 Indoor Sky Wheel needs eight bays across three levels. |
 
 Home gyms stay in Residential. Free stops such as the Planet Gallery and Piano Salon are under Decor → Rooms. Retail purchases, meals and hotel stays have their own orders and receipts.
 
+## Modern Cinema
+
+![Full Cinema with a balcony, stalls and three-level foyer](cinema.png)
+
+Choose **Build → Leisure → Shows → Cinema** at rank 3. Reserve **16 consecutive bays across three floors**. The $5,600 auditorium has a ground-level entrance, two staff positions and **230 seats**. Select any of its 48 bays to open the inspector.
+
+**Installation** takes six game minutes, about six seconds at normal speed. The crew raises a beam, welds the frame from scaffolding and a scissor lift, installs the curtains and seats, then removes the barriers. Admissions wait until installation ends. If you save during construction, loading the tower resumes work at the same stage.
+
+[Construction crew](leisure-cinema-construction.png) · [Finished room in the tower](leisure-cinema.png) · [After closing](cinema-closed.png)
+
+**During a screening**, each paid guest takes one of 150 seats in the stalls or 80 on the balcony. A reservation alone leaves the seat empty. Watch for turns, blinks and snack breaks. Groups start reacting to the film at 80 viewers. With 155 or more, some also raise their arms. The response ripples across the rows.
+
+**Showtimes and tickets** appear in the inspector. Use **Tickets** to change the $16 starting price, adjust staffing or stagger the start. At that price a sellout earns $3,680 before costs. The 100-minute screening ends with everyone leaving together, followed by 20 minutes for cleaning. When the venue closes, the curtains draw together and the foyer dims. The aisle lights stay on.
+
+### Preview a show
+
+1. Select the Cinema and open **Preview activity**. Choose **Some guests** or **Busy**, then drag **Audience** between 0 and 230. [Compare a small crowd](leisure-cinema-audience.png) with [a sold-out show](leisure-cinema-preview.png).
+2. Pick any title or step through the 50 films with **Previous** and **Next**. Each film is an original six-second animation that loops during a show. The live programme advances by scheduled screening and keeps the same title when you reload.
+3. Choose **Construction** or **Closed** to see those sequences. Choose the same tab again to replay it. **Reduced motion** shows still artwork. [See the closed preview](leisure-cinema-closed.png).
+4. Choose **Live** to return to the tower. Previewing pauses the clock and leaves the current film, tickets and seats untouched.
+
+[Browse all 50 film stills](cinema-films.png)
+
+**Older towers** keep their existing Cinema footprint, ticket prices, reservations and audiences. Both sizes support 230 seats. Compact 6 × 2 Cinemas retain their original room art and projection. Rebuild with 16 × 3 free bays for the new auditorium. The separate **Classic → Screening Room** still has 16 seats on one level.
+
 ## Build and inspect
 
 1. Build a lobby on **G**. For an upper venue, lay floor slabs across the whole footprint and provide a route both to and from the bottom floor. Check the power and water supply before adding rooms beyond the municipal allowance.
-2. Point at the lower-left bay. Keep the whole rectangle clear of other rooms. [All venues can share space with elevators, stairs and escalators](FEATURES.md#transport-through-any-room). One click buys the entire venue. Guests enter on the bottom floor. Equipment takes 18 game seconds to install.
+2. Point at the lower-left bay. Keep the whole rectangle clear of other rooms. [All venues can share space with elevators, stairs and escalators](FEATURES.md#transport-through-any-room). One click buys the entire venue. Guests enter on the bottom floor. Allow six game minutes for a new Cinema and 18 game seconds for other venues.
 3. Click any level to inspect the room. **Preview activity** in the inspector holds the clock and lets you compare construction, vacancy, closed, quiet, light attendance and busy states. **Live** returns to the previous speed. Empty open venues retain their equipment. The vacant shell is a preview only.
 4. To remove a venue, pause and use **Demolish** on any level. People need a safe route home or out. The original slabs remain. Use **Undo** before changing the tower or advancing time to restore the previous room and ledger.
 
