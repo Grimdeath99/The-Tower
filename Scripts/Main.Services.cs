@@ -135,8 +135,7 @@ public partial class Main
         $"{v.Name}  ·  {v.Group}\n{v.Description}\n{ServiceTradeoff(v)}\n\n" +
         $"BUILD\n{ExactMoney(v.CostMinor)}  ·  {v.Width} bays × {v.Height} floors  ·  " +
         (gate.Length == 0 ? $"Rank {v.Rank}" : gate) +
-        "\nPlace the bottom-left entrance on a route to the lobby. " +
-        (v.Height > 1 ? MultiFloorTransportHint : "") +
+        "\nPlace the bottom-left entrance on a route to the lobby. " + RoomTransportHint +
         $"\n\n{ServiceHours(v.OpenHour, v.CloseHour)}  ·  {ServiceFee(v, v.FeeMinor)}\n" +
         $"{v.VisitMinutes} min per request  ·  {v.Capacity} active  ·  {v.QueueLimit} waiting\n" +
         (v.IsOperations ? "Work orders earn no visitor fees." : "Visits must finish by closing. Fees post on completion.") +

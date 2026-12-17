@@ -8,7 +8,7 @@ public sealed record TransportDraft(string Tool, int X, int MinFloor, int MaxFlo
 
 public partial class Main
 {
-    private const string MultiFloorTransportHint = "You can place elevator stops, stairs and escalators on each floor of the room.";
+    private const string RoomTransportHint = "Elevator stops, stairs and escalators can share any floor of this room.";
     public (int Floor, int X)? SelectedConnection { get; private set; }
     internal bool PairedEscalators => Session.Rules.Transport.EscalatorIncludesReturnLane;
     private void RefreshEscalatorTools()
@@ -29,9 +29,9 @@ public partial class Main
             if (tool is "stair" or "elevator" or "extend-elevator")
                 library.AddChild(Text(tool switch { "stair" => "CLICK LOWER LANDING", "elevator" => "DRAG VERTICALLY",
                     _ => "EDIT & INSPECT" }, 12, Muted));
-            var hint = IsConnectionTool(tool) ? "Click the lower landing. " +
+            var hint = IsConnectionTool(tool) ? "Click the lower landing, even inside a room. " +
                 Money(tool == "stair" ? _rules.StairCostMinor : _rules.EscalatorCostMinor) + " per connection."
-                : IsElevatorBuildTool(tool) ? "Drag up or down. " + Money(_rules.ElevatorCostMinor) + " per installation."
+                : IsElevatorBuildTool(tool) ? "Drag up or down through any room. " + Money(_rules.ElevatorCostMinor) + " per installation."
                 : tool == "extend-elevator" ? "Drag the top or bottom of a shaft to change its extent."
                 : tool == "inspect-room" ? "Select the room behind transport." : "Target transport only. Rooms are preserved.";
             AddTool(library, tool, label, hint);

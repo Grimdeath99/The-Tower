@@ -95,7 +95,7 @@ public partial class Main
         var menu = _rules.ProductsForFacility(d.Id).Select(item => $"{item.Name}  ·  {FinanceMoney(item.PriceFor(rule))}");
         return $"{d.Name}  ·  {venue.Group}\n{d.Description}\n\n" +
             $"BUILD\n{ExactMoney(d.CostMinor)}  ·  {d.Width} × {d.Height}  ·  {(gate.Length > 0 ? gate : $"Rank {d.MinimumRank}")}\n" +
-            "Choose a clear, supported floor. Keep the entrance at the leftmost bay accessible from a lobby.\n\n" +
+            $"Choose a supported floor. Keep the leftmost bay accessible from a lobby. {RoomTransportHint}\n\n" +
             $"SERVICE\n{RoomHours(rule)}  ·  {DiningSeats(venue)}\n" +
             $"{venue.PrepPerHour} starts/hour  ·  {PrepTime(rule.ServiceSeconds)} preparation" +
             (venue.Seats > 0 ? $"  ·  {venue.CycleMinutes} min seat cycle" : "") +

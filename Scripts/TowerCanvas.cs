@@ -315,20 +315,18 @@ public partial class TowerCanvas : Control
             }
             var definition = OwnerGame.Catalog.Get(stage.Definition);
             var rect = new Rect2(stage.X * Bay, -(stage.Floor + definition.Height) * Story, definition.Width * Bay, definition.Height * Story);
-            DrawRoomGhost(definition, stage.X, stage.Floor, C("a7dbff9a"), blueprint: true);
+            DrawRoomGhost(definition, stage.X, stage.Floor, C("a7dbff9a"));
             DrawRect(rect, new Color("467a9580"));
             DrawRect(rect.Grow(-1), new Color("b8f3fc"), false, 2);
             Caption(rect.Position + new Vector2(5, 19), definition!.Name, 11, C("f2ffff"), rect.Size.X - 8);
         }
     }
 
-    private void DrawRoomGhost(FacilityDefinition d, int x, int floor, Color tint, bool blueprint = false)
+    private void DrawRoomGhost(FacilityDefinition d, int x, int floor, Color tint)
     {
-        if (d.Height == 1 && d.Operations.Model != "Shop" && d.Residential == null && d.Leisure == null
-            && d.Service == null && d.Office == null && (blueprint || !DecorCatalog.IsRoom(d.Id))) return;
         var image = HandDrawnRoom(d);
         var origin = new Vector2(x * Bay + 2, -(floor + d.Height) * Story + 3);
-        if (d.Height == 1 || _passages.Count == 0) { DrawTexture(image, origin, tint); return; }
+        if (_passages.Count == 0) { DrawTexture(image, origin, tint); return; }
         // A room preview on an existing route must leave each installed flight or
         // shaft visible. Clip in native pixels so the furnishings stay aligned.
         var frame = new Rect2(origin, image.GetSize());
@@ -414,9 +412,10 @@ public partial class TowerCanvas : Control
             "Satisfaction" => value + "/100", "Utilities" => value == 0 ? "OFF" : "ON", _ => value + "%"
         };
         var badge = OwnerGame.Overlay == "Satisfaction" ? 56 : 38;
-        if (area.Size.X < badge + 4) return;
-        DrawRect(new Rect2(area.Position + new Vector2(3, 2), new Vector2(badge, 17)), C("142431"));
-        Caption(area.Position + new Vector2(6, 15), caption, 12, Colors.White);
+        var band = RoomSignBand(room);
+        if (band.Width < badge + 4) return;
+        DrawRect(new Rect2(band.X + 3, area.Position.Y + 2, badge, 17), C("142431"));
+        Caption(new Vector2(band.X + 6, area.Position.Y + 15), caption, 12, Colors.White);
     }
     private void DrawTransport()
     {

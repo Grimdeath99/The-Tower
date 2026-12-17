@@ -148,9 +148,19 @@ Blueprints cover floor slabs and facilities. Build transport through its dedicat
 
 Open **Build → Transport**. Click the lower landing for stairs or a directed escalator. The tool stays active for the next pair of floors. Drag up or down for a local, express or service elevator. Build floor slabs first. The shaded bays show spacing between installations. A yellow access warning lets you build now and connect to the lobby later.
 
+### Transport through any room
+
+Elevators, stairs and escalators can cross **every room type**, including single-floor offices, homes, shops, hotel rooms, restaurants, venues and services. A shaft can serve a different business on each level. The room keeps its people, capacity and contracts.
+
+- **Build transport first** if a room needs access before construction. Lay the slabs, connect the floors, then place rooms over the route.
+- **Add transport later** by dragging an elevator through existing rooms or clicking each lower landing for stairs or escalators. Leave one bay between separate installations. Move any individual decoration that blocks the installation.
+- **Inspect room** reveals the full interior behind a shaft or flight. **Inspect transport** selects the connection instead. **Remove transport** leaves the room in place, though losing its only route can interrupt business.
+
+![A local elevator, stairs and down escalators crossing six floors of shops, offices, venues and services. The inspector shows the design agency on 06.](all-rooms-game.png)
+
 ### Transport through multi-storey rooms
 
-You can run transport through every floor of a headquarters, duplex, venue, service center or subway station. The room stays in one piece. You can build around an existing route or add connections inside a room that already has the access it needs.
+You can place a stop or landing on every supported level within a single room.
 
 1. Lay a slab under every occupied level. For a five-floor headquarters above the lobby, drag a **Local elevator** from G to 05 inside the planned office. It starts with all six stops enabled.
 2. Place the headquarters on 01. Its employees need a route to the lobby and back on **each** floor. Other rooms keep their normal entrance, even if a lift stops on an upper level.
@@ -158,7 +168,7 @@ You can run transport through every floor of a headquarters, duplex, venue, serv
 
 ![An elevator, stairs and up escalators serving all five floors of one headquarters. The elevator inspector shows stops G through 05.](passage-game.png)
 
-Choose **Inspect room** to select the room behind a landing. The open space above a tall lobby has no slab. A shaft can pass through that space, but there is nowhere for a door or stair landing. Single-floor rooms keep their existing placement rules.
+A shaft can cross the open space above a tall lobby. Doors, stairs and escalators still need a solid floor at each landing.
 
 ### Change stops and check service
 

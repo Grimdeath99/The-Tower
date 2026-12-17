@@ -219,7 +219,7 @@ public partial class Main
             body.AddChild(Wrap($"Build cost {ExactMoney(d.CostMinor)}", 15, new Color("a5eac5")));
             body.AddChild(Wrap($"Nightly rate {ExactMoney(rule.PriceMinor)}", 14));
             body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 14, Muted));
-            body.AddChild(Wrap($"{d.Width} × {d.Height} · Clear, supported floor", 13, Muted));
+            body.AddChild(Wrap($"{d.Width} × {d.Height} · Supported floor", 13, Muted));
             body.AddChild(Wrap("Bookings need utilities and a route from the lobby.", 13, Muted));
         }
         else if (home)
@@ -329,8 +329,7 @@ public partial class Main
                 $"Build {ExactMoney(design.CostMinor)}   ·   Upkeep {ExactMoney(design.UpkeepMinor)} / day\n" +
                 $"{d.Width} bays × {d.Height} floors   ·   Rank {d.MinimumRank}\n" +
                 $"{design.Capacity} places including {design.Seats} seats. No admission charge.\n" +
-                "Keep a route between the lobby and the bottom-left bay." +
-                (d.Height > 1 ? " " + MultiFloorTransportHint : "");
+                "Keep a route between the lobby and the bottom-left bay. " + RoomTransportHint;
         }
         if (d.Id == "subway") return SubwayGuide(d, rule, gate);
         if (d.Dining != null) return DiningGuide(d, rule, gate);
@@ -342,7 +341,7 @@ public partial class Main
             var rank = gate.Length > 0 ? gate : $"Rank {d.MinimumRank}";
             return $"{d.Name} · {d.Id}\nHotel · {StaySummary(d)}\n\n" +
                 $"BUILD\nBuild cost {ExactMoney(d.CostMinor)} · {d.Width} × {d.Height} bays/floors\n{rank}\n" +
-                "Choose a clear, supported footprint. The entrance is the leftmost bay.\n\n" +
+                $"Choose a supported floor. The entrance is the leftmost bay. {RoomTransportHint}\n\n" +
                 $"OPERATE\nNightly rate {ExactMoney(rule.PriceMinor)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n" +
                 $"Booking hours {rule.OpenHour:00}:00–{rule.CloseHour:00}:00. The guest pays for the stay at check-in.\n" +
                 "Guests need a route from a ground lobby and a clean, open room with utilities. " +
@@ -357,9 +356,9 @@ public partial class Main
                 : "The buyer pays once on arrival. A household moving from a rental pays on transfer. No rent is due. Reacquisition refunds the recorded purchase price.";
             return $"{d.Name} · {d.Id}\nResidential · 1 household · {HomeLimit(rule.Capacity)}\n{d.Description}\n\n" +
                 $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} {(d.Height == 1 ? "floor" : "floors")}\n" +
-                (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Clear, supported space and sufficient funds required.") +
-                (d.Height == 2 ? "\nThe public entrance is at bottom left. A private stair connects the upper floor. " + MultiFloorTransportHint
-                    : "\nThe entrance is at the leftmost bay.") +
+                (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Supported space and sufficient funds required.") +
+                (d.Height == 2 ? "\nThe public entrance is at bottom left. A private stair connects the upper floor. "
+                    : "\nThe entrance is at the leftmost bay. ") + RoomTransportHint +
                 $"\n\nOPERATE\n{HousingPrice(d)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n{policy}\n" +
                 $"Applicants can pay up to {HomeBudget(rule.Model)}. Residents need utilities and a route from a ground lobby.\n\n" +
                 $"{HomeCashExample(d, rule)}\n\nNEIGHBORHOOD\n{HomePreferences(d.Residential!)}{NeighborhoodGuidance(d.Id, rule.Model)}";
@@ -374,8 +373,9 @@ public partial class Main
             "dock" => "Ground waterfront in Hawaii only; a waterfront site and location rank requirement apply.",
             "parking" => "Basements only.",
             "lobby" => "Drag on G. Extend an adjoining lobby of the same height. Upper rows stay open. Lay the first slab above the ceiling.",
-            _ => "Supported, clear floor footprint with a route from a ground lobby. Entrance is the leftmost bay on the room's bottom floor."
+            _ => "Choose a supported floor with a route from a ground lobby. The entrance is the bottom-left bay."
         };
+        if (d.Id != "lobby") placement += " " + RoomTransportHint;
         var requiredRank = d.Id == "dock" ? Math.Max(d.MinimumRank, _locations.DockMinimumRank) : d.MinimumRank;
         var price = d.Id == "lobby" ? string.Join("\n", Enumerable.Range(1, 3).Select(h =>
             $"{h}-floor lobby · {ExactMoney(Catalog.GetLobby(h).CostPerBayMinor)} per bay"))

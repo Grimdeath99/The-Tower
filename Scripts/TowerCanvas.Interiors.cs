@@ -67,11 +67,15 @@ public partial class TowerCanvas
         bool lounge = definition.Id == "cafe" && room.Floor >= 5 && room.Floor == OwnerGame.World.Floors.Max()
             && !OwnerGame.World.Rooms.Any(r => r.Floor == room.Floor && r.DefinitionId == "cafe" && r.X < room.X);
         if (definition.Operations.Model == "Office")
-            DrawCompanySign(view, x, y, w);
+            DrawCompanySign(view, y);
         else if (lounge)
         {
-            Rect(x + 7, y + 4, 79, 16, "242529"); Rect(x + 7, y + 19, 79, 1, "b69c67");
-            Caption(new Vector2(x + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
+            var band = RoomSignBand(room);
+            if (band.Width >= 86)
+            {
+                Rect(band.X + 7, y + 4, 79, 16, "242529"); Rect(band.X + 7, y + 19, 79, 1, "b69c67");
+                Caption(new Vector2(band.X + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
+            }
         }
         else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id != "subway")
         {
@@ -84,9 +88,13 @@ public partial class TowerCanvas
                 _ => definition.Name
             };
             int font = 10;
-            float labelWidth = Math.Min(w - 6, 8 + OwnerGame.Theme.DefaultFont.GetStringSize(name, fontSize: font).X);
-            DrawRect(new Rect2(x + 2, y + 1, labelWidth, 12), new Color(C("263c3a"), .92f));
-            Caption(new Vector2(x + 5, y + 11), name, font, C("f2ead4"), w - 10);
+            var band = RoomSignBand(room);
+            if (band.Width > 10)
+            {
+                float labelWidth = Math.Min(band.Width - 6, 8 + OwnerGame.Theme.DefaultFont.GetStringSize(name, fontSize: font).X);
+                DrawRect(new Rect2(band.X + 2, y + 1, labelWidth, 12), new Color(C("263c3a"), .92f));
+                Caption(new Vector2(band.X + 5, y + 11), name, font, C("f2ead4"), band.Width - 10);
+            }
         }
         if (OwnerGame.SelectedId == room.Id)
             DrawRect(new Rect2(x - 1, y - 1, w + 2, h + 2), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);

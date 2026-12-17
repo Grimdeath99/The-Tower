@@ -104,8 +104,7 @@ public partial class Main
     {
         var v = d.Office;
         string where = v == null ? "Keep a route open to the ground lobby." :
-            "Place the bottom-left bay. Connect every level to the lobby in both directions. " +
-            (d.Height > 1 ? MultiFloorTransportHint : "Keep stairs, escalators and lifts outside this single-floor office.");
+            "Place the bottom-left bay. Connect every level to the lobby in both directions.";
         string terms = v == null ? $"The standard lease lasts {_rules.Management.LeaseDays} days." :
             $"{v.TermDays} days per lease  ·  {v.SearchHours} hours to find a tenant at the base rate before market effects.\n" +
             "A lower offer shortens the search. Changing the asking rent affects the next lease or renewal. " +
@@ -113,7 +112,7 @@ public partial class Main
         return $"{d.Name}  ·  {OfficeGroup(d)}\n{v?.Description ?? d.Description}\n\n" +
             $"BUILD\n{ExactMoney(d.CostMinor)}  ·  {d.Width} bays × {d.Height} {(d.Height == 1 ? "floor" : "floors")}  ·  " +
             (gate.Length == 0 ? $"Rank {d.MinimumRank}" : gate) +
-            $"\n{where}\n\nONE LEASE\n{rule.Capacity} positions  ·  {v?.Hours ?? RoomHours(rule) + " daily"}\n" +
+            $"\n{where} {RoomTransportHint}\n\nONE LEASE\n{rule.Capacity} positions  ·  {v?.Hours ?? RoomHours(rule) + " daily"}\n" +
             $"Daily asking rent {ExactMoney(rule.PriceMinor)}  ·  Upkeep {ExactMoney(rule.UpkeepMinor)}\n{terms}\n\n" +
             NeighborhoodGuidance(d.Id, rule.Model);
     }

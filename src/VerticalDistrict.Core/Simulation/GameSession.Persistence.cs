@@ -275,8 +275,6 @@ public sealed partial class GameSession
                     && room.Floor + world.RoomHeight(room) <= 0, "Invalid subway geography.");
                 var placement = transport.ValidateRoomFootprint(room.X, room.Floor, world.RoomWidth(room), world.RoomHeight(room));
                 Require(placement.Success, placement.Message);
-                Require(!world.Catalog.Get(room.DefinitionId).ReservesTransitSpace(room.LegacySubway) || !transport.OverlapsInstallation(room.X, room.Floor,
-                    world.RoomWidth(room), world.RoomHeight(room)), "A room overlaps a transit installation.");
             }
             Require(save.Reports!.Length <= 90 && save.Notices!.Length <= 60, "Report history exceeds limits.");
             foreach (var report in save.Reports!)

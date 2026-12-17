@@ -127,10 +127,11 @@ public static partial class Program
         Check(game.IsAccessible(id) && game.BlockedOfficeFloor(id) == null, "Repaired route remained blocked.");
         Succeed(game.DemolishRoom(id));
         Succeed(game.ValidateRoom(suite, 8, 0));
-        Build(game, "office-open-plan", 20, 1);
-        var singleFloor = game.Serialize();
-        Check(!game.BuildRoom("office-open-plan", 8, 1).Success && !game.Transport.BuildStair(1, 20, Rules.StairCostMinor).Success
-            && singleFloor == game.Serialize(), "Single-level office clearance changed in one of the build orders.");
+        var first = Build(game, "office-open-plan", 8, 1);
+        var second = Build(game, "office-open-plan", 20, 1);
+        Succeed(game.Transport.BuildStair(1, 20, Rules.StairCostMinor));
+        Check(game.IsAccessible(first) && game.IsAccessible(second) && Restore(game).Serialize() == game.Serialize(),
+            "Single-level offices lost access or changed on reload when shared with transport.");
     }
 
     private static void OfficeThroughRoutes()

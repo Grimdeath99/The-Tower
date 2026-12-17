@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-17 · Transport through any room
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-All-Rooms-Transport-Windows-x64.zip) · [Player guide](FEATURES.md#transport-through-any-room) · [Mixed-use tower](all-rooms-game.png)
+
+Every room type now accepts elevator shafts, stairs, escalators and landings. Both construction orders use the same transport rules. The catalogue test covers 206 room definitions across four transport families. The mixed-use Godot scene also checks selection and replacing a flight without changing the rooms around it.
+
 ## 2026-12-16 · Transport through multi-storey rooms
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Transport-Windows-x64.zip) · [Player guide](FEATURES.md#transport-through-multi-storey-rooms) · [Five-floor headquarters](passage-game.png)

@@ -19,6 +19,7 @@ public static partial class Program
         cases.Add(("Services registry: independent work orders share an address and keep unique task IDs", ServicesWorkDirectory));
         cases.Add(("Leisure placement: all locations and sites preserve rank gates, lobby routes and narrow footprints", LeisureSites));
         cases.Add(("Leisure placement: two-way entrance, upper volume, shared transport and utility supply", LeisurePermits));
+        cases.Add(("Catalogue: every room shares each transport family in both build orders", CatalogueTransport));
         cases.Add(("Catalogue: unsupported operating models and duplicate utility references identify the facility", () =>
         {
             CatalogueReject(() => ContentCatalog.Load(CatalogueEdit(root => CatalogueFacility(root, "shop")["operations"]!["model"] = "InventoryMagic")), "shop", "unsupported");
@@ -170,6 +171,58 @@ public static partial class Program
                     $"{id}: {location}/{site}, floor {floor}, sandbox {sandbox} bypassed placement restrictions or mutated state.");
             }
         }));
+    }
+
+    private static void CatalogueTransport()
+    {
+        foreach (var facility in Catalog.Definitions)
+        foreach (var family in Enum.GetValues<TransportFamily>())
+        {
+            var game = new GameSession(Catalog, Rules, Locations, facility.Id == "dock" ? "hawaii" : "tokyo",
+                facility.Id == "dock" ? "waterfront" : "transit", sandbox: true);
+            // The fixed-width lobby definition may coexist with other fixed lobbies.
+            // A variable-width street lobby instead extends its own entrance.
+            Build(game, "lobby", 0, 0);
+            int floor = facility.Id is "subway" or "parking" ? -facility.Height : 0;
+            int top = Math.Max(1, floor + facility.Height);
+            for (int level = -1; level >= floor; level--) Succeed(game.BuildFloorSpan(level, 0, 60));
+            for (int level = 1; level <= top; level++) Succeed(game.BuildFloorSpan(level, 0, 60));
+            // Meet entrance requirements independently. Only the tested installations reach the extra floor.
+            for (int level = floor; level < top - 1; level++) Succeed(game.Transport.BuildStair(level, 5, Rules.StairCostMinor));
+
+            var context = $"{facility.Id} / {family}";
+            var service = family == TransportFamily.ServiceElevator;
+            void Install(int x, int bank)
+            {
+                if (family is TransportFamily.PublicElevator or TransportFamily.ServiceElevator)
+                {
+                    var stops = Enumerable.Range(floor, top - floor + 1).ToArray();
+                    Succeed(game.Transport.InstallBank(new(bank, x, floor, top, stops, ServiceOnly: service), Rules.ElevatorCostMinor));
+                }
+                else for (int level = floor; level < top; level++)
+                    Succeed(family == TransportFamily.Stair ? game.Transport.BuildStair(level, x, Rules.StairCostMinor)
+                        : game.Transport.BuildEscalator(level, x, 1, Rules.EscalatorCostMinor));
+            }
+
+            const int left = 10;
+            int right = left + facility.Width + 2;
+            var first = Build(game, facility.Id, left, floor);
+            var original = game.OperationFor(first);
+            Install(left, 1);
+            Install(right, 2);
+            Succeed(game.ValidateRoom(facility.Id, right, floor));
+            var second = Build(game, facility.Id, right, floor);
+            Check(game.OperationFor(first) == original && game.IsAccessible(first) && game.IsAccessible(second),
+                $"{context} changed room operation or access.");
+            for (int level = floor; level <= top; level++)
+                Check(game.Transport.Occupies(left, level) && game.Transport.Occupies(right, level),
+                    $"{context} lost transport on level {level}.");
+            var loaded = Restore(game);
+            Check(loaded.Serialize() == game.Serialize() && loaded.Transport.CanReach(floor, left, top, left, service)
+                && loaded.Transport.CanReach(top, left, floor, left, service) == (family != TransportFamily.Escalator),
+                $"{context} changed on reload or lost directional access.");
+        }
+        Console.WriteLine($"Checked {Catalog.Definitions.Count} rooms with {Enum.GetValues<TransportFamily>().Length} transport families in both orders.");
     }
 
     private static void LeisureSites()

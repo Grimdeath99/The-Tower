@@ -121,11 +121,7 @@ public sealed partial class ConstructionWorld
     public CommandResult ValidateRoom(string definitionId, int x, int floor)
         => ValidateRoom(definitionId, x, floor, legacySubway: false);
 
-    internal CommandResult ValidateRoom(string definitionId, int x, int floor, Func<int, int, int, int?> transitBay)
-        => ValidateRoom(definitionId, x, floor, legacySubway: false, transitBay);
-
-    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway,
-        Func<int, int, int, int?>? transitBay = null)
+    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway)
     {
         if (string.IsNullOrWhiteSpace(definitionId) || !Catalog.TryGet(definitionId, out var definition)) return Fail("Unknown facility definition.");
         var room = legacySubway ? definition! with { Width = LegacySubwayWidth, Height = 1 } : definition!;
@@ -149,23 +145,19 @@ public sealed partial class ConstructionWorld
         if (topFloor >= floorLimit)
             return room.Office == null ? Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.")
                 : Fail($"Floor {floorLimit}, bay {x + 1} exceeds the {floorLimit}-floor limit at rank {Rank}.");
-        // Scan a suite bottom-up and left-to-right. A later obstruction must never
-        // hide the first bad bay, even when it belongs to a different placement layer.
+        // Report the first missing slab or overlapping room, bottom-up and left-to-right.
         if (room.Office != null)
         {
             for (int level = floor; level <= topFloor; level++)
             {
                 var occupied = _rooms.Where(r => level >= r.Floor && level < r.Floor + RoomHeight(r)
                     && r.X < x + room.Width && r.X + RoomWidth(r) > x).MinBy(r => r.X);
-                int? installation = room.ReservesTransitSpace() ? transitBay?.Invoke(x, level, room.Width) : null;
                 for (int bay = x; bay < x + room.Width; bay++)
                 {
                     if (occupied != null && bay >= occupied.X)
                         return Fail($"Floor {level}, bay {bay + 1} overlaps {Catalog.Get(occupied.DefinitionId).Name} #{occupied.Id}.");
                     if (!Covers(level, bay, bay + 1))
                         return Fail($"Floor {level}, bay {bay + 1} needs a supporting slab.");
-                    if (installation == bay)
-                        return Fail($"Floor {level}, bay {bay + 1} must stay clear for transport and landings.");
                 }
             }
         }

@@ -63,17 +63,19 @@ internal static class TransportPlacementCases
             {
                 var profile = new TransportRuleset();
                 profile = profile with { Placement = profile.Placement.Select(rule => rule.Family == family ? rule with { AllowsRooms = false } : rule).ToArray() };
+                foreach (var room in new[] { "lobby", "office-open-plan" })
                 foreach (var transportFirst in new[] { false, true })
                 {
                     var game = Session(profile);
+                    if (room != "lobby") Good(game.BuildRoom("lobby", 12, 0));
                     CommandResult Place() => family switch {
                         TransportFamily.Stair => game.Transport.BuildStair(0, 1, 100),
                         TransportFamily.Escalator => game.Transport.BuildEscalator(0, 1, 1, 100),
                         _ => game.Transport.InstallBank(new(1, 1, 0, 2, [0, 2], ServiceOnly: family == TransportFamily.ServiceElevator), 100) };
-                    if (transportFirst) Good(Place()); else Good(game.BuildRoom("lobby", 0, 0));
+                    if (transportFirst) Good(Place()); else Good(game.BuildRoom(room, 0, 0));
                     var before = game.Serialize();
-                    var result = transportFirst ? game.BuildRoom("lobby", 0, 0) : Place();
-                    Check(!result.Success && before == game.Serialize(), "A family-specific exclusion was asymmetric or changed state on failure.");
+                    var result = transportFirst ? game.BuildRoom(room, 0, 0) : Place();
+                    Check(!result.Success && before == game.Serialize(), $"{family} exclusion changed {room} or allowed one build order.");
                 }
             }
         }

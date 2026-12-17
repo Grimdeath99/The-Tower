@@ -23,7 +23,7 @@ public partial class TowerCanvas
 
     public override void _ExitTree() => ClearCompanySigns();
 
-    private void DrawCompanySign(RoomPresentation view, int x, int y, int width)
+    private void DrawCompanySign(RoomPresentation view, int y)
     {
         long roomId = view.Room.Id;
         bool selected = OwnerGame.SelectedId == roomId;
@@ -36,18 +36,8 @@ public partial class TowerCanvas
         }
         // Leave the occupancy badge visible on the Tenants overlay.
         int inset = OwnerGame.Overlay == "Tenants" ? 45 : 3;
-        var room = view.Room;
-        int height = OwnerGame.World.RoomHeight(room);
-        if (height > 1 && _passages.Count != 0)
-        {
-            // Stay on the same fascia, but move the company sign clear of the shaft.
-            var band = RoomSpans(room.X, room.Floor + height - 1, OwnerGame.World.RoomWidth(room))
-                .DefaultIfEmpty().MaxBy(span => span.End - span.Start);
-            x = band.Start * Bay + 2;
-            width = (band.End - band.Start) * Bay - 3;
-            if (band.Start > room.X) inset = 3;
-            if (width - inset < 28) return;
-        }
+        var (x, width) = RoomSignBand(view.Room);
+        if (width - inset < 28) return;
         int available = width - inset - 12;
         string company = OwnerGame.Session.OfficeCompany(roomId);
         if (!_companySigns.TryGetValue(roomId, out var sign) || sign.Name != company || sign.Limit != available)

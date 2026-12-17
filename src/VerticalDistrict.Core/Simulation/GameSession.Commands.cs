@@ -57,20 +57,15 @@ public sealed partial class GameSession
             var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
             if (!permit.Success) return permit;
         }
-        var result = World.ValidateRoom(id, x, floor, Transport.FirstInstallationBay);
+        var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
-        // Single-storey offices already checked for any installation in bay order.
-        // Shared floors still have to respect the transport family's placement rules.
-        if (d.Office == null || !d.ReservesTransitSpace())
+        // Every room shares the transport layer. Report the first affected level
+        // if a custom district restricts a particular transport family.
+        for (int level = floor; level < floor + d.Height; level++)
         {
-            for (int level = floor; level < floor + d.Height; level++)
-            {
-                if (d.ReservesTransitSpace() && Transport.OverlapsInstallation(x, level, d.Width, 1))
-                    return new(false, $"Floor {level}. Keep {d.Name} clear of shafts, stairs and landings.", result.CostMinor);
-                var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
-                if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
-            }
+            var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
+            if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}", CostMinor = result.CostMinor };
         }
         if (d.Office != null)
         {

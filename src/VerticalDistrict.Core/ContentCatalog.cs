@@ -20,11 +20,6 @@ public sealed record FacilityDefinition(
     internal bool RequiresConnectedSite(bool legacySubway = false) =>
         Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
 
-    // A multi-storey room keeps its own site requirements, but shares the transport
-    // layer on every slab. A legacy compact subway has always allowed shared space.
-    internal bool ReservesTransitSpace(bool legacySubway = false) =>
-        Height == 1 && RequiresConnectedSite(legacySubway);
-
     internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || RequiresConnectedSite(room.LegacySubway);
 }
 

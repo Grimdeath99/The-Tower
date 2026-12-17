@@ -361,13 +361,13 @@ public partial class Main : Control
                 (venue.Height == 1 ? "Leave room for the line." : "Transport can cross each level."),
             "room" when Catalog.Get(ActiveDefinition) is { Residential: not null } home =>
                 $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
-                (home.Height == 2 ? "Place the lower entrance. Both floors can share space with transport." : "Choose a clear, supported floor."),
-            "room" => "Move over a floor to preview placement. Left click to build; right click to cancel.",
-            "stair" => "Click the lower landing. Repeat one floor up to continue through a multi-floor room. Both landings need slabs.",
+                (home.Height == 2 ? "Place the lower entrance. Both floors can share space with transport." : "Choose a supported floor. Transport can pass through the home."),
+            "room" => "Move over a floor to preview placement, including over transport. Left click to build. Right click to cancel.",
+            "stair" => "Click the lower landing inside or outside a room. Repeat one floor up to extend the stairs. Both landings need slabs.",
             "escalator-up" or "escalator-down" => PairedEscalators
                 ? "Click the lower landing to build both lanes. Repeat one floor up to continue through the room."
                 : "Click the lower landing for either direction. Repeat one floor up to continue through the room.",
-            "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through built floors, including multi-floor rooms. Inspect the elevator to change its stops.",
+            "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through any room. Stops need built floors. Inspect the elevator to change its stops.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
             "inspect-room" => "Transport hidden. Click a room to inspect it. Escape restores the transport view.",

@@ -112,7 +112,7 @@ public partial class Main
         $"BUILD\n{ExactMoney(v.CostMinor)}  ·  {v.Width} × {v.Height} bays/floors  ·  " +
         (gate.Length == 0 ? $"Rank {v.Rank}" : gate) +
         "\nKeep the bottom-left entrance connected to a lobby and allow space for the queue. " +
-        (v.Height > 1 ? MultiFloorTransportHint + " Guests still enter at the bottom." : "") +
+        RoomTransportHint + (v.Height > 1 ? " Guests still enter at the bottom." : "") +
         $"\n\nADMISSION\n{RoomHours(rule)}  ·  {LeisureEntry(v)}  ·  {v.Capacity} guests\n" +
         $"Ticket {ExactMoney(rule.PriceMinor)}  ·  {v.VisitMinutes} min activity  ·  {v.ResetMinutes} min reset\n" +
         (v.Scheduled

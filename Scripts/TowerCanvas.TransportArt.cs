@@ -55,6 +55,18 @@ public partial class TowerCanvas
         if (start < x + width) yield return (start, x + width);
     }
 
+    // Signs and badges share the longest clear section of the top fascia.
+    // Keep the underlying room and its artwork at their original coordinates.
+    private (int X, int Width) RoomSignBand(RoomInstance room)
+    {
+        int width = OwnerGame.World.RoomWidth(room);
+        if (_passages.Count == 0 || OwnerGame.ActiveTool == "inspect-room")
+            return (room.X * Bay + 2, width * Bay - 3);
+        int top = room.Floor + OwnerGame.World.RoomHeight(room) - 1;
+        var band = RoomSpans(room.X, top, width).DefaultIfEmpty().MaxBy(span => span.End - span.Start);
+        return (band.Start * Bay + 2, Math.Max(0, (band.End - band.Start) * Bay - 3));
+    }
+
     // Keep rails, doors and cars on the same axis all the way up the shaft.
     private static Rect2 CoreOpening(int bay, int floor, int width)
         => new(bay * Bay, -(floor + 1) * Story, width, Story);
@@ -202,9 +214,9 @@ public partial class TowerCanvas
         bool basement = lower < 0, alternate = lower % 2 == 0;
         var wall = Art($"stair-wall-{pixels}-{basement}-{alternate}", pixels, Story, p => PaintStairWall(p, basement, alternate));
         DrawTextureRect(wall, new Rect2(x, floorY - Story, w, Story), false);
-        // Mark the last upper landing against the continuous interior of a tall room.
+        // Mark the last upper landing against the room interior.
         if (_passages[(column, lower + 1)].UpperOnly &&
-            OwnerGame.RoomAt(column, lower + 1) is { LobbyHeight: null } room && OwnerGame.World.RoomHeight(room) > 1)
+            OwnerGame.RoomAt(column, lower + 1) != null)
         {
             float left = column * Bay, top = floorY - Story - 37;
             Rect(left, top, width, 37, "222e37");

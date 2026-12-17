@@ -74,7 +74,6 @@ public partial class TowerCanvas
                 // A desk or seat behind a shaft should not paint over a car or intercept
                 // a transport click. Inspect room and following the person reveal it.
                 if (person.Id != (focus ?? OwnerGame.SelectedPersonId) && pose != PersonPose.Wait
-                    && room.Room.LobbyHeight == null && OwnerGame.World.RoomHeight(room.Room) > 1
                     && VisiblePassage(Mathf.FloorToInt(position.X / Bay), Mathf.FloorToInt(-position.Y / Story))) continue;
             }
             if (queueOffsets.TryGetValue(person.Id, out var offset)) position += offset;
