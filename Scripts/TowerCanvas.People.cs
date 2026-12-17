@@ -35,9 +35,8 @@ public partial class TowerCanvas
 
     private void DrawOccupiedMonitor(CanvasItem surface, PersonVisual visual)
     {
-        // A monitor sits 16 pixels to the left of its matching chair. The actual
-        // seat determines which monitor is lit even if a colleague leaves for lunch.
-        float x = visual.Position.X - 15, y = visual.Position.Y - 25;
+        // The 11-pixel screen is mirrored with the desk in the office sprite.
+        float x = visual.Position.X + (visual.FacingLeft ? -15 : 4), y = visual.Position.Y - 25;
         Rect(surface, x, y, 11, 6, "87c8cb");
         if (Zoom < .55f) return;
         Rect(surface, x, y, 11, 1, "d2ede1");

@@ -22,6 +22,11 @@ internal static class RoomSprites
     private static Texture2D LoadSheet(string name)
     {
         if (Sheets.TryGetValue(name, out var texture)) return texture;
+        return Sheets[name] = ReadSheet(name);
+    }
+
+    private static Texture2D ReadSheet(string name)
+    {
         // A Windows player can replace an individual PNG beside the executable.
         // Project runs use the editor's lossless import, as do unmodified exports.
         if (!OS.HasFeature("editor"))
@@ -34,12 +39,12 @@ internal static class RoomSprites
                 {
                     var original = GD.Load<Texture2D>(Root + name);
                     if (original != null && original.GetSize() == replacement.GetSize())
-                        return Sheets[name] = ImageTexture.CreateFromImage(replacement);
+                        return ImageTexture.CreateFromImage(replacement);
                 }
                 GD.PushWarning($"Room sheet {name} has invalid PNG data or dimensions. Using the packaged version.");
             }
         }
-        return Sheets[name] = GD.Load<Texture2D>(Root + name)
+        return GD.Load<Texture2D>(Root + name)
             ?? throw new InvalidDataException($"Missing room sheet {name}.");
     }
 
@@ -80,7 +85,13 @@ internal static class RoomSprites
         int sheets = 0, frames = 0;
         foreach (var (id, set) in Index)
         {
-            var sizes = set.Sheets.Select(path => LoadSheet(path).GetSize()).ToArray();
+            // Validate one page at a time without pinning every animation in the play cache.
+            var sizes = set.Sheets.Select(path =>
+            {
+                if (Sheets.TryGetValue(path, out var loaded)) return loaded.GetSize();
+                using var page = ReadSheet(path);
+                return page.GetSize();
+            }).ToArray();
             sheets += sizes.Length;
             foreach (var (variant, rect) in set.Frames)
             {

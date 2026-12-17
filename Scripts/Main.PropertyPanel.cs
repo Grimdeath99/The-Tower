@@ -588,9 +588,6 @@ public partial class Main
         return _officeCompanies.FirstOrDefault(c => c.Name == name) ?? new(name, $"Company #{tenant.CompanyId}");
     }
 
-    private bool UsesOfficeArt(long roomId) => Session.TenantFor(roomId) is { Kind:"Office" } tenant &&
-        OfficeTenantIdentity(tenant).OfficeArtwork;
-
     private string TenantDisplayName(long roomId)
     {
         var tenant = Session.TenantFor(roomId);

@@ -187,11 +187,25 @@ public partial class TowerCanvas
             int slot = post.Slot;
             if (Zoom < .35f && slot >= 2 && slot % 2 != 0 && focus != person.Id) return false;
             x = !retail ? posts[slot] : slot switch { 0 => width - 33, 1 => width - 15, _ => width - 48 - (slot - 2) * 14 };
-            (pose, left) = room.DefinitionId switch
+            // Each column in office.png has its own desk arrangement. Keep the
+            // standing aisle post on the opposite side of the same workstation.
+            if (room.DefinitionId == "office")
             {
-                "office" when slot < 4 => (view.Powered && view.State != RoomVisualState.Closed
-                    ? PersonPose.Type : PersonPose.Read, true),
-                "office" => (PersonPose.File, false),
+                int desk = slot % 4;
+                bool facesRight = (StandardOfficeStyle(room.X, room.Floor) % 4) switch
+                {
+                    1 => desk is 0 or 2,
+                    2 => desk is 1 or 3,
+                    3 => desk < 2,
+                    _ => false
+                };
+                if (facesRight) x = posts[(slot + 4) % 8];
+                left = (slot < 4) != facesRight;
+                pose = slot >= 4 ? PersonPose.File :
+                    view.Powered && view.State != RoomVisualState.Closed ? PersonPose.Type : PersonPose.Read;
+            }
+            else (pose, left) = room.DefinitionId switch
+            {
                 "hotel-room" => (PersonPose.Read, false),
                 _ when retail && person.Activity == PersonActivity.BeingServed =>
                     (room.DefinitionId is "computer-store" or "jewelry-store" or "watch-boutique" or "furniture-showroom"

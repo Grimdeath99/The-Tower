@@ -65,7 +65,7 @@ public partial class TowerCanvas
             _ => "quiet"
         };
         int phase=RoomMotion ? OfficeArt.PreviewFrame(d,_decorSeconds) : 0;
-        return OfficeArt.Interior(d.Office!,phase,state);
+        return OfficeArt.Interior(d.Office!,phase,state,OfficeArt.Style(d.Office!, view.Room.X, view.Room.Floor));
     }
 
     private bool OfficePost(RoomPresentation view, PersonState person, OfficeDefinition office,

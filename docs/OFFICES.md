@@ -8,6 +8,27 @@ Open **Build → Offices**. The first card in **Small** is the original office. 
 
 Choose [Company names](COMPANY_NAMES.md) to browse industry-specific suggestions in an empty district, set the naming location for future employers or rename a signed company.
 
+## Choosing an office layout
+
+Across **Large**, **Duplex**, **Corporate** and **Headquarters**, 23 office types offer **ten layouts each**. All 230 interiors share the same modern window panels. The [Standard Office](standard-offices.png) keeps its 20 layouts and the [Broadcast Office](#broadcast-office) keeps its five studios.
+
+[Compare all ten Engineering Firm layouts](office-variants.png) · [Look inside six multi-storey offices](office-interiors.png)
+
+Hover over one of the 23 cards in **Build → Offices** to cycle through its layouts. Moving away resets the card to layout 01. **Reduced motion** turns off the cycle. When you select a card, the placement preview shows the layout for the proposed site.
+
+- Move the preview right by one full office width to advance one layout. For an Engineering Firm, that means 12 bays.
+- Move up one floor to advance three layouts. After 10 the sequence returns to 01.
+
+The leftmost bay and lowest floor determine the layout for the whole suite. It stays the same through construction, tenant changes and reloads. Existing offices pick up the artwork automatically. All layouts of a given office share its footprint, staff capacity, schedule and lease terms.
+
+## Broadcast Office
+
+Choose **Build → Offices → Duplex → Broadcast Office**. The card cycles through [five studio designs](broadcast-offices.png) unless Reduced motion is on. The placement preview shows the design you will build. Move ten bays to the right for the next design or one floor up to advance two designs. The cycle repeats after World Desk.
+
+All five use the same modern window panels as the Standard Office. Look for the globe in Newsroom, sun and cloud in Weather, football in Sports, rising chart in Finance and route map in World Desk. The design depends on the left bay and lower floor. Existing saves pick up the new art automatically. The studio theme leaves rent, access and the 35-person limit unchanged.
+
+![Broadcast and Standard Offices in an operating tower](broadcast-tower.png)
+
 ## Your first lease
 
 1. Build a lobby on G. Reserve eight adjacent bays outside it on the same level, or build a connected upper floor with a staircase or lift.
@@ -113,9 +134,11 @@ The host game uses its existing C# simulation clock, room IDs, transport, servic
 |---|---|
 | Catalogue and placement | `vd_offices/catalogue.json`, `vd_offices/companies.json`, `OfficeCatalog.cs`, `OfficeLayout.cs`, construction, simulation rules and transport placement |
 | Leases, traffic and saving | `src/VerticalDistrict.Core/Simulation/GameSession.Office*.cs` and the existing tenancy, routines, demolition and persistence files |
-| Cutaway and controls | `Scripts/OfficeArt*.cs`, `Scripts/TowerCanvas*.cs` and `Scripts/Main.Office*.cs` |
-| Tests | Office cases under `tests/`, the pre-expansion save fixture, `Scripts/Main.OfficeTests.cs`, `tools/verify.ps1` and `tools/export-windows.ps1` |
+| Interiors and controls | `Assets/Rooms/Offices/`, `Assets/Rooms/frames.json`, `Scripts/OfficeArt.cs`, `Scripts/TowerCanvas*.cs` and `Scripts/Main.Offices.cs` |
+| Tests | Office cases under `tests/`, the pre-expansion save fixture, `Scripts/Main.OfficeTests.cs`, `Scripts/Main.OfficeVariantTests.cs`, `tools/verify.ps1` and `tools/export-windows.ps1` |
 
-The referenced standalone studio, artwork and test pack were unavailable. The project implements the 24 designs directly with original pixel art at 40 × 48 pixels per bay and four animation frames. The 1,285 seated and 275 standing positions share one layout with the worker simulation. The game uses its normal site dimensions, money and progression.
+The [room sprite guide](ROOM_SPRITES.md#ten-layouts-per-office) explains how to edit the separate menu and tower PNGs. Menu artwork uses 40 × 48 pixels per bay. Across the 24 designs, the simulation tracks 1,285 seated and 275 standing positions. Every layout of a given office uses the same positions.
 
 Run `tools/verify.ps1` from the source checkout for the full suite. Focused cases exercise independent leases, an occupied headquarters, departure and relisting, a two-week work schedule, renewal and mid-journey saves, existing office saves and placement at the height limit. The Godot scene check uses `-- --construction-smoke --offices-smoke`. Add `--offices-capture` in a graphical run to regenerate the screenshots.
+
+Run `-- --construction-smoke --rooms-smoke` to check all 230 layouts against their placement previews and verify the layout cycle. Add `--office-variant-captures` in a graphical run to save both layout galleries to `artifacts`.

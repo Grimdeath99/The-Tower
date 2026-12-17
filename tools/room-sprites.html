@@ -34,6 +34,10 @@ label{display:block;min-width:0}
   text-transform:uppercase;margin-bottom:7px}
 aside{display:flex;flex-direction:column;background:#0d1a2b;border-right:1px solid var(--line);min-height:0}
 .filters{padding:17px 14px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.group-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:5px}
+.group-heading .tag{margin:0}
+#offices{height:25px;padding:2px 8px;font-size:13px;color:var(--sky)}
+#offices[aria-pressed=true]{color:white;border-color:var(--sky);background:#143959}
 #search::placeholder{color:#97aec8}
 #mobile{display:none}
 nav{padding:0 10px 18px;overflow:auto;scrollbar-color:#395574 transparent}
@@ -46,6 +50,15 @@ main{min-width:0;overflow:auto;display:grid;padding:20px;gap:15px;
   grid-template-columns:minmax(0,1fr) minmax(285px,.93fr);grid-template-rows:auto minmax(225px,1fr) auto}
 .headline,.stage{grid-column:1/-1}
 .headline{justify-content:space-between;flex-wrap:wrap}
+#layouts{max-width:100%}
+#layoutOptions{display:grid;grid-template-columns:repeat(10,minmax(0,34px));gap:3px}
+#layoutOptions label{position:relative}
+#layoutOptions input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}
+#layoutOptions span{display:block;text-align:center;padding:8px 0;background:#101f33;border:1px solid #395574;
+  border-radius:4px;font:bold 14px var(--mono);color:#c1d9ef}
+#layoutOptions input:hover+span{background:#193754;border-color:var(--sky)}
+#layoutOptions input:checked+span{color:#091423;background:var(--sky);border-color:var(--sky)}
+#layoutOptions input:focus-visible+span{outline:2px solid #ffd080;outline-offset:2px}
 #category{color:var(--sky);margin-bottom:3px}
 #title{font-size:clamp(20px,2.1vw,30px);line-height:1.15;overflow-wrap:anywhere}
 #room{color:var(--dim);font-size:13px}
@@ -74,6 +87,10 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
   outline:1px solid #426384;background:#081421;cursor:crosshair}
 #sheet{display:block;max-width:100%;max-height:133px}
 #highlight{pointer-events:none;position:absolute;border:2px solid var(--mint);box-shadow:0 0 0 9999px #07111f96}
+@media(max-width:1150px){
+  #layouts{order:1;width:100%}
+  #layoutOptions{grid-template-columns:repeat(10,minmax(0,1fr))}
+}
 @media(max-width:980px){
   main{padding:14px;gap:12px;grid-template-columns:minmax(0,1fr)}
   .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -87,7 +104,7 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
   header h1{font-size:14px;margin:0;padding-left:10px}
   #totals,nav{display:none}
   #mobile{display:block;grid-column:1/-1}
-  .filters{grid-template-columns:1fr 1fr;padding:12px 14px}
+  .filters{grid-template-columns:1fr 1fr;padding:12px 14px;align-items:end}
   main{grid-template-rows:auto clamp(275px,45vh,430px) auto auto}
   .controls{padding:8px;gap:5px;flex-wrap:wrap}
   input[type="range"]{order:-1;flex-basis:100%;height:24px}
@@ -108,7 +125,13 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
 <aside>
   <div class="filters">
     <label><span class="tag">Find a sprite</span><input id="search" type="search" placeholder="Room or ID" autocomplete="off"></label>
-    <label><span class="tag">Group</span><select id="group"></select></label>
+    <div>
+      <div class="group-heading">
+        <label class="tag" for="group">Group</label>
+        <button id="offices" aria-pressed="false" title="Toggle the Offices group">Offices</button>
+      </div>
+      <select id="group"></select>
+    </div>
     <label id="mobile"><span class="tag">Room or prop</span><select id="picker"></select></label>
   </div>
   <nav id="list" aria-label="Rooms and props"></nav>
@@ -117,6 +140,10 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
 <main>
   <div class="headline">
     <div><span class="tag" id="category"></span><h2 id="title"></h2><code id="room"></code></div>
+    <div id="layouts" hidden>
+      <span class="tag" id="layoutLabel">Layout</span>
+      <div id="layoutOptions" role="radiogroup" aria-labelledby="layoutLabel"></div>
+    </div>
     <div class="row">
       <button id="minus" aria-label="Zoom out">−</button>
       <select id="zoom" aria-label="Preview zoom"><option value="0">Fit</option></select>
@@ -166,17 +193,21 @@ const order = new Intl.Collator("en", {numeric:true});
 const levels = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 const rooms = Object.keys(groups).map(id => ({
   id, group:groups[id].sheets[0].split("/")[0],
-  name:id.split("-").map(word => word === "hq" ? "HQ" : word[0].toUpperCase()+word.slice(1)).join(" ")
+  name:groups[id].name || (id === "office" ? "Standard Office" : id === "office-media-duplex" ? "Broadcast Office" :
+    id.split("-").map(word => word === "hq" ? "HQ" : word[0].toUpperCase()+word.slice(1)).join(" "))
 })).sort((a,b) => order.compare(a.group,b.group) || order.compare(a.name,b.name));
 
-let current, frame, sequences, timer, zoom = 1;
+let current, frame, sequences, frameNames, layout, timer, zoom = 1;
+const layoutPattern = /^(tower|catalog)-(\d{2})-/;
+const layoutOf = key => key.match(layoutPattern)?.[2];
 const keys = () => sequences.get($("sequence").value);
 const region = () => groups[current.id].frames[frame];
 
 function filter() {
+  $("offices").setAttribute("aria-pressed", String($("group").value === "Offices"));
   const query = $("search").value.toLowerCase().trim().replace(/[-_]/g," ");
   const matches = rooms.filter(item => (!$("group").value || item.group === $("group").value) &&
-    (item.group + " " + item.name).toLowerCase().includes(query));
+    (item.group + " " + item.name + " " + item.id).toLowerCase().replace(/[-_]/g," ").includes(query));
   $("list").replaceChildren();
   $("picker").replaceChildren();
   $("empty").hidden = matches.length > 0;
@@ -226,25 +257,48 @@ function selectRoom(item) {
   $("title").textContent = item.name;
   $("room").textContent = item.id;
   const records = groups[item.id].frames;
-  const names = Object.keys(records).sort(order.compare);
+  frameNames = Object.keys(records).sort(order.compare);
+  const choices = [...new Set(frameNames.map(layoutOf).filter(Boolean))].sort(order.compare);
+  $("layouts").hidden = !choices.length;
+  $("layoutOptions").replaceChildren();
+  for (const number of choices) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "layout";
+    input.value = number;
+    input.onchange = () => show(frame.replace(layoutPattern, "$1-"+number+"-"));
+    const caption = document.createElement("span");
+    caption.textContent = number;
+    label.append(input,caption);
+    $("layoutOptions").append(label);
+  }
+  const first = ["tower-01-quiet-0","tower-newsroom-quiet-0","catalog-busy-0","catalog-0","day-0","tokyo-preview"].find(k => records[k]);
+  const largest = frameNames.reduce((a,b) => records[a][3]*records[a][4] >= records[b][3]*records[b][4] ? a : b);
+  $("zoom").value = "0";
+  sequences = null;
+  show(first || largest);
+}
+
+function listSequences(number) {
+  layout = number;
+  for (const input of $("layoutOptions").querySelectorAll("input")) input.checked = input.value === layout;
   sequences = new Map();
   $("frame").replaceChildren();
   $("sequence").replaceChildren();
-  for (const key of names) {
+  for (const key of frameNames) {
+    if (layout && layoutOf(key) !== layout) continue;
     const name = family(key);
     if (!sequences.has(name)) sequences.set(name, []);
     sequences.get(name).push(key);
     $("frame").add(new Option(key,key));
   }
   for (const [name, frames] of sequences)
-    $("sequence").add(new Option(name + (frames.length > 1 ? "  ·  "+frames.length : ""),name));
-  const first = ["catalog-busy-0","catalog-0","day-0","tokyo-preview"].find(k => records[k]);
-  const largest = names.reduce((a,b) => records[a][3]*records[a][4] >= records[b][3]*records[b][4] ? a : b);
-  $("zoom").value = "0";
-  show(first || largest);
+    $("sequence").add(new Option(name.replace(layoutPattern,"$1-") + (frames.length > 1 ? "  ·  "+frames.length : ""),name));
 }
 
 function show(key) {
+  if (!sequences || layoutOf(key) !== layout) listSequences(layoutOf(key));
   frame = key;
   $("frame").value = key;
   $("sequence").value = family(key);
@@ -330,11 +384,18 @@ sheet.onclick = event => {
   const px = (event.clientX-box.left)*sheet.naturalWidth/box.width;
   const py = (event.clientY-box.top)*sheet.naturalHeight/box.height;
   const page = region()[0];
+  let match;
   for (const [key,[p,x,y,w,h]] of Object.entries(groups[current.id].frames)) {
     if (p === page && x <= px && px < x+w && y <= py && py < y+h) {
-      pause(); show(key); break;
+      match = key;
+      if (layoutOf(key) === layout) break;
     }
   }
+  if (match) { pause(); show(match); }
+};
+$("offices").onclick = () => {
+  $("group").value = $("group").value === "Offices" ? "" : "Offices";
+  filter();
 };
 $("group").onchange = $("search").oninput = filter;
 $("picker").onchange = () => selectRoom(rooms.find(item => item.id === $("picker").value));
@@ -367,7 +428,8 @@ if (rooms.length) {
   for (const name of new Set(rooms.map(item => item.group))) $("group").add(new Option(name,name));
   const count = Object.values(groups).reduce((sum,item) => sum+item.sheets.length,0);
   $("totals").textContent = rooms.length+" entries  /  "+count+" PNGs";
-  current = rooms.find(item => item.id === "indoor-sky-wheel") || rooms[0];
+  current = rooms.find(item => item.id === location.hash.slice(1)) ||
+    rooms.find(item => item.id === "office-software") || rooms[0];
   filter();
   selectRoom(current);
 } else {

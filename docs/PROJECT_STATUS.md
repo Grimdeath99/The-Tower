@@ -1,5 +1,23 @@
 # Vertical District project status
 
+## 2026-12-17 · Modern office interiors
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Glass-Offices-Windows-x64.zip) · [Ten layouts](office-variants.png) · [Multi-storey interiors](office-interiors.png) · [Editable sprites](../artifacts/VerticalDistrict-Room-Sprites.zip)
+
+All 23 remaining office types have ten layouts each. Their glass panels match the Standard and Broadcast offices, which keep their existing artwork. The [office guide](OFFICES.md#choosing-an-office-layout) explains how to preview a layout and find it again after reloading. The updated sprite pack contains 593 PNG sheets. Custom sheets for the 23 redesigned offices need the new frame positions and dimensions.
+
+## 2026-12-17 · Broadcast Office
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Broadcast-Offices-Windows-x64.zip) · [Five studio designs](broadcast-offices.png) · [In-game view](broadcast-tower.png)
+
+Broadcast Offices use two floors of modern glass panels. Their camera sets and control rooms vary by location within the tower. The preview, occupied interior, and vacant suite share the same windows. [Edit the two sprite sheets](ROOM_SPRITES.md#broadcast-office).
+
+## 2026-12-17 · Standard Office
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Standard-Offices-Windows-x64.zip) · [20 variations](standard-offices.png) · [Sprite sheet](../Assets/Rooms/Classic/office.png)
+
+Standard Offices use matching glass panels with five furnishing sets and four desk arrangements. Floor and bay determine the layout for both construction and saved offices. Vacant offices retain the window treatment of the furnished room.
+
 ## 2026-12-17 · Editable room sprites
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Room-Sprites-Windows-x64.zip) · [Sprite pack and browser](../artifacts/VerticalDistrict-Room-Sprites.zip) · [Artist guide](ROOM_SPRITES.md)

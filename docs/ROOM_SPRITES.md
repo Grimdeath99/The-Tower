@@ -1,6 +1,6 @@
 # Editing room sprites
 
-All 206 room types use editable PNGs. The sprite collection contains 437 sheets with 4,776 distinct cells. Some states share artwork, so the frame index has 5,893 names. The room artwork comes from Vertical District. The stacked state strips follow the layout of the reference images.
+All 206 room types use editable PNGs. The sprite collection contains 593 sheets with 10,069 distinct cells. Some states share artwork, so the frame index has 11,202 names. The browser lists 260 entries including props and overlays.
 
 ![An office, corner shop and café from vacancy or closing through the morning rush](sprite-tower.png)
 
@@ -30,7 +30,63 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 
 In **frames.json**, look up the room ID, then its frame name. Each frame lists the sheet number, left edge, top edge, width and height in that order. Sheet numbers start at zero. Pixel coordinates start in the upper left.
 
-For example, **office** uses **Classic/office.png**. Its first furnished frame is **day-0** at the top of the strip. Its matching empty office, **vacant-0**, starts 56 pixels lower. Each is 132 × 56 pixels. A shared cell changes every state that points to it.
+## Standard Office
+
+![Twenty Standard Offices with a shared modern glass wall](standard-offices.png)
+
+All 20 variations use six floor-to-ceiling glass panels. Move the construction preview five bays horizontally to advance one layout. Each floor offsets the starting layout by seven places. The game uses the office position to keep the appearance stable on reload. Existing offices also receive the new look.
+
+Open **Classic/office.png** in a pixel editor. The sheet is 528 × 336 pixels. Each cell is 132 × 56 pixels. The first five rows run from **day-0** to **day-19**, left to right. The last row contains four shared vacant interiors. Each one keeps the window blinds of its column. Editing a vacant cell changes all five offices above it. Older 132 × 336 office replacements need to be transferred into this new sheet.
+
+| Column | Desk arrangement | Workers face from left to right |
+| --- | --- | --- |
+| 1 | Row | Left, left, left, left |
+| 2 | Pairs | Right, left, right, left |
+| 3 | Back to back | Left, right, left, right |
+| 4 | Inward | Right, right, left, left |
+
+Keep the four workstations 32 pixels apart. For the first workstation, the seated worker is at x = 26 when facing left or x = 10 when facing right. The corresponding 11 × 6 monitor begins at x = 11 or x = 14 and y = 28. Leave the screen dark in the PNG. The game lights it when someone types. Draw all furniture in the sheet and leave people and signs to the game.
+
+## Broadcast Office
+
+![The five glass Broadcast Offices in the tower and the Build menu](broadcast-offices.png)
+
+Look for **Broadcast Office** in the sprite browser. The room ID is **office-media-duplex**. Both sheets use the same five columns from left to right — Newsroom, Weather, Sports, Finance and World Desk. The final column uses **world** in frame names.
+
+| File in Offices | Sheet size | Cell size | Rows from the top |
+| --- | --- | --- | --- |
+| office-media-duplex-2.png | 1,335 × 840 | 267 × 120 | Construction, vacant, closed, four live frames |
+| office-media-duplex.png | 2,000 × 1,728 | 400 × 96 | Four construction frames, vacant, closed, four quiet, four partly staffed, four fully staffed |
+
+Use **tower-weather-quiet-0** to find the first Weather frame in the tower. Keep permanent employees out of the tower sheet. The simulation draws up to 35 people, leaving the lower right studio clear for the camera and desk. The menu sheet includes sample employees. In both sheets, preserve the window frames and floor heights across all four phases so only the equipment and activity move.
+
+These sheets are five times as wide as the previous single-column sheets. To adapt a custom replacement, copy its cells into the desired column of the new sheet. Running the room test with **--broadcast-office-captures** in graphical mode saves the comparison and a test tower to **artifacts**.
+
+## Ten layouts per office
+
+The other 23 office types each have ten layouts with matching modern window panels. In the offline sprite browser, select **Offices** and search by name or room ID. The browser opens on **Software Office** by default. Choose **Layout** 01–10 to compare the same state and animation frame across layouts. You can also switch while **Play** is running.
+
+Each layout has 25 frames. Use **Sequence** to choose a state or **Frame key** to jump to a specific frame.
+
+| Artwork | Four frames each, numbered 0–3 | One frame each, numbered 0 |
+| --- | --- | --- |
+| Tower interior (`tower`) | `quiet` | `construction`, `vacant`, `closed` |
+| Build menu (`catalog`) | `construction`, `quiet`, `some`, `busy` | `vacant`, `closed` |
+
+The tower uses the `quiet` interior at every staffing level and draws actual employees separately. Keep workstations aligned with the employee positions across all ten layouts. Menu frames include sample employees.
+
+### Updating a replacement pack
+
+The old single-layout packs for these 23 offices need the new filenames and cell positions. Start with the current sheets and copy your art into each matching cell. Open the PNG link below the preview and use **Top left** and **Frame** to locate the cell. Animation frames can span several sheets. For example, Software Office layout 01 uses these files under **Assets/Rooms/Offices**.
+
+| Frame key | PNG | Top left | Cell size |
+| --- | --- | --- | --- |
+| `catalog-01-busy-0` | office-software.png | 0, 0 | 440 × 48 |
+| `tower-01-quiet-0` | office-software-2.png | 0, 0 | 294 × 56 |
+| `tower-01-quiet-1` | office-software-3.png | 0, 0 | 294 × 56 |
+| `tower-01-quiet-2` | office-software-3.png | 0, 280 | 294 × 56 |
+
+## Other frame types
 
 **catalog** frames are menu illustrations. **tower** frames are gameplay interiors. Some designs use both sizes so that signs and furnishings stay readable at different scales. The controller places live occupants and selects frames according to the clock, room state and staff. It also layers shutters, changing signs and equipment over the interior. The title screen has separate decorative artwork in **Assets/Cutaway**.
 

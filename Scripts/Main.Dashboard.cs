@@ -44,9 +44,8 @@ public partial class Main
         // caches it by location, unlike the generic facility atlas below.
         var definition = Catalog.Get(id);
         if (id == "subway") return SubwayArt.Preview(Session.LocationId);
-        if (IsHousing(definition) || definition.Operations.Model == "Shop") return Canvas.RoomPreview(definition);
-        if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
-            return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
+        if (id == "office" || IsHousing(definition) || definition.Operations.Model == "Shop")
+            return Canvas.RoomPreview(definition);
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
         if (definition.Office != null) return _propertyPhotos[id] = OfficeArt.Preview(definition, 0, "busy");
         if (definition.Service != null) return _propertyPhotos[id] = ServiceArt.Preview(definition);

@@ -4,6 +4,12 @@ You run the whole building. Room placement determines who has a reason to visit.
 
 [Edit the room sprites](ROOM_SPRITES.md) to change interiors, storefronts and equipment in the project or the Windows game.
 
+The [20 Standard Office variations](standard-offices.png) share the same modern glass wall. Move the preview five bays to see the next arrangement. Occupants face their desks and only the screens in use light up.
+
+The [five Broadcast Offices](OFFICES.md#broadcast-office) use matching window panels on both floors. Each studio has its own video wall, camera and on-air equipment.
+
+The [other 23 office types](OFFICES.md#choosing-an-office-layout) each have ten interiors with the same glass panels. Compare [ten Engineering Firm layouts](office-variants.png) or [six multi-storey offices](office-interiors.png). Moving one office width to the right advances one layout. Moving up one floor advances three. Your placement preview shows the exact layout the office will keep when you reload.
+
 **Build → Offices → Company names** lets you [browse suggestions, rename a company or change the location for future names](COMPANY_NAMES.md).
 
 **Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set the next asking rent under **Manage → Tenants & rooms → Tenants**, and use **Analytics → Offices** to investigate delays floor by floor.

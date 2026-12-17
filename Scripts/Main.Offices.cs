@@ -16,6 +16,42 @@ public partial class Main
     private string _favoriteOfficesPath = "";
     private TextureRect _officeGuideArt = null!;
 
+    // The card is illustrative. Only the placement ghost determines the built layout.
+    private void AnimateBroadcastCard(TextureRect image, FacilityDefinition definition)
+    {
+        var timer = new Godot.Timer { WaitTime = 0.2, Autostart = true };
+        int frame = 0;
+        timer.Timeout += () =>
+        {
+            if (!image.IsVisibleInTree() || EnvironmentPreferences.ReducedMotion) return;
+            frame = (frame + 1) % (20 * OfficeArt.BroadcastCount);
+            image.Texture = OfficeArt.Preview(definition, frame, "busy", frame / 20);
+        };
+        image.AddChild(timer);
+    }
+
+    // Only the hovered card cycles. All ten stills use the same compact sheet.
+    private void PreviewSuiteLayouts(Button card, TextureRect image, FacilityDefinition definition)
+    {
+        var timer = new Godot.Timer { WaitTime = 1.6 };
+        int style = 0;
+        void Reset()
+        {
+            timer.Stop();
+            style = 0;
+            image.Texture = OfficeArt.Preview(definition);
+        }
+        timer.Timeout += () =>
+        {
+            if (!image.IsVisibleInTree() || EnvironmentPreferences.ReducedMotion) { Reset(); return; }
+            style = (style + 1) % OfficeArt.SuiteCount;
+            image.Texture = OfficeArt.Preview(definition, style: style);
+        };
+        card.MouseEntered += () => { if (!EnvironmentPreferences.ReducedMotion) timer.Start(); };
+        card.MouseExited += Reset;
+        image.AddChild(timer);
+    }
+
     // Keep the original small office on its own rules and save identity.
     private static bool IsOffice(FacilityDefinition d) => d.Operations.Model == "Office";
     private static string OfficeGroup(FacilityDefinition d) => d.Office?.Group ?? "Small";

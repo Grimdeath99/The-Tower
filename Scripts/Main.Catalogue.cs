@@ -177,7 +177,7 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id == "subway";
+        bool fullImage = d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office";
         var body = Column(home || IsOffice(d) || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
@@ -188,12 +188,15 @@ public partial class Main
         // The text wraps at the current rail width. Reflow on scrollbar or UI scale changes.
         body.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(0, body.GetCombinedMinimumSize().Y + 20);
         var interior = PropertyPhoto(d.Id);
-        body.AddChild(new TextureRect { Name = "Interior", Texture = interior,
+        var cardImage = new TextureRect { Name = "Interior", Texture = interior,
             MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, home ? (d.Height == 2 ? 92 : 56) : hotel ? 86 :
                 fullImage ? MathF.Round(174f * interior.GetHeight() / interior.GetWidth()) : 54),
             TextureFilter = TextureFilterEnum.Nearest,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = home || fullImage
-                ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered });
+                ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered };
+        body.AddChild(cardImage);
+        if (d.Office?.PackId == "media_duplex") AnimateBroadcastCard(cardImage, d);
+        else if (d.Office != null) PreviewSuiteLayouts(card, cardImage, d);
         var title = Row(6);
         title.MouseFilter = MouseFilterEnum.Ignore;
         if (d.Shop is { } profile) title.AddChild(ShopMark(profile.Icon, 28));

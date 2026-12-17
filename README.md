@@ -4,13 +4,25 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Room-Sprites-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Glass-Offices-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
 
 For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
 ## Edit room sprites
+
+[Ten Engineering Firm layouts](docs/office-variants.png) · [Multi-storey offices](docs/office-interiors.png) · [Browse the sprites](artifacts/RoomSpriteBrowser.html)
+
+In **Build → Offices**, 23 office types now have ten interiors each. The glass panels match across the tower. Hover over a card to compare layouts, then move the placement preview one office width to see the next layout. [How office layouts work](docs/OFFICES.md#choosing-an-office-layout)
+
+[Five Broadcast Offices](docs/broadcast-offices.png) · [In-game view](docs/broadcast-tower.png)
+
+In **Build → Offices → Duplex**, choose **Broadcast Office**. Move the preview ten bays to see the next studio. Each two-storey office has glass panels, live production monitors and a camera facing its own set.
+
+[See all 20 Standard Offices](docs/standard-offices.png) · [Open the PNG sheet](Assets/Rooms/Classic/office.png)
+
+Each Standard Office has six modern window panels. Move the placement preview five bays to see the next layout. The desks, chairs, plants and equipment change with the layout. The office keeps the same look when you reload a save.
 
 [Download the editable PNGs and offline browser](artifacts/VerticalDistrict-Room-Sprites.zip) · [Editing guide](docs/ROOM_SPRITES.md) · [Room states](docs/sprite-tower.png)
 

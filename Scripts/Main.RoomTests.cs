@@ -30,6 +30,7 @@ public partial class Main
         await Draw("tokyo");
         Canvas.VerifyOccupantAnchors();
         var office = Session.RoomPresentations.Values.First(v => v.Room.DefinitionId == "office" && v.Inside > 0);
+        await VerifyStandardOfficeSprites(office, Check);
         ClickAt(office.Room.X, office.Room.Floor);
         Canvas.ChangeZoom(1.7f / Canvas.Zoom);
         FramePlacement(office.Room.X + 2, office.Room.Floor);
@@ -130,14 +131,23 @@ public partial class Main
         Check(Session.Serialize() == tall && Session.RoomPresentations.Count == World.Rooms.Count,
             "Culling changed the tower.");
         if (capture) await CaptureRoomGallery();
-        GD.Print($"ROOMS_SMOKE_PASS: {Catalog.Definitions.Count} definitions, {World.Rooms.Count} rooms, " +
-            $"{World.SiteWidth} bays, {World.Floors.Count} floors. Presence, queues, layout, pause, clock and save isolation.");
+        if (DisplayServer.GetName() != "headless" && OS.GetCmdlineUserArgs().Contains("--office-variant-captures"))
+            await SaveOfficeVariantGalleries();
+        int roomCount = World.Rooms.Count, floors = World.Floors.Count;
+        if (DisplayServer.GetName() != "headless" && OS.GetCmdlineUserArgs().Contains("--broadcast-office-captures"))
+        {
+            await SaveBroadcastOfficeGallery();
+            await CaptureBroadcastDistrict();
+        }
+        GD.Print($"ROOMS_SMOKE_PASS: {Catalog.Definitions.Count} definitions, {roomCount} rooms, " +
+            $"{World.SiteWidth} bays, {floors} floors. Presence, queues, layout, pause, clock and save isolation.");
     }
 
     private void VerifyRoomSprites(Action<bool, string> check)
     {
         var summary = RoomSprites.ValidateCatalog(Catalog);
         var sheets = new HashSet<Texture2D>();
+        int suites = 0;
         var original = Session;
         try
         {
@@ -159,6 +169,12 @@ public partial class Main
                 check(built.Success, $"{d.Id}: {built.Message}");
                 if (d.Office != null || d.Service != null || d.Leisure != null) Session.Advance(60);
                 var view = Session.PresentationFor(built.EntityId!.Value);
+                if (d.Id == "office-media-duplex") VerifyBroadcastOfficeSprites(d, view, check);
+                else if (d.Office != null)
+                {
+                    Canvas.VerifyOfficeVariants(d, view, check);
+                    suites++;
+                }
                 if (IsHousing(d)) check(view.Profile.Activity == RoomActivityPolicy.Household && view.Profile.Vacancy ==
                     (d.Operations.Model == "Home" ? RoomVacancyPolicy.Lease : RoomVacancyPolicy.Ownership),
                     "Housing visual policy " + d.Id);
@@ -173,6 +189,8 @@ public partial class Main
             }
         }
         finally { Session = original; }
+        check(suites == 23, $"Expected 23 offices with ten variants, found {suites}.");
+        GD.Print("OFFICE_VARIANTS_PASS: 23 office types, 230 distinct placements and matching catalogue previews.");
 
         // Two non-adjacent open lockers must share the base without opening the middle one.
         var lockers = Catalog.Get("parcel-lockers").Service!;

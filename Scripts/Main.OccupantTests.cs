@@ -36,9 +36,18 @@ public partial class TowerCanvas
             }
             else if (!view.Occupants.Contains(actor) || !used.Add((room.Id, visual.Position)))
                 throw new InvalidOperationException($"Unbound or shared interior anchor in {room.DefinitionId}.");
-            if (visual.Pose == PersonPose.Type &&
-                (room.DefinitionId != "office" || actor.Role != "Worker" || (visual.Position.X - room.X * Bay - 28) % 32 != 0))
-                throw new InvalidOperationException("Typing without an assigned office desk.");
+            if (visual.Pose == PersonPose.Type)
+            {
+                int localX = (int)visual.Position.X - room.X * Bay - 2;
+                string directions = (StandardOfficeStyle(room.X, room.Floor) % 4) switch
+                {
+                    1 => "RLRL", 2 => "LRLR", 3 => "RRLL", _ => "LLLL"
+                };
+                bool facesLeft = directions[localX / 32] == 'L';
+                if (room.DefinitionId != "office" || actor.Role != "Worker" ||
+                    visual.FacingLeft != facesLeft || localX % 32 != (facesLeft ? 26 : 10))
+                    throw new InvalidOperationException("Typing without an assigned office desk.");
+            }
             if (actor.Activity == PersonActivity.Working &&
                 (room.Id != actor.ServiceTargetId || visual.Pose != ServicePose(session.ServiceTaskForWorker(actor.Id)!.Kind)))
                 throw new InvalidOperationException("Service worker was drawn away from the work site.");

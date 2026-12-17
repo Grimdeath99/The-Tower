@@ -29,7 +29,9 @@ foreach ($entry in $sets.PSObject.Properties) {
         $count++
     }
 }
-foreach ($name in @('ROOM_SPRITES.md','sprite-tower.png')) {
+$guides = @('ROOM_SPRITES.md','sprite-tower.png','standard-offices.png','broadcast-offices.png',
+    'office-variants.png','office-interiors.png')
+foreach ($name in $guides) {
     Copy-Item -LiteralPath (Join-Path $root ('docs/' + $name)) -Destination $guide
 }
 [IO.File]::WriteAllText((Join-Path $pack 'frames.json'), $manifest, $utf8)
@@ -40,7 +42,7 @@ $temp = $staging + '.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($staging, $temp, [IO.Compression.CompressionLevel]::Optimal, $false)
 $archive = [IO.Compression.ZipFile]::OpenRead($temp)
 try {
-    if ($archive.Entries.Count -ne $count + 4) { throw 'Unexpected file count in sprite package.' }
+    if ($archive.Entries.Count -ne $count + 2 + $guides.Count) { throw 'Unexpected file count in sprite package.' }
     foreach ($item in $archive.Entries) {
         $stream = $item.Open()
         try { $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
