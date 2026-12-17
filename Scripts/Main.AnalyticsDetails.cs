@@ -154,7 +154,7 @@ public partial class Main
             pair.AddChild(Text(FinanceMoney(row.Entry.AmountMinor),16,Ink));
             stack.AddChild(pair);
             stack.AddChild(Wrap($"{FinanceCategoryName(row.Entry.Category)}  ·  {row.Label}",15,Accent));
-            stack.AddChild(Wrap(row.Entry.Description,14,Muted));
+            stack.AddChild(Wrap(Session.CompanyDescription(row.Entry, includeName: false),14,Muted));
             if (row.RoomId.HasValue)
             {
                 var actions = Row(); actions.AddChild(Space());

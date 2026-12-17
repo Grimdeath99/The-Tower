@@ -42,9 +42,10 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         var game = Read(saved);
         var current = Node(game.Serialize());
         var expected = old.DeepClone().AsObject();
+        CatalogueMigration.ExpectCompanyDirectory(expected);
         expected["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
         expected["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone();
-        Check(JsonNode.DeepEquals(expected, current), "Dining migration changed the saved district beyond its two fingerprints.");
+        Check(JsonNode.DeepEquals(expected, current), "Dining migration changed the saved district beyond the fingerprints and company directory.");
 
         Equal("stationery", game.ProductForRoom(3)!.Id);
         Equal("cafe-lunch", game.ProductForRoom(4)!.Id);
@@ -112,6 +113,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
             ContentFingerprint.ForLobbyCatalog(catalog, beforeShopExpansion: true));
         var game = Read(saved);
         var current = Node(game.Serialize());
+        CatalogueMigration.ExpectCompanyDirectory(old);
         old["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
         foreach (var key in new[] { "world", "population", "people", "transport", "finance" })
             Check(JsonNode.DeepEquals(old[key], current[key]), "Expansion changed " + key + " during migration.");

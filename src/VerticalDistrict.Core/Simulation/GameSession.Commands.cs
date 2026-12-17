@@ -60,33 +60,34 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor, Transport.FirstInstallationBay);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
-        // The two established depots retain their original placement rules, including
-        // older towers where the shared circulation layer crosses a service desk.
-        bool exclusive = d.ReservesTransitSpace();
+        // Single-storey offices already checked for any installation in bay order.
+        // Shared floors still have to respect the transport family's placement rules.
+        if (d.Office == null || !d.ReservesTransitSpace())
+        {
+            for (int level = floor; level < floor + d.Height; level++)
+            {
+                if (d.ReservesTransitSpace() && Transport.OverlapsInstallation(x, level, d.Width, 1))
+                    return new(false, $"Floor {level}. Keep {d.Name} clear of shafts, stairs and landings.", result.CostMinor);
+                var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
+                if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
+            }
+        }
         if (d.Office != null)
         {
-            // All transport channels were checked in scan order with the structural footprint.
             if (BlockedOfficeFloor(Entrance, x, floor, d.Height) is int blocked)
                 return new(false, OfficeAccessWarning(blocked, x), result.CostMinor);
         }
         else
         {
-            for (int level = floor; level < floor + d.Height; level++)
-            {
-                if (exclusive && Transport.OverlapsInstallation(x, level, d.Width, 1))
-                    return new(false, $"Floor {level}. Keep all {d.Name} levels clear of shafts, stairs and landings.", result.CostMinor);
-                var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
-                if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}" };
-            }
             // Other upper rooms share the base entrance. The door needs public access in both
             // directions even when the tower uses one-way escalators. Structural replay
             // stays independent of routes that may have changed since construction.
-            if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || exclusive) &&
+            if ((d.Residential != null && d.Height > 1 || DecorCatalog.IsRoom(id) || d.RequiresConnectedSite()) &&
                 (Entrance is not { } lobby || !Transport.CanReach(lobby.Floor, lobby.X, floor, x)
                     || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
                 return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
         }
-        if (exclusive && id != "subway" && World.Rooms.Count >= UtilityCapacity)
+        if (d.RequiresConnectedSite() && id != "subway" && World.Rooms.Count >= UtilityCapacity)
             return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
         if (id == "dock")
         {

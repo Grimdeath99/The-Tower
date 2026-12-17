@@ -290,6 +290,7 @@ public sealed partial class GameSession
     }
     private void RemoveBusinessRoom(long roomId)
     {
+        _companyByRoom.Remove(roomId);
         _offices.Remove(roomId);
         _selectedProducts.Remove(roomId);
         foreach (var tenant in _tenants.Values.Where(t => t.RoomId == roomId).ToArray())

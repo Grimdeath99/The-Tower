@@ -69,7 +69,7 @@ public sealed partial class GameSession
             _ when inside == 0 => $"Next shift starts at {d.OpenHour:00}:00",
             _ => $"{inside} at work"
         };
-        return new(room.Id, s.Company, status, note, d.Capacity, inside, onSite, DemandFor(room.Id).Satisfaction,
+        return new(room.Id, OfficeCompany(room.Id), status, note, d.Capacity, inside, onSite, DemandFor(room.Id).Satisfaction,
             _serviceTasks.Values.Count(t => t.RoomId == room.Id && !ServiceTaskIsTerminal(t)), d.TermDays, tier,
             (int)Math.Min(int.MaxValue, s.VacantSeconds / 60), signed ? tenant!.AgreedRentMinor : 0, op.PriceMinor,
             signed ? s.RenewalTick : 0, tenant == null ? Math.Max(0, SearchTime(d, tier) - s.SearchSeconds) : 0,

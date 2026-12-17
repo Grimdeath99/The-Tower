@@ -27,6 +27,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public FacilitySnapshot? Facilities { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OfficeState[]? Offices { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CompanyDirectorySnapshot? Companies { get; init; }
     public AnalyticsArchive? Analytics { get; init; }
 }
 
@@ -40,20 +42,23 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
                     && !(type.Type == typeof(PersonalWallet) && p.Name is "dining" or "savingsMinor")
-                    && !(type.Type == typeof(TenantContract) && p.Name == "rentBudgetMinor")
+                    && !(type.Type == typeof(TenantContract) && p.Name is "rentBudgetMinor" or "companyId")
+                    && !(type.Type == typeof(OfficeState) && p.Name == "company")
+                    && !(type.Type == typeof(CompanyRecord) && p.Name == "conflictingLegacyName")
+                    && !(type.Type == typeof(GameNotice) && p.Name == "companyId")
                     && !(type.Type == typeof(CondoOwnership) && p.Name == "purchaseBudgetMinor")
                     && !(type.Type == typeof(BusinessSnapshot) && p.Name == "dining")
                     && !(type.Type == typeof(PersonState) && p.Name == "displacedFromRoomId")
                     && !(type.Type == typeof(Outing) && p.Name == "decor")
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
-                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway")
+                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "companyId")
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
@@ -79,6 +84,7 @@ public sealed partial class GameSession
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(),
+            Companies = CaptureCompanies(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
             {
                 DecorVisits = _decorVisits.Count == 0 ? null : _decorVisits.Select(item =>
@@ -189,6 +195,7 @@ public sealed partial class GameSession
                 if (legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
             }
             var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
+            Require(!document.RootElement.TryGetProperty("companies", out _) || save.Companies != null, "Missing company directory.");
             Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             Require(save.World != null, "Missing construction snapshot.");
@@ -285,10 +292,12 @@ public sealed partial class GameSession
                 session._notices.Add(notice!);
             }
             session.RestoreFinances(save.Finance, legacyFinance);
+            session.RestoreCompanyDirectory(save.Companies);
             session.RestoreManagementSnapshot(save.Management, legacyManagement, legacyOwnership, legacyRetail);
             session.ValidateWorkStock();
             session.RestoreWallets(save.Population?.Wallets);
             session.RestoreShoppingHistory();
+            session.ConnectCompanies(save);
             session.RestoreOffices(save.Offices);
             session.ValidateOutings();
             session.ValidateTickets();

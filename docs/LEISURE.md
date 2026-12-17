@@ -20,7 +20,7 @@ Home gyms stay in Residential. Free stops such as the Planet Gallery and Piano S
 ## Build and inspect
 
 1. Build a lobby on **G**. For an upper venue, lay floor slabs across the whole footprint and provide a route both to and from the bottom floor. Check the power and water supply before adding rooms beyond the municipal allowance.
-2. Point at the lower-left bay. Keep the whole rectangle clear of rooms, shafts, stairs and escalator landings. One click buys the entire venue. Its upper levels have no public entrance. Equipment takes 18 game seconds to install.
+2. Point at the lower-left bay. Keep the whole rectangle clear of other rooms. [Multi-storey venues can share every floor with transport](FEATURES.md#transport-through-multi-storey-rooms). Keep shafts and landings outside single-storey venues. One click buys the entire venue. Its upper levels have no public entrance. Equipment takes 18 game seconds to install.
 3. Click any level to inspect the room. **Preview activity** in the inspector holds the clock and lets you compare construction, vacancy, closed, quiet, light attendance and busy states. **Live** returns to the previous speed. Empty open venues retain their equipment. The vacant shell is a preview only.
 4. To remove a venue, pause and use **Demolish** on any level. People need a safe route home or out. The original slabs remain. Use **Undo** before changing the tower or advancing time to restore the previous room and ledger.
 

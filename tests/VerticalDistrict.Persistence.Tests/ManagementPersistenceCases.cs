@@ -176,6 +176,10 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
             Equal(hours == 16, needsRepair);
             var old = JsonNode.Parse(game.Serialize())!.AsObject();
             old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management"); old.Remove("population");
+            // Schema three predates company identities on notices and rent receipts.
+            old.Remove("companies");
+            foreach (var item in old["notices"]!.AsArray().Concat(old["world"]!["ledger"]!.AsArray()))
+                item!.AsObject().Remove("companyId");
             old["transport"] = TransportPersistenceCases.LegacyTransportProjection(old["transport"]!);
             var migrated = Read(old.ToJsonString());
             var task = migrated.ServiceTasks.Single(job => job.WorkerPersonId == worker.Id);
@@ -211,6 +215,10 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
         {
             var old = JsonNode.Parse(game.Serialize())!.AsObject();
             old["schemaVersion"] = 3; old["rulesFingerprint"] = LegacyRulesHash(); old.Remove("management"); old.Remove("population");
+            // Schema three predates company identities on notices and rent receipts.
+            old.Remove("companies");
+            foreach (var item in old["notices"]!.AsArray().Concat(old["world"]!["ledger"]!.AsArray()))
+                item!.AsObject().Remove("companyId");
             old["transport"] = TransportPersistenceCases.LegacyTransportProjection(old["transport"]!);
             var person = Find(old["people"]!, "id", booking.PersonId);
             person["activity"] = activity.ToString(); person["actionAt"] = game.Tick + 120;

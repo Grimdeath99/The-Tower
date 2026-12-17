@@ -77,7 +77,7 @@ public sealed partial class GameSession
         {
             departures = AccruedOffice(state, lease) / 86400;
             if (departures > 0 && !PrepareBatch([new FinancialPosting(id, departures, "Lease.Office",
-                    $"{state.Company} · tenant #{lease.Id}, final rent.")], out settleParking, -check.CostMinor))
+                    $"Tenant #{lease.Id}, final rent.")], out settleParking, -check.CostMinor))
                 return Block("Final office rent and salvage exceed the supported accounting range.");
         }
         var attached = PiecesFor(id).ToArray();

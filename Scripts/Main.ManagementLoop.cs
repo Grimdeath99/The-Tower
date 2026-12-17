@@ -239,7 +239,8 @@ public partial class Main
         if (rule.Model is not ("Shop" or "Food" or "Leisure"))
             lines.Add($"Cash received {FinanceMoney(op.GrossRevenueMinor)}  ·  cash paid {FinanceMoney(op.CostsMinor)}");
         if (Session.TenantFor(id) is { } tenant)
-            lines.Add($"Tenant #{tenant.Id} · {tenant.Status} · {tenant.MemberIds.Length} members\nAgreed daily rent {FinanceMoney(tenant.AgreedRentMinor)} · renewal Day {tenant.RenewalDay}\nLast physical occupancy Day {tenant.LastOccupiedDay} · last paid Day {tenant.LastPaidDay}" + (tenant.DepartureReason.Length > 0 ? "\n" + tenant.DepartureReason : ""));
+            lines.Add((tenant.Kind == "Office" ? Session.CompanyName(tenant.CompanyId) + "  ·  " : "") +
+                $"Tenant #{tenant.Id} · {tenant.Status} · {tenant.MemberIds.Length} members\nAgreed daily rent {FinanceMoney(tenant.AgreedRentMinor)} · renewal Day {tenant.RenewalDay}\nLast physical occupancy Day {tenant.LastOccupiedDay} · last paid Day {tenant.LastPaidDay}" + (tenant.DepartureReason.Length > 0 ? "\n" + tenant.DepartureReason : ""));
         if (rule.Model == "Condo") AppendOwnershipInspection(id, lines);
         if (rule.Model == "Hotel")
         {
@@ -253,7 +254,7 @@ public partial class Main
                 + (op.Insulated ? "\nAcoustic insulation fitted · incoming noise halved." : ""));
         lines.Add("SATISFACTION FACTORS\n" + string.Join(" · ", assessment.Factors.Select(f => $"{f.Name} {f.Score}%")));
         lines.Add("CURRENT CAUSES\n" + (assessment.Reasons.Count == 0 ? "No operating problems." : string.Join("\n", assessment.Reasons)));
-        lines.Add("RECENT ROOM TRANSACTIONS\n" + string.Join("\n", Session.FinanceTransactions().Where(t => IsRoomTransaction(t) && t.EntityId == id).TakeLast(5).Reverse().Select(t => $"#{t.Sequence} · {FinanceMoney(t.AmountMinor)} · {t.Description}")));
+        lines.Add("RECENT ROOM TRANSACTIONS\n" + string.Join("\n", Session.FinanceTransactions().Where(t => IsRoomTransaction(t) && t.EntityId == id).TakeLast(5).Reverse().Select(t => $"#{t.Sequence} · {FinanceMoney(t.AmountMinor)} · {Session.CompanyDescription(t)}")));
         _facilityLiveText.Text = string.Join("\n\n", lines);
     }
 

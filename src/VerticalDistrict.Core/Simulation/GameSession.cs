@@ -42,7 +42,7 @@ public sealed partial class GameSession
     public IReadOnlyList<RoomOperation> Operations => _operations.Values.ToArray();
     public IReadOnlyList<PersonState> People => _people.Values.ToArray();
     public IReadOnlyList<DailyReport> Reports => _reports.AsReadOnly();
-    public IReadOnlyList<GameNotice> Notices => _notices.AsReadOnly();
+    public IReadOnlyList<GameNotice> Notices => _notices.Select(DisplayNotice).ToArray();
     public long TodayProfitMinor => _todayRevenue - _todayExpenses;
     public string ClockText => $"Day {Day}  {Hour:00}:{Minute:00}";
 
@@ -51,6 +51,7 @@ public sealed partial class GameSession
     {
         var site = locations.Get(locationId).GetSite(siteId);
         Rules = rules; Locations = locations; LocationId = locationId; SiteId = siteId; Sandbox = sandbox;
+        CompanySite = IsCivicCenter ? "" : locationId;
         var budget = IsCivicCenter ? 25_000_000 : 250_000_000;
         World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1, site.BuildableBays);
         _billing = new(0, 0, FirstBillingTick);
@@ -211,9 +212,9 @@ public sealed partial class GameSession
         var x = _randomState; x ^= x << 13; x ^= x >> 17; x ^= x << 5;
         return _randomState = x;
     }
-    private void Notice(string text, string kind = "Info")
+    private void Notice(string text, string kind = "Info", long companyId = 0)
     {
-        _notices.Add(new GameNotice(Tick, text, kind));
+        _notices.Add(new GameNotice(Tick, text, kind) { CompanyId = companyId });
         if (_notices.Count > 60) _notices.RemoveAt(0);
     }
     private bool Post(long roomId, long amount, string category, string description)

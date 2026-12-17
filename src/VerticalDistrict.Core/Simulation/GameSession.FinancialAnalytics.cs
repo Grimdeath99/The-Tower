@@ -61,8 +61,10 @@ public sealed partial class GameSession
                 long relative = time - (period.Day - 1) * 86400;
                 string stamp = !timestamp ? "Time unknown" : relative == 86400 ? $"D{period.Day} close"
                     : $"D{time / 86400 + 1} {time / 3600 % 24:00}:{time / 60 % 60:00}:{time % 60:00}";
+                string label = place?.Label ?? (entry.Floor.HasValue ? "Floor structure" : "Tower");
+                if (CompanyName(CompanyForPayment(entry)) is { Length: > 0 } employer) label = $"{employer} · {label}";
                 rows.Add(new(entry, period.Day, stamp, FinanceRoomId(entry), place?.Floor ?? entry.Floor,
-                    place?.Model, place?.Label ?? (entry.Floor.HasValue ? "Floor structure" : "Tower"), place?.Live == true));
+                    place?.Model, label, place?.Live == true));
 
                 if (!IsOperating(entry)) continue;
                 if (!hourly) buckets[period.Day - firstDay] += entry.AmountMinor;

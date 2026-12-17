@@ -162,7 +162,10 @@ public sealed partial class GameSession
         {
             foreach (var posting in postings)
             {
-                var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId, posting.Description);
+                long companyId = posting.Category == "Lease.Office" && posting.RoomId is long roomId
+                    ? _companyByRoom.GetValueOrDefault(roomId) : 0;
+                var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId,
+                    posting.Description, null, companyId);
                 if (!result.Success) throw new InvalidOperationException("A prevalidated financial posting failed: " + result.Message);
                 if (posting.Amount > 0) Activity = Activity with { Payments = Activity.Payments + 1 };
             }

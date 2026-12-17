@@ -54,14 +54,21 @@ public partial class Main
         if (_roomDetailTab is "Overview" or "Lease" && OfficeCatalog.Find(room.DefinitionId) is { } office &&
             Session.OfficeFor(id) is { } report)
         {
-            if (_roomDetailTab == "Lease") OfficeLease(body,room,office,report,tenant);
+            if (_roomDetailTab == "Lease")
+            {
+                OfficeLease(body,room,office,report,tenant);
+                FormerEmployers(body, id);
+            }
             else OfficeOverview(body,room,office,report,tenant,op);
             return;
         }
         switch (_roomDetailTab)
         {
             case "Overview": RoomOverview(body, row, room, rule, op, tenant); break;
-            case "Lease": case "Terms": RoomAgreement(body, room, op, tenant); break;
+            case "Lease": case "Terms":
+                RoomAgreement(body, room, op, tenant);
+                if (rule.Model == "Office") FormerEmployers(body, id);
+                break;
             case "Owners": RoomDeed(body, id, op); break;
             case "Booking": RoomBooking(body, id, op); break;
             case "Orders": RoomOrders(body, room, rule, op); break;
@@ -71,6 +78,18 @@ public partial class Main
             case "Activity": RoomOperations(body, room, rule, op); break;
             case "Money": RoomPayments(body, id, rule, op); break;
             case "Service": RoomService(body, row, op, tasks); break;
+        }
+    }
+
+    private void FormerEmployers(VBoxContainer body, long roomId)
+    {
+        bool first = true;
+        foreach (var lease in Session.PreviousEmployers(roomId, 4))
+        {
+            if (first) body.AddChild(Heading("Previous employers", 22));
+            first = false;
+            body.AddChild(Wrap(Session.CompanyName(lease.CompanyId), 16, Ink));
+            RoomNote(body, $"Company #{lease.CompanyId}  ·  Lease #{lease.Id}  ·  Left {DetailClock(lease.EndedAtTick)}");
         }
     }
 
@@ -128,7 +147,7 @@ public partial class Main
         identity.AddChild(emblem);
         var text = Column(1);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var title = Heading(row.Name, 28);
+        var title = Heading(tenant?.Kind == "Office" ? Session.CompanyName(tenant.CompanyId) : row.Name, 28);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(title);
         var subtitle = definition.Office is { } suite ? $"{suite.Group}  ·  {suite.Hours}" :

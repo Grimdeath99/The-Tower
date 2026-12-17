@@ -71,6 +71,11 @@ public partial class TowerCanvas
                 int end = start + OwnerGame.Session.World.RoomWidth(room.Room) * Bay;
                 if (person.Id != focus && (start > viewport.End.X || end < viewport.Position.X)) continue;
                 if (!TryOccupantPost(room, person, focus ?? OwnerGame.SelectedPersonId, out position, out pose, out left)) continue;
+                // A desk or seat behind a shaft should not paint over a car or intercept
+                // a transport click. Inspect room and following the person reveal it.
+                if (person.Id != (focus ?? OwnerGame.SelectedPersonId) && pose != PersonPose.Wait
+                    && room.Room.LobbyHeight == null && OwnerGame.World.RoomHeight(room.Room) > 1
+                    && VisiblePassage(Mathf.FloorToInt(position.X / Bay), Mathf.FloorToInt(-position.Y / Story))) continue;
             }
             if (queueOffsets.TryGetValue(person.Id, out var offset)) position += offset;
             if (focus == person.Id || viewport.HasPoint(position))

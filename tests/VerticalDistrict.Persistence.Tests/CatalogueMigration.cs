@@ -43,10 +43,34 @@ internal static class CatalogueMigration
                 products.Remove(row);
     }
 
+    // The old inspector used a fixed rotation. Build the expected import independently
+    // so comparing historical JSON still covers every lease field and related entity.
+    internal static void ExpectCompanyDirectory(JsonObject expected)
+    {
+        string[] labels = ["Nexus Tech", "Meridian Studio", "Northline Engineering", "Aster & Co.",
+            "Atlas Publishing", "Kite Systems", "Oro Finance", "Acorn Design", "Signal Works",
+            "Portico Media", "Sumida Group", "Banyan Apps"];
+        var records = new JsonArray();
+        foreach (var t in expected["management"]!["businesses"]!["tenants"]!.AsArray().OfType<JsonObject>()
+                     .Where(t => (string?)t["kind"] == "Office").OrderBy(t => (long)t["id"]!))
+        {
+            long id = (long)t["id"]!;
+            string name = labels[(id-1) % labels.Length];
+            long branch = (id-1) / labels.Length + 1;
+            t["companyId"] = records.Count + 1;
+            records.Add(new JsonObject { ["id"] = records.Count + 1, ["officeId"] = "office",
+                ["name"] = branch == 1 ? name : $"{name} {branch}", ["leaseIds"] = new JsonArray(JsonValue.Create(id)) });
+        }
+        var site = (string)expected["locationId"]!;
+        expected["companies"] = new JsonObject { ["version"] = 1, ["seed"] = 2407,
+            ["site"] = site == "civic-center" ? "" : site, ["records"] = records };
+    }
+
     // Frozen towers acquire the additive facility definition when saved again. Check both versions
     // explicitly so comparisons of the rest of the world still cover every field and ledger entry.
     internal static void ExpectExpandedCatalogue(JsonObject expected, ContentCatalog catalog)
     {
+        ExpectCompanyDirectory(expected);
         var world = expected["world"]!.AsObject();
         if ((string?)world["contentFingerprint"] != ContentFingerprint.ForCatalog(catalog, beforePublicRestroom: true))
             throw new InvalidOperationException("Historical fixture no longer matches the original facility catalogue.");

@@ -9,12 +9,12 @@ A Subway Concourse brings visitors directly into your basement. It costs **$150,
 ## Build your first station
 
 1. Choose **New Game**, a regional start and the **transit plot** in one of the ten cities below. Look for a subway connection in the site notes. Standard games need **Rank 4**. A sandbox gives you the rank immediately. You still need the connected plot.
-2. Build an open lobby on **G**. Lay matching floor spans on **B1, B2 and B3**. Leave at least 24 consecutive bays clear in the same position on each floor. Reserve some extra space beside them for public stairs or a lift.
-3. Connect the lobby to the **lowest level** in both directions. A single downward escalator will strand returning visitors. All shafts, stairs, escalators and landings must stay outside the station.
+2. Build an open lobby on **G**. Lay matching floor spans on **B1, B2 and B3**. Reserve the same 24 consecutive bays on each floor. You can put public transport inside those bays.
+3. Connect the lobby to the **lowest level** in both directions. A single downward escalator will strand returning visitors. Try a local elevator from G to B3, or stack stairs inside the station by clicking B3, B2 and B1 at the same bay.
 4. Choose **Build → Transport → Subway Concourse**. Click the **bottom-left bay on B3**. The room extends right and up. For example, clicking bay 7 on B3 fills bays 7–30 on B3, B2 and B1. Starting on B4 puts the ticket hall on B2.
 5. Select any of the three floors to inspect the whole station. Check the entrance, route, staff and operating status. Give arrivals somewhere to go by opening nearby shops, cafés, leisure venues or public services.
 
-The stairs inside the artwork connect areas of the station. Your tower needs its own route to the lobby. If you remove the station, all three decks come out together and the floor slabs stay in place.
+The stairs shown in the station artwork are decorative. You can [build your own connections on all three decks](FEATURES.md#transport-through-multi-storey-rooms). Removing the station leaves your floor slabs and transport in place.
 
 ## Recognize your city
 
@@ -49,4 +49,4 @@ Watch the countdown on the platform. A train slows down, opens its doors, closes
 
 ## Older towers
 
-Stations built before this update keep their original **8 × 1** footprint, adjacent rooms, routes and transaction history. They display a compact local concourse. To replace one with a full station, prepare three clear basement floors and a separate route to the lowest entrance before demolishing the old room. Every new purchase uses the full footprint.
+Stations built before this update keep their original **8 × 1** footprint, adjacent rooms, routes and transaction history. They display a compact local concourse. To replace one with a full station, prepare three basement floors and a route to the lowest entrance before demolishing the old room. Every new purchase uses the full footprint.

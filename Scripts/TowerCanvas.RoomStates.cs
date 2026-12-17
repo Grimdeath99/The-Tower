@@ -15,7 +15,11 @@ public partial class TowerCanvas
     {
         (_lastEntrances, _entrances) = (_entrances, _lastEntrances);
         _entrances.Clear();
-        if (_roomSession != OwnerGame.Session) _lastEntrances.Clear();
+        if (_roomSession != OwnerGame.Session)
+        {
+            _lastEntrances.Clear();
+            ClearCompanySigns();
+        }
         ObserveFurnishing();
         _roomSession = OwnerGame.Session;
     }

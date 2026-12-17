@@ -30,7 +30,7 @@ public sealed partial class GameSession
         _tenants[tenant.Id] = tenant with { Status = TenancyStatus.Departing, DepartureReason = reason };
         foreach (var member in tenant.MemberIds) if (!_people.ContainsKey(member)) CloseWallet(member);
         if (_operations.TryGetValue(tenant.RoomId, out var operation)) SetOp(operation with { ContractActive = false });
-        Notice($"Tenant #{tenant.Id} is leaving room {tenant.RoomId}: {reason}", "Tenancy");
+        Notice($"Tenant #{tenant.Id} is leaving room {tenant.RoomId}: {reason}", "Tenancy", tenant.CompanyId);
         FinishTenantDeparture(tenant.Id);
     }
     private void FinishTenantDeparture(long tenantId)
@@ -38,6 +38,7 @@ public sealed partial class GameSession
         if (!_tenants.TryGetValue(tenantId, out var tenant) || tenant.Status != TenancyStatus.Departing
             || tenant.MemberIds.Any(_people.ContainsKey)) return;
         _tenants[tenantId] = tenant with { Status = TenancyStatus.Ended, EndedAtTick = Tick };
+        if (tenant.CompanyId != 0) _companyByRoom.Remove(tenant.RoomId);
         if (_offices.TryGetValue(tenant.RoomId, out var state)) ClearOfficeLease(state);
         foreach (var member in tenant.MemberIds) CloseWallet(member);
         TrimBusinessHistory();
@@ -81,7 +82,7 @@ public sealed partial class GameSession
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
                 current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };
                 _tenants[current.Id] = current;
-                Notice($"Tenant #{current.Id} renewed room {room.Id} at {op.PriceMinor / 100m:N0} per day.", "Tenancy");
+                Notice($"Tenant #{current.Id} renewed room {room.Id} at {op.PriceMinor / 100m:N0} per day.", "Tenancy", current.CompanyId);
             }
             if (!Ready(room, op, rule, false)) continue;
             var arrivalHour = current.Kind == "Office" ? 8 : 18;
@@ -121,11 +122,13 @@ public sealed partial class GameSession
         var members = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
         var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + (office?.TermDays ?? Rules.Management.LeaseDays),
             op.PriceMinor, members, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0) { RentBudgetMinor = rentBudget };
+        if (model == "Office") tenant = SignCompany(room, tenant);
         _nextPersonId = nextMemberId; _nextTenantId = nextTenantId;
         _tenants.Add(tenant.Id, tenant);
         foreach (var member in members) _tenantMembers.Add(member, tenant.Id);
         SetOp(op with { ContractActive = true });
         if (office != null) { StartOffice(office, tenant); return; }
+        if (model == "Office") Notice($"Signed an office lease for room #{room.Id}.", "Tenancy", tenant.CompanyId);
         foreach (var member in members) Spawn(room, model == "Office" ? "Worker" : "Resident",
             model == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
         if (members.All(_people.ContainsKey)) _tenants[tenant.Id] = tenant with { LastArrivalDay = Day };

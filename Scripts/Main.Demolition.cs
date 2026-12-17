@@ -103,6 +103,8 @@ public partial class Main
                 effect + offer.Detail + "\n" +
                 (SimulationPaused ? "Undo is available until your next change or clock tick." : "Pause before removing to enable undo.");
         }
+        else if (Session.OfficeCompany(id) is { Length: > 0 } employer)
+            _removalDetail.Text = employer + "  ·  " + _removalDetail.Text;
         _removalCash.Text = offer.DepartureMinor == 0
             ? $"Net cash from salvage   +{ExactMoney(offer.NetMinor)}"
             : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    {(office == null ? "Parking" : "Final rent")}   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";

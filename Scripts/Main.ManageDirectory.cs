@@ -29,7 +29,7 @@ public partial class Main
     private int DirectoryStride => ScaledTextSize(_officeDirectory ? 77 : 46);
 
     private string DirectoryTenantName(TenantContract tenant) =>
-        tenant.Kind == "Office" ? OfficeTenantIdentity(tenant).Name : $"Household {tenant.Id}";
+        tenant.Kind == "Office" ? Session.CompanyName(tenant.CompanyId) : $"Household {tenant.Id}";
 
     private void BuildDirectoryControls(VBoxContainer parent)
     {

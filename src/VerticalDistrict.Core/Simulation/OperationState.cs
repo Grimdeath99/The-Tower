@@ -29,4 +29,8 @@ public sealed record DailyReport(long Day, long RevenueMinor, long ExpensesMinor
 {
     public long ProfitMinor => RevenueMinor - ExpensesMinor;
 }
-public sealed record GameNotice(long Tick, string Text, string Kind);
+public sealed record GameNotice(long Tick, string Text, string Kind)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long CompanyId { get; init; }
+}

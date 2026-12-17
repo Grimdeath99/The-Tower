@@ -23,7 +23,7 @@ public partial class Main
         _peopleDialog = Dialog("People & journeys", new Vector2I(820, 750), out var body);
         body.AddChild(Wrap("Select anyone inside the tower to inspect their activity, spending and route. Double-click to locate them in the cutaway.", 14, Muted));
         var filters = new HBoxContainer();
-        _peopleSearch = new LineEdit { PlaceholderText = "Find ID or role…", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _peopleSearch = new LineEdit { PlaceholderText = "Find ID, role or employer…", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _peopleSearch.TextChanged += _ => RefreshPeopleBrowser(); filters.AddChild(_peopleSearch);
         _peopleFilter = new OptionButton();
         foreach (var label in new[] { "All people", "Waiting for lift", "Riding", "At a room", "Walking", "Needs a route", "In service queue", "Being served", "On duty", "Browsing shops" }) _peopleFilter.AddItem(label);
@@ -130,6 +130,8 @@ public partial class Main
             $"Satisfaction {p.Satisfaction}%" + (Session.WalletBalance(id) is long funds ? $"  ·  Wallet {ExactMoney(funds)}" : ""),
             $"Location  ·  {location}", $"Destination  ·  {view.DestinationLabel}"
         };
+        if (EmployerName(p) is { Length: > 0 } employer)
+            lines.Insert(1, "Employer  ·  " + employer);
         if (p.Role == "Staff" && Session.ServiceTaskForWorker(p.Id) is { } task)
             lines.Add(ServiceTaskLine(task));
         if (Session.LeisureVisits.FirstOrDefault(t => t.PersonId == id) is { } visit)
@@ -208,6 +210,11 @@ public partial class Main
         return true;
     }
 
+    // The destination may be a lunch counter. Employer search still follows
+    // the original office assignment, even while the employee is away.
+    private string EmployerName(PersonState p) => p.Role == "Worker"
+        ? Session.OfficeCompany(Session.OutingFor(p.Id)?.OriginRoomId ?? p.RoomId) : "";
+
     private void RefreshPeopleBrowser()
     {
         if (_peopleDialog == null || !_peopleDialog.Visible || _refreshingPeople) return;
@@ -217,7 +224,9 @@ public partial class Main
             var journeys = Session.Transport.Journeys.ToDictionary(j => j.PersonId);
             var people = Session.People.Where(p => journeys.ContainsKey(p.Id));
             var query = _peopleSearch.Text.Trim();
-            if (query.Length > 0) people = people.Where(p => ($"#{p.Id} {p.Role} {p.Activity} {journeys[p.Id].State}").Contains(query, StringComparison.OrdinalIgnoreCase));
+            if (query.Length > 0) people = people.Where(p =>
+                $"#{p.Id} {p.Role} {p.Activity} {journeys[p.Id].State}".Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                EmployerName(p).Contains(query, StringComparison.OrdinalIgnoreCase));
             people = people.Where(p => _peopleFilter.Selected switch
             {
                 1 => journeys[p.Id].State == JourneyState.Waiting,
@@ -237,8 +246,11 @@ public partial class Main
             foreach (var p in matches.Take(500))
             {
                 var j = journeys[p.Id];
-                var destination = p.Activity == PersonActivity.Leaving ? "Lobby exit" : FinanceRoomName(p.ServiceTargetId ?? p.RoomId);
-                _peopleList.AddItem($"#{p.Id}  {p.Role} · {PersonPhase(p, j)} · {destination}");
+                var destination = p.Activity == PersonActivity.Leaving ? "Lobby exit"
+                    : FinanceRoomName(p.ServiceTargetId ?? p.RoomId, currentTenant: false);
+                string employer = EmployerName(p);
+                string job = employer.Length > 0 ? $"{p.Role} · {employer}" : p.Role;
+                _peopleList.AddItem($"#{p.Id}  {job} · {PersonPhase(p, j)} · {destination}");
                 _listedPeople.Add(p.Id);
                 if (SelectedPersonId == p.Id) _peopleList.Select(_listedPeople.Count - 1);
             }

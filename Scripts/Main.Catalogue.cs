@@ -232,7 +232,7 @@ public partial class Main
             body.AddChild(Wrap($"Upkeep {ExactMoney(rule.UpkeepMinor)}/day", 13, Muted));
             if (rule.PriceMinor > Session.HousingBudgetLimit(rule.Model))
                 body.AddChild(Wrap($"Above budget. Ask at most {HomeBudget(rule.Model)}.", 13, new Color(Gold)));
-            if (d.Height == 2) body.AddChild(Wrap("Needs both floors clear", 13, new Color(Gold)));
+            if (d.Height == 2) body.AddChild(Wrap("Needs space on both floors", 13, new Color(Gold)));
         }
         else if (d.Shop is { } shop)
         {
@@ -329,7 +329,8 @@ public partial class Main
                 $"Build {ExactMoney(design.CostMinor)}   ·   Upkeep {ExactMoney(design.UpkeepMinor)} / day\n" +
                 $"{d.Width} bays × {d.Height} floors   ·   Rank {d.MinimumRank}\n" +
                 $"{design.Capacity} places including {design.Seats} seats. No admission charge.\n" +
-                "Keep a route between the lobby and the bottom-left bay. Upper levels are reserved for the interior.";
+                "Keep a route between the lobby and the bottom-left bay." +
+                (d.Height > 1 ? " " + MultiFloorTransportHint : "");
         }
         if (d.Id == "subway") return SubwayGuide(d, rule, gate);
         if (d.Dining != null) return DiningGuide(d, rule, gate);
@@ -357,7 +358,7 @@ public partial class Main
             return $"{d.Name} · {d.Id}\nResidential · 1 household · {HomeLimit(rule.Capacity)}\n{d.Description}\n\n" +
                 $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} {(d.Height == 1 ? "floor" : "floors")}\n" +
                 (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Clear, supported space and sufficient funds required.") +
-                (d.Height == 2 ? "\nKeep both floors clear. The public entrance is at bottom left. A private stair connects the upper floor."
+                (d.Height == 2 ? "\nThe public entrance is at bottom left. A private stair connects the upper floor. " + MultiFloorTransportHint
                     : "\nThe entrance is at the leftmost bay.") +
                 $"\n\nOPERATE\n{HousingPrice(d)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n{policy}\n" +
                 $"Applicants can pay up to {HomeBudget(rule.Model)}. Residents need utilities and a route from a ground lobby.\n\n" +

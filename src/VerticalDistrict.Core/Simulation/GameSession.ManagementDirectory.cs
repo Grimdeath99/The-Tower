@@ -159,8 +159,10 @@ public sealed partial class GameSession
                     if (definition.Service is { } profile)
                         fields += $" {definition.Name} {profile.Group} {profile.PackId} {profile.PackId.Replace('_', '-')}";
                     if (tenant != null) fields += $" Lease #{tenant.Id}";
+                    if (tenant?.CompanyId > 0) fields += $" {CompanyName(tenant.CompanyId)} Company #{tenant.CompanyId}";
                     if (task != null) fields += $" Job #{task.Id} Worker #{task.WorkerPersonId}";
-                    if (!fields.Contains(search,StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!fields.Contains(search,StringComparison.OrdinalIgnoreCase) && !(tenant?.CompanyId > 0 &&
+                        CompanyNames.Key(search) is { Length: > 0 } companyKey && CompanyNames.Key(CompanyName(tenant.CompanyId)).Contains(companyKey, StringComparison.Ordinal))) continue;
                 }
 
                 bool matches = NoDirectoryFilter(query.Status);

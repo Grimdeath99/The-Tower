@@ -1,5 +1,15 @@
 # Vertical District project status
 
+## 2026-12-16 · Transport through multi-storey rooms
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Transport-Windows-x64.zip) · [Player guide](FEATURES.md#transport-through-multi-storey-rooms) · [Five-floor headquarters](passage-game.png)
+
+Elevators, stairs and escalators can serve each occupied level. Construction, previews and loading use the same clearance rule. A suite keeps one lease, offices retain two-way access requirements on each floor and open lobby voids remain pass-through space for shafts.
+
+## 2026-12-16 · Office company names
+
+The [company picker](COMPANY_NAMES.md) supports the small office and all 24 larger designs. The saved directory tracks the first signing, renewals, transfers and previous employers. The six suggestions use a separate naming stream. The player can set a different location for new employers and rename an existing company without changing its contract. [View the picker](company-names.png) or [see a renamed office](company-inspector.png).
+
 ## 2026-12-16 · Large offices
 
 [Build → Offices](OFFICES.md) adds six large offices, six duplexes, six corporate suites and six headquarters. A single lease covers up to 120 bay-level cells and 190 employees. Three rent offers, daily shifts, shared service requests, transfers and renovations use the simulation clock and ledger. [Browse the 24 animated designs](offices-gallery.png) or review [today’s arrivals and delays](offices-report.png). The original small office retains its existing rates, schedules and saves.

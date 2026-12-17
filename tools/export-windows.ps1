@@ -171,7 +171,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'OFFICES.md', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
+    foreach ($guide in @('FEATURES.md', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'OFFICES.md', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
         'HOTEL.md', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
@@ -236,6 +236,22 @@ try {
         throw 'Exported Decor check failed. See artifacts/export-decor-process.log.'
     }
     Assert-NoEngineErrors -Text $decorOutput -Context 'Exported Decor checks'
+    Write-Host 'Checking transport on each floor of a multi-storey room...'
+    $passageLog = Join-Path $artifactsRoot 'export-passage.log'
+    $passage = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $passageLog, '--', '--construction-smoke', '--passage-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $passageOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-passage-process.log') -Result $passage
+    if ($passage.ExitCode -ne 0 -or $passageOutput -notmatch '(?m)^PASSAGE_SMOKE_PASS:') {
+        throw 'Exported multi-floor transport check failed. See artifacts/export-passage-process.log.'
+    }
+    Assert-NoEngineErrors -Text $passageOutput -Context 'Exported multi-floor transport checks'
+    Write-Host 'Checking company names, locations, stale edits and picker...'
+    $companyLog = Join-Path $artifactsRoot 'export-company.log'
+    $company = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $companyLog, '--', '--construction-smoke', '--company-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $companyOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-company-process.log') -Result $company
+    if ($company.ExitCode -ne 0 -or $companyOutput -notmatch '(?m)^COMPANY_SMOKE_PASS:') {
+        throw 'Exported Company check failed. See artifacts/export-company-process.log.'
+    }
+    Assert-NoEngineErrors -Text $companyOutput -Context 'Exported Company checks'
     Write-Host 'Checking office leases, cutaways, reports and undo...'
     $officesLog = Join-Path $artifactsRoot 'export-offices.log'
     $offices = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $officesLog, '--', '--construction-smoke', '--offices-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60

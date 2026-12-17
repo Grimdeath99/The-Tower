@@ -1,5 +1,7 @@
 # Managing your tower
 
+Select an office and choose [Company names](COMPANY_NAMES.md) to change a current employer’s name. The company's number stays with the lease, including after a renewal or move. Open **Lease** or **Terms** to find former employers.
+
 For the 24 [large offices](OFFICES.md), choose **Tenants & rooms → Tenants → Lease**. Each suite has a single row, including when vacant. Review the current rent and renewal time before choosing 80%, 100% or 120% for the next contract. Use the same panel to move a company, renovate or end its lease.
 
 Choose **Operations** to change [service shifts and fees](SERVICES.md), review a live queue or dispatch a worker.

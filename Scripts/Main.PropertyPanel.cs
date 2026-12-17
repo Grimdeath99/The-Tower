@@ -8,7 +8,8 @@ public partial class Main
 {
     private static readonly Color PropertyInk = new("ebf2ff"), PropertyMuted = new("a6b8cf"),
         PropertyGreen = new("8bda8b");
-    // Preserve the established contract-ID sequence across saves and all views.
+    // Legacy artwork and industry descriptions are presentation metadata only.
+    // The authoritative display name follows the company, including after a move.
     private sealed record OfficeCompany(string Name, string Industry, bool OfficeArtwork = false);
     private OfficeCompany[] _officeCompanies = [];
     private void LoadOfficeCompanies()
@@ -30,7 +31,7 @@ public partial class Main
     private VBoxContainer _propertySummary = null!, _propertyRoom = null!, _propertyDefault = null!;
     private HBoxContainer _propertyTabStrip = null!, _propertyOtherActions = null!;
     private Button _propertyService = null!, _propertyPrice = null!, _propertyEvict = null!,
-        _propertyPeople = null!, _propertyLedger = null!;
+        _propertyPeople = null!, _propertyLedger = null!, _propertyCompany = null!;
     private Control _propertyTenantRow = null!;
     private ScrollContainer _propertyScroll = null!;
     private long? _propertyLastRoom;
@@ -142,6 +143,13 @@ public partial class Main
         _manageSelection.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(_manageSelection);
         content.AddChild(identity);
+        _propertyCompany = PropertyButton("Company names", "edit", () =>
+        {
+            if (_propertyView?.Room is { } selected) OpenCompanyNames(selected.Id);
+        });
+        _propertyCompany.Name = "PropertyCompanyNames";
+        _propertyCompany.CustomMinimumSize = new Vector2(0, 35);
+        content.AddChild(_propertyCompany);
         BuildElevatorControls(content);
 
         _propertyTabStrip = new HBoxContainer();
@@ -280,6 +288,11 @@ public partial class Main
         _propertyView = room != null ? Session.PresentationFor(room.Id) : null;
         if (_propertyView != null) _propertyPhoto.QueueRedraw();
         _propertyTenantRow.Visible = room != null || SelectedBankId.HasValue;
+        bool workplace = room != null && IsOffice(Catalog.Get(room.DefinitionId));
+        _propertyCompany.Visible = workplace;
+        _propertyTenant.AutowrapMode = workplace ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+        _propertyTenant.TextOverrunBehavior = workplace ? TextServer.OverrunBehavior.NoTrimming :
+            TextServer.OverrunBehavior.TrimEllipsis;
         _propertyDefault.Visible = !inspecting;
         _tutorialEntry.Visible = !Session.IsCivicCenter;
         _inspector.Visible = room == null || _propertyTab == 3;
@@ -320,14 +333,14 @@ public partial class Main
         {
             _propertyName.Text = design.Name == "International Headquarters" ? "International HQ" : design.Name;
             _propertyAddress.Text = OfficeSpan(room.Floor, design.Height);
-            _propertyTenant.Text = tenant == null ? office.Status : office.Company;
+            _propertyTenant.Text = tenant == null ? "Vacant" : Session.CompanyName(tenant.CompanyId);
             _propertyIndustry.Text = $"{design.Group}  ·  {design.Hours}";
         }
-        else if (tenant != null && rule.Model == "Office")
+        else if (rule.Model == "Office")
         {
-            var company = OfficeTenantIdentity(tenant);
-            _propertyTenant.Text = company.Name;
-            _propertyIndustry.Text = company.Industry;
+            var company = tenant == null ? null : OfficeTenantIdentity(tenant);
+            _propertyTenant.Text = company?.Name ?? "Vacant";
+            _propertyIndustry.Text = company?.Industry ?? "Available to lease";
         }
         else if (definition.Id == "subway")
         {
@@ -467,6 +480,7 @@ public partial class Main
             }
             if (tenant != null)
             {
+                if (tenant.Kind == "Office") lines.Add($"Company #{tenant.CompanyId}  ·  {Session.CompanyName(tenant.CompanyId)}");
                 lines.Add(office == null
                     ? $"Lease {tenant.Id}  ·  {tenant.Status}\n{tenant.MemberIds.Length} assigned  ·  renewal Day {tenant.RenewalDay}"
                     : $"Lease {tenant.Id}  ·  {office.Status}  ·  {tenant.MemberIds.Length} assigned\n" + OfficeReview(office,tenant) +
@@ -570,11 +584,8 @@ public partial class Main
 
     private OfficeCompany OfficeTenantIdentity(TenantContract tenant)
     {
-        if (Session.OfficeCompany(tenant.RoomId) is { Length: > 0 } company)
-            return new(company, "Office");
-        var identity = _officeCompanies[(int)((tenant.Id - 1) % _officeCompanies.Length)];
-        long branch = (tenant.Id - 1) / _officeCompanies.Length;
-        return branch == 0 ? identity : identity with { Name = $"{identity.Name} {branch + 1}", OfficeArtwork = false };
+        var name = Session.CompanyName(tenant.CompanyId);
+        return _officeCompanies.FirstOrDefault(c => c.Name == name) ?? new(name, $"Company #{tenant.CompanyId}");
     }
 
     private bool UsesOfficeArt(long roomId) => Session.TenantFor(roomId) is { Kind:"Office" } tenant &&
@@ -589,7 +600,7 @@ public partial class Main
             { Status: CondoOwnershipStatus.PendingSale } offer => $"Buyer {offer.OwnerId}",
             _ => ""
         };
-        return tenant.Kind == "Office" ? OfficeTenantIdentity(tenant).Name : $"Household {tenant.Id}";
+        return tenant.Kind == "Office" ? Session.CompanyName(tenant.CompanyId) : $"Household {tenant.Id}";
     }
 
     private void PropertyService()

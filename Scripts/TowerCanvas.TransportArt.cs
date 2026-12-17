@@ -6,6 +6,55 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
+    // The transport layer obscures furniture, not the corridor in front of it.
+    // Index physical bays only. Landing clearances and spacing still show room art.
+    private readonly Dictionary<(int X, int Floor), (int Bank, bool UpperOnly)> _passages = [];
+    private TransportSystem? _passageTransport;
+    private int _passageVersion;
+
+    private void RefreshPassages()
+    {
+        var transport = OwnerGame.Session.Transport;
+        if (_passageTransport == transport && _passageVersion == transport.TopologyVersion) return;
+        _passageTransport = transport;
+        _passageVersion = transport.TopologyVersion;
+        _passages.Clear();
+        foreach (var bank in transport.Banks)
+        foreach (var part in transport.FootprintsFor(bank.Definition))
+        {
+            if (part.Channel != PlacementChannel.TransportInstallation) continue;
+            for (int bay = part.X; bay < part.X + part.Width; bay++)
+            for (int floor = part.Floor; floor < part.Floor + part.Height; floor++)
+                _passages[(bay, floor)] = (bank.Definition.Id, false);
+        }
+        foreach (var stair in transport.Stairs)
+        {
+            int width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up");
+            for (int bay = stair.X; bay < stair.X + width; bay++)
+            {
+                _passages[(bay, stair.LowerFloor)] = (0, false);
+                // A continuing flight owns the shared landing, regardless of build order.
+                _passages.TryAdd((bay, stair.LowerFloor + 1), (0, true));
+            }
+        }
+    }
+
+    private bool VisiblePassage(int bay, int floor) =>
+        OwnerGame.ActiveTool != "inspect-room" && _passages.TryGetValue((bay, floor), out var part)
+        && (part.Bank == 0 || OwnerGame.ShowShaft(part.Bank));
+
+    private IEnumerable<(int Start, int End)> RoomSpans(int x, int floor, int width)
+    {
+        int start = x;
+        for (int bay = x; bay < x + width; bay++)
+        {
+            if (!VisiblePassage(bay, floor)) continue;
+            if (start < bay) yield return (start, bay);
+            start = bay + 1;
+        }
+        if (start < x + width) yield return (start, x + width);
+    }
+
     // Keep rails, doors and cars on the same axis all the way up the shaft.
     private static Rect2 CoreOpening(int bay, int floor, int width)
         => new(bay * Bay, -(floor + 1) * Story, width, Story);
@@ -153,6 +202,20 @@ public partial class TowerCanvas
         bool basement = lower < 0, alternate = lower % 2 == 0;
         var wall = Art($"stair-wall-{pixels}-{basement}-{alternate}", pixels, Story, p => PaintStairWall(p, basement, alternate));
         DrawTextureRect(wall, new Rect2(x, floorY - Story, w, Story), false);
+        // Mark the last upper landing against the continuous interior of a tall room.
+        if (_passages[(column, lower + 1)].UpperOnly &&
+            OwnerGame.RoomAt(column, lower + 1) is { LobbyHeight: null } room && OwnerGame.World.RoomHeight(room) > 1)
+        {
+            float left = column * Bay, top = floorY - Story - 37;
+            Rect(left, top, width, 37, "222e37");
+            Rect(left + 2, top + 2, width - 4, 34, "525f63");
+            Rect(left + 4, top + 8, width - 8, 28, "24303c");
+            Rect(left + 6, top + 10, width - 12, 24, "3d5059");
+            Rect(left + 8, top + 12, width - 16, 8, "84a0a9");
+            Rect(left + 6, top + 23, width - 12, 1, "bfc9bf");
+            Rect(left + width / 2 - 4, top + 4, 8, 2, direction == 0 ? "a7ead1" : "ffcd77");
+            DrawLine(new(left, top + 37), new(left + width, top + 37), trim, 2);
+        }
         int flights = direction == 0 ? 2 : 1;
         for (int flight = 0; flight < flights; flight++)
         {

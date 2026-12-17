@@ -66,7 +66,9 @@ public partial class TowerCanvas
         DrawRect(new Rect2(x, y + h - 2, w, 2), new Color("231f1aa6"));
         bool lounge = definition.Id == "cafe" && room.Floor >= 5 && room.Floor == OwnerGame.World.Floors.Max()
             && !OwnerGame.World.Rooms.Any(r => r.Floor == room.Floor && r.DefinitionId == "cafe" && r.X < room.X);
-        if (lounge)
+        if (definition.Operations.Model == "Office")
+            DrawCompanySign(view, x, y, w);
+        else if (lounge)
         {
             Rect(x + 7, y + 4, 79, 16, "242529"); Rect(x + 7, y + 19, 79, 1, "b69c67");
             Caption(new Vector2(x + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));

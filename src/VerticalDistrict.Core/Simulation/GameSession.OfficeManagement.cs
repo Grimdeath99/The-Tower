@@ -14,7 +14,7 @@ public sealed partial class GameSession
             return new(false, "Move outside working hours once all employees have left.");
         if (OfficeFitting(targetId) || !Ready(target, _operations[targetId], Rules.For(d.Id)!, false))
             return new(false, "The destination must be finished, open, serviced and accessible.");
-        return new(true, $"Move {from.Company} to #{targetId} with the current lease and proposed rent. Relist #{roomId}.", EntityId: targetId);
+        return new(true, $"Move {CompanyName(lease.CompanyId)} to #{targetId} with the current lease and proposed rent. Relist #{roomId}.", EntityId: targetId);
     }
 
     public CommandResult MoveOffice(long roomId, long targetId)
@@ -28,7 +28,8 @@ public sealed partial class GameSession
         _tenants[lease.Id] = lease with { RoomId = targetId };
         to.TenantId = from.TenantId;
         to.RenewalTick = from.RenewalTick;
-        to.Company = from.Company;
+        _companyByRoom.Remove(roomId);
+        _companyByRoom.Add(targetId, lease.CompanyId);
         to.AccountedAt = Tick;
         to.SearchSeconds = 0;
         // Transfer contract fractions. Whole cents stay in each room's own ledger.
@@ -36,7 +37,7 @@ public sealed partial class GameSession
         ClearOfficeLease(from);
         SetOp(_operations[roomId] with { ContractActive = false });
         SetOp(_operations[targetId] with { ContractActive = true, PriceMinor = _operations[roomId].PriceMinor });
-        return new(true, $"{to.Company} moved to #{targetId}. Suite #{roomId} is available.", EntityId: targetId);
+        return new(true, $"{CompanyName(lease.CompanyId)} moved to #{targetId}. Suite #{roomId} is available.", EntityId: targetId);
     }
 
     public CommandResult QuoteOfficeRenovation(long roomId)

@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace VerticalDistrict.Core.Simulation;
 
@@ -17,7 +17,9 @@ public sealed record OfficeState(long RoomId, long BuiltAt)
     internal OfficeDefinition Design { get; set; } = null!;
     public int Commuters { get; set; }
     public long TenantId { get; set; }
-    public string Company { get; set; } = "";
+    // Read only during migration from the old room-local naming format.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Company { get; init; }
     public long SearchSeconds { get; set; }
     public long VacantSeconds { get; set; }
     public long RenewalTick { get; set; }
@@ -31,27 +33,9 @@ public sealed record OfficeState(long RoomId, long BuiltAt)
 public sealed partial class GameSession
 {
     private readonly SortedDictionary<long, OfficeState> _offices = new();
-    private static readonly Lazy<Dictionary<string, Dictionary<string, string[]>>> Employers = new(() =>
-    {
-        using var stream = typeof(GameSession).Assembly.GetManifestResourceStream("VerticalDistrict.Offices.Companies.json")!;
-        return JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string[]>>>(stream)!;
-    });
     private void AddOffice(RoomInstance room, OfficeDefinition design) =>
         _offices.Add(room.Id, new(room.Id, Tick) { Design = design, Levels = Enumerable.Range(0, design.Height).Select(_ => new OfficeCounters()).ToArray() });
     public bool OfficeFitting(long roomId) => _offices.TryGetValue(roomId, out var s) && Tick - s.BuiltAt < 60;
-    public string OfficeCompany(long roomId) => _offices.GetValueOrDefault(roomId)?.Company ?? "";
-    private string NextCompany(OfficeDefinition design, long roomId, long id)
-    {
-        var names = Employers.Value[design.PackId];
-        var used = _offices.Values.Select(s => s.Company).ToHashSet();
-        var pool = names["global"];
-        string[] local = _tenants.Values.Any(t => t.RoomId == roomId && t.Id != id)
-            ? [] : names.GetValueOrDefault(LocationId) ?? [];
-        // Prefer a local employer for the first letting. Keep concurrent copies distinct.
-        var candidates = local.Concat(Enumerable.Range(0, pool.Length).Select(i => pool[(i + (id - 1) % pool.Length) % pool.Length]));
-        return candidates.FirstOrDefault(name => !used.Contains(name)) ?? $"{pool[id % pool.Length]} #{id}";
-    }
-
     public static long OfficeAskingMinor(OfficeDefinition design, int percent)
         => (design.PriceMinor / 100 * percent + 50) / 100 * 100;
     private static int OfficeTier(OfficeDefinition d, long price) => price == d.PriceMinor ? 100 :
@@ -110,12 +94,11 @@ public sealed partial class GameSession
     private void StartOffice(OfficeDefinition d, TenantContract tenant)
     {
         var s = _offices[tenant.RoomId];
-        s.Company = NextCompany(d, tenant.RoomId, tenant.Id);
         s.TenantId = tenant.Id;
         s.SearchSeconds = 0;
         s.RenewalTick = Tick + d.TermDays * 86400L;
         s.AccountedAt = Tick;
-        Notice($"{s.Company} signed a {d.TermDays}-day lease for {d.Name} #{s.RoomId}.", "Tenancy");
+        Notice($"Signed a {d.TermDays}-day lease for {d.Name} #{s.RoomId}.", "Tenancy", tenant.CompanyId);
     }
 
     private void RenewOffice(OfficeState s, TenantContract tenant)
@@ -134,7 +117,7 @@ public sealed partial class GameSession
         }
         s.RenewalTick = Tick + d.TermDays * 86400L;
         _tenants[tenant.Id] = tenant with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + d.TermDays, LastReviewDay = Day };
-        Notice($"{s.Company} renewed #{s.RoomId} for {d.TermDays} days.", "Tenancy");
+        Notice($"Renewed #{s.RoomId} for {d.TermDays} days.", "Tenancy", tenant.CompanyId);
     }
 
     // One whole-suite rate, in cent-seconds. Carry sub-cent balances across
@@ -147,7 +130,7 @@ public sealed partial class GameSession
         long amount = accrued / 86400;
         if (amount > 0)
         {
-            if (!Post(s.RoomId, amount, "Lease.Office", $"{s.Company} · tenant #{tenant.Id}, agreed rent through tick {Tick}.")) return false;
+            if (!Post(s.RoomId, amount, "Lease.Office", $"Tenant #{tenant.Id}, agreed rent through tick {Tick}.")) return false;
             _tenants[tenant.Id] = tenant with { LastPaidDay = Day };
             SetOp(_operations[s.RoomId] with { LastRentDay = Day });
         }
@@ -159,6 +142,5 @@ public sealed partial class GameSession
     private static void ClearOfficeLease(OfficeState s)
     {
         s.TenantId = s.RenewalTick = s.AccountedAt = s.SearchSeconds = 0;
-        s.Company = "";
     }
 }

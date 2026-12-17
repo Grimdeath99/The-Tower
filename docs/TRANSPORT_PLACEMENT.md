@@ -23,6 +23,12 @@ The reference is **English Windows Yoot Tower / Tower II**. The [reference ledge
 
 **Mint** means the placement is valid. **Coral** explains a hard failure. **Amber** indicates a valid purchase without a current route from the lobby to a boarding point. For example, reaching the exit of a down escalator from below does not give access to its entrance. Access checks use the permitted activity and enabled stops, including intermediate floors. People can detour between disconnected wings using other levels. Direct walking requires a continuous floor span.
 
+## Inside a multi-storey room
+
+[See the five-floor headquarters example](FEATURES.md#transport-through-multi-storey-rooms). Each supported floor can host an elevator stop or a stair or escalator landing. Place the route first when the room needs it for construction. Adding another route later leaves the lease, staff and furnishings intact. A marked landing on an intermediate level serves that floor even if the room itself uses a different entrance.
+
+The Godot scene check runs with `--construction-smoke --passage-smoke`. It builds a headquarters over stairs, removes one flight, checks that up escalators alone cannot carry people home and connects the return trip by elevator. It also checks a middle stop and separate inspection of the room and flight. Add `--passage-capture` in a graphical run to write `artifacts/passage-game.png`.
+
 ## Geometry and charges
 
 Build the [floor slabs](FLOOR_CONSTRUCTION.md) first. Both ends of a connection and all boarding points need real slabs, including any configured landing margin. A shaft needs support along its full height, with one exception. It can pass through the open interior of a multi-level lobby between supported endpoints. The open volume receives no floors, stops or landings. No hidden slab purchase occurs. This differs from the original manual's automatic floor policy. The standard site has [256 bays](WIDE_SITES.md), B10 through B1, G and 01 through 249, subject to permits. Elevators can start away from G. There is no forced 15-floor transfer grid.

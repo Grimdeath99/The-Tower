@@ -2,6 +2,8 @@
 
 You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
 
+**Build → Offices → Company names** lets you [browse suggestions, rename a company or change the location for future names](COMPANY_NAMES.md).
+
 **Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set the next asking rent under **Manage → Tenants & rooms → Tenants**, and use **Analytics → Offices** to investigate delays floor by floor.
 
 ## Start playing
@@ -145,6 +147,20 @@ Blueprints cover floor slabs and facilities. Build transport through its dedicat
 ## Keep people moving
 
 Open **Build → Transport**. Click the lower landing for stairs or a directed escalator. The tool stays active for the next pair of floors. Drag up or down for a local, express or service elevator. Build floor slabs first. The shaded bays show spacing between installations. A yellow access warning lets you build now and connect to the lobby later.
+
+### Transport through multi-storey rooms
+
+You can run transport through every floor of a headquarters, duplex, venue, service center or subway station. The room stays in one piece. You can build around an existing route or add connections inside a room that already has the access it needs.
+
+1. Lay a slab under every occupied level. For a five-floor headquarters above the lobby, drag a **Local elevator** from G to 05 inside the planned office. It starts with all six stops enabled.
+2. Place the headquarters on 01. Its employees need a route to the lobby and back on **each** floor. Other rooms keep their normal entrance, even if a lift stops on an upper level.
+3. For a second route, leave a bay between the shaft and the stairs. Click G, 01, 02, 03 and 04 in the same column to join all five floors. Stack escalators the same way. An up escalator needs a separate way down.
+
+![An elevator, stairs and up escalators serving all five floors of one headquarters. The elevator inspector shows stops G through 05.](passage-game.png)
+
+Choose **Inspect room** to select the room behind a landing. The open space above a tall lobby has no slab. A shaft can pass through that space, but there is nowhere for a door or stair landing. Single-floor rooms keep their existing placement rules.
+
+### Change stops and check service
 
 Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens car management. **Remove transport** leaves the room intact.
 

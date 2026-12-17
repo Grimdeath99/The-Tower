@@ -11,7 +11,7 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
-    internal bool SimulationPaused => _runner.Speed == 0 || _leisurePreviewDialog?.Visible == true;
+    internal bool SimulationPaused => _runner.Speed == 0 || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
     public string ActiveTool { get; private set; } = "select";
@@ -358,16 +358,16 @@ public partial class Main : Control
                 $"{service.Width} × {service.Height}  ·  {ExactMoney(service.CostMinor)}  ·  Bottom-left entrance. " + ServiceTradeoff(service),
             "room" when Catalog.Get(ActiveDefinition).Leisure is { } venue =>
                 $"{venue.Width} × {venue.Height}  ·  {ExactMoney(venue.CostMinor)}  ·  Place the bottom-left entrance. " +
-                (venue.Height == 1 ? "Leave room for the line." : $"Keep all {venue.Height} levels clear."),
+                (venue.Height == 1 ? "Leave room for the line." : "Transport can cross each level."),
             "room" when Catalog.Get(ActiveDefinition) is { Residential: not null } home =>
                 $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
-                (home.Height == 2 ? "Place the lower entrance. Keep the floor above clear." : "Choose a clear, supported floor."),
+                (home.Height == 2 ? "Place the lower entrance. Both floors can share space with transport." : "Choose a clear, supported floor."),
             "room" => "Move over a floor to preview placement. Left click to build; right click to cancel.",
-            "stair" => "Click the lower landing to build a complete stair connection. Both floor slabs must exist. Escape cancels.",
+            "stair" => "Click the lower landing. Repeat one floor up to continue through a multi-floor room. Both landings need slabs.",
             "escalator-up" or "escalator-down" => PairedEscalators
-                ? "Click the lower landing to build both escalator lanes in one purchase. Escape cancels."
-                : "Click the lower floor to place a complete directed escalator unit. Both landings are previewed. Escape cancels.",
-            "elevator" or "elevator-express" or "elevator-service" => "Press on a starting floor, drag up or down, release to build one elevator. Its bay stays locked; no floors are added automatically.",
+                ? "Click the lower landing to build both lanes. Repeat one floor up to continue through the room."
+                : "Click the lower landing for either direction. Repeat one floor up to continue through the room.",
+            "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through built floors, including multi-floor rooms. Inspect the elevator to change its stops.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
             "inspect-room" => "Transport hidden. Click a room to inspect it. Escape restores the transport view.",
@@ -566,6 +566,16 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--subway-smoke"))
             {
                 await SubwaySmoke();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--passage-smoke"))
+            {
+                await PassageSmoke();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--company-smoke"))
+            {
+                await CompanySmoke();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--offices-smoke"))

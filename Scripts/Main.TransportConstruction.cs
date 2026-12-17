@@ -8,6 +8,7 @@ public sealed record TransportDraft(string Tool, int X, int MinFloor, int MaxFlo
 
 public partial class Main
 {
+    private const string MultiFloorTransportHint = "You can place elevator stops, stairs and escalators on each floor of the room.";
     public (int Floor, int X)? SelectedConnection { get; private set; }
     internal bool PairedEscalators => Session.Rules.Transport.EscalatorIncludesReturnLane;
     private void RefreshEscalatorTools()

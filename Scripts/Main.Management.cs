@@ -202,7 +202,7 @@ public partial class Main
         lines.AddRange(Session.Reports.TakeLast(8).Reverse().Select(r => $"Day {r.Day}: operating revenue {Money(r.RevenueMinor)}, operating expenses {Money(r.ExpensesMinor)}, operating result {Money(r.ProfitMinor)}, arrivals {r.Arrivals}, departures {r.Departures}"));
         lines.AddRange(new[] { "", "WARNINGS & NOTICES" }); lines.AddRange(Session.Notices.TakeLast(12).Reverse().Select(n => n.Kind + ": " + n.Text));
         lines.AddRange(new[] { "", "Latest ledger entries (elapsed game seconds; imported construction retains command ordinals)" });
-        lines.AddRange(World.Ledger.TakeLast(20).Reverse().Select(l => $"{(World.UsesSimulationTimestamp(l) ? l.TimestampTicks + "s" : "command #" + l.TimestampTicks)} [{l.Category}] {Money(l.AmountMinor)} — {l.Description}"));
+        lines.AddRange(World.Ledger.TakeLast(20).Reverse().Select(l => $"{(World.UsesSimulationTimestamp(l) ? l.TimestampTicks + "s" : "command #" + l.TimestampTicks)} [{l.Category}] {Money(l.AmountMinor)} — {Session.CompanyDescription(l)}"));
         _reportText.Text = string.Join("\n\n", lines);
     }
     private bool _saving;
@@ -250,7 +250,8 @@ public partial class Main
     {
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
-        if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible) return;
+        if (!_initialized || SettingsActive || _demolitionConfirm.Visible || _leisurePreviewDialog.Visible ||
+            _companyNamesDialog?.Visible == true) return;
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);

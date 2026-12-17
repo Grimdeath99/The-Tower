@@ -138,8 +138,8 @@ public sealed partial class TransportSystem
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             if (ConflictsWithDecor?.Invoke(part) == true)
                 return Fail("Move the decoration out of the installation or landing first.");
-            // Large offices, stations, service facilities and ticketed venues reserve their full
-            // volume. An existing compact station can still share ordinary circulation.
+            // Dedicated single-floor facilities still exclude both shafts and landings.
+            // Shared floors get the same slab and family checks as unoccupied space.
             if (part.Channel != PlacementChannel.StructuralSupport)
                 foreach (var room in _world.Rooms)
                 {

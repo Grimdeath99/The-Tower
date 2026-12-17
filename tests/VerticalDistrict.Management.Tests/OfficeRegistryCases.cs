@@ -99,8 +99,7 @@ public static partial class Program
         Reject("Floor 1, bay 10");
         Succeed(game.DemolishRoom(earlier));
         Succeed(game.Transport.BuildStair(1, 10, Rules.StairCostMinor));
-        Reject("Floor 1, bay 11");
-        Succeed(game.Transport.RemoveStair(1, 10));
+        Reject("Floor 1, bay 16"); // The stair at bay 11 is compatible. The other office still blocks the suite.
         Succeed(game.DemolishRoom(later));
         var id = Build(game, suite, 8, 0);
         Check(game.PresentationFor(id).State == RoomVisualState.Construction, "No office construction state.");
@@ -111,11 +110,13 @@ public static partial class Program
         Check(game.ManagementDirectory(new("Tenants", Floor: 1)).Rows.Single() is { TenantId: null, State: "Vacant" }
             && game.ManagementDirectory(new("Tenants", "1F")).Rows.Single().RoomId == id,
             "Upper floor search lost the vacant suite.");
+        Succeed(game.Transport.BuildEscalator(1, 12, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new(1, 14, 1, 2, [1, 2]), Rules.ElevatorCostMinor));
         var snapshot = game.Serialize();
-        Check(!game.Transport.BuildStair(1, 11, Rules.StairCostMinor).Success
+        Check(!game.Transport.BuildStair(1, 14, Rules.StairCostMinor).Success
             && !game.Transport.BuildEscalator(1, 11, 1, Rules.EscalatorCostMinor).Success
-            && !game.Transport.InstallBank(new(1, 11, 1, 2, [1, 2]), Rules.ElevatorCostMinor).Success
-            && game.Serialize() == snapshot, "A new transit installation cut through an upper level.");
+            && !game.Transport.InstallBank(new(2, 10, 1, 2, [1, 2]), Rules.ElevatorCostMinor).Success
+            && game.Serialize() == snapshot, "Sharing a room bypassed installation spacing or double-charged construction.");
         Succeed(game.Transport.RemoveStair(0, 3));
         Check(!game.IsAccessible(id) && game.BlockedOfficeFloor(id) == 1
             && game.PresentationFor(id).ClosureReason.Contains("Floor 1")
@@ -126,6 +127,51 @@ public static partial class Program
         Check(game.IsAccessible(id) && game.BlockedOfficeFloor(id) == null, "Repaired route remained blocked.");
         Succeed(game.DemolishRoom(id));
         Succeed(game.ValidateRoom(suite, 8, 0));
+        Build(game, "office-open-plan", 20, 1);
+        var singleFloor = game.Serialize();
+        Check(!game.BuildRoom("office-open-plan", 8, 1).Success && !game.Transport.BuildStair(1, 20, Rules.StairCostMinor).Success
+            && singleFloor == game.Serialize(), "Single-level office clearance changed in one of the build orders.");
+    }
+
+    private static void OfficeThroughRoutes()
+    {
+        var game = new GameSession(Catalog, Rules, Locations, sandbox: true);
+        Succeed(game.BuildLobby(0, 0, 4, 1));
+        for (int level = 1; level <= 5; level++)
+        {
+            Succeed(game.BuildFloorSpan(level, 0, 32));
+            Succeed(game.Transport.BuildStair(level - 1, 12, Rules.StairCostMinor));
+        }
+        const string hq = "office-global-hq";
+        Succeed(game.ValidateRoom(hq, 8, 1));
+        var id = Build(game, hq, 8, 1);
+        Check(game.IsAccessible(id), "The staircase within the HQ should reach all five doors.");
+        for (int lower = 0; lower < 5; lower++) Succeed(game.Transport.RemoveStair(lower, 12));
+        Check(game.BlockedOfficeFloor(id) == 1, "The suite itself created a public route.");
+
+        Succeed(game.Transport.InstallBank(new(1, 12, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
+        var draft = game.Transport.GetResizeDefinition(1, 0, 5)!;
+        Check(draft.Landings!.SequenceEqual([0, 1, 2, 3, 4, 5]), "The extended shaft skipped an occupied floor.");
+        Succeed(game.Transport.ResizeBank(1, 0, 5, 100));
+        Succeed(game.Transport.ConfigureBank(draft with { Stops = [0, 1, 2, 4, 5] }));
+        Check(game.BlockedOfficeFloor(id) == 3 && game.Transport.CanReach(0, 0, 5, 8),
+            "An express shaft should pass a disabled landing without opening its door.");
+        Succeed(game.Transport.ConfigureBank(draft with { Stops = [0, 1, 2, 3, 4, 5] }));
+        var saved = game.Serialize();
+        game = Restore(game);
+        Check(saved == game.Serialize() && game.IsAccessible(id), "A stop or door changed after reloading the HQ.");
+
+        Succeed(game.Transport.RemoveBank(1));
+        for (int lower = 0; lower < 5; lower++)
+            Succeed(game.Transport.BuildEscalator(lower, 12, 1, Rules.EscalatorCostMinor));
+        Check(game.Transport.CanReach(0, 0, 5, 8) && !game.IsAccessible(id), "Up escalators alone provided a return route.");
+        for (int lower = 0; lower < 5; lower++)
+            Succeed(game.Transport.BuildEscalator(lower, 14, -1, Rules.EscalatorCostMinor));
+        Check(game.IsAccessible(id) && game.Operations.Count(op => op.RoomId == id) == 1,
+            "Paired escalators failed to serve every door of the same suite.");
+        Succeed(game.DemolishRoom(id));
+        Check(game.Transport.CanReach(0, 0, 5, 8) && game.Transport.CanReach(5, 8, 0, 0),
+            "Removing the suite severed the independent escalators.");
     }
 
     private static void OfficeTowerCap()

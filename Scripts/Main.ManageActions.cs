@@ -74,6 +74,15 @@ public partial class Main
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation",6);
         grid.AddThemeConstantOverride("v_separation",5);
+        if (model == "Office")
+        {
+            var names = ManageButton("company-names", "Company names", () => OpenCompanyNames(roomId),
+                "Browse suggestions or change the current company name without changing its lease.");
+            names.Icon = HudIcon("office",18,Blue);
+            names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            names.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            grid.AddChild(names);
+        }
         foreach (var edit in Session.RoomEdits(roomId))
         {
             if (edit == RoomEdit.Price && OfficeCatalog.IsRoom(room.DefinitionId)) continue;
@@ -144,6 +153,7 @@ public partial class Main
         _editDialog.Title = title;
         _editSubmit.Text = title;
         _editTitle.Text = $"{ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name} #{id}   ·   Floor {FloorName(room.Floor)}";
+        if (rule.Model == "Office" && lease != null) _editTitle.Text += "\n" + Session.OfficeCompany(id);
         _editChoice.Clear();
         _editChoice.Visible = edit is RoomEdit.Film or RoomEdit.Offering;
         _editValue.Visible = edit is RoomEdit.Price or RoomEdit.Staff;
@@ -221,6 +231,8 @@ public partial class Main
     {
         string effect = model switch
         {
+            "Office" when Session.OfficeFor(id) is { SignedMinor: > 0 } =>
+                "The signed lease keeps earning rent until its next review.",
             "Office" or "Home" when Session.TenantFor(id) is { } t =>
                 $"Closing also ends lease #{t.Id} and releases {t.MemberIds.Length} assignments after departure.",
             "Food" or "Shop" => "Unpaid orders are cancelled. Completed payments stay recorded.",

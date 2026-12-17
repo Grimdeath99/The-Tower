@@ -16,7 +16,7 @@ Open **Build → Services** with **G**. Choose **Healthcare**, **Education**, **
 
 1. Place the main lobby on G. Extend the slab under the entire planned room. When building above G, connect the entrance and the return trip.
 2. Select a card and move the cursor to the bottom-left bay. Check the highlighted area, closest usable landing, rank, price and running costs. A Medical Center needs six bays on **both** floors. A Tower Service Center needs six bays on **three** floors and unlocks at rank 7.
-3. Click once to pay for the whole facility. New equipment takes 18 game seconds to install. Leave space for transport and make sure utilities cover the new room. Upper rows inside a tall room provide no public shortcut.
+3. Click once to pay for the whole facility. New equipment takes 18 game seconds to install. Make sure utilities cover the new room. [Place transport on any occupied floor](FEATURES.md#transport-through-multi-storey-rooms) of a tall facility. Visitors still enter on the bottom floor.
 4. To remove the entire room, select any occupied level with **Demolish**. Review affected people and the refund. While paused, **Undo room removal** restores the prior simulation, including its payments and requests. Resume time only after checking the result.
 
 ## Serve a visitor

@@ -57,6 +57,10 @@ string LegacyRulesHash()
 void LegacyTransportHeader(JsonObject save)
 {
     save.Remove("population");
+    // The projected version predates both the tenant registry and the company directory.
+    save.Remove("companies");
+    foreach (var item in save["notices"]!.AsArray().Concat(save["world"]!["ledger"]!.AsArray()))
+        item!.AsObject().Remove("companyId");
     var transport = save["transport"]!.AsObject(); transport["schemaVersion"] = 1;
     foreach (var bank in transport["banks"]!.AsArray())
     {
@@ -408,10 +412,12 @@ void LegacyMigration()
     legacy["rulesFingerprint"] = LegacyRulesHash();
     LegacyTransportHeader(legacy);
     var migrated = Restore(legacy.ToJsonString());
-    Check(JsonSerializer.Serialize(migrated.World.Ledger) == JsonSerializer.Serialize(game.World.Ledger), "Migration rewrote financial history.");
+    int legacyCount = game.World.Ledger.Count;
+    var oldEntries = game.World.Ledger.Select(e => e with { CompanyId = 0 }).ToArray();
+    Check(migrated.World.Ledger.SequenceEqual(oldEntries), "Migration rewrote financial history.");
     Check(migrated.World.CashMinor == game.World.CashMinor && migrated.Billing == game.Billing, "Migration changed cash or the next obligation.");
     AdvanceToBill(game); AdvanceToBill(migrated);
-    Check(JsonSerializer.Serialize(migrated.World.Ledger) == JsonSerializer.Serialize(game.World.Ledger), "Legacy migration changed future bill postings.");
+    Check(migrated.World.Ledger.SequenceEqual(oldEntries.Concat(game.World.Ledger.Skip(legacyCount))), "Legacy migration changed future bill postings.");
     Check(migrated.World.CashMinor == game.World.CashMinor && migrated.Billing == game.Billing, "Legacy billing continuation diverged.");
     AssertLedger(migrated);
 }

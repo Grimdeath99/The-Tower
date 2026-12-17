@@ -5,6 +5,8 @@ public sealed record TenantContract(long Id, long RoomId, string Kind, long Star
     long AgreedRentMinor, long[] MemberIds, long LastArrivalDay, long LastPaidDay, long LastOccupiedDay,
     long LastReviewDay, int BadDays, TenancyStatus Status, string DepartureReason, long EndedAtTick)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long CompanyId { get; init; }
     // Older agreements use the saved district-wide cap. Reduced applicant budgets travel with the household.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? RentBudgetMinor { get; init; }

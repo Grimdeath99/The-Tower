@@ -17,11 +17,15 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null)
 {
-    // Use this same clearance rule for room placement, transit placement and save validation.
-    internal bool ReservesTransitSpace(bool legacySubway = false) =>
+    internal bool RequiresConnectedSite(bool legacySubway = false) =>
         Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway;
 
-    internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || ReservesTransitSpace(room.LegacySubway);
+    // A multi-storey room keeps its own site requirements, but shares the transport
+    // layer on every slab. A legacy compact subway has always allowed shared space.
+    internal bool ReservesTransitSpace(bool legacySubway = false) =>
+        Height == 1 && RequiresConnectedSite(legacySubway);
+
+    internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || RequiresConnectedSite(room.LegacySubway);
 }
 
 /// <summary>One furnishing per bay. Level zero contains the only public entrance.</summary>

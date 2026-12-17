@@ -11,13 +11,14 @@ public static partial class Program
         cases.Add(("Offices registry: 24 schedules, prices and visual thresholds", OfficeInventory));
         cases.Add(("Offices registry: all sites apply the same rank, route and capacity gates", OfficeSites));
         cases.Add(("Offices registry: first obstruction, two-way doors and full footprint release", OfficePlacement));
+        cases.Add(("Offices registry: stairs, elevator stops and escalators serve each headquarters floor", OfficeThroughRoutes));
         cases.Add(("Offices registry: one 24 × 5 suite at the 250-floor limit", OfficeTowerCap));
         cases.Add(("Services registry: all sites preserve rank gates, aliases and legacy pricing", ServicesPermits));
-        cases.Add(("Services registry: two-way access, all levels, transport clearance and utility supply", ServicesPlacement));
+        cases.Add(("Services registry: two-way access, shared transport and utility supply", ServicesPlacement));
         cases.Add(("Services registry: security assistance cannot replace upkeep at the same target", ConcurrentRoomCare));
         cases.Add(("Services registry: independent work orders share an address and keep unique task IDs", ServicesWorkDirectory));
         cases.Add(("Leisure placement: all locations and sites preserve rank gates, lobby routes and narrow footprints", LeisureSites));
-        cases.Add(("Leisure placement: two-way entrance, upper volume, transport clearance and utility supply", LeisurePermits));
+        cases.Add(("Leisure placement: two-way entrance, upper volume, shared transport and utility supply", LeisurePermits));
         cases.Add(("Catalogue: unsupported operating models and duplicate utility references identify the facility", () =>
         {
             CatalogueReject(() => ContentCatalog.Load(CatalogueEdit(root => CatalogueFacility(root, "shop")["operations"]!["model"] = "InventoryMagic")), "shop", "unsupported");
@@ -214,15 +215,14 @@ public static partial class Program
         Succeed(game.Transport.BuildStair(3, 17, Rules.StairCostMinor));
         Succeed(game.Transport.BuildEscalator(3, 26, 1, Rules.EscalatorCostMinor));
         Succeed(game.Transport.InstallBank(new(1, 35, 3, 4, [3, 4]), Rules.ElevatorCostMinor));
-        foreach (int bay in new[] { 17, 26, 35 }) Reject(wheel, bay, 1, "floor 3");
+        foreach (int bay in new[] { 17, 26, 35 }) Succeed(game.ValidateRoom(wheel, bay, 1));
         var id = Build(game, wheel, 8, 1);
         Check(game.IsAccessible(id) && !game.Transport.CanReach(1, 8, 3, 8), "A ride became public transport.");
-        var previous = game.Serialize();
-        Check(!game.Transport.BuildStair(3, 9, Rules.StairCostMinor).Success
-            && !game.Transport.BuildEscalator(3, 10, 1, Rules.EscalatorCostMinor).Success
-            && !game.Transport.InstallBank(new BankDefinition(2, 11, 3, 4, [3, 4]), Rules.ElevatorCostMinor).Success
-            && game.Serialize() == previous, "A new installation cut through the existing wheel.");
-        Check(Restore(game).Serialize() == previous, "Valid transport and tall venue changed on load.");
+        Succeed(game.Transport.BuildStair(1, 9, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildEscalator(2, 11, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 13, 1, 4, [1, 2, 3, 4]), Rules.ElevatorCostMinor));
+        Check(game.Transport.CanReach(1, 8, 4, 8) && Restore(game).Serialize() == game.Serialize(),
+            "The public shaft through the wheel did not connect above it or survive reload.");
 
         game = NewGame();
         Build(game, "lobby", 0, 0);

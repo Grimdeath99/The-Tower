@@ -47,13 +47,13 @@ public partial class Main
             $"Rank {SubwayRank(d)}  ·  {(gate.Length == 0 ? "Connected site" : gate)}\n\n" +
             $"BUILD\n{ExactMoney(d.CostMinor)}  ·  {d.Width} bays × {d.Height} underground floors\n" +
             "Choose a site with a subway connection. Build a lobby on G, then lay three aligned basement floors. " +
-            "Keep stairs, escalators and elevator shafts outside the station. " +
+            "You can build elevator stops, stairs and escalators on all three station levels. " +
             $"Connect the lowest level to G in both directions. Click the bottom-left bay on B{d.Height} or deeper.\n\n" +
             $"OPERATE\n{RoomHours(rule)}  ·  {rule.Staff} staff  ·  {ExactMoney(rule.StaffSalaryMinor)} per worker per day\n" +
             $"Fixed upkeep {ExactMoney(rule.UpkeepMinor)} per day. Keep utilities and a public route to the lobby available.\n" +
             $"Up to {Math.Min(4, rule.Capacity)} visitors can arrive every {rule.ArrivalIntervalSeconds / 60} minutes " +
             "when the station is open and destinations are available. Spending goes to the businesses they visit.\n\n" +
-            "REMOVAL\nDemolishing any part removes the whole station. The basement floors remain.";
+            "REMOVAL\nDemolishing any part removes the whole station. The basement floors and installed transport remain.";
     }
 
     private string SubwayEntrance(RoomInstance room) =>

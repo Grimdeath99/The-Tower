@@ -136,7 +136,7 @@ public partial class Main
         $"BUILD\n{ExactMoney(v.CostMinor)}  ·  {v.Width} bays × {v.Height} floors  ·  " +
         (gate.Length == 0 ? $"Rank {v.Rank}" : gate) +
         "\nPlace the bottom-left entrance on a route to the lobby. " +
-        (v.Height > 1 ? "Upper floors are part of the same room and do not provide transport." : "") +
+        (v.Height > 1 ? MultiFloorTransportHint : "") +
         $"\n\n{ServiceHours(v.OpenHour, v.CloseHour)}  ·  {ServiceFee(v, v.FeeMinor)}\n" +
         $"{v.VisitMinutes} min per request  ·  {v.Capacity} active  ·  {v.QueueLimit} waiting\n" +
         (v.IsOperations ? "Work orders earn no visitor fees." : "Visits must finish by closing. Fees post on completion.") +

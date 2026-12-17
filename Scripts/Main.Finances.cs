@@ -32,7 +32,7 @@ public partial class Main
         _financePeriod = new OptionButton { CustomMinimumSize = new Vector2(180, 0) };
         _financePeriod.ItemSelected += _ => RefreshFinances(true); views.AddChild(_financePeriod);
         body.AddChild(views);
-        _financeRoom = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _financeRoom = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, FitToLongestItem = false, ClipText = true };
         _financeRoom.ItemSelected += _ => RefreshFinances(true); body.AddChild(_financeRoom);
         _financeText = new RichTextLabel
         {
@@ -56,10 +56,15 @@ public partial class Main
         }
     }
 
-    private string FinanceRoomName(long id)
+    private string FinanceRoomName(long id, bool currentTenant = true)
     {
         var room = World.Rooms.FirstOrDefault(r => r.Id == id);
-        return room == null ? $"Removed facility #{id}" : $"{ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name} #{id} · floor {FloorName(room.Floor)}";
+        if (room == null) return $"Removed facility #{id}";
+        string location = OfficeCatalog.Find(room.DefinitionId) is { } design
+            ? OfficeSpan(room.Floor, design.Height) : "floor " + FloorName(room.Floor);
+        string label = $"{ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name} #{id} · {location}";
+        // Historical receipts must never inherit the name of a replacement tenant.
+        return currentTenant && Session.OfficeCompany(id) is { Length: > 0 } company ? $"{company}  ·  {label}" : label;
     }
 
     // Transport IDs and room IDs use different namespaces. A matching bank ID is not a room payment.
@@ -185,8 +190,8 @@ public partial class Main
         foreach (var entry in entries.TakeLast(100).Reverse())
         {
             var time = World.UsesSimulationTimestamp(entry) ? ClockAt(entry.TimestampTicks) + $":{entry.TimestampTicks % 60:00}" : "Imported command #" + entry.TimestampTicks;
-            var related = IsRoomTransaction(entry) ? FinanceRoomName(entry.EntityId!.Value) : entry.EntityId.HasValue ? "Related transport/entity #" + entry.EntityId : "District";
-            lines.Add($"#{entry.Sequence} · {time}\n{FinanceCategoryName(entry.Category)} · {FlowName(FinanceClassification.Classify(entry.Category, entry.AmountMinor))}\n{FinanceMoney(entry.AmountMinor)} · balance {FinanceMoney(entry.BalanceAfterMinor)}\n{related}\n{entry.Description}\n");
+            var related = IsRoomTransaction(entry) ? FinanceRoomName(entry.EntityId!.Value, currentTenant: false) : entry.EntityId.HasValue ? "Related transport/entity #" + entry.EntityId : "District";
+            lines.Add($"#{entry.Sequence} · {time}\n{FinanceCategoryName(entry.Category)} · {FlowName(FinanceClassification.Classify(entry.Category, entry.AmountMinor))}\n{FinanceMoney(entry.AmountMinor)} · balance {FinanceMoney(entry.BalanceAfterMinor)}\n{related}\n{Session.CompanyDescription(entry)}\n");
         }
         return string.Join("\n", lines);
     }

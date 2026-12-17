@@ -161,7 +161,8 @@ public sealed partial class GameSession
             && Tick - t.UpdatedTick >= Rules.Management.ServiceRetrySeconds).ToArray();
         var careBlocked = blocked.Where(t => IsUpkeep(t.Kind)).Select(t => t.RoomId).ToHashSet();
         void RoomIssue(RoomInstance room, string id, string severity, string tab, string title, string evidence, long since)
-            => issues.Add(new(id, severity, tab, title, evidence, since, room.Floor,
+            => issues.Add(new(id, severity, tab, title,
+                OfficeCompany(room.Id) is { Length: > 0 } employer ? $"{employer} · {evidence}" : evidence, since, room.Floor,
                 Rules.For(room.DefinitionId)!.Model, room.Id, null));
 
         foreach (var task in blocked)

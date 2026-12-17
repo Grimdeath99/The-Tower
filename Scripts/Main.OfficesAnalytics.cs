@@ -91,7 +91,7 @@ public partial class Main
             var d = OfficeCatalog.Find(room.DefinitionId)!;
             var body = Column(4);
             var title = Row();
-            var name = Wrap(r.Company.Length == 0 ? d.Name : r.Company, 16, Ink);
+            var name = Wrap(r.Company.Length == 0 ? "Vacant" : r.Company, 16, Ink);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             title.AddChild(name);
             title.AddChild(AnalyticsAction("office-room-" + r.RoomId, "Lease", () => OpenOfficeControls(r.RoomId)));

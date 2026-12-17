@@ -8,7 +8,6 @@ public sealed partial class GameSession
     {
         var rooms = World.Rooms.Where(r => OfficeCatalog.IsRoom(r.DefinitionId)).ToDictionary(r => r.Id);
         Require((saved?.Length ?? 0) == rooms.Count, "Missing office clocks.");
-        var names = new HashSet<string>();
         foreach (var s in saved ?? [])
         {
             Require(s != null && rooms.ContainsKey(s.RoomId) && !_offices.ContainsKey(s.RoomId)
@@ -25,17 +24,17 @@ public sealed partial class GameSession
                 "Invalid office price, traffic or staffing.");
             var t = TenantFor(s.RoomId);
             if (t == null)
-                Require(s.TenantId == 0 && s.Company == "" && s.RenewalTick == 0 && s.AccountedAt == 0,
+                Require(s.TenantId == 0 && string.IsNullOrEmpty(s.Company) && s.RenewalTick == 0 && s.AccountedAt == 0,
                     "Vacant office retained a contract.");
             else
                 Require(t.Id == s.TenantId && t.Status is TenancyStatus.Active or TenancyStatus.Departing
-                    && !string.IsNullOrWhiteSpace(s.Company) && s.Company.Length <= 120 && names.Add(s.Company)
+                    && t.CompanyId > 0 && t.CompanyId == _companyByRoom.GetValueOrDefault(room.Id)
                     && s.SearchSeconds == 0 && s.AccountedAt >= s.BuiltAt && s.AccountedAt <= Tick
                     && s.RenewalTick >= s.AccountedAt && s.RenewalTick <= Tick + d.TermDays * 86400L
                     && (s.RenewalTick + ClockOriginSeconds) / 86400 + 1 == t.RenewalDay
                     && (t.Status == TenancyStatus.Departing || s.RenewalTick > Tick),
                     "The employer, contract and renewal clocks disagree.");
-            _offices.Add(s.RoomId, s.Copy() with { Design = d });
+            _offices.Add(s.RoomId, s.Copy() with { Design = d, Company = null });
             foreach (var tenant in _tenants.Values.Where(t => t.RoomId == room.Id))
             {
                 Require(tenant.MemberIds.Length == d.Capacity && OfficeTier(d, tenant.AgreedRentMinor) != 0

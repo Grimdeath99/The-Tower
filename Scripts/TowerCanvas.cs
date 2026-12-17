@@ -184,6 +184,7 @@ public partial class TowerCanvas : Control
                 DrawFloorMarker(y, f, built || f == 0);
         }
         BeginRoomFrame();
+        RefreshPassages();
         foreach (var room in OwnerGame.World.Rooms)
         {
             if (room.X >= _visibleEnd || room.X + world.RoomWidth(room) <= _visibleFirst) continue;
@@ -314,11 +315,28 @@ public partial class TowerCanvas : Control
             }
             var definition = OwnerGame.Catalog.Get(stage.Definition);
             var rect = new Rect2(stage.X * Bay, -(stage.Floor + definition.Height) * Story, definition.Width * Bay, definition.Height * Story);
-            if (definition.Operations.Model == "Shop" || definition.Residential != null || definition.Leisure != null || definition.Service != null || definition.Office != null)
-                DrawTexture(HandDrawnRoom(definition), rect.Position + new Vector2(2, 3), C("a7dbff9a"));
+            DrawRoomGhost(definition, stage.X, stage.Floor, C("a7dbff9a"), blueprint: true);
             DrawRect(rect, new Color("467a9580"));
             DrawRect(rect.Grow(-1), new Color("b8f3fc"), false, 2);
             Caption(rect.Position + new Vector2(5, 19), definition!.Name, 11, C("f2ffff"), rect.Size.X - 8);
+        }
+    }
+
+    private void DrawRoomGhost(FacilityDefinition d, int x, int floor, Color tint, bool blueprint = false)
+    {
+        if (d.Height == 1 && d.Operations.Model != "Shop" && d.Residential == null && d.Leisure == null
+            && d.Service == null && d.Office == null && (blueprint || !DecorCatalog.IsRoom(d.Id))) return;
+        var image = HandDrawnRoom(d);
+        var origin = new Vector2(x * Bay + 2, -(floor + d.Height) * Story + 3);
+        if (d.Height == 1 || _passages.Count == 0) { DrawTexture(image, origin, tint); return; }
+        // A room preview on an existing route must leave each installed flight or
+        // shaft visible. Clip in native pixels so the furnishings stay aligned.
+        var frame = new Rect2(origin, image.GetSize());
+        for (int level = floor; level < floor + d.Height; level++)
+        foreach (var (first, end) in RoomSpans(x, level, d.Width))
+        {
+            var slice = frame.Intersection(new Rect2(first * Bay, -(level + 1) * Story, (end - first) * Bay, Story));
+            if (slice.HasArea()) DrawTextureRectRegion(image, slice, new Rect2(slice.Position - origin, slice.Size), tint);
         }
     }
 
@@ -338,8 +356,7 @@ public partial class TowerCanvas : Control
         {
             var d = OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition);
             w = d.Width * Bay; h = d.Height * Story; y = -(cell.Floor + d.Height) * Story;
-            if (d.Operations.Model == "Shop" || d.Residential != null || d.Leisure != null || d.Service != null || d.Office != null || DecorCatalog.IsRoom(d.Id))
-                DrawTexture(HandDrawnRoom(d), new(x + 2, y + 3), C(validation.Success ? "edffeacd" : "fa969472"));
+            DrawRoomGhost(d, cell.X, cell.Floor, C(validation.Success ? "edffeacd" : "fa969472"));
         }
         if (OwnerGame.ActiveTool == "inspect-room" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)
         {
@@ -438,7 +455,7 @@ public partial class TowerCanvas : Control
             var width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up") * Bay;
             if (!VisibleSpan(stair.X * Bay, stair.X * Bay + width)) continue;
             float y = -(stair.LowerFloor + 1) * Story;
-            if ((y + Story) * Zoom + Origin.Y < 0 || (y - 16) * Zoom + Origin.Y > Size.Y) continue;
+            if ((y + Story) * Zoom + Origin.Y < 0 || (y - 43) * Zoom + Origin.Y > Size.Y) continue;
             DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color);
             if (OwnerGame.SelectedConnection == (stair.LowerFloor, stair.X))
                 DrawRect(new Rect2(stair.X * Bay, -(stair.LowerFloor + 2) * Story, width, Story * 2), C("b1f0cc"), false, 2);

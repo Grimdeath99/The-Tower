@@ -53,6 +53,15 @@ public partial class Main
             RefreshRoomList();
             _sidebarScroll.ScrollVertical = 0;
         }, out _officeGroups, out _favoriteOfficesOnly);
+        _browseCompanyNames = Button("Company names", () => OpenCompanyNames(),
+            "Browse company names for every office or rename a tenant.");
+        _browseCompanyNames.Name = "BrowseCompanyNames";
+        _browseCompanyNames.Icon = HudIcon("office",16,Blue);
+        _browseCompanyNames.FocusMode = FocusModeEnum.All;
+        _browseCompanyNames.CustomMinimumSize = new(0,32);
+        _browseCompanyNames.AddThemeFontSizeOverride("font_size",14);
+        _browseCompanyNames.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _officeTabBar.AddChild(_browseCompanyNames);
         return _officeTabBar;
     }
 
@@ -95,7 +104,8 @@ public partial class Main
     {
         var v = d.Office;
         string where = v == null ? "Keep a route open to the ground lobby." :
-            "Place the bottom-left bay. Keep stairs and lifts outside the office and connect every level to the lobby in both directions.";
+            "Place the bottom-left bay. Connect every level to the lobby in both directions. " +
+            (d.Height > 1 ? MultiFloorTransportHint : "Keep stairs, escalators and lifts outside this single-floor office.");
         string terms = v == null ? $"The standard lease lasts {_rules.Management.LeaseDays} days." :
             $"{v.TermDays} days per lease  ·  {v.SearchHours} hours to find a tenant at the base rate before market effects.\n" +
             "A lower offer shortens the search. Changing the asking rent affects the next lease or renewal. " +

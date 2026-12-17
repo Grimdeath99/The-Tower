@@ -38,6 +38,8 @@ public sealed record LedgerEntry(
     [property: JsonRequired] long BalanceAfterMinor,
     [property: JsonRequired] string Description)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long CompanyId { get; init; }
     // Legacy whole-storey commands have no mask. Partial purchases record only the newly paid bays.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(BayMaskConverter))]
@@ -155,7 +157,7 @@ public sealed partial class ConstructionWorld
             {
                 var occupied = _rooms.Where(r => level >= r.Floor && level < r.Floor + RoomHeight(r)
                     && r.X < x + room.Width && r.X + RoomWidth(r) > x).MinBy(r => r.X);
-                int? installation = transitBay?.Invoke(x, level, room.Width);
+                int? installation = room.ReservesTransitSpace() ? transitBay?.Invoke(x, level, room.Width) : null;
                 for (int bay = x; bay < x + room.Width; bay++)
                 {
                     if (occupied != null && bay >= occupied.X)
@@ -246,12 +248,12 @@ public sealed partial class ConstructionWorld
         => ApplyOperatingTransaction(amountMinor, timestampTicks, category, entityId, description, null);
 
     internal CommandResult ApplyOperatingTransaction(long amountMinor, long timestampTicks, string category,
-        long? entityId, string description, Simulation.DecorPiece? decor)
+        long? entityId, string description, Simulation.DecorPiece? decor, long companyId = 0)
     {
         var valid = ValidateOperatingTransaction(amountMinor, timestampTicks, category, entityId, description);
         if (!valid.Success) return valid;
         var transaction = new LedgerEntry(checked(_commandSequence + 1), timestampTicks, category, entityId,
-            null, amountMinor, checked(CashMinor + amountMinor), description) { Decor = decor };
+            null, amountMinor, checked(CashMinor + amountMinor), description) { Decor = decor, CompanyId = companyId };
         Commit(transaction, structuralChange: false);
         return new CommandResult(true, description, EntityId: entityId);
     }

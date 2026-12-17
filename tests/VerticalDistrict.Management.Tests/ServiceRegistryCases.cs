@@ -56,18 +56,18 @@ public static partial class Program
         Succeed(game.Transport.BuildEscalator(3, 23, 1, Rules.EscalatorCostMinor));
         Succeed(game.Transport.InstallBank(new(1, 30, 3, 4, [3, 4]), Rules.ElevatorCostMinor));
         Build(game, "office", 37, 3);
-        foreach (int bay in new[] { 16, 23, 30, 37 }) Reject(center, bay, 1);
+        foreach (int bay in new[] { 16, 23, 30 }) Succeed(game.ValidateRoom(center, bay, 1));
+        Reject(center, 37, 1);
         long cash = game.World.CashMinor;
         var id = Build(game, center, 8, 1);
         Check(game.IsAccessible(id) && !game.Transport.CanReach(1, 8, 3, 8) &&
             game.World.CashMinor == cash - Catalog.Get(center).CostMinor, "Expected one base entrance and one commission.");
-        var previous = game.Serialize();
         Reject("office", 8, 3);
-        Check(!game.Transport.BuildStair(3, 9, Rules.StairCostMinor).Success
-            && !game.Transport.BuildEscalator(3, 10, 1, Rules.EscalatorCostMinor).Success
-            && !game.Transport.InstallBank(new BankDefinition(2, 11, 3, 4, [3, 4]), Rules.ElevatorCostMinor).Success
-            && game.Serialize() == previous && Restore(game).Serialize() == previous,
-            "Transport or loading changed the upper floors.");
+        Succeed(game.Transport.BuildStair(3, 9, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildEscalator(3, 11, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 13, 0, 3, [0, 1, 2, 3], ServiceOnly: true), Rules.ElevatorCostMinor));
+        Check(game.Transport.CanReach(0, 0, 3, 8, service: true) && !game.Transport.CanReach(0, 0, 3, 8)
+            && Restore(game).Serialize() == game.Serialize(), "Sharing the service center changed elevator permissions or persistence.");
         Succeed(game.DemolishRoom(id));
         Build(game, "office", 8, 3);
         game = NewGame();

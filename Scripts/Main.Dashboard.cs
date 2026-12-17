@@ -295,9 +295,16 @@ public partial class Main
         query = query.Trim();
         _finderPanel.Visible = query.Length > 0;
         if (query.Length == 0) return;
-        foreach (var room in World.Rooms.OrderByDescending(r => r.Floor).ThenBy(r => r.X))
+        // A company called "Office" must win over the generic facility
+        // match, even in a tower with more results than the quick list shows.
+        var rooms = World.Rooms.OrderByDescending(r => Session.OfficeCompany(r.Id)
+                .Equals(query, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(r => r.Floor).ThenBy(r => r.X);
+        foreach (var room in rooms)
         {
-            var tenant = TenantDisplayName(room.Id);
+            var tenant = IsOffice(Catalog.Get(room.DefinitionId))
+                ? Session.OfficeCompany(room.Id) is { Length: > 0 } employer ? employer : "Vacant"
+                : TenantDisplayName(room.Id);
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
             if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
@@ -312,7 +319,8 @@ public partial class Main
             var address = OfficeCatalog.Find(room.DefinitionId) is { } office ? OfficeSpan(room.Floor, office.Height) : FloorName(room.Floor);
             var match = Button($"{address}   {caption}", () => LocateRoom(room.Id));
             match.Alignment = HorizontalAlignment.Left;
-            match.ClipText = true;
+            match.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            DistrictHints.Set(match, match.Text);
             match.ActionMode = BaseButton.ActionModeEnum.Press;
             _matches.AddChild(match);
             if (_matches.GetChildCount() == 8) break;

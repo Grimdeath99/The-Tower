@@ -283,7 +283,7 @@ public partial class Main
     {
         var body = Column(4);
         var color = IssueColor(issue.Severity == "Critical" ? 2 : 1);
-        string entity = issue.RoomId is long id ? FinanceRoomName(id)
+        string entity = issue.RoomId is long id ? FinanceRoomName(id, currentTenant: false)
             : $"Bank {issue.BankId} · floor {FloorName(issue.Floor ?? 0)}";
         body.AddChild(Wrap($"!  {issue.Severity}  ·  {issue.Condition}  ·  {entity}",15,color));
         body.AddChild(Wrap(issue.Evidence,15,Ink));
