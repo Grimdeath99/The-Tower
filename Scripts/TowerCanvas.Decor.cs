@@ -6,21 +6,11 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    // One design bay corresponds to one buildable bay. Convert the small source
-    // cutaway once per frame, so all placed copies and portraits share a texture.
-    private static readonly Dictionary<(string, int), Texture2D> DecorFrames = [];
     private double _decorSeconds;
 
     private int DecorFrame(DecorDesign design) => RoomMotion ? (int)(_decorSeconds * design.Fps) & 3 : 0;
 
-    private static Texture2D DecorInterior(string id, int frame)
-    {
-        if (DecorFrames.TryGetValue((id, frame), out var cached)) return cached;
-        var d = DecorCatalog.Get(id);
-        using var pixels = DecorArt.TowerRoom(id, frame).GetImage();
-        pixels.Resize(d.Width * Bay - 3, d.Height * Story - 8, Image.Interpolation.Nearest);
-        return DecorFrames[(id, frame)] = ImageTexture.CreateFromImage(pixels);
-    }
+    private static Texture2D DecorInterior(string id, int frame) => RoomSprites.Get(id, $"tower-{frame & 3}");
 
     private static Rect2 PieceRect(DecorDesign d, int x, int floor) =>
         new(x * Bay, -(floor + d.Height) * Story + 2, d.Width * Bay, d.Height * Story - 8);

@@ -2,6 +2,8 @@
 
 You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
 
+[Edit the room sprites](ROOM_SPRITES.md) to change interiors, storefronts and equipment in the project or the Windows game.
+
 **Build → Offices → Company names** lets you [browse suggestions, rename a company or change the location for future names](COMPANY_NAMES.md).
 
 **Build → Offices** includes [24 large offices and headquarters](OFFICES.md) alongside the original small office. Compare the [pixel-art cutaways](offices-gallery.png), set the next asking rent under **Manage → Tenants & rooms → Tenants**, and use **Analytics → Offices** to investigate delays floor by floor.

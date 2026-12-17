@@ -24,7 +24,6 @@ public partial class TowerCanvas
 internal static partial class SubwayArt
 {
     internal static readonly Color Night=new(.46f,.49f,.59f);
-    private static readonly Dictionary<int,Texture2D> LedPanels=[];
 
     // One cycle per scheduled batch. A train approaches from the left,
     // brakes to a stop, exchanges passengers, then accelerates to the right.
@@ -40,20 +39,7 @@ internal static partial class SubwayArt
         };
     }
 
-    private static Texture2D Indicator(int minutes)
-    {
-        if (LedPanels.TryGetValue(minutes,out var panel)) return panel;
-        using var px=new TowerCanvas.PixelArt(23,7);
-        px.R(0,0,23,7,"111626");
-        new StationPainter(px,"tokyo",Network["tokyo"]).ArrivalDisplay(minutes);
-        return LedPanels[minutes]=px.Finish();
-    }
-
-    private sealed partial class StationPainter
-    {
-        internal void ArrivalDisplay(int minutes) =>
-            Text(minutes==0 ? "NOW" : $"{minutes} MIN",11,1,minutes==0?"a6fc97":"ffb938");
-    }
+    private static Texture2D Indicator(int minutes) => RoomSprites.Get("subway", $"arrival-{minutes}");
 
     internal static void Animate(CanvasItem surface,Vector2 origin,string city,int phase,int busy,bool reduced,Color tint)
     {

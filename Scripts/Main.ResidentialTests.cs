@@ -70,7 +70,7 @@ public partial class Main
             var text = string.Join(" ", card.FindChildren("*", "Label", true, false).Cast<Label>().Select(l => l.Text));
             var rule = _rules.For(d.Id)!;
             Check(card.FindChild("Interior", true, false) is TextureRect { Texture: not null } image &&
-                image.Texture == Canvas.HandDrawnRoom(d) &&
+                image.Texture == Canvas.RoomPreview(d) &&
                 card.FindChild("Availability", true, false) is Label { Text.Length: > 0 } &&
                 text.Contains(d.Name) && text.Contains(ExactMoney(d.CostMinor)) && text.Contains(ExactMoney(rule.UpkeepMinor))
                 && text.Contains(ExactMoney(rule.PriceMinor)) && text.Contains($"{d.Width} × {d.Height}")
@@ -392,7 +392,7 @@ public partial class TowerCanvas
             int y = head;
             foreach (var d in group.OrderBy(d => d.Height).ThenBy(d => d.MinimumRank).ThenBy(d => d.Width))
             {
-                using var art = HandDrawnRoom(d).GetImage();
+                using var art = RoomPreview(d).GetImage();
                 if (!unique.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(art.GetData()))))
                     throw new InvalidOperationException("Duplicate residential cutaway " + d.Id);
                 int h = art.GetHeight() + 26;

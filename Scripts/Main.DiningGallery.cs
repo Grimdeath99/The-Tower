@@ -44,13 +44,12 @@ public partial class TowerCanvas
             int k = 0;
             foreach (var d in group.OrderBy(d=>d.MinimumRank).ThenBy(d=>d.Id,StringComparer.Ordinal))
             {
-                var f = DiningArt.Palettes[d.Id];
                 var profile = d.Dining!;
                 int x = margin+column*(k%2), y = top+pitch*(k/2);
                 Block(x,y,column-margin,pitch-margin,"263e56");
                 Block(x+1,y+1,column-margin-2,pitch-margin-2,"101f31");
                 Block(x+1,y+1,column-margin-2,12,"18344e");
-                Block(x+1,y+1,2,12,f.Trim);
+                Block(x+1,y+1,2,12,d.ColorHex);
                 string name = d.Id.Replace('-', ' ').ToUpperInvariant();
                 Text(x+9,y+5,name,"f4f4ef");
                 string mode = profile.Mode.ToUpperInvariant();
@@ -58,7 +57,7 @@ public partial class TowerCanvas
 
                 using var icon = DistrictIcons.For(d.Id).GetImage();
                 sheet.BlitRect(icon, new(Vector2I.Zero,icon.GetSize()),new(x+6,y+27));
-                using var art = HandDrawnRoom(d).GetImage();
+                using var art = RoomPreview(d).GetImage();
                 sheet.BlitRect(art, new(Vector2I.Zero,art.GetSize()),new(x+40+(268-art.GetWidth())/2,y+15));
                 if (!images.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(art.GetData()))))
                     throw new InvalidOperationException("Duplicate dining interior " + d.Id);
@@ -72,10 +71,7 @@ public partial class TowerCanvas
                 }
                 byte[] Frame(int phase)
                 {
-                    using var frame = new PixelArt(33,22);
-                    DiningArt.Prepare(frame,d.Id,phase);
-                    using var texture = frame.Finish();
-                    using var source = texture.GetImage();
+                    using var source = RoomSprites.Get("props-dining", $"prep-{d.Id}-{phase}").GetImage();
                     return source.GetData();
                 }
                 if (Frame(0).SequenceEqual(Frame(3)))

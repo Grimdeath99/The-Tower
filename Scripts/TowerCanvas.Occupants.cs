@@ -12,7 +12,7 @@ public partial class TowerCanvas
         Sleep, Keys, Cook, Sketch, Water, Cycle, Tinker, Stretch, Weights, Climb, Racquet, Pool, Dance, Bowl, Play, Sing, Golf, Parcel, Linen, Recycle
     }
 
-    // Local x coordinates in PaintInterior's native pixels. The first seats are the
+    // Local x coordinates in the room sprite's native pixels. The first seats are the
     // furnished ones, followed by standing positions in the foreground aisle.
     private static ReadOnlySpan<int> OccupantPosts(string id) => id switch
     {

@@ -9,37 +9,28 @@ public partial class TowerCanvas
         ShopArt.Sign(p, label, cx, y, ink);
 }
 
-// Draw only the installed architecture and fixtures. People use the same local
-// geometry as the furnishings and are supplied by the live simulation.
+// Motion chooses frames on the same timeline as visitors. The catalogue and
+// the tower use separate pixel grids, with matching seat coordinates.
 internal static partial class DecorArt
 {
-    private static readonly Dictionary<(string Id, int Frame, bool On, bool Left, bool Tower), Texture2D> Cache = [];
     private static readonly Dictionary<string, Vector2[]> Places = [];
 
-    internal static Texture2D Room(string id, int frame = 0) => Texture(id, frame, true, false, true);
+    internal static Texture2D Room(string id, int frame = 0) => RoomSprites.Get(id, $"catalog-{frame & 3}");
+
     internal static Texture2D Piece(string id, int frame = 0, bool powered = true, bool left = false) =>
-        Texture(id, frame, powered, left, false);
+        PieceTexture(id, frame, powered, left, "piece");
 
-    // At 27×64 per tower cell circular features need a wider source profile
-    // than in the 40×48 catalogue. Only those motifs get an alternate texture.
-    internal static Texture2D TowerRoom(string id, int frame = 0) =>
-        Texture(id, frame, true, false, true, id is "clock-hall" or "planet-gallery" or "coral-gallery");
-    internal static Texture2D TowerPiece(string id, int frame = 0, bool powered = true, bool left = false) =>
-        Texture(id, frame, powered, left, false, id is "lobby-clock" or "hotel-sign" or "dining-sign" or "skyline-marquee" or "tower-directory");
+    // Circular fixtures have a wider source profile in the tower's narrow bays.
+    internal static Texture2D TowerPiece(string id, int frame, bool powered, bool left) =>
+        PieceTexture(id, frame, powered, left, id is "lobby-clock" or "hotel-sign" or "dining-sign"
+            or "skyline-marquee" or "tower-directory" ? "tower" : "piece");
 
-    private static Texture2D Texture(string id, int frame, bool on, bool left, bool room, bool tower = false)
+    private static Texture2D PieceTexture(string id, int frame, bool powered, bool left, string view)
     {
-        var d = DecorCatalog.Get(id);
-        on |= !d.Powered || room;
-        left &= id == "direction-arrow";
-        frame = room || on && d.Fps > 0 ? frame & 3 : 0;
-        var key = (id, frame, on, left, tower);
-        if (Cache.TryGetValue(key, out var saved)) return saved;
-        using var pixels = new TowerCanvas.PixelArt(d.Width * 40, d.Height * 48);
-        var painter = new Painter(pixels, frame, tower);
-        if (room) painter.Interior(id);
-        else painter.Furnishing(id, on, left);
-        return Cache[key] = pixels.Finish();
+        if (left && id == "direction-arrow") return RoomSprites.Get(id, "piece-left");
+        var design = DecorCatalog.Get(id);
+        if (!powered && design.Powered) return RoomSprites.Get(id, $"{view}-off");
+        return RoomSprites.Get(id, $"{view}-{(design.Fps > 0 ? frame & 3 : 0)}");
     }
 
     // Center of the chair, in the same pixel coordinates as the sprite.
@@ -88,73 +79,5 @@ internal static partial class DecorArt
             Places.Add(id, markers);
         }
         return markers[index];
-    }
-
-    private sealed partial class Painter
-    {
-        private const string Ink = "1b1933", Wood = "7f4336", Walnut = "4b2930", Oak = "c47842",
-            Pale = "ffedbf", Gold = "ffbf5b", Cream = "fff8e3", Steel = "7997aa", Ice = "caf6ff";
-        private readonly TowerCanvas.PixelArt p;
-        private readonly int w, h, cx, b, f, sway;
-        private readonly bool tower;
-
-        internal Painter(TowerCanvas.PixelArt pixels, int frame, bool inTower)
-        {
-            p = pixels;
-            tower = inTower;
-            w = p.Width;
-            h = p.Height;
-            cx = w / 2;
-            b = h - 4;
-            f = frame;
-            sway = Wave(f);
-        }
-
-        private static int Wave(int phase) => (phase & 3) switch { 1 => 1, 3 => -1, _ => 0 };
-        // Stable speckles, leaves, sky windows and book spines. No shared random state.
-        private static int Noise(int x, int y, int spread)
-        {
-            uint a = unchecked((uint)(x * 715827883 ^ y * 134775813));
-            a = unchecked((a ^ (a >> 16)) * 0x7feb352d);
-            return (int)((a ^ (a >> 15)) % (uint)spread);
-        }
-
-        private void R(int x, int y, int width, int height, string color) => p.R(x, y, width, height, color);
-        private void Dot(int x, int y, string color) => R(x, y, 1, 1, color);
-        private void O(int x, int y, int rx, int ry, string color) => p.Oval(x, y, rx, ry, color);
-        private void L(int x, int y, int u, int v, string color) => p.Line(x, y, u, v, color);
-
-        private void Frame(int x, int y, int width, int height, string color)
-        {
-            R(x,y,width,1,color); R(x,y+height-1,width,1,color);
-            R(x,y,1,height,color); R(x+width-1,y,1,height,color);
-        }
-
-        private void Tri(int x, int y, int u, int v, int a, int z, string color)
-        {
-            // Scanlines follow the two edges meeting this row, including flat caps.
-            if (y > v) (x,y,u,v) = (u,v,x,y);
-            if (v > z) (u,v,a,z) = (a,z,u,v);
-            if (y > v) (x,y,u,v) = (u,v,x,y);
-            for (int j = y; j <= z; j++)
-            {
-                int t = x + (a - x) * (j - y) / Math.Max(1, z - y);
-                int s = j < v ? x + (u - x) * (j - y) / (v - y)
-                    : u + (a - u) * (j - v) / Math.Max(1, z - v);
-                R(Math.Min(t,s), j, Math.Abs(t-s) + 1, 1, color);
-            }
-        }
-
-        private void Spark(int x, int y, int radius, string color)
-        {
-            R(x-radius,y,2*radius+1,1,color);
-            R(x,y-radius,1,2*radius+1,color);
-            Dot(x,y,Cream);
-        }
-
-        private void Shadow(int x, int y, int radius) => O(x,y,radius,1,"17183089");
-
-        private void Sign(int x, int y, string title, string color) =>
-            TowerCanvas.DecorLettering(p, title, x, y, color);
     }
 }

@@ -25,16 +25,7 @@ public partial class Main
         }
 
         _runner.SetSpeed(0);
-        foreach (var d in Catalog.Definitions)
-        {
-            var art = Canvas.HandDrawnRoom(d);
-            Check(art.GetWidth() == d.Width * 27 - 3 && art.GetHeight() == d.Height * 64 - 8, d.Id);
-            Check(art == Canvas.HandDrawnRoom(d), "Unshared " + d.Id);
-            var profile = RoomVisualProfile.For(d.Id);
-            if (IsHousing(d)) Check(profile.Activity == RoomActivityPolicy.Household && profile.Vacancy ==
-                (d.Operations.Model == "Home" ? RoomVacancyPolicy.Lease : RoomVacancyPolicy.Ownership),
-                "Housing visual policy " + d.Id);
-        }
+        VerifyRoomSprites(Check);
         Session.Advance(620);
         await Draw("tokyo");
         Canvas.VerifyOccupantAnchors();
@@ -141,5 +132,68 @@ public partial class Main
         if (capture) await CaptureRoomGallery();
         GD.Print($"ROOMS_SMOKE_PASS: {Catalog.Definitions.Count} definitions, {World.Rooms.Count} rooms, " +
             $"{World.SiteWidth} bays, {World.Floors.Count} floors. Presence, queues, layout, pause, clock and save isolation.");
+    }
+
+    private void VerifyRoomSprites(Action<bool, string> check)
+    {
+        var summary = RoomSprites.ValidateCatalog(Catalog);
+        var sheets = new HashSet<Texture2D>();
+        var original = Session;
+        try
+        {
+            foreach (var d in Catalog.Definitions)
+            {
+                // Use a real room at a permitted site, independently of the player's tower.
+                Session = new GameSession(Catalog, _rules, _locations, d.Id == "dock" ? "hawaii" : "tokyo",
+                    d.Id == "dock" ? "waterfront" : "transit", sandbox: true);
+                check(Session.BuildRoom("lobby", 0, 0).Success, "Sprite fixture lobby");
+                int floor = d.Id is "subway" or "parking" ? -d.Height : 0;
+                for (int step = 1; step <= (floor < 0 ? -floor : d.Height - 1); step++)
+                {
+                    int level = floor < 0 ? -step : step;
+                    check(Session.BuildFloorSpan(level, 0, 40).Success &&
+                        Session.Transport.BuildStair(level < 0 ? level : level - 1, 5, _rules.StairCostMinor).Success,
+                        $"Sprite fixture floor {level} for {d.Id}");
+                }
+                var built = Session.BuildRoom(d.Id, 10, floor);
+                check(built.Success, $"{d.Id}: {built.Message}");
+                if (d.Office != null || d.Service != null || d.Leisure != null) Session.Advance(60);
+                var view = Session.PresentationFor(built.EntityId!.Value);
+                if (IsHousing(d)) check(view.Profile.Activity == RoomActivityPolicy.Household && view.Profile.Vacancy ==
+                    (d.Operations.Model == "Home" ? RoomVacancyPolicy.Lease : RoomVacancyPolicy.Ownership),
+                    "Housing visual policy " + d.Id);
+
+                var preview = Canvas.RoomPreview(d);
+                var live = Canvas.RoomArtwork(view);
+                check(preview.GetWidth() == d.Width * 27 - 3 && preview.GetHeight() == d.Height * 64 - 8
+                    && live.GetSize() == preview.GetSize(), "Sprite geometry " + d.Id);
+                check(preview == Canvas.RoomPreview(d) && live == Canvas.RoomArtwork(view), "Unshared " + d.Id);
+                sheets.Add(((AtlasTexture)preview).Atlas);
+                sheets.Add(((AtlasTexture)live).Atlas);
+            }
+        }
+        finally { Session = original; }
+
+        // Two non-adjacent open lockers must share the base without opening the middle one.
+        var lockers = Catalog.Get("parcel-lockers").Service!;
+        Texture2D Occupied(int mask) => ServiceArt.Interior(lockers, 0, "some", 0, 0, mask);
+        var pair = Occupied(0b101);
+        check(pair == Occupied(0b101) && pair != Occupied(0b001) && pair.GetSize() == Occupied(0).GetSize(),
+            "Locker occupancy was uncached or lost its slot mask.");
+        if (DisplayServer.GetName() != "headless")
+        {
+            const string variant = "tower-some-staff0-jobs0-0";
+            using var expected = RoomSprites.GetImage(lockers.Id, variant);
+            foreach (int slot in new[] { 0, 2 })
+            {
+                using var layer = RoomSprites.GetImage(lockers.Id, $"{variant}-slot{slot}");
+                expected.BlendRect(layer, new Rect2I(Vector2I.Zero, layer.GetSize()), Vector2I.Zero);
+            }
+            using var actual = pair.GetImage();
+            check(actual.GetData().AsSpan().SequenceEqual(expected.GetData()), "Locker sprite composition");
+        }
+
+        long bytes = sheets.Sum(s => 4L * s.GetWidth() * s.GetHeight());
+        GD.Print($"ROOM_SPRITES: {summary} Preview and live samples use {sheets.Count} shared sheets ({bytes / 1048576d:F1} MiB RGBA8).");
     }
 }

@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-17 · Editable room sprites
+
+[Windows x64 ZIP](../artifacts/VerticalDistrict-Room-Sprites-Windows-x64.zip) · [Sprite pack and browser](../artifacts/VerticalDistrict-Room-Sprites.zip) · [Artist guide](ROOM_SPRITES.md)
+
+Room interiors, props, variable lobby sections and local subway layers use 437 lossless PNG sheets. Named frames share cells when their artwork is identical. The player can replace a sheet beside the Windows executable. The clock, service jobs, routes and occupant positions continue to drive the scene.
+
 ## 2026-12-17 · Transport through any room
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-All-Rooms-Transport-Windows-x64.zip) · [Player guide](FEATURES.md#transport-through-any-room) · [Mixed-use tower](all-rooms-game.png)

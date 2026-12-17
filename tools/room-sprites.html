@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
+<title>Room sprites • Vertical District</title>
+<style>
+:root{--ink:#eef7ff;--dim:#a4bed9;--line:#304963;--sky:#6ad7ff;--mint:#82efbe;
+  --mono:Consolas,"Liberation Mono",monospace;font:15px/1.4 "Segoe UI",system-ui,sans-serif;
+  color:var(--ink);background:#091423;color-scheme:dark}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+body{display:grid;grid-template-columns:clamp(235px,21vw,310px) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;min-height:570px}
+header,.row,.controls,.headline{display:flex;align-items:center;gap:10px}
+header{grid-column:1/-1;background:#0d1d30;padding:12px 20px;border-bottom:1px solid #3c5974}
+.brand{font:bold 17px var(--mono);letter-spacing:.15em}
+header h1{font-size:17px;margin-left:10px;padding-left:20px;border-left:1px solid var(--line)}
+#totals{margin-left:auto;color:var(--dim);font:14px var(--mono)}
+button,input,select{color:inherit;font:inherit;min-width:0;border:1px solid #395574;
+  background:#0a182a;border-radius:4px;padding:8px 10px;height:39px}
+select,input{width:100%}
+button,select,input[type="range"]{cursor:pointer}
+button:hover:not(:disabled),select:hover{background:#193754;border-color:var(--sky)}
+:focus-visible{outline:2px solid #ffd080;outline-offset:2px}
+:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+a{color:var(--sky);text-underline-offset:3px;overflow-wrap:anywhere}
+code,output{font-family:var(--mono)}
+label{display:block;min-width:0}
+.tag{display:block;font:bold 12px var(--mono);color:var(--dim);letter-spacing:.09em;
+  text-transform:uppercase;margin-bottom:7px}
+aside{display:flex;flex-direction:column;background:#0d1a2b;border-right:1px solid var(--line);min-height:0}
+.filters{padding:17px 14px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+#search::placeholder{color:#97aec8}
+#mobile{display:none}
+nav{padding:0 10px 18px;overflow:auto;scrollbar-color:#395574 transparent}
+nav .tag{padding:0 8px;margin:20px 0 7px;color:var(--sky)}
+nav button{display:block;text-align:left;height:auto;width:100%;padding:8px 10px;font-size:14px;
+  border-color:transparent;background:transparent;color:#d5e4f6;overflow-wrap:anywhere}
+nav [aria-current]{border-color:#327396;color:white;background:#143959;box-shadow:inset 3px 0 var(--sky)}
+#empty{padding:15px;color:var(--dim)}
+main{min-width:0;overflow:auto;display:grid;padding:20px;gap:15px;
+  grid-template-columns:minmax(0,1fr) minmax(285px,.93fr);grid-template-rows:auto minmax(225px,1fr) auto}
+.headline,.stage{grid-column:1/-1}
+.headline{justify-content:space-between;flex-wrap:wrap}
+#category{color:var(--sky);margin-bottom:3px}
+#title{font-size:clamp(20px,2.1vw,30px);line-height:1.15;overflow-wrap:anywhere}
+#room{color:var(--dim);font-size:13px}
+.row button{font:18px var(--mono);width:38px}
+.row select{width:110px}
+.panel{background:#101f33;border:1px solid var(--line);border-radius:6px;min-width:0}
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#viewport{overflow:auto;background:repeating-conic-gradient(#102238 0 25%,#0d1b2e 0 50%) 0 0/24px 24px}
+#center{min-width:100%;min-height:100%;width:max-content;display:grid;place-items:center;padding:16px}
+canvas{image-rendering:pixelated;box-shadow:0 0 0 1px #426384,0 6px 17px #0005}
+#error{padding:15px;max-width:32ch;color:#ffb79b}
+.controls{border-top:1px solid var(--line);padding:11px 14px}
+.controls button{width:37px;flex:none;padding:0;font:16px var(--mono)}
+#play{color:#081c26;background:var(--mint);font-weight:bold;width:77px;border-color:var(--mint)}
+#play:hover:not(:disabled){background:#bbffdb}
+input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border:0}
+#position{font:14px var(--mono);white-space:nowrap;color:#d7eaff}
+#rate{width:89px;font-size:14px}
+.fields,.source{display:grid;align-content:center;padding:16px;gap:12px}
+.fields select{font:14px var(--mono)}
+.source{grid-template-columns:minmax(88px,33%) minmax(0,1fr);align-items:center;gap:16px}
+.source p{color:var(--dim);font-size:13px;margin-top:7px}
+.source output{color:var(--ink)}
+#link{font:14px var(--mono)}
+#thumb{position:relative;margin:auto;overflow:hidden;width:fit-content;max-width:100%;
+  outline:1px solid #426384;background:#081421;cursor:crosshair}
+#sheet{display:block;max-width:100%;max-height:133px}
+#highlight{pointer-events:none;position:absolute;border:2px solid var(--mint);box-shadow:0 0 0 9999px #07111f96}
+@media(max-width:980px){
+  main{padding:14px;gap:12px;grid-template-columns:minmax(0,1fr)}
+  .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .source{grid-template-columns:100px minmax(0,1fr)}
+  #sheet{max-height:82px}
+}
+@media(max-width:750px){
+  body{display:block;height:auto;min-height:0}
+  header{padding:10px 14px}
+  .brand{font-size:14px;letter-spacing:.08em}
+  header h1{font-size:14px;margin:0;padding-left:10px}
+  #totals,nav{display:none}
+  #mobile{display:block;grid-column:1/-1}
+  .filters{grid-template-columns:1fr 1fr;padding:12px 14px}
+  main{grid-template-rows:auto clamp(275px,45vh,430px) auto auto}
+  .controls{padding:8px;gap:5px;flex-wrap:wrap}
+  input[type="range"]{order:-1;flex-basis:100%;height:24px}
+  #rate{margin-left:auto}
+  .fields{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true" shape-rendering="crispEdges">
+    <path fill="#438ed4" d="M1 34V17h7V8h4v26zm21 0V13h4v8h4v13z"/>
+    <path fill="#92dfff" d="M12 34V7h3V1h2v6h3v27zM0 34h32v2H0z"/>
+    <path fill="#163461" d="M14 11h4v3h-4zm0 6h4v3h-4zm0 6h4v3h-4zm0 6h4v5h-4z"/>
+  </svg>
+  <div class="brand">VERTICAL DISTRICT</div><h1>Room sprites</h1><div id="totals"></div>
+</header>
+<aside>
+  <div class="filters">
+    <label><span class="tag">Find a sprite</span><input id="search" type="search" placeholder="Room or ID" autocomplete="off"></label>
+    <label><span class="tag">Group</span><select id="group"></select></label>
+    <label id="mobile"><span class="tag">Room or prop</span><select id="picker"></select></label>
+  </div>
+  <nav id="list" aria-label="Rooms and props"></nav>
+  <p id="empty" role="status" hidden>No matches. Try a shorter search or choose another group.</p>
+</aside>
+<main>
+  <div class="headline">
+    <div><span class="tag" id="category"></span><h2 id="title"></h2><code id="room"></code></div>
+    <div class="row">
+      <button id="minus" aria-label="Zoom out">−</button>
+      <select id="zoom" aria-label="Preview zoom"><option value="0">Fit</option></select>
+      <button id="plus" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <section class="panel stage" aria-label="Sprite preview">
+    <div id="viewport" tabindex="0" aria-label="Scrollable preview"><div id="center">
+      <canvas id="preview" role="img"></canvas><span id="error" role="alert" hidden></span>
+    </div></div>
+    <div class="controls">
+      <button id="prev" title="Previous frame" aria-label="Previous frame">◀</button>
+      <button id="play">Play</button>
+      <button id="next" title="Next frame" aria-label="Next frame">▶</button>
+      <input id="seek" type="range" min="0" value="0" aria-label="Frame within sequence">
+      <span id="position"></span>
+      <select id="rate" aria-label="Frames per second">
+        <option value="2">2 fps</option><option value="4">4 fps</option><option value="6" selected>6 fps</option>
+        <option value="9">9 fps</option><option value="12">12 fps</option>
+      </select>
+    </div>
+  </section>
+  <div class="panel fields">
+    <label><span class="tag">Sequence</span><select id="sequence"></select></label>
+    <label><span class="tag">Frame key</span><select id="frame"></select></label>
+  </div>
+  <section class="panel source" aria-label="PNG source">
+    <div id="thumb" title="Click a cell to preview it">
+      <img id="sheet" alt="Source sheet with the current region highlighted">
+      <div id="highlight"></div>
+    </div>
+    <div>
+      <span class="tag" id="page">Source PNG</span>
+      <a id="link" target="_blank" rel="noopener" title="Open the original PNG in a new tab"></a>
+      <p>Sheet <output id="size"></output></p>
+      <p>Top left <output id="origin"></output></p>
+      <p>Frame <output id="dimensions"></output></p>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const groups = /*ROOM_FRAME_INDEX*/{};
+const $ = id => document.getElementById(id);
+const canvas = $("preview"), ctx = canvas.getContext("2d"), sheet = $("sheet");
+const order = new Intl.Collator("en", {numeric:true});
+const levels = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+const rooms = Object.keys(groups).map(id => ({
+  id, group:groups[id].sheets[0].split("/")[0],
+  name:id.split("-").map(word => word === "hq" ? "HQ" : word[0].toUpperCase()+word.slice(1)).join(" ")
+})).sort((a,b) => order.compare(a.group,b.group) || order.compare(a.name,b.name));
+
+let current, frame, sequences, timer, zoom = 1;
+const keys = () => sequences.get($("sequence").value);
+const region = () => groups[current.id].frames[frame];
+
+function filter() {
+  const query = $("search").value.toLowerCase().trim().replace(/[-_]/g," ");
+  const matches = rooms.filter(item => (!$("group").value || item.group === $("group").value) &&
+    (item.group + " " + item.name).toLowerCase().includes(query));
+  $("list").replaceChildren();
+  $("picker").replaceChildren();
+  $("empty").hidden = matches.length > 0;
+  $("picker").disabled = !matches.length;
+  let heading;
+  for (const item of matches) {
+    if (item.group !== heading) {
+      heading = item.group;
+      const label = document.createElement("h2");
+      label.className = "tag";
+      label.textContent = heading;
+      $("list").append(label);
+    }
+    const button = document.createElement("button");
+    button.textContent = item.name;
+    button.value = item.id;
+    button.title = item.id;
+    button.onclick = () => selectRoom(item);
+    $("list").append(button);
+    $("picker").add(new Option(item.name, item.id));
+  }
+  if (matches.length && !matches.includes(current)) selectRoom(matches[0]);
+  else if (current) highlightRoom();
+}
+
+function highlightRoom() {
+  $("picker").value = current.id;
+  for (const b of $("list").querySelectorAll("button")) {
+    const selected = b.value === current.id;
+    b.tabIndex = selected ? 0 : -1;
+    if (selected) b.setAttribute("aria-current","true");
+    else b.removeAttribute("aria-current");
+  }
+  $("list").querySelector("[aria-current]")?.scrollIntoView({block:"nearest"});
+}
+
+// Keep individual station overlays in separate loops.
+function family(key) {
+  return key.replace(/-(\d+)(-slot\d+)?$/, "$2");
+}
+
+function selectRoom(item) {
+  pause();
+  current = item;
+  highlightRoom();
+  $("category").textContent = item.group;
+  $("title").textContent = item.name;
+  $("room").textContent = item.id;
+  const records = groups[item.id].frames;
+  const names = Object.keys(records).sort(order.compare);
+  sequences = new Map();
+  $("frame").replaceChildren();
+  $("sequence").replaceChildren();
+  for (const key of names) {
+    const name = family(key);
+    if (!sequences.has(name)) sequences.set(name, []);
+    sequences.get(name).push(key);
+    $("frame").add(new Option(key,key));
+  }
+  for (const [name, frames] of sequences)
+    $("sequence").add(new Option(name + (frames.length > 1 ? "  ·  "+frames.length : ""),name));
+  const first = ["catalog-busy-0","catalog-0","day-0","tokyo-preview"].find(k => records[k]);
+  const largest = names.reduce((a,b) => records[a][3]*records[a][4] >= records[b][3]*records[b][4] ? a : b);
+  $("zoom").value = "0";
+  show(first || largest);
+}
+
+function show(key) {
+  frame = key;
+  $("frame").value = key;
+  $("sequence").value = family(key);
+  const sequence = keys(), index = sequence.indexOf(key);
+  $("position").textContent = (index+1)+" / "+sequence.length;
+  $("seek").max = sequence.length-1;
+  $("seek").value = index;
+  for (const id of ["prev","next","play","seek","rate"]) $(id).disabled = sequence.length < 2;
+  const [page,x,y,w,h] = region();
+  const paths = groups[current.id].sheets;
+  const path = paths[page];
+  $("origin").textContent = "x "+x+"  y "+y;
+  $("dimensions").textContent = w+" × "+h+" px";
+  $("page").textContent = "Source PNG  ·  "+(page+1)+" / "+paths.length;
+  canvas.setAttribute("aria-label",current.name+" "+key);
+  if (sheet.getAttribute("src") === path) {
+    if (sheet.complete && sheet.naturalWidth) draw();
+  } else {
+    $("error").hidden = true;
+    $("size").textContent = "…";
+    $("link").textContent = path+" ↗";
+    $("link").setAttribute("href",path);
+    sheet.setAttribute("src",path);
+  }
+}
+
+function draw() {
+  const [page,x,y,w,h] = region();
+  const W = sheet.naturalWidth, H = sheet.naturalHeight;
+  if (W < x+w || H < y+h) return fail("Frame exceeds the bounds of this PNG.");
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
+  canvas.hidden = $("highlight").hidden = false;
+  $("error").hidden = true;
+  $("size").textContent = W+" × "+H+" px";
+  Object.assign($("highlight").style,{
+    left:100*x/W+"%", top:100*y/H+"%", width:100*w/W+"%", height:100*h/H+"%"
+  });
+  scale();
+}
+
+function fail(message) {
+  pause();
+  canvas.hidden = $("highlight").hidden = true;
+  $("error").textContent = message;
+  $("error").hidden = false;
+}
+
+function scale() {
+  const area = $("viewport");
+  const fit = Math.min((area.clientWidth-32)/canvas.width,(area.clientHeight-32)/canvas.height,32);
+  const automatic = fit >= 1 ? Math.floor(fit) : Math.max(.05,fit);
+  zoom = Number($("zoom").value) || automatic;
+  $("zoom").options[0].text = "Fit "+Math.round(automatic*100)+"%";
+  canvas.style.width = Math.round(canvas.width*zoom)+"px";
+  canvas.style.height = Math.round(canvas.height*zoom)+"px";
+  $("minus").disabled = zoom <= 1;
+  $("plus").disabled = zoom >= 32;
+}
+
+function step(offset) {
+  const seq = keys();
+  show(seq[(seq.indexOf(frame)+seq.length+offset)%seq.length]);
+}
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "Play";
+}
+function play() {
+  pause();
+  if (keys().length < 2) return;
+  $("play").textContent = "Pause";
+  timer = setInterval(() => step(1),1000/Number($("rate").value));
+}
+
+sheet.onload = draw;
+sheet.onerror = () => fail("Missing PNG. Keep this browser beside the sprite folders.");
+sheet.onclick = event => {
+  const box = sheet.getBoundingClientRect();
+  const px = (event.clientX-box.left)*sheet.naturalWidth/box.width;
+  const py = (event.clientY-box.top)*sheet.naturalHeight/box.height;
+  const page = region()[0];
+  for (const [key,[p,x,y,w,h]] of Object.entries(groups[current.id].frames)) {
+    if (p === page && x <= px && px < x+w && y <= py && py < y+h) {
+      pause(); show(key); break;
+    }
+  }
+};
+$("group").onchange = $("search").oninput = filter;
+$("picker").onchange = () => selectRoom(rooms.find(item => item.id === $("picker").value));
+$("list").onkeydown = event => {
+  const buttons = Array.from($("list").querySelectorAll("button"));
+  const i = buttons.indexOf(event.target);
+  if (i < 0) return;
+  const move = {ArrowDown:i+1,ArrowUp:i-1,Home:0,End:buttons.length-1};
+  if (!Object.hasOwn(move,event.key)) return;
+  event.preventDefault();
+  const next = buttons[Math.max(0,Math.min(move[event.key],buttons.length-1))];
+  next.click(); next.focus();
+};
+$("frame").onchange = () => { pause(); show($("frame").value); };
+$("sequence").onchange = () => { pause(); show(keys()[0]); };
+$("play").onclick = () => timer ? pause() : play();
+$("rate").onchange = () => { if (timer) play(); };
+$("prev").onclick = () => { pause(); step(-1); };
+$("next").onclick = () => { pause(); step(1); };
+$("seek").oninput = () => { pause(); show(keys()[Number($("seek").value)]); };
+$("zoom").onchange = scale;
+$("minus").onclick = () => { $("zoom").value = levels.filter(n => n < zoom).pop(); scale(); };
+$("plus").onclick = () => { $("zoom").value = levels.find(n => n > zoom); scale(); };
+window.addEventListener("resize",scale);
+document.addEventListener("visibilitychange",() => { if (document.hidden) pause(); });
+
+if (rooms.length) {
+  for (const z of levels) $("zoom").add(new Option(z+"×",z));
+  $("group").add(new Option("All groups",""));
+  for (const name of new Set(rooms.map(item => item.group))) $("group").add(new Option(name,name));
+  const count = Object.values(groups).reduce((sum,item) => sum+item.sheets.length,0);
+  $("totals").textContent = rooms.length+" entries  /  "+count+" PNGs";
+  current = rooms.find(item => item.id === "indoor-sky-wheel") || rooms[0];
+  filter();
+  selectRoom(current);
+} else {
+  document.querySelectorAll("input,button,select").forEach(control => control.disabled=true);
+  fail("This is the source template. Open the generated browser beside frames.json.");
+}
+</script>
+</body>
+</html>

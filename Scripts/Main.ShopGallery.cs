@@ -57,7 +57,7 @@ public partial class Main
                 int x = left;
                 foreach (var d in line)
                 {
-                    var texture = Canvas.HandDrawnRoom(d);
+                    var texture = Canvas.RoomPreview(d);
                     var size = texture.GetSize() * 2;
                     if (size != new Vector2((27 * d.Width - 3) * 2,112)) throw new InvalidOperationException(d.Name);
                     Title(d.Name, x, y, d.Name.Length >= 21 ? 19 : 23, "e3f1ff");

@@ -324,7 +324,7 @@ public partial class TowerCanvas : Control
 
     private void DrawRoomGhost(FacilityDefinition d, int x, int floor, Color tint)
     {
-        var image = HandDrawnRoom(d);
+        var image = RoomPreview(d);
         var origin = new Vector2(x * Bay + 2, -(floor + d.Height) * Story + 3);
         if (_passages.Count == 0) { DrawTexture(image, origin, tint); return; }
         // A room preview on an existing route must leave each installed flight or

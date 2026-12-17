@@ -44,7 +44,7 @@ public partial class Main
         // caches it by location, unlike the generic facility atlas below.
         var definition = Catalog.Get(id);
         if (id == "subway") return SubwayArt.Preview(Session.LocationId);
-        if (IsHousing(definition) || definition.Operations.Model == "Shop") return Canvas.HandDrawnRoom(definition);
+        if (IsHousing(definition) || definition.Operations.Model == "Shop") return Canvas.RoomPreview(definition);
         if (id == "office" && SelectedId is long office && UsesOfficeArt(office))
             return GD.Load<Texture2D>("res://Assets/Cutaway/office.png");
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
@@ -53,7 +53,7 @@ public partial class Main
         if (definition.Leisure != null) return _propertyPhotos[id] = LeisureArt.Preview(definition);
         var atlas = GD.Load<Texture2D>("res://Assets/Cutaway/interiors.png");
         int tile = TowerCanvas.InteriorCell(id);
-        if (tile < 0) return _propertyPhotos[id] = Canvas.HandDrawnRoom(Catalog.Get(id));
+        if (tile < 0) return _propertyPhotos[id] = Canvas.RoomPreview(Catalog.Get(id));
         var size = atlas.GetSize() / 4;
         var region = new Rect2(new Vector2(tile%4, tile/4) * size, size).Grow(-4);
         return _propertyPhotos[id] = new AtlasTexture { Atlas = atlas, Region = region, FilterClip = true };

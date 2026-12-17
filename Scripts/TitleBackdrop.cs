@@ -36,7 +36,7 @@ public partial class TitleBackdrop : Control
         _sky = Paint(1450, 470, PaintSky);
         _shade = Paint(512, 1, PaintShade);
         _facade = Paint(TowerWidth + 32, Ground + 20, PaintFacade);
-        _lobby = Paint(12 * 27, 3 * Story - 6, p => TowerCanvas.PaintLobby(p, 12, "grand"));
+        _lobby = RoomSprites.Get("lobby", "section-grand-12-entrance-default");
         _car = Paint(36, 50, PaintCar);
         for (int person = 0; person < 4; person++)
         for (int pose = 0; pose < 4; pose++)

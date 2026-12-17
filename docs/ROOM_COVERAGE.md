@@ -37,7 +37,7 @@ The eight-second capture plays one simulation tick per frame at 16 fps so the tw
 
 ## Boundaries
 
-- [PaintInterior](../Scripts/TowerCanvas.Interiors.cs) and [PaintLobby](../Scripts/TowerCanvas.Lobbies.cs) provide the base textures. [DrawRoomDetails](../Scripts/TowerCanvas.RoomStates.cs) adds locks, shutters, signs and work equipment. [DrawOperatingDetails](../Scripts/TowerCanvas.RoomActivity.cs) animates occupied rooms and active equipment. [Occupant anchors](../Scripts/TowerCanvas.Occupants.cs) and [people sprites](../Scripts/TowerCanvas.People.cs) draw a bounded sample. Inspectors count the full logical population.
+- [RoomSprites](../Scripts/RoomSprites.cs) loads each [room sheet](ROOM_SPRITES.md) and shares its atlas regions across the tower, previews and inspectors. [DrawRoomDetails](../Scripts/TowerCanvas.RoomStates.cs) adds locks, shutters, signs and work equipment. [DrawOperatingDetails](../Scripts/TowerCanvas.RoomActivity.cs) animates occupied rooms and active equipment. [Occupant anchors](../Scripts/TowerCanvas.Occupants.cs) and [people sprites](../Scripts/TowerCanvas.People.cs) draw a bounded sample. Inspectors count the full logical population.
 - The one-, two- and three-floor lobby variants share a single room ID per placement. The upper void has no pedestrian anchors. Stairs, escalators and elevators are transport objects outside this catalogue and keep their route, car and passenger rendering.
 - The utility pool supplies demand above the municipal allowance. The simulation gives no individual plant load, so an active plant represents that shared load. A driver visiting the garage or out shopping still has a parked vehicle. Four foreground spaces illustrate a sample. The simulation has no independent moving cars, trains or boats at these facilities.
 - The [site rules](../Data/locations.json) still restrict subway construction to eligible underground sites and docks to a compatible Hawaii waterfront parcel. The construction menu still lists `shop` under Shops.
@@ -58,7 +58,7 @@ The [profile table](../src/VerticalDistrict.Core/Simulation/RoomPresentation.cs)
 | Dock and subway | 3 present | 2 present |
 | Homes and restrooms | All places in use when capacity exceeds one | Same |
 
-The renderer uses the existing drawing path and shared procedural pixel textures. Only occupied desks light up. A cinema screening needs an audience, café steam needs a serving order, and a service cart needs a worker on site. There is no separate sleep task. A resident or guest at rest uses a reading pose. The illustrated title screen and build catalogue remain decorative.
+The renderer uses shared PNG sprite sheets. Only occupied desks light up. A cinema screening needs an audience, café steam needs a serving order, and a service cart needs a worker on site. There is no separate sleep task. A resident or guest at rest uses a reading pose. The illustrated title screen and build catalogue remain decorative.
 
 At normal detail the cutaway has eight office positions, six retail positions, two counter positions and six dining or standing positions in a café, eight cinema seats and ten hall positions. Crowds beyond the visual slots use a sample that includes the followed person. The front edge of the cutaway represents the public corridor. The shared clock freezes poses when paused. Reduced motion and distant zoom show static poses while retaining actual travel and changes in occupancy.
 
