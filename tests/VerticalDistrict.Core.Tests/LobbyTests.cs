@@ -155,9 +155,9 @@ internal static partial class Program
             Succeeds(world.BuildFloorSpan(height, edge - 1, 64));
             Succeeds(world.BuildFloorSpan(height, 65, 132));
             RejectedUnchanged(world, () => world.BuildFloorSpan(height + 1, 63, 66), "A one-bay gap still blocks support");
-            var shop = Succeeds(world.BuildRoom("shop", 128, height));
+            var shop = Succeeds(world.BuildRoom("shop", 124, height));
             Succeeds(world.DemolishRoom(shop.EntityId!.Value));
-            True(world.Covers(height, 128, 132) && !world.HasFloor(height, 64), "Demolition kept the new slab and the gap");
+            True(world.Covers(height, 124, 132) && !world.HasFloor(height, 64), "Demolition kept the new slab and the gap");
         }
     }
 

@@ -144,6 +144,16 @@ public partial class TowerCanvas
         float t = Mathf.Clamp((OwnerGame.Session.Tick - pose.Since) / 20f, 0, 1);
         if (closed || pose.Opening && t < 1)
         {
+            if (room.DefinitionId == "shop")
+            {
+                // Leave the entire frontage open for the last customers on their way out.
+                if (view.Inside + view.OutsideQueue != 0) return;
+                int rows = Mathf.RoundToInt(h * (closed ? t : 1 - t));
+                if (rows > 0)
+                    surface.DrawTextureRectRegion(ConvenienceArt(room, true), new(x, y, w, rows), new(0, 0, w, rows),
+                        view.Powered ? Colors.White : RoomLight(view));
+                return;
+            }
             bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||
                 OwnerGame.Catalog.Get(room.DefinitionId).Service != null ||
                 room.DefinitionId is "cinema" or "event-hall"

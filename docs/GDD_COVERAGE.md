@@ -46,8 +46,8 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `retail` | Playable | Corner Shop offers essentials or gifts. Customers share a finite stream across stores and reserve an offering and price before queuing. Completed service posts the sale. Personal budgets and per-sale goods costs apply. Physical stock and corridor conversion measurement remain planned. |
-| `convenience`, `gift_shop` | Partial | The two Corner Shop assortments cover everyday goods and gifts. Dedicated storefronts and attraction-specific customer profiles remain planned. |
+| `retail` | Playable | Convenience Store offers essentials or gifts. Customers share a finite stream across stores and reserve an offering and price before queuing. Completed service posts the sale. Personal budgets and per-sale goods costs apply. Physical stock and corridor conversion measurement remain planned. |
+| `convenience`, `gift_shop` | Partial | The two Convenience Store assortments cover everyday goods and gifts. The Convenience Store has 20 storefronts. A separate attraction-specific gift shop remains planned. |
 | `hair_salon`, `arcade`, `travel_desk`, `sweets_retail` | Planned | These require separate appointments, attractions or confectionery stock. |
 | `bookshop`, `fashion`, `electronics`, `florist`, `sports_shop` | Planned | These specialist stores still need product catalogues and buying patterns. |
 

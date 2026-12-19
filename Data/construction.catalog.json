@@ -291,14 +291,14 @@
                        },
                        {
                            "id":  "shop",
-                           "name":  "Corner Shop",
+                           "name":  "Convenience Store",
                            "category":  "Shopping",
-                           "width":  4,
+                           "width":  8,
                            "height":  1,
                            "costMinor":  1700000,
                            "minimumRank":  1,
                            "colorHex":  "#81B7AA",
-                           "description":  "Original Corner Shop. Uses the Shop operating model; inspect for staffing, condition, access, and prices.",
+                           "description":  "Commuters can pick up groceries, chilled drinks and small gifts in one quick stop.",
                            "shop": {
                                "group": "Everyday",
                                "need": "essentials",
@@ -315,7 +315,7 @@
                                               "model":  "Shop",
                                               "status":  "Prototype",
                                               "dailyUpkeepMinor":  2000,
-                                              "capacity":  6,
+                                              "capacity":  18,
                                               "staffRequired":  1,
                                               "utilities":  [
                                                                 "Power",
@@ -329,7 +329,7 @@
                            "provenance":  {
                                               "source":  "Original Vertical District representative content; reference catalogue unverified",
                                               "tuningStatus":  "Original provisional tuning; see simulation.rules.json",
-                                              "visualStatus":  "Original temporary code-drawn art; production art pending"
+                                              "visualStatus":  "20 original pixel-art store interiors"
                                           }
                        },
                        {

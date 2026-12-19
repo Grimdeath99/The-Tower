@@ -15,20 +15,9 @@ public partial class Main
         if (shops.Length != 32 || shops.Select(d => d.Id).Distinct().Count() != 32)
             throw new InvalidOperationException("The shops sheet expects 32 unique businesses.");
         var shelves = Enumerable.Range(0, rows).Select(_ => new List<FacilityDefinition>()).ToArray();
-        // Fit four stores into each 24-bay strip at one common pixel scale.
-        var remaining = shops.OrderByDescending(d => d.Width).ToList();
-        foreach (var line in shelves)
-        {
-            int free = 24;
-            while (line.Count < 4)
-            {
-                int limit = free - (3 - line.Count) * 4;
-                var d = remaining.First(d => d.Width <= limit);
-                line.Add(d);
-                free -= d.Width;
-                remaining.Remove(d);
-            }
-        }
+        // Balance bay widths across rows without squeezing the wider storefronts.
+        foreach (var shop in shops.OrderByDescending(d => d.Width))
+            shelves.Where(row => row.Count < 4).MinBy(row => row.Sum(d => d.Width))!.Add(shop);
 
         int sheetWidth = 2 * left + 3 * gap + shelves.Max(s => s.Sum(d => 2 * (27 * d.Width - 3)));
         var sheet = new SubViewport { Size = new(sheetWidth, 74 + rows * rowHeight + 239), Disable3D = true,

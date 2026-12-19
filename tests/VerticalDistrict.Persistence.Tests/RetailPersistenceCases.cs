@@ -14,6 +14,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
     [
         ("A 49-facility Hotel save retains the guest, specialist receipt and pending Corner Cafe lunch", HotelCatalogueMigration),
         ("Paid dining orders survive demolition during handoff without losing service or duplicating receipts", PaidKitchenDemolition),
+        ("Four-bay shops keep their lots and receipts alongside new eight-bay Convenience Stores", ConvenienceStoreMigration),
         ("A pre-expansion Corner Shop keeps funded service, past receipts, lease and wallets", CornerShopMigration),
         ("Genuine schema-five paid shop visits and active food retain receipts, clocks, and exact service deadlines", LegacyPaidRetail),
         ("Genuine schema-five traveling shoppers become unpaid frozen orders without prepayment", LegacyTravelingRetail),
@@ -103,6 +104,44 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         }
     }
 
+    private void ConvenienceStoreMigration()
+    {
+        var saved = Fixture("schema10-before-convenience.json");
+        var old = Node(saved);
+        Equal(old["world"]!["contentFingerprint"]!.GetValue<string>(),
+            ContentFingerprint.ForCatalog(catalog, beforeConvenienceStore: true));
+        var game = Read(saved);
+        var upgraded = Node(game.Serialize());
+        CatalogueMigration.ExpectLegacyShops(old);
+        old["world"]!["contentFingerprint"] = upgraded["world"]!["contentFingerprint"]!.DeepClone();
+        Check(JsonNode.DeepEquals(old["world"], upgraded["world"]),
+            "Migration altered a lot, cash or the history of the demolished edge store.");
+        Equal("shop-gifts", game.ProductForRoom(2)!.Id);
+        Equal(5100L, game.OperationFor(2)!.PriceMinor);
+        var shops = game.World.Rooms.Where(r => r.DefinitionId == "shop").ToArray();
+        Check(shops.Length == 3 && shops.All(r => r.LegacyShop && game.World.RoomWidth(r) == 4
+            && game.PresentationFor(r.Id).Capacity == 18), "Legacy stores should keep four bays and gain the new capacity.");
+
+        // The last four bays are already occupied. A new eight-bay store must fit exactly to their left.
+        Check(!game.ValidateRoom("shop", 245, 0).Success, "An eighth bay overlapped the old store.");
+        Must(game.BuildRoom("shop", 244, 0));
+        var added = game.World.Rooms.Single(r => r.X == 244);
+        Check(!added.LegacyShop && game.World.RoomWidth(added) == 8 && game.World.Ledger[^1].ExpandedShop,
+            "New stores must record the larger footprint.");
+        var mixed = game.Serialize();
+        game = Read(mixed);
+        Equal(mixed, game.Serialize());
+        Reject(mixed, root => root["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedShop"));
+        Reject(mixed, root => root["world"]!["rooms"]!.AsArray().Last()!["legacyShop"] = true);
+        Reject(mixed, root => root["world"]!["rooms"]![0]!["legacyShop"] = true);
+
+        Must(game.DemolishRoom(6));
+        Check(!game.ValidateRoom("shop", 252, 0).Success, "Rebuilding in the old four-bay gap should fail.");
+        Must(game.DemolishRoom(added.Id));
+        Must(game.BuildRoom("shop", 248, 0));
+        Equal(game.Serialize(), Read(game.Serialize()).Serialize());
+    }
+
     private void CornerShopMigration()
     {
         var saved = Fixture("schema10-corner-shop.json");
@@ -114,6 +153,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         var game = Read(saved);
         var current = Node(game.Serialize());
         CatalogueMigration.ExpectCompanyDirectory(old);
+        CatalogueMigration.ExpectLegacyShops(old);
         old["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
         foreach (var key in new[] { "world", "population", "people", "transport", "finance" })
             Check(JsonNode.DeepEquals(old[key], current[key]), "Expansion changed " + key + " during migration.");

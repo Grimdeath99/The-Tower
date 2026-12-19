@@ -459,10 +459,11 @@ public partial class Main
         {
             _propertyMetrics[2].Icon.Texture = HudIcon("smile", 24);
             var view = Session.PresentationFor(room.Id);
-            int count = IsHousing(definition) ? view.VisitorsInside : view.Inside;
-            int pct = view.Capacity > 0 && (view.StaffInside == 0 || IsHousing(definition)) ? count * 100 / view.Capacity : -1;
-            SetPropertyMetric(0, IsHousing(definition) ? "At home" : "In room",
-                IsHousing(definition) ? WithCapacity(count, view.Capacity) : InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
+            bool store = definition.Id == "shop", home = IsHousing(definition);
+            int count = store ? view.VisitorsInside + view.OutsideQueue : home ? view.VisitorsInside : view.Inside;
+            int pct = view.Capacity > 0 && (view.StaffInside == 0 || home || store) ? count * 100 / view.Capacity : -1;
+            SetPropertyMetric(0, store ? "At store" : home ? "At home" : "In room",
+                home || store ? WithCapacity(count, view.Capacity) : InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
             if (DecorCatalog.IsRoom(definition.Id))
             {
                 var use = Session.DecorUseFor(room.Id);

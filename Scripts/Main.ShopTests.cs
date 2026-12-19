@@ -70,8 +70,13 @@ public partial class Main
                 .Select(d => d.Id).Order()), "Group mismatch " + group);
         }
         Choose(_shopGroup, 0);
-        Search("convenience store");
-        Check(Entries().Contains("shop"), "Alias search lost Corner Shop.");
+        Check(definition.Name == "Convenience Store" && definition.Width == 8 && definition.Height == 1,
+            "The Convenience Store needs an eight-bay, single-floor footprint.");
+        foreach (var phrase in new[] { "convenience store", "corner shop", "corner store" })
+        {
+            Search(phrase);
+            Check(Entries().Contains("shop"), "Missing search result for " + phrase);
+        }
         Search("notebooks");
         Check(Entries().Contains("stationery"), "Tag search lost stationery.");
         Search("");
@@ -158,6 +163,32 @@ public partial class Main
         await PointerClick(13, 0);
         Check(SelectedId == shop.Id && _propertyRoom.IsVisibleInTree(), "Could not inspect the built shop.");
 
+        var storeView = Session.PresentationFor(shop.Id);
+        Check(storeView.Capacity == 18, "Incorrect customer capacity.");
+        foreach (int width in new[] { 105, 213 })
+        {
+            var line = Enumerable.Range(0, storeView.Capacity).Select(i => TowerCanvas.ConvenienceQueueX(width, i)).ToArray();
+            Check(line.Distinct().Count() == 18 && line.Min() - 8 >= 27 && line.Max() < width - 40,
+                "The full waiting line must clear the left wall and fit beside the till.");
+        }
+        var looks = new HashSet<Texture2D>();
+        for (int i = 0; i < 20; i++)
+        {
+            var placed = shop with { X = i * 8 };
+            var art = Canvas.RoomPreview(definition, placed.X, 0);
+            Check(looks.Add(art) && art.GetSize() == new Vector2(213, 56) &&
+                art == Canvas.RoomArtwork(storeView with { Room = placed }) &&
+                art == RoomSprites.Get("shop", $"day-{i}") &&
+                RoomSprites.Get("shop", $"closed-{i}").GetSize() == art.GetSize(), "Storefront " + i);
+            var compact = Canvas.RoomArtwork(storeView with { Room = placed with { LegacyShop = true } });
+            Check(compact.GetSize() == new Vector2(105, 56) &&
+                compact == RoomSprites.Get("shop", $"compact-{i}") &&
+                RoomSprites.Get("shop", $"compact-closed-{i}").GetSize() == compact.GetSize(), "Compact store " + i);
+        }
+        Check(Canvas.RoomPreview(definition, 0, 1) == Canvas.RoomPreview(definition, 56, 0)
+            && Canvas.RoomPreview(definition, 160, 0) == Canvas.RoomPreview(definition), "Storefront rotation.");
+        GD.Print("CONVENIENCE_STORE_PASS: 8 x 1, 18 customers, 20 open and closed designs at both widths.");
+
         // Branch from the placed shop. Check a real purchase across load, then use the
         // empty checkpoint for an immediate hammer click without advancing the clock.
         var empty = Session.Serialize();
@@ -172,6 +203,16 @@ public partial class Main
         var order = Session.RetailOrders.First(o => o.Status == FoodOrderStatus.Serving);
         Check(order.Id == first.Id && Session.Occupancy(shop.Id) == 1 && order.QueuedAt > first.CreatedAt
             && !World.Ledger.Any(e => e.Category == "Sales.Shop"), "The visitor skipped the trip or paid before service.");
+        Canvas.VerifyOccupantAnchors();
+        if (OS.GetCmdlineUserArgs().Contains("--management-captures"))
+        {
+            Refresh();
+            Canvas.ChangeZoom(3f / Canvas.Zoom);
+            Canvas.Pan(new Vector2(Canvas.Size.X * .42f, Canvas.Size.Y * .48f) - Canvas.CellCenter(16, 0));
+            await Capture("convenience");
+            Canvas.ResetView();
+            FramePlacement(12, 0);
+        }
         var path = System.IO.Path.Combine(_saveDirectory, "shops.json");
         var saved = Session.Serialize();
         var previous = Session;
@@ -214,6 +255,29 @@ public partial class Main
         Check(!PreviewAt(12, 0).Success && before == Session.Serialize(), "Unaffordable shop was built.");
         if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
         {
+            if (OS.GetCmdlineUserArgs().Contains("--management-captures"))
+            {
+                // Capture a full store using the actual noon train and real customer journeys.
+                Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
+                Session.Advance(12 * 3600 - Session.ClockOriginSeconds);
+                Check(Session.BuildLobby(0, 0, 8, 1).Success, "Transit lobby.");
+                for (int level = -1; level >= -3; level--)
+                    Check(Session.BuildFloorSpan(level, 0, 32).Success &&
+                        Session.Transport.BuildStair(level, 2, _rules.StairCostMinor).Success, "Station access.");
+                Check(Session.BuildRoom("subway", 6, -3).Success && Session.BuildRoom("shop", 8, 0).Success, "Transit store.");
+                var transitStore = RoomAt(8, 0)!;
+                Session.Advance(60);
+                for (int i = 0; i < 500 && Session.Occupancy(transitStore.Id) < 18; i++) Session.Step();
+                Check(Session.Occupancy(transitStore.Id) == 18, "Transit shoppers did not fill the store.");
+                ResetSessionView();
+                SelectedId = transitStore.Id;
+                Refresh();
+                Canvas.ChangeZoom(3f / Canvas.Zoom);
+                Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(12, 0));
+                Canvas.VerifyOccupantAnchors();
+                await Capture("convenience-rush");
+                Check(_propertyMetrics[0].Value.Text == "18 / 18", "Full store capacity display.");
+            }
             // Exercise the same construction, selection, editing and demolition
             // callbacks for every card, reusing one clear sandbox footprint.
             Session = new GameSession(Catalog, _rules, _locations, sandbox: true);

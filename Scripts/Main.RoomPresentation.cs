@@ -34,7 +34,9 @@ public partial class Main
             if (view.Capacity > 0) details.Add($"{who} {view.VisitorsInside} / {view.Capacity}");
             else if (view.VisitorsInside > 0) details.Add($"{who} {view.VisitorsInside}");
         }
-        if (view.OutsideQueue > 0 || view.Profile.Activity == RoomActivityPolicy.Counter)
+        if (view.Room.DefinitionId == "shop")
+            details.Add($"{view.VisitorsInside} at checkout · {view.OutsideQueue} waiting outside");
+        else if (view.OutsideQueue > 0 || view.Profile.Activity == RoomActivityPolicy.Counter)
             details.Add($"{view.OutsideQueue} waiting outside");
         if (view.Room.DefinitionId == "utility-room" && view.WorkCapacity > 0)
             details.Add($"Shared plant load {view.Workload} / {view.WorkCapacity} slots");

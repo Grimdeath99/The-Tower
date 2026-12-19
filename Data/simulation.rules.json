@@ -1351,7 +1351,7 @@
     {
       "id": "shop",
       "model": "Shop",
-      "capacity": 6,
+      "capacity": 18,
       "priceMinor": 4500,
       "upkeepMinor": 2000,
       "staffSalaryMinor": 5000,

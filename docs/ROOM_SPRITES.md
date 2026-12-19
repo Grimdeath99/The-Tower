@@ -1,8 +1,14 @@
 # Editing room sprites
 
-All 256 room types use editable PNGs. The sprite collection contains 653 sheets with 13,691 indexed cells. Some states share artwork, so the frame index has 14,904 names. The browser lists 313 entries including props and overlays.
+The editable room pack contains 653 PNG sheets with 13,768 indexed cells. Some states share artwork, so the frame index has 14,978 names. The browser lists 313 entries including props and overlays.
 
-![An office, corner shop and café from vacancy or closing through the morning rush](sprite-tower.png)
+![An office, a legacy shop and a café from vacancy or closing through the morning rush](sprite-tower.png)
+
+## Convenience Store
+
+[Browse the 20 storefronts](convenience-stores.png). The sheet at **Assets/Rooms/Shops/convenience.png** has four columns. Each group of five rows contains 20 designs, read from left to right. The groups show open stores, closed stores, open compact stores and closed compact stores. Use **Assets/Rooms/frames.json** to locate individual frames under `shop`. The open and closed frames share the same sign, floor and angled door in the left wall. Godot reveals the shutter as the store closes.
+
+New stores measure 213 × 56 pixels. Compact stores in older saves use their own 105 × 56 artwork. Keep the empty space to the right of each compact frame transparent. The first 27 pixels contain the recessed side entrance and mat. Keep this space clear of display islands and the shutter clear of the door frame. Shoppers and animated receipts appear during play.
 
 ## Change a room in the Windows game
 

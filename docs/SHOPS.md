@@ -1,14 +1,26 @@
 # Vertical District · Shops
 
-Open **Build → Shops**. Search by name or merchandise, pick a group, or use **Catalogue filters** to sort by rank, construction cost, width or name. Search for **convenience** to find Corner Shop, **pens** for Stationery Shop or **luggage** for travel goods. Select a locked card to see what it requires.
+Open **Build → Shops**. Search by name or merchandise, pick a group, or use **Catalogue filters** to sort by rank, construction cost, width or name. Search for **convenience** to find Convenience Store, **pens** for Stationery Shop or **luggage** for travel goods. Select a locked card to see what it requires.
 
 ![A shopper browsing the Bookshop, with the construction group and inspector visible](shops-books.png)
 
+## Convenience Store
+
+Build an **8 × 1** store for **$17,000** at rank 1. Each store has space for **18 shoppers**. In the inspector, **At store** counts everyone at checkout or in line. The inspector shows each group separately. Under **Manage**, reserved capacity includes people still walking to the store. A staffed checkout serves one shopper at a time.
+
+![A customer checking out at Leaf Market in Tokyo](shops-convenience.png)
+
+[See all 18 places in use after a subway arrival](shops-convenience-rush.png).
+
+Move the placement preview eight bays horizontally or one floor vertically to change the design. You can cycle through [all 20 storefronts](convenience-stores.png) along a single floor. Every design has a glass door set into the left wall, shelves along the back and a checkout on the right. Signs, shelf arrangements, colours and product displays vary. The design has no effect on sales or staffing. The shutter lowers after the last customer clears the doorway and rises again at opening.
+
+**Existing towers** keep their four-bay stores, prices and orders. Those stores receive 18 places and matching compact artwork. To use the full-size design, build a new store on eight free bays.
+
 ## Your first shop
 
-1. Place a street lobby on G. Choose **Corner Shop** for an immediate checkout line or **Stationery Shop** for a short browse. Both need four bays. Check the footprint, price, minimum staff and upkeep on the build card.
+1. Place a street lobby on G. Choose **Convenience Store** for an immediate checkout line or **Stationery Shop** for a short browse. Allow eight bays for the Convenience Store or four for the Stationery Shop. Check the footprint, price, minimum staff and upkeep on the build card.
 2. Place the preview on clear, supported bays. Upper floors work if customers can reach them. Run the clock through opening time. Check the room’s status if you have no customers. Access, staff, available utility connections, condition and cleanliness all affect service.
-3. Click the shop and open **Manage → Orders**. Compare arrivals, people browsing, the line and active service. A person inside can leave without buying. Try changing the price or staffing and watch the next orders. Corner Shop can switch between essentials and gifts. Specialist assortments are fixed.
+3. Click the shop and open **Manage → Orders**. Compare arrivals, people browsing, the line and active service. A person inside can leave without buying. Try changing the price or staffing and watch the next orders. Convenience Store can switch between essentials and gifts. Specialist assortments are fixed.
 4. To stay open later, choose **Extend today** before normal closing. The shift adds up to two hours, ending by midnight. It costs 1.5 times the hourly cost of minimum staffing, rounded up to cents. You pay once when booking it. Closing early does not refund it. The next day uses normal hours.
 5. Check **Finances** and the [shop report](shops-report.png). Compare completed sales with goods and all posted room expenses. Daily upkeep and payroll settle at midnight. A positive contribution at lunchtime can disappear when the bills arrive.
 
@@ -32,7 +44,7 @@ Open **Build → Shops**. Search by name or merchandise, pick a group, or use **
 
 ## Coverage and artwork
 
-The previous catalogue contained one retail definition, **Corner Shop** (`shop`). It has the same role as the proposed **Convenience Store**. It keeps its identifier, name, four-bay footprint, prices and both assortments. The new search alias, merchandise tags, artwork, shared household limits and extended hours apply to existing instances. This is the one enhanced definition and the one merged candidate.
+The Convenience Store retains the original `shop` identifier and supports both essentials and gifts. Search for **Corner Shop** or **Corner Store** to find it by its former names.
 
 **31 new definitions** complete the 32 roles below. The café retains its dining interval. Bakery Shop and Gourmet Gift Shop sell takeaway or packaged goods. No service room or decoration changed category. All suggested rank gates were retained. No promotion requires a specific new shop. The tower still has seven ranks, 250 above-ground levels and 256 bays across a site. Every shop is available in all 13 locations subject to rank and placement. Transport and waterfront permits are unchanged.
 
@@ -44,13 +56,13 @@ The previous catalogue contained one retail definition, **Corner Shop** (`shop`)
 
 ## Catalogue and provisional prices
 
-Each row is a single-floor shop. The columns give rank, width in bays, construction cost, minimum staff / customer capacity, normal hours, default price, supply cost as a percentage of the default price, browsing / service in game seconds and the need cooldown in hours. The last column gives upkeep plus minimum payroll per day, before repairs and cleaning. Corner Shop’s row uses its essentials offering. Its gift assortment costs $72 and requires 216 seconds of service.
+Each row is a single-floor shop. The columns give rank, width in bays, construction cost, minimum staff / customer capacity, normal hours, default price, supply cost as a percentage of the default price, browsing / service in game seconds and the need cooldown in hours. The last column gives upkeep plus minimum payroll per day, before repairs and cleaning. Convenience Store’s row uses its essentials offering. Its gift assortment costs $72 and requires 216 seconds of service.
 
 ### Everyday
 
 | Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
-| Corner Shop `shop` | 1 | 4 | $17,000 | 1 / 6 | 10–22 | Value $45 | 40% | 0 / 120 | essentials 12h | $70 |
+| Convenience Store `shop` | 1 | 8 | $17,000 | 1 / 18 | 10–22 | Value $45 | 40% | 0 / 120 | essentials 12h | $70 |
 | Supermarket `supermarket` | 2 | 12 | $53,000 | 3 / 18 | 7–23 | Value $72 | 55% | 200 / 130 | essentials 20h | $224 |
 | Household Essentials Store `household-essentials` | 1 | 6 | $22,500 | 1 / 8 | 9–21 | Value $29 | 44% | 70 / 95 | essentials 24h | $73 |
 | Discount Variety Store `discount-variety` | 2 | 8 | $30,000 | 2 / 12 | 9–22 | Value $25 | 52% | 105 / 82 | essentials 16h | $125 |
@@ -115,7 +127,7 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 
 ## Validation and balance
 
-**Save compatibility.** The game keeps the existing session format and the original retail identities. A saved browsing deadline or paid late shift belongs to its own order or room. Missing fields mean no active browse and no prepaid overtime. Existing saves match the earlier catalogue and balance fingerprints before migration. Cooldowns are reconstructed from completed receipts, including purchases from a shop that has since been demolished. An older schema 10 fixture retained its Corner Shop, a neighbouring office lease, cash, people, custom gift price and outstanding purchase through checkout.
+**Save compatibility.** The game keeps the existing session format and the original retail identities. A saved browsing deadline or paid late shift belongs to its own order or room. Missing fields mean no active browse and no prepaid overtime. Existing saves match the earlier catalogue and balance fingerprints before migration. Cooldowns are reconstructed from completed receipts, including purchases from a shop that has since been demolished. An older schema 10 fixture retained its Convenience Store, a neighbouring office lease, cash, people, custom gift price and outstanding purchase through checkout.
 
 **Game checks.** The Godot shop test selected, built, inspected, closed, reopened, repriced, saved, restored and demolished all 32 stores. A separate simulation test completed a real transaction in each store, including the three luxury shops with actual hotel guests. Tests covered interrupted shopping, delayed payment, changing staff during checkout, upstairs access, price limits, closing time, paid overtime, the shared household allowance, rebuilding during a cooldown and placement at all 13 locations.
 

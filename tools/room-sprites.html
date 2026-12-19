@@ -198,7 +198,7 @@ const order = new Intl.Collator("en", {numeric:true});
 const levels = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
 const rooms = Object.keys(groups).map(id => ({
   id, group:groups[id].sheets[0].split("/")[0],
-  name:groups[id].name || (id === "office" ? "Standard Office" : id === "office-media-duplex" ? "Broadcast Office" :
+  name:groups[id].name || (id === "shop" ? "Convenience Store" : id === "office" ? "Standard Office" : id === "office-media-duplex" ? "Broadcast Office" :
     id.split("-").map(word => word === "hq" ? "HQ" : word[0].toUpperCase()+word.slice(1)).join(" "))
 })).sort((a,b) => order.compare(a.group,b.group) || order.compare(a.name,b.name));
 

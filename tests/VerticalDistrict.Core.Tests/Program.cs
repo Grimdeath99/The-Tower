@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VerticalDistrict.Core;
+using VerticalDistrict.Core.Persistence;
 
 namespace VerticalDistrict.Core.Tests;
 
@@ -13,6 +14,7 @@ internal static partial class Program
     [
         ("Catalogue loads unique, usable construction definitions", CatalogDefinitions),
         ("Utilities retain six starter systems and register 24 single-storey upgrades once", UtilityRegistry),
+        ("Convenience Stores require eight supported bays on a single level", ConvenienceStore),
         ("Constructor rejects invalid cash and ranks", ConstructorLimits),
         ("Ground and inclusive -10/249 floor boundaries", FloorBoundaries),
         ("All seven ranks enforce their data-driven floor caps", RankCaps),
@@ -145,6 +147,25 @@ internal static partial class Program
             True(definition.Width > 0 && definition.Width <= ConstructionWorld.Width, "Usable room width");
             True(definition.MinimumRank is >= 1 and <= 7, "Usable unlock rank");
         }
+    }
+
+    private static void ConvenienceStore()
+    {
+        var old = AlterCatalog(LegacyStore.RestoreDefinition);
+        Equal(ContentFingerprint.ForLobbyCatalog(old), ContentFingerprint.ForLobbyCatalog(_catalog, beforeConvenienceStore: true),
+            "Previous variable lobby catalogue");
+        Equal(ContentFingerprint.ForSkyCatalog(old), ContentFingerprint.ForSkyCatalog(_catalog, beforeConvenienceStore: true),
+            "Previous skybridge catalogue");
+
+        var world = World();
+        Succeeds(world.BuildFloorSpan(1, 0, 7));
+        RejectedUnchanged(world, () => world.BuildRoom("shop", 0, 1), "Partial store support");
+        Succeeds(world.BuildFloorSpan(1, 7, 16));
+        Succeeds(world.BuildRoom("shop", 0, 1));
+        RejectedUnchanged(world, () => world.BuildRoom("shop", 7, 1), "Overlap on last bay");
+        Succeeds(world.BuildRoom("shop", 8, 1));
+        Succeeds(world.BuildFloorSpan(2, 0, 8));
+        Succeeds(world.BuildRoom("shop", 0, 2));
     }
 
     private static void ConstructorLimits()
@@ -565,6 +586,7 @@ internal static partial class Program
 
     private static ContentCatalog BeforePricing(params string[] earlierExpansions) => AlterCatalog(root =>
     {
+        LegacyStore.RestoreDefinition(root);
         Facility(root, "subway")["operations"]!["capacity"] = 20;
         root.Remove("includeUtilities");
         root.Remove("includeSmallDecorRooms");

@@ -19,7 +19,7 @@ public static partial class Program
             Check(upper.AllCount == 3 && upper.Categories["Hotels"] == 2 && upper.Categories["Offices"] == 1 &&
                 upper.Rows.Length == 2 && upper.Rows.All(r => r.Model == "Hotel"), "Search hierarchy changed a category count.");
             var shop = report.Rows.Single(r => r.Model == "Shop");
-            foreach (var query in new[] { "corner SHOP", shop.Address, $"#{shop.RoomId}", "Shopping" })
+            foreach (var query in new[] { "Convenience Store", "corner SHOP", "corner store", shop.Address, $"#{shop.RoomId}", "Shopping" })
                 Check(game.ManagementDirectory(new(Search: query)).Rows.Single().RoomId == shop.RoomId,
                     $"Search did not match the existing shop via {query}.");
             var empty = game.ManagementDirectory(new(Search: "absent-company-name", Category: "Housing"));
@@ -142,7 +142,7 @@ public static partial class Program
             var game = NewGame();
             Build(game, "lobby", 0, 0);
             long storefront = Build(game, "shop", 6, 0);
-            long neighbor = Build(game, "shop", 12, 0);
+            long neighbor = Build(game, "shop", 14, 0);
             game.Advance(86400 - game.ClockOriginSeconds);
             var view = game.ReadAnalytics(new(Floor: 0, Days: 1),financeRoomId: storefront);
             var floor = game.ReadAnalytics(new(Floor: 0, Days: 1));
@@ -188,13 +188,13 @@ public static partial class Program
         {
             var game = NewGame();
             Build(game,"lobby",0,0);
-            long original = Build(game,"shop",12,0);
+            long original = Build(game,"shop",14,0);
             var selected = game.ManagedRoom(original)!;
             Build(game,"shop",6,0);
             var moved = game.ManagedRoom(original)!;
             Check(moved.Key == selected.Key && moved.Address != selected.Address,"Room key followed the address.");
             Succeed(game.DemolishRoom(original,game.QuoteDemolition(original)));
-            long replacement = Build(game,"shop",12,0);
+            long replacement = Build(game,"shop",14,0);
             Check(game.ManagedRoom(original) == null && game.ManagedRoom(replacement)!.Key != selected.Key,
                 "Removed room # was redirected to a successor.");
         });
@@ -202,10 +202,10 @@ public static partial class Program
         test("Manage directory: floor sorting and exact lookups work at the 250-storey cap", () =>
         {
             var game = new GameSession(Catalog,Rules,Locations,sandbox:true);
-            Succeed(game.BuildLobby(0,8,14,1));
+            Succeed(game.BuildLobby(0,8,16,1));
             foreach (int level in Enumerable.Range(1,249).Concat(Enumerable.Range(-10,10).Reverse()))
             {
-                Succeed(game.BuildFloorSpan(level,8,14));
+                Succeed(game.BuildFloorSpan(level,8,16));
                 Build(game,"shop",8,level);
             }
             var before = game.Serialize();

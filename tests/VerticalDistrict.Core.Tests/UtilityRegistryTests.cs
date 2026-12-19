@@ -6,7 +6,11 @@ internal static partial class Program
 {
     private static void UtilityRegistry()
     {
-        var old = AlterCatalog(root => root.Remove("includeUtilities"));
+        var old = AlterCatalog(root =>
+        {
+            LegacyStore.RestoreDefinition(root);
+            root.Remove("includeUtilities");
+        });
         Equal(256, old.Definitions.Count, "Pre-Utilities inventory");
         Equal(286, _catalog.Definitions.Count, "Current inventory");
         Equal(ContentFingerprint.ForCatalog(old), ContentFingerprint.ForCatalog(_catalog, beforeUtilities: true), "Fixed lobby migration");

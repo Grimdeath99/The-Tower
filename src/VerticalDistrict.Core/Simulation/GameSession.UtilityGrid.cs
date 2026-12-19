@@ -179,9 +179,10 @@ public sealed partial class GameSession
                 bool home=def.Operations.Model is "Home" or "Condo" or "Hotel";
                 double peak=home && Hour is >=6 and <=10 ? 2 : 1;
                 double occupied=op.Open ? n+op.Staff : 0;
-                double power=op.Open ? (def.Width*.38 + .15*occupied) : 0;
+                int width=r.LegacyShop ? World.RoomWidth(r) : def.Width;
+                double power=op.Open ? (width*.38 + .15*occupied) : 0;
                 double water=op.Open ? (home ? .12 : dining ? .18 : .015)*peak+occupied*.012 : 0;
-                double cooling=op.Open ? .16*def.Width+.12*occupied : 0;
+                double cooling=op.Open ? .16*width+.12*occupied : 0;
                 double sockets=op.Open ? 1+Math.Min(occupied,def.Operations.Capacity) : 0;
                 double leak=op.Condition<Rules.Management.ServiceRepairThreshold && water>0 ? .6 : 0;
                 clients.Add(new(r.Id,r.Floor,InventoryFor(r.Id),power,water,water*.35,water*.70,

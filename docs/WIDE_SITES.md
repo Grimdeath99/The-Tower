@@ -22,13 +22,13 @@ The bay numbers here match the game. Both endpoints of a drag count.
 
 3. Pan to the right end. On **01** and then **02**, build bays **239–256**. Connect G to 01 with an elevator at **248** and extend it to 02. Enable new stops as needed. The test wing also has stairs at **243** from 01, an up escalator at **252** from G, a two-level atrium starting at **239** on 01 and an office starting at **251** on 02.
 
-4. Select **Build → Shops → Corner Shop**. Preview the shop on **01** at **253**. Its four bays end exactly at **256**. Starting at **254** would cross the edge, so the game rejects the placement without charging you.
+4. Select **Build → Shops → Convenience Store**. Preview the shop on **01** at **249**. Its eight bays end exactly at **256**. Starting at **250** would cross the edge, so the game rejects the placement without charging you.
 
-   ![Valid four-bay shop preview at the right boundary](wide-shop-preview.png)
+   ![Valid eight-bay shop preview at the right boundary](wide-shop-preview.png)
 
 5. Place the shop. Return to selection and click its last bay to inspect it. Use **Demolish** to remove the shop. The floor and elevator remain available.
 
-   ![The completed Corner Shop at bay 256 with its inspector open](wide-district.png)
+   ![The completed Convenience Store at bay 256 with its inspector open](wide-district.png)
 
 ## Dimensions and saved towers
 
@@ -63,7 +63,7 @@ All **380** suite cases passed. The focused checks passed in headless and render
 | Check | Observed result |
 |---|---|
 | A–B | Confirmed 256 bays, G–249 and B1–B10. Extended a lobby and a floor across bay 32. Extended two- and three-storey lobbies at bay 256 and built on their ceilings. Interior voids stayed open. |
-| C–D | Built a Corner Shop in 253–256 through the Shops menu. Inspected and demolished it through bay 256 after reload. The same footprint was reusable. |
+| C–D | Built a Convenience Store in 249–256 through the Shops menu. Inspected and demolished it through bay 256 after reload. The same footprint was reusable. |
 | E | Built and extended an elevator, added stairs and an escalator, checked access from the lobby and verified that separated upper wings had no automatic path. |
 | F–G | Accepted the first and last bays, rejected coordinates −1 and 256, and blocked overhanging room volumes. Panning, zooming and selecting with both panels open kept the pointer on the intended bay. |
 | H | Loaded a populated 32-bay commute with a riding passenger and no width field. Compared the complete saved state except width immediately and after 300 further simulation steps. Persistence tests also exercised legacy saves and a 384-bay custom site. |

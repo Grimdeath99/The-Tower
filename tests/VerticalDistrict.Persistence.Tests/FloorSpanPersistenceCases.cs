@@ -107,7 +107,7 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
             "A recorded smaller plot moved its lobby or rewrote its original slab.");
         Must(expanded.BuildLobby(0, LegacyWidth - 1, 68, 1));
         Must(expanded.BuildFloorSpan(1, LegacyWidth - 1, 68));
-        Must(expanded.BuildRoom("shop", 64, 1));
+        Must(expanded.BuildRoom("shop", 60, 1));
         Must(expanded.BuildFloorSpan(1, 127, 131));
         Must(expanded.BuildFloorSpan(1, Width - 1, Width));
         Must(expanded.BuildFloor(-1));
@@ -124,8 +124,8 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
         }
 
         var custom = new ConstructionWorld(catalog, siteWidth: 384);
-        Must(custom.BuildFloorSpan(1, 380, 384));
-        Must(custom.BuildRoom("shop", 380, 1));
+        Must(custom.BuildFloorSpan(1, 376, 384));
+        Must(custom.BuildRoom("shop", 376, 1));
         var loaded = Read(Write(custom));
         Check(loaded.SiteWidth == 384 && loaded.HasFloor(1, 383) && !loaded.HasFloor(1, 384)
             && Write(loaded) == Write(custom), "A wider recorded layout was truncated.");

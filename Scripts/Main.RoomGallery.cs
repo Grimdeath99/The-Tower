@@ -20,7 +20,9 @@ public partial class Main
             _runner = new FixedStepRunner(_rules);
             Session.Advance(284);
             Canvas.ChangeZoom(2 / Canvas.Zoom);
-            FramePlacement(15, 1);
+            var store = World.Rooms.Single(r => r.DefinitionId == "shop");
+            int rightEdge = store.X + World.RoomWidth(store);
+            FramePlacement((8 + rightEdge) / 2, 1);
             var folder = ProjectSettings.GlobalizePath("res://artifacts/room-motion");
             Directory.CreateDirectory(folder);
             var seen = new HashSet<RoomVisualState>();
@@ -34,7 +36,7 @@ public partial class Main
                 using var frame = GetViewport().GetTexture().GetImage();
                 var scale = (Vector2)frame.GetSize() / GetViewportRect().Size;
                 var corner = (Canvas.GlobalPosition + Canvas.GridCorner(8, 3)) * scale;
-                var size = (Canvas.GridCorner(24, 0) - Canvas.GridCorner(8, 3)) * scale;
+                var size = (Canvas.GridCorner(rightEdge, 0) - Canvas.GridCorner(8, 3)) * scale;
                 using var cutaway = frame.GetRegion(new((Vector2I)corner.Round(), (Vector2I)size.Round()));
                 if (cutaway.SavePng(Path.Combine(folder, $"frame-{i:D3}.png")) != Error.Ok)
                     throw new IOException("Opening shift frame capture failed.");
@@ -76,7 +78,11 @@ public partial class Main
     private async Task CaptureRoomGallery()
     {
         const int rowHeight = 209;
-        var sheet = new SubViewport { Size = new(1152, 930), Disable3D = true,
+        // Keep all three one-floor interiors at the same integer pixel scale.
+        int PanelWidth(string id) => (Catalog.Get(id).Width * 27 - 3) * 3;
+        int shopX = 28 + PanelWidth("office") + 21;
+        int cafeX = shopX + PanelWidth("shop") + 23;
+        var sheet = new SubViewport { Size = new(cafeX + PanelWidth("cafe") + 54, 930), Disable3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         AddChild(sheet);
         sheet.AddChild(new ColorRect { Color = new("09172a"), Size = sheet.Size });
@@ -89,7 +95,7 @@ public partial class Main
             sheet.AddChild(label);
         }
         Title("VERTICAL  DISTRICT", 28, 12, 32, "8cdbff");
-        Title("ROOM ACTIVITY", 946, 15, 25, "efbf7b");
+        Title("ROOM ACTIVITY", sheet.Size.X - 206, 15, 25, "efbf7b");
         ClearEntitySelection();
         var original = Session;
         try
@@ -97,8 +103,8 @@ public partial class Main
             foreach (string id in new[] { "office", "shop", "cafe" })
             {
                 bool office = id == "office";
-                int width = office ? 396 : 315;
-                int x = office ? 28 : id == "shop" ? 445 : 783;
+                int width = PanelWidth(id);
+                int x = office ? 28 : id == "shop" ? shopX : cafeX;
                 Title(Catalog.Get(id).Name, x, 54, 29, "edf4ff");
                 if (office) Session = InhabitedScenario.Create(Catalog, _rules, _locations);
                 else

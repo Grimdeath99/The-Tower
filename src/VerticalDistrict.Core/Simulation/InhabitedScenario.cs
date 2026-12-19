@@ -13,7 +13,7 @@ public static class InhabitedScenario
     {
         var game = new GameSession(catalog, rules, locations, sandbox: true);
         Must(game.BuildLobby(0, 8, 15, 1));
-        for (int level = 1; level <= 3; level++) Must(game.BuildFloorSpan(level, 8, 24));
+        for (int level = 1; level <= 3; level++) Must(game.BuildFloorSpan(level, 8, level == 1 ? 26 : 24));
 
         Must(game.BuildRoom("service-room", 18, 0));
         Must(game.BuildRoom("security-room", 21, 0));

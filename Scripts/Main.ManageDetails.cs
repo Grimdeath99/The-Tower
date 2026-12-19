@@ -386,7 +386,7 @@ public partial class Main
                 room.LegacySubway ? SubwayArt.Compact(Session.LocationId) :
                 room.DefinitionId == "subway" || rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
                     ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId == "subway"
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId is "subway" or "shop"
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore

@@ -308,6 +308,7 @@ public partial class Main
                 : TenantDisplayName(room.Id);
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
+            if (room.DefinitionId == "shop") aliases += " Corner Store Corner Shop";
             if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
             if (UtilityCatalog.Find(room.DefinitionId) is { } utility) aliases += " " + UtilityTerms(utility);
             if (OfficeCatalog.Find(room.DefinitionId) is { } studio)

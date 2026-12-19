@@ -121,7 +121,7 @@ public partial class Main
             Check(Session.BuildRoom(f % 30 == 4 ? "utility-room" : "studio", 8, f).Success, "Room " + f);
             Check(Session.Transport.BuildStair(f - 1, 14 - PlacementWidth("stair"), _rules.StairCostMinor).Success, "Stair " + f);
         }
-        Check(Session.BuildRoom("shop", World.SiteWidth - 4, 0).Success, "East boundary.");
+        Check(Session.BuildRoom("shop", World.SiteWidth - Catalog.Get("shop").Width, 0).Success, "East boundary.");
         var tall = Session.Serialize();
         Canvas.ResetView();
         FramePlacement(10, ConstructionWorld.MaxFloor - 3);

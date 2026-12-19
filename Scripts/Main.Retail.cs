@@ -146,10 +146,11 @@ public partial class Main
         _peopleDialog.Hide();
         ClearEntitySelection(); SelectedId = shop; Refresh();
         var view = Session.PresentationFor(shop);
+        if (view.Capacity != 18) throw new Exception("Convenience Store should admit 18 customers.");
         if (view.VisitorsInside != Session.People.Count(p => p.RoomId == shop && p.Activity is PersonActivity.BeingServed or PersonActivity.Visiting)
-            || _propertyMetrics[0].Value.Text != $"{view.Inside} / {view.Capacity}"
+            || _propertyMetrics[0].Value.Text != $"{view.VisitorsInside + view.OutsideQueue} / {view.Capacity}"
             || !_propertySignals.Text.Contains($"{Session.RetailQueueCount(shop)} waiting outside"))
-            throw new Exception("Shop inspection mixed the service line with the people inside.");
+            throw new Exception("Shop inspection lost the checkout or queue count.");
         ShowPropertyTab(1);
         if (!_propertyAlternate.Text.Contains("serving") || !_propertyAlternate.Text.Contains($"#{accepted.PersonId}"))
             throw new Exception("Shop people tab omitted a customer in service.");

@@ -65,16 +65,16 @@ public partial class Main
             }
         }
         Floor(18, "studio", "studio", "studio", "studio", "studio");
-        Floor(19, "cafe", "shop", "shop", "cafe", "shop");
+        Floor(19, "cafe", "shop", "stationery", "cafe", "stationery");
         Floor(20, "standby-generator", "building-control-room", "spare-parts-store", "power", "fibre-exchange");
         Floor(22, "heat-pump-room", "ventilation-unit", "thermal-storage", "hvac", "leak-detection-station");
-        Floor(23, "shop", "shop", "cafe", "shop", "cafe");
+        Floor(23, "stationery", "shop", "cafe", "stationery", "cafe");
         Floor(24, "studio", "studio", "studio", "studio", "studio");
         for (int floor = 25; floor <= 35; floor++)
         {
             if (floor % 3 == 0) Floor(floor, "studio", "studio", "studio", "studio", "studio");
             else if (floor % 3 == 1) Floor(floor, "office", "office", "office");
-            else Floor(floor, "shop", "cafe", "shop", "shop", "cafe");
+            else Floor(floor, "shop", "cafe", "stationery", "stationery", "cafe");
         }
         Build(Session.BuildRoom("rooftop-solar-array", 16, 36));
         Session.Advance(60);

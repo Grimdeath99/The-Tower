@@ -9,6 +9,7 @@ internal static class CatalogueMigration
     internal static (string Catalog, string Rules) BeforeStationCapacity(string catalog, string rules)
     {
         var old = JsonNode.Parse(catalog)!;
+        LegacyStore.RestoreDefinition(old.AsObject());
         old.AsObject().Remove("includeUtilities");
         var station = old["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "subway")!;
         station["operations"]!["capacity"] = 20;
@@ -17,8 +18,11 @@ internal static class CatalogueMigration
         return (old.ToJsonString(), balances.ToJsonString());
     }
 
-    private static void PreviousStationRule(JsonObject rules) =>
+    private static void PreviousStationRule(JsonObject rules)
+    {
+        LegacyStore.RestoreRule(rules);
         rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "subway")!["capacity"] = 20;
+    }
 
     // Reconstruct the frozen inventory independently of the runtime migration,
     // whose selection is based on the saved world fingerprint.
@@ -83,11 +87,18 @@ internal static class CatalogueMigration
             ["site"] = site == "civic-center" ? "" : site, ["records"] = records };
     }
 
+    internal static void ExpectLegacyShops(JsonObject expected)
+    {
+        foreach (var room in expected["world"]!["rooms"]!.AsArray().OfType<JsonObject>())
+            if ((string?)room["definitionId"] == "shop") room["legacyShop"] = true;
+    }
+
     // Frozen towers acquire the additive facility definition when saved again. Check both versions
     // explicitly so comparisons of the rest of the world still cover every field and ledger entry.
     internal static void ExpectExpandedCatalogue(JsonObject expected, ContentCatalog catalog)
     {
         ExpectCompanyDirectory(expected);
+        ExpectLegacyShops(expected);
         var world = expected["world"]!.AsObject();
         if ((string?)world["contentFingerprint"] != ContentFingerprint.ForCatalog(catalog, beforePublicRestroom: true))
             throw new InvalidOperationException("Historical fixture no longer matches the original facility catalogue.");

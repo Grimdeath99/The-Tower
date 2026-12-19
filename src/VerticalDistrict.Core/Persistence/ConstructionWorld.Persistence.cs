@@ -53,6 +53,13 @@ public sealed partial class ConstructionWorld
                 if (rooms[i] is { DefinitionId: "multiplex-cinema" } cinema)
                     rooms[i] = cinema with { LegacyCinema = true };
         }
+        if (revision <= CatalogueRevision.BeforeConvenienceStore)
+        {
+            // Existing shops can share a wall with a neighbour or end at the parcel edge.
+            for (int i = 0; i < rooms.Length; i++)
+                if (rooms[i] is { DefinitionId: "shop" } shop)
+                    rooms[i] = shop with { LegacyShop = true };
+        }
         RequireSave((snapshot.SchemaVersion == 5) == ledger.Any(e => e?.Sky != null)
             && (snapshot.SchemaVersion == 5) == (snapshot.SkyStructures != null)
             && (snapshot.SchemaVersion == 5 ? snapshot.SkyAccessVersion >= 0 : snapshot.SkyAccessVersion == 0),
@@ -87,6 +94,7 @@ public sealed partial class ConstructionWorld
             RequireSave(ContentFingerprint.Includes(revision, definition), "This room did not exist in the saved catalogue.");
             RequireSave(!room.LegacySubway || room.DefinitionId == "subway", "Only subway stations can use the legacy footprint.");
             RequireSave(!room.LegacyCinema || room.DefinitionId == "multiplex-cinema", "Only Cinema can use the compact auditorium.");
+            RequireSave(!room.LegacyShop || room.DefinitionId == "shop", "Only a Convenience Store can keep a compact shop footprint.");
             RequireSave(definition.MinimumRank <= snapshot.Rank, "Save contains a rank-locked room.");
             // Legacy lobbies really were fixed catalogue rooms, including upper transfer rooms.
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
@@ -146,6 +154,10 @@ public sealed partial class ConstructionWorld
             RequireSave(!entry.ExpandedCinema || revision > CatalogueRevision.BeforeCinemaExpansion && !entry.ExpandedSubway
                 && entry.Category == "Construction.Room" && catalog.TryGet("multiplex-cinema", out var cinema)
                 && cinema!.Width > LegacyCinemaWidth && entry.AmountMinor == -cinema.CostMinor, "Invalid Cinema purchase marker.");
+            RequireSave(!entry.ExpandedShop || revision > CatalogueRevision.BeforeConvenienceStore
+                && !entry.ExpandedSubway && !entry.ExpandedCinema && entry.Category == "Construction.Room"
+                && catalog.TryGet("shop", out var shop) && shop!.Width > LegacyShopWidth
+                && entry.AmountMinor == -shop.CostMinor, "Invalid Convenience Store purchase marker.");
             RequireSave(entry.AddedFloorMask == null || entry.Category == "Construction.Floor"
                 && entry.AddedFloorMask > 0 && entry.AddedFloorMask <= SiteMask && entry.AddedFloorMask != LegacySlab,
                 "Only partial floor purchases carry a nonempty mask of added bays.");
@@ -232,14 +244,18 @@ public sealed partial class ConstructionWorld
                     }
                     if (savedRoom != null)
                     {
+                        var definition = catalog.Get(savedRoom.DefinitionId);
                         RequireSave(entry.ExpandedSubway == (savedRoom.DefinitionId == "subway" && !savedRoom.LegacySubway),
                             "Station footprint differs from its purchase.");
                         RequireSave(entry.ExpandedCinema == (savedRoom.DefinitionId == "multiplex-cinema" && !savedRoom.LegacyCinema
-                            && catalog.Get(savedRoom.DefinitionId).Width > LegacyCinemaWidth), "Cinema footprint differs from its purchase.");
-                        var placement = ValidateRoom(savedRoom.DefinitionId, savedRoom.X, floor, savedRoom.LegacySubway, savedRoom.LegacyCinema);
+                            && definition.Width > LegacyCinemaWidth), "Cinema footprint differs from its purchase.");
+                        RequireSave(entry.ExpandedShop == (savedRoom.DefinitionId == "shop" && !savedRoom.LegacyShop
+                            && definition.Width > LegacyShopWidth), "Convenience Store footprint differs from its purchase.");
+                        height = RoomHeight(savedRoom);
+                        var footprint = definition with { Width = RoomWidth(savedRoom), Height = height };
+                        var placement = ValidateRoom(footprint, savedRoom.X, floor);
                         RequireSave(savedRoom.LobbyHeight == null && floor == savedRoom.Floor && placement.Success
                             && entry.AmountMinor == -placement.CostMinor, "Save room differs from its original supported purchase.");
-                        height = RoomHeight(savedRoom);
                         _rooms.Add(savedRoom);
                     }
                     else
@@ -249,10 +265,12 @@ public sealed partial class ConstructionWorld
                         height = catalog.Definitions.Where(d => ContentFingerprint.Includes(revision, d)
                             && d.MinimumRank <= snapshot.Rank && entry.AmountMinor == -d.CostMinor
                             && (!entry.ExpandedSubway || d.Id == "subway")
-                            && (!entry.ExpandedCinema || d.Id == "multiplex-cinema"))
+                            && (!entry.ExpandedCinema || d.Id == "multiplex-cinema")
+                            && (!entry.ExpandedShop || d.Id == "shop"))
                             .Select(d => d.Id == "subway" && !entry.ExpandedSubway ? d with { Width = LegacySubwayWidth, Height = 1 } : d)
                             .Select(d => d.Id == "multiplex-cinema" && !entry.ExpandedCinema
                                 ? d with { Width = LegacyCinemaWidth, Height = LegacyCinemaHeight } : d)
+                            .Select(d => d.Id == "shop" && !entry.ExpandedShop ? d with { Width = LegacyShopWidth } : d)
                             .Where(d => (d.Id != "subway" || floor + d.Height <= 0) && RoomCouldFit(coverage, d, floor))
                             .Select(d => d.Height).DefaultIfEmpty().Min();
                         RequireSave(height > 0, "Save historical room purchase lacks space for any room of the recorded price.");

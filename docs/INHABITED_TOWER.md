@@ -10,7 +10,7 @@ Extract the complete Windows ZIP and run **VerticalDistrict.exe**. Choose **New 
 |---|---|---|
 | 08:00 | Street lobby on G, then the office on 02 | Eight members of one company arrive. Watch the queue drain in separate elevator trips. The office counts only workers who have reached it. |
 | 09:00 | Manage → Finances | After physical occupation the company pays one daily lease. Changing the asking price affects the next agreement. |
-| From 10:00 | Corner Shop on 01 | External shoppers reserve a product. Inspect a visitor in **Manage → People** before and after the service timer. A queue can form even when everyone fits inside. |
+| From 10:00 | Convenience Store on 01 | External shoppers reserve a product. Inspect a visitor in **Manage → People** before and after the service timer. A queue can form even when everyone fits inside. |
 | From noon | Corner Café on 01 | Follow a worker out of the office, through the lift, into the café and back. The office keeps the worker’s place. |
 | From 14:00 | Hotels on 02 | Two independent bookings use the quoted rate. Check-in pays for the entire stay. Each occupied room remains assigned during the guest’s outings. |
 | From 15:00 | Restroom on 01 | Workers and guests can take free two-minute breaks. Two places are available at once. |

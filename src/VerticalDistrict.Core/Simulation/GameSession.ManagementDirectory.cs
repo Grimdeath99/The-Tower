@@ -155,6 +155,7 @@ public sealed partial class GameSession
                 {
                     var fields = $"{id} {name} {address} {facility} {definition.Category} {category} {room.DefinitionId} {rule.Model} Floor {label} Floor {floor.Key} {state} {issue}";
                     if (room.DefinitionId == "studio") fields += " Studio Apartment";
+                    if (room.DefinitionId == "shop") fields += " Corner Shop Corner Store";
                     if (definition.Office is { } office) fields += $" {office.Group} {office.PackId}";
                     if (definition.Service is { } profile)
                         fields += $" {definition.Name} {profile.Group} {profile.PackId} {profile.PackId.Replace('_', '-')}";

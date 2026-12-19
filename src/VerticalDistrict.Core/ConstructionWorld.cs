@@ -25,6 +25,10 @@ public sealed record RoomInstance(
     // A compact Cinema stays on its original two slabs after a catalogue upgrade.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyCinema { get; init; }
+
+    // Shops built before the Convenience Store expansion keep their original four bays.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyShop { get; init; }
 }
 
 /// <summary>
@@ -69,6 +73,8 @@ public sealed record LedgerEntry(
     public bool ExpandedSubway { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ExpandedCinema { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedShop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkyChange? Sky { get; init; }
 }
@@ -86,6 +92,7 @@ public sealed partial class ConstructionWorld
     public const int Width = 256;
     internal const int LegacySubwayWidth = 8;
     internal const int LegacyCinemaWidth = 6, LegacyCinemaHeight = 2;
+    internal const int LegacyShopWidth = 4;
     public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
     public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
     public int SiteWidth { get; }
@@ -129,13 +136,14 @@ public sealed partial class ConstructionWorld
     }
 
     public CommandResult ValidateRoom(string definitionId, int x, int floor)
-        => ValidateRoom(definitionId, x, floor, legacySubway: false, legacyCinema: false);
-
-    private CommandResult ValidateRoom(string definitionId, int x, int floor, bool legacySubway, bool legacyCinema)
     {
         if (string.IsNullOrWhiteSpace(definitionId) || !Catalog.TryGet(definitionId, out var definition)) return Fail("Unknown facility definition.");
-        var room = legacySubway ? definition! with { Width = LegacySubwayWidth, Height = 1 }
-            : legacyCinema ? definition! with { Width = LegacyCinemaWidth, Height = LegacyCinemaHeight } : definition!;
+        return ValidateRoom(definition!, x, floor);
+    }
+
+    private CommandResult ValidateRoom(FacilityDefinition room, int x, int floor)
+    {
+        var definitionId = room.Id;
         if (Rank < room.MinimumRank) return Fail($"{room.Name} requires rank {room.MinimumRank}.");
         if (definitionId == "lobby" && floor == 0 && _rooms.Any(r => r.LobbyHeight.HasValue))
             return Fail("Use the matching Lobby tool to extend the existing street entrance.");
@@ -204,6 +212,8 @@ public sealed partial class ConstructionWorld
         if (definitionId == "subway") transaction = transaction with { ExpandedSubway = true };
         if (definitionId == "multiplex-cinema" && Catalog.Get(definitionId).Width > LegacyCinemaWidth)
             transaction = transaction with { ExpandedCinema = true };
+        if (definitionId == "shop" && Catalog.Get(definitionId).Width > LegacyShopWidth)
+            transaction = transaction with { ExpandedShop = true };
         _rooms.Add(room);
         _nextRoomId = nextRoomId;
         Commit(transaction);

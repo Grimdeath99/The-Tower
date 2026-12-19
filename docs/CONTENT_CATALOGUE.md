@@ -1,6 +1,6 @@
 # Content catalogue and operating coverage
 
-The current build contains **49 room definitions**, 35 café and shop offerings, plus separate structural and transport tools. The [shop catalogue and coverage report](SHOPS.md) lists the 31 additions and the enhanced Corner Shop. The table below preserves earlier operating evidence and runtime IDs. The current design crosswalk covers all 87 entries in the supplied document. [Design catalogue coverage](GDD_COVERAGE.md) · [Player guide](FEATURES.md)
+The current build contains **49 room definitions**, 35 café and shop offerings, plus separate structural and transport tools. The [shop catalogue and coverage report](SHOPS.md) lists the 31 additions and the enhanced Convenience Store. The table below preserves earlier operating evidence and runtime IDs. The current design crosswalk covers all 87 entries in the supplied document. [Design catalogue coverage](GDD_COVERAGE.md) · [Player guide](FEATURES.md)
 
 ## Sources and classification
 
@@ -32,7 +32,7 @@ Costs below use the game’s displayed currency. `W×H` counts bays and floors. 
 | `hotel-room` | Hotel Room / Hospitality | Hotel; 3×1; $20,000 | O; MP §§7,10–11 | 1; standard site | A1 / U |
 | `service-room` | Service Room / Services | Service; 3×1; $10,000 | O; MP §§7,11 | 1; standard site; service-permitted physical routes required | A1 / U |
 | `atrium` | Double-height Atrium / Circulation | Public; 6×2; $30,000 | OA; MP §§6–7 | 1; standard site; two supported floor slabs | A2 / U |
-| `shop` | Corner Shop / Shopping | Shop; 4×1; $17,000 | O; MP §§7,10 | 1; standard site | A1 / U |
+| `shop` | Convenience Store / Shopping | Shop; 8×1; $17,000 | O; MP §§7,10 | 1; standard site | A1 / U |
 | `cinema` | Screening Room / Entertainment | Cinema; 8×1; $50,000 | O; MP §§7,10 | 1; standard site | A2 / U |
 | `event-hall` | Event Hall / Events | Event; 8×1; $65,000 | O; MP §§7,10 | 1; standard site | A2 / U |
 | `condo` | Condominium / Homes | Condo; 5×1; $40,000 | O; MP §§7,10; latest request §4 | 1; standard site | A1 / U |

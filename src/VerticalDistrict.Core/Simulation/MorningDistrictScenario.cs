@@ -10,7 +10,9 @@ public static class MorningDistrictScenario
     {
         var game = new GameSession(catalog, rules, locations, "tokyo", "central");
         for (int level = -1; level >= -3; level--) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
-        for (int level = 1; level <= 11; level++) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
+        // The wider retail podium steps back above the first three floors.
+        for (int level = 1; level <= 11; level++)
+            Build(game.World.BuildFloorSpan(level, 0, level switch { 1 => 44, 2 or 3 => 36, _ => ConstructionWorld.LegacyWidth }));
         var stops = Enumerable.Range(-3, 15).ToArray();
         Build(game.Transport.InstallBank(new BankDefinition(1, 5, -3, 11, stops, 12, 2, 2), rules.ElevatorCostMinor));
         for (var floor = -3; floor < 11; floor++) Build(game.Transport.BuildStair(floor, 26, rules.StairCostMinor));
@@ -22,9 +24,9 @@ public static class MorningDistrictScenario
             (-3, 0, "utility-room"), (-3, 7, "parking"), (-3, 15, "parking"), (-3, 28, "service-room"),
             (-2, 0, "service-room"), (-2, 7, "parking"), (-2, 15, "utility-room"), (-2, 19, "utility-room"),
             (-1, 0, "security-room"), (-1, 7, "parking"), (-1, 15, "parking"), (-1, 28, "utility-room"),
-            (0, 0, "shop"), (0, 28, "security-room"),
-            (1, 0, "shop"), (1, 7, "shop"), (1, 11, "cafe"), (1, 15, "shop"), (1, 19, "security-room"), (1, 23, "public-restroom"),
-            (2, 0, "cafe"), (2, 7, "cafe"), (2, 11, "studio"), (2, 15, "shop"), (2, 19, "cafe"), (2, 23, "public-restroom"),
+            (0, 28, "shop"), (0, 0, "security-room"),
+            (1, 32, "shop"), (1, 7, "shop"), (1, 0, "cafe"), (1, 15, "shop"), (1, 29, "security-room"), (1, 23, "public-restroom"),
+            (2, 0, "cafe"), (2, 7, "cafe"), (2, 11, "studio"), (2, 15, "shop"), (2, 28, "cafe"), (2, 23, "public-restroom"),
             (3, 0, "service-room"), (3, 7, "event-hall"), (3, 15, "cinema"), (3, 23, "public-restroom"),
             (4, 0, "studio"), (4, 7, "office"), (4, 12, "office"), (4, 17, "office"), (4, 22, "service-room"),
             (5, 0, "security-room"), (5, 7, "office"), (5, 12, "office"), (5, 17, "office"), (5, 22, "security-room"),
@@ -35,7 +37,7 @@ public static class MorningDistrictScenario
             (9, 0, "studio"), (9, 7, "condo"), (9, 12, "studio"), (9, 16, "condo"), (9, 21, "studio"),
             (10, 0, "hotel-room"), (10, 7, "studio"), (10, 11, "studio"), (10, 15, "condo"), (10, 20, "condo"),
             (11, 0, "service-room"), (11, 7, "cafe"), (11, 11, "event-hall"), (11, 19, "cafe"), (11, 23, "public-restroom"),
-            (1, 28, "cafe"), (3, 28, "shop"), (4, 28, "studio"), (5, 28, "service-room"),
+            (1, 40, "cafe"), (3, 28, "shop"), (4, 28, "studio"), (5, 28, "service-room"),
             (8, 28, "studio"), (9, 28, "hotel-room"), (10, 28, "studio"), (11, 28, "security-room")
         ];
         foreach (var room in rooms) Build(game.BuildRoom(room.Room, room.Bay, room.Floor));

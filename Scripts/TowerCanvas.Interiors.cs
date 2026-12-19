@@ -10,9 +10,18 @@ public partial class TowerCanvas
     // A proposed room and its saved counterpart have the same location.
     private static int StandardOfficeStyle(int x, int floor) => Mathf.PosMod(x / 5 + floor * 7, 20);
 
+    private static int ConvenienceStyle(int x, int floor) => Mathf.PosMod(x / 8 + floor * 7, 20);
+
+    private static Texture2D ConvenienceArt(RoomInstance room, bool closed)
+    {
+        string prefix = room.LegacyShop ? (closed ? "compact-closed-" : "compact-") : (closed ? "closed-" : "day-");
+        return RoomSprites.Get("shop", prefix + ConvenienceStyle(room.X, room.Floor));
+    }
+
     public Texture2D RoomPreview(FacilityDefinition definition, int x = 0, int floor = 0) =>
         Interior(definition, false, definition.Office is { } office ? OfficeArt.Style(office, x, floor)
-            : definition.Id == "office" ? StandardOfficeStyle(x, floor) : 0);
+            : definition.Id == "office" ? StandardOfficeStyle(x, floor)
+            : definition.Id == "shop" ? ConvenienceStyle(x, floor) : 0);
 
     internal Texture2D RoomArtwork(RoomPresentation view)
     {
@@ -22,6 +31,7 @@ public partial class TowerCanvas
                 : SubwayArt.IsDark(view) ? SubwayArt.Closed(OwnerGame.Session.LocationId)
                 : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
+        if (room.DefinitionId == "shop") return ConvenienceArt(room, false);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
         if (definition.Utility!=null) return UtilityFrame(view);
         if (HotelCatalog.Find(definition.Id) is { } hotel) return HotelInterior(hotel, view);
@@ -32,7 +42,7 @@ public partial class TowerCanvas
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id,
             view.State == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
         int style = room.DefinitionId == "office" ? StandardOfficeStyle(room.X, room.Floor)
-            : definition.Residential != null || room.DefinitionId is "hotel-room" or "shop"
+            : definition.Residential != null || room.DefinitionId == "hotel-room"
             ? (int)((room.Id + room.Floor * 7 + 300) % 3) : 0;
         bool bare = view.State == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
         bool bedDown = definition.Residential != null && HomePlanFor(definition).Foldaway && !bare && HomeBedtime;
@@ -89,7 +99,7 @@ public partial class TowerCanvas
                 Caption(new Vector2(band.X + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
             }
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id != "subway"
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id is not ("subway" or "shop")
             && !DecorCatalog.IsSmallRoom(definition.Id))
         {
             string name = definition.Id switch

@@ -33,13 +33,21 @@ public partial class Main
         Build(game.Transport.InstallBank(new(1, 2, 0, 25, [0, 25], TypeId: "express"), _rules.ElevatorCostMinor));
         Build(game.Transport.InstallBank(new(2, 35, 21, 30, [21, 22, 23, 24, 25, 26, 27, 28, 29, 30]), _rules.ElevatorCostMinor));
         Build(game.Transport.InstallBank(new(3, 6, 21, 30, [21, 22, 23, 24, 25, 26, 27, 28, 29, 30]), _rules.ElevatorCostMinor));
-        for (int f = 22; f <= 24; f++)
+        for (int f = 22; f <= 23; f++)
             foreach (int bay in new[] { 0, 4, 8, 12, 24, 28, 32, 36 })
-                Build(game.BuildRoom(f == 24 ? bay % 8 == 0 ? "shop" : "cafe" : "studio", bay, f));
-        for (int f = 25; f <= 30; f++)
+                Build(game.BuildRoom("studio", bay, f));
+        // Keep both bridge approaches open. The cafés flank the lower crossing
+        // so each wing has room for two full-width convenience stores on 24.
+        foreach (int bay in new[] { 0, 4, 32, 36 })
+            Build(game.BuildRoom("cafe", bay, 21));
+        foreach (int bay in new[] { 0, 8, 24, 32 })
+            Build(game.BuildRoom("shop", bay, 24));
+        Build(game.BuildRoom("cafe", 0, 25));
+        Build(game.BuildRoom("shop", 32, 25));
+        for (int f = 26; f <= 30; f++)
         {
-            Build(game.BuildRoom(f == 25 ? "cafe" : "studio", 0, f));
-            Build(game.BuildRoom(f == 25 ? "shop" : "studio", 4, f));
+            Build(game.BuildRoom("studio", 0, f));
+            Build(game.BuildRoom("studio", 4, f));
         }
         if (complete)
         {

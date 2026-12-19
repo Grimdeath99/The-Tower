@@ -153,7 +153,7 @@ internal static class RetailCases
         });
         test("Retail: comparable shops share a finite customer budget and both win purchases", () =>
         {
-            var (game, first) = Fixture(); var second = Build(game, "shop", 10, 0);
+            var (game, first) = Fixture(); var second = Build(game, "shop", 20, 0);
             game.Advance(14 * 3600);
             var cursor = game.CustomerDemand.Single(item => item.Model == "Shop");
             Check(game.RetailOrders.Count <= cursor.Attempts && cursor.Attempts <= (game.Tick + game.CustomerArrivalInterval("Shop") - 1) / game.CustomerArrivalInterval("Shop"),
@@ -204,7 +204,7 @@ internal static class RetailCases
         {
             var site = locations.Get("hawaii").Sites.First(item => item.Waterfront).Id;
             var game = new GameSession(catalog, rules, locations, "hawaii", site, sandbox: true);
-            Build(game, "lobby", 0, 0); Build(game, "dock", 6, 0); var shop = Build(game, "shop", 15, 0); Build(game, "service-room", 21, 0);
+            Build(game, "lobby", 0, 0); Build(game, "dock", 6, 0); var shop = Build(game, "shop", 15, 0); Build(game, "service-room", 23, 0);
             Until(game, () => game.People.Any(person => person.Role == "Tourist" && person.RoomId == shop), 5 * 3600, "Terminal prototype produced no shop-bound tourists");
             var touristIds = game.People.Where(person => person.Role == "Tourist" && person.RoomId == shop).Select(person => person.Id).ToArray();
             Check(touristIds.All(id => game.RetailOrders.Count(order => order.PersonId == id) == 1), "A tourist bypassed the accepted purchase lifecycle.");

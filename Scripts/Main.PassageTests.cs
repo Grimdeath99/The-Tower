@@ -118,7 +118,7 @@ public partial class Main
         // and one service. Build those rooms over stairs, then add the other lanes.
         const int local = 10, flights = 18, paired = 25;
         string[][] rows = [
-            ["cafe", "shop", "board-game-room", "yoga-studio", "tutoring-room"],
+            ["cafe", "shop", "board-game-room", "studio", "yoga-studio", "tutoring-room"],
             ["office-open-plan", "rhythm-arcade", "art-school", "daycare"],
             ["post-office", "family-clinic", "office-accounting", "bowling-club"],
             ["service-room", "cycling-studio", "bank-branch", "office-software"],
@@ -131,7 +131,8 @@ public partial class Main
         Build(Session.BuildRoom("maintenance-shop", left, 0));
         for (int level = 1; level <= rows.Length; level++)
         {
-            Build(Session.BuildFloorSpan(level, left, 30));
+            int end = level == 1 ? 34 : 30;
+            Build(Session.BuildFloorSpan(level, left, end));
             Build(Session.Transport.BuildStair(level - 1, flights, _rules.StairCostMinor));
             int x = left;
             foreach (string id in rows[level - 1])
@@ -139,7 +140,7 @@ public partial class Main
                 Build(Session.BuildRoom(id, x, level));
                 x += Catalog.Get(id).Width;
             }
-            Check(x == 30, $"Mixed floor {level} has an unexpected width");
+            Check(x == end, $"Mixed floor {level} has an unexpected width");
         }
         var originalRooms = World.Rooms.ToArray();
         ResetSessionView();

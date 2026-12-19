@@ -1,0 +1,433 @@
+{
+  "schemaVersion": 10,
+  "rulesFingerprint": "B8821A9E1BD0749835FF193ECC4554524ED111FCDFE85BEECF6D396DE433740F",
+  "geographyFingerprint": "9C50B6B3D6AE9986ECD5440F714D7E7D12FE2044B47E23A5B9DA093D00AE600C",
+  "world": {
+    "schemaVersion": 2,
+    "contentFingerprint": "6CD3825407A8DB4C8134EEBE75D225FADCF91BFA85C70BA548DF133928FC4D2D",
+    "startingCashMinor": 2500000000,
+    "cashMinor": 2491850000,
+    "rank": 7,
+    "nextRoomId": 7,
+    "commandSequence": 7,
+    "topologyVersion": 7,
+    "floors": [
+      0
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "definitionId": "lobby",
+        "x": 0,
+        "floor": 0
+      },
+      {
+        "id": 2,
+        "definitionId": "shop",
+        "x": 6,
+        "floor": 0
+      },
+      {
+        "id": 3,
+        "definitionId": "shop",
+        "x": 10,
+        "floor": 0
+      },
+      {
+        "id": 4,
+        "definitionId": "service-room",
+        "x": 14,
+        "floor": 0
+      },
+      {
+        "id": 6,
+        "definitionId": "shop",
+        "x": 252,
+        "floor": 0
+      }
+    ],
+    "ledger": [
+      {
+        "sequence": 1,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 1,
+        "floor": 0,
+        "amountMinor": -1200000,
+        "balanceAfterMinor": 2498800000,
+        "description": "Built Entrance Lobby #1."
+      },
+      {
+        "sequence": 2,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 2,
+        "floor": 0,
+        "amountMinor": -1700000,
+        "balanceAfterMinor": 2497100000,
+        "description": "Built Corner Shop #2."
+      },
+      {
+        "sequence": 3,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 3,
+        "floor": 0,
+        "amountMinor": -1700000,
+        "balanceAfterMinor": 2495400000,
+        "description": "Built Corner Shop #3."
+      },
+      {
+        "sequence": 4,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 4,
+        "floor": 0,
+        "amountMinor": -1000000,
+        "balanceAfterMinor": 2494400000,
+        "description": "Built Service Room #4."
+      },
+      {
+        "sequence": 5,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 5,
+        "floor": 0,
+        "amountMinor": -1700000,
+        "balanceAfterMinor": 2492700000,
+        "description": "Built Corner Shop #5."
+      },
+      {
+        "sequence": 6,
+        "timestampTicks": 0,
+        "category": "Demolition.Room",
+        "entityId": 5,
+        "floor": 0,
+        "amountMinor": 850000,
+        "balanceAfterMinor": 2493550000,
+        "description": "Demolished Corner Shop #5."
+      },
+      {
+        "sequence": 7,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 6,
+        "floor": 0,
+        "amountMinor": -1700000,
+        "balanceAfterMinor": 2491850000,
+        "description": "Built Corner Shop #6."
+      }
+    ],
+    "clock": {
+      "currentTick": 0,
+      "firstSimulationSequence": 1
+    },
+    "siteWidth": 256
+  },
+  "transport": {
+    "schemaVersion": 4,
+    "currentTick": 0,
+    "topologyVersion": 0,
+    "observedWorldTopologyVersion": 0,
+    "banks": [],
+    "stairs": [],
+    "journeys": [],
+    "waitSamples": [],
+    "abandonedTrips": 0,
+    "occupiedCarTicks": 0,
+    "availableSeatTicks": 0
+  },
+  "locationId": "tokyo",
+  "siteId": "central",
+  "sandbox": true,
+  "tick": 0,
+  "nextPersonId": 1,
+  "randomState": 20260930,
+  "reputation": 75,
+  "completedTrips": 0,
+  "peakPopulation": 0,
+  "todayRevenue": 0,
+  "todayExpenses": 0,
+  "todayArrivals": 0,
+  "todayDepartures": 0,
+  "todayAbandoned": 0,
+  "operations": [
+    {
+      "roomId": 1,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 2,
+      "priceMinor": 5100,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 3,
+      "priceMinor": 4500,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 4,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 6,
+      "priceMinor": 4500,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    }
+  ],
+  "people": [],
+  "reports": [],
+  "notices": [
+    {
+      "tick": 0,
+      "text": "Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.",
+      "kind": "Tutorial"
+    }
+  ],
+  "finance": {
+    "billing": {
+      "lastSettledDay": 0,
+      "lastSettledTick": 0,
+      "nextDueTick": 57900
+    },
+    "currentPeriodFirstSequence": 1,
+    "periods": [],
+    "legacyThroughSequence": 0,
+    "pendingBatches": []
+  },
+  "management": {
+    "businesses": {
+      "nextTenantId": 1,
+      "nextFoodOrderId": 1,
+      "nextBookingId": 1,
+      "tenants": [],
+      "foodOrders": [],
+      "hotelBookings": []
+    },
+    "services": {
+      "nextTaskId": 1,
+      "tasks": []
+    },
+    "satisfaction": {
+      "nextComplaintId": 1,
+      "experiences": [
+        {
+          "roomId": 1,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 2,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 3,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 4,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 6,
+          "satisfaction": 75,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        }
+      ],
+      "complaints": [],
+      "history": []
+    },
+    "ownership": {
+      "nextOwnershipId": 1,
+      "legacyThroughOwnershipId": 0,
+      "contracts": []
+    },
+    "retail": {
+      "selections": [
+        {
+          "roomId": 2,
+          "productId": "shop-gifts"
+        }
+      ],
+      "demand": [
+        {
+          "model": "Food",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        },
+        {
+          "model": "Shop",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        }
+      ],
+      "legacyThroughOrderId": 0
+    }
+  },
+  "population": {
+    "wallets": {
+      "tuning": {
+        "visitorBudgetMinor": 12000,
+        "guestBudgetMinor": 120000,
+        "workerAllowanceMinor": 3000,
+        "residentAllowanceMinor": 7500,
+        "householdRentLimitMinor": 85000,
+        "companyRentLimitMinor": 130000,
+        "purchaseLimitMinor": 3300000,
+        "goodsPercent": 40,
+        "ingredientsPercent": 30,
+        "workerLunchHour": 12,
+        "residentShopHour": 19,
+        "guestMealHour": 8,
+        "restroomHour": 15,
+        "restroomSeconds": 120,
+        "restroomCapacity": 2,
+        "errandWindowMinutes": 45
+      },
+      "accounts": []
+    },
+    "outings": [],
+    "counters": {
+      "candidates": 0,
+      "admitted": 0,
+      "reached": 0,
+      "served": 0,
+      "payments": 0,
+      "departures": 0,
+      "blocked": 0,
+      "lastBlock": ""
+    }
+  },
+  "facilities": {
+    "nextVisit": 1,
+    "rooms": [
+      {
+        "roomId": 4,
+        "definitionId": "service-room",
+        "openHour": 0,
+        "closeHour": 24,
+        "readyAt": 0,
+        "paused": false,
+        "completed": 0,
+        "refused": 0,
+        "noRoute": 0,
+        "full": 0,
+        "waitSeconds": 0,
+        "travelSeconds": 0,
+        "stock": 0,
+        "lastIssue": ""
+      }
+    ],
+    "visits": [],
+    "inventory": [],
+    "pickups": [],
+    "guardians": []
+  },
+  "companies": {
+    "version": 1,
+    "seed": 2407,
+    "site": "tokyo",
+    "records": []
+  },
+  "analytics": {
+    "version": 1,
+    "traffic": {
+      "fromTick": 0,
+      "buckets": []
+    },
+    "conditions": {
+      "sinceTick": 0,
+      "hours": [],
+      "days": [],
+      "clocks": []
+    }
+  }
+}

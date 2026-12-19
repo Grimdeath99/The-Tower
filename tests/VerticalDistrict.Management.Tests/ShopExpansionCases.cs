@@ -7,6 +7,7 @@ public static partial class Program
     private static void RegisterShopExpansion(Action<string, Action> test)
     {
         test("Shops expansion: unique catalogue and complete purchase lifecycle", ShopRollCall);
+        test("Convenience Store: train arrivals fill all 18 places and shoppers check out", ConvenienceStoreCapacity);
         test("Shops expansion: browsing, queue, frozen terms, overtime and cancellation", ShopStages);
         test("Shops expansion: shared household allowance and rebuild cooldown", ShopHouseholds);
         test("Shops expansion: location gates, upstairs access and real late shift", ShopAccess);
@@ -21,12 +22,39 @@ public static partial class Program
         return g;
     }
 
+    private static void ConvenienceStoreCapacity()
+    {
+        var g = new GameSession(Catalog, Rules, Locations, "tokyo", "transit", sandbox: true);
+        g.Advance(12 * 3600 - g.ClockOriginSeconds);
+        Succeed(g.BuildLobby(0, 0, 8, 1));
+        for (int floor = -1; floor >= -3; floor--)
+        {
+            Succeed(g.BuildFloorSpan(floor, 0, 32));
+            Succeed(g.Transport.BuildStair(floor, 2, Rules.StairCostMinor));
+        }
+        Build(g, "subway", 6, -3);
+        var store = Build(g, "shop", 8, 0);
+        g.Advance(60);
+        Check(g.PresentationFor(store).Capacity == 18 && g.ReservedCapacity(store) == 18 && g.RetailOrders.Count == 18,
+            "The noon train did not reserve exactly 18 places in the Convenience Store.");
+        int peak = 0;
+        for (int tick = 0; tick < 500; tick++)
+        {
+            g.Step();
+            peak = Math.Max(peak, g.Occupancy(store));
+        }
+        Check(peak == 18 && g.RetailPerformanceFor(store)!.Completed > 0,
+            "The Convenience Store did not fill all 18 places and complete a sale.");
+    }
+
     private static void ShopRollCall()
     {
         var retail = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").ToArray();
         Check(retail.Length == 32 && retail.Select(r => r.Id).Distinct().Count() == 32 &&
             retail.Select(r => r.Shop!.Group).Distinct().Count() == 7 &&
             retail.Select(r => r.Shop!.LocalizationKey).Distinct().Count() == 32, "Duplicate or missing shop.");
+        Check(Catalog.Get("shop") is { Name: "Convenience Store", Width: 8, Height: 1, Operations.Capacity: 18 }
+            && Rules.For("shop")!.Capacity == 18, "Convenience Store catalogue and live capacity must agree.");
         int checkedOut = 0;
         foreach (var d in retail.OrderBy(d => d.Shop!.BrowseSeconds))
         {
@@ -174,7 +202,7 @@ public static partial class Program
         g.Advance(18 * 3600 + 3300 - g.ClockOriginSeconds);
         var members = g.TenantFor(home)!.MemberIds;
         Build(g, "shop", 12, 0);
-        Build(g, "clothing-store", 18, 0);
+        Build(g, "clothing-store", 20, 0);
         g.Advance(4200);
         var purchases = g.RetailOrders.Where(o => members.Contains(o.PersonId) && o.Status == FoodOrderStatus.Completed).ToArray();
         Check(purchases.Length == 1 && purchases.Sum(p=>p.AgreedPriceMinor) <= Rules.Wallets.ResidentAllowanceMinor,

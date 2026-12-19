@@ -88,9 +88,12 @@ internal static class Program
     private static void UtilityMigration(string rulesJson)
     {
         var old = JsonNode.Parse(_catalogJson)!.AsObject();
+        LegacyStore.RestoreDefinition(old);
+        var balances = JsonNode.Parse(rulesJson)!.AsObject();
+        LegacyStore.RestoreRule(balances);
         Require(old.Remove("includeUtilities"));
         var prior = ContentCatalog.Load(old.ToJsonString());
-        var source = new GameSession(prior, SimulationRules.Load(rulesJson, prior), _locations, sandbox: true);
+        var source = new GameSession(prior, SimulationRules.Load(balances.ToJsonString(), prior), _locations, sandbox: true);
         Success(source.BuildLobby(0, 0, 8, 1));
         Success(source.BuildRoom("utility-room", 8, 0));
         Success(source.BuildFloorSpan(1, 0, 12));
