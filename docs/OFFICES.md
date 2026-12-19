@@ -40,7 +40,9 @@ The office costs $58 at each midnight even while vacant. At the suggested rate a
 
 ## Space and access
 
-A Law Firm uses 12 bays on each of two levels. A headquarters can occupy five full levels. The preview identifies the first obstructed floor and bay. Finish the floor slabs, move any overlapping rooms and connect a route **both ways** between the lobby and the left edge of each level. [Run elevators, stairs or escalators through any office](FEATURES.md#transport-through-any-room), including a single-floor suite. The same rules apply at all 13 locations. Try a stair beside the lift as a backup during outages.
+A Law Firm uses 12 bays on each of two levels. A headquarters can occupy five full levels. The preview identifies the first obstructed floor and bay. Finish the floor slabs, move any overlapping rooms and connect a route **both ways** between the lobby and the left edge of each level. [Run elevators, stairs or escalators through any office](FEATURES.md#transport-through-any-room), including a single-floor suite. The same rules apply at all 13 locations.
+
+On office floors, the [escalator](TRANSPORT_PLACEMENT.md#building-escalators) shows two mirrored diagonals from the side. Its red rails, clear glass and silver treads match the lobby. Both lanes fit in three bays and carry office workers to work and home. Maintenance and cleaning crews still need stairs or a service lift. For a backup route during outages, stack three-bay stairs at the same leftmost bay on each level. Leave one bay between separate installations.
 
 The tower uses **G** for its first storey. The highest five-storey placement starts at **245** and ends at **249**, the 250th storey counting G. The International Headquarters reserves all 120 bay-level cells, including the air above its exhibit. Each level opens onto the common corridor. The private interior provides no connection between public floors.
 

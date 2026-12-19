@@ -180,7 +180,7 @@ public partial class Main
         for (int level = 1; level <= 3; level++)
         {
             Build(Session.BuildFloorSpan(level, 0, 28));
-            foreach (int x in new[] { 6, 20 })
+            foreach (int x in new[] { 8 - PlacementWidth("stair"), 20 })
                 Build(Session.Transport.BuildStair(level - 1, x, _rules.StairCostMinor));
         }
         foreach (int level in new[] { 1, 2 })

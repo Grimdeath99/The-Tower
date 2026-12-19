@@ -36,11 +36,11 @@ void Run(LocationDefinition location)
     var site = location.Sites.First(s => !s.SubwayConnection && !s.Waterfront);
     var game = new GameSession(catalog, rules, locations, location.Id, site.Id, sandbox: false);
     Check(game.World.Rank == 1 && game.World.CashMinor == 250_000_000 && !game.Sandbox, "Scenario must use an ordinary new district.");
-    // This scenario uses the first 32 bays, including the stair at bay 31. Buy only that
+    // This scenario uses the first 32 bays, including the stair in bays 24–26. Buy only that
     // span on today’s wider plots so the other 224 bays stay available for expansion.
     Build("lobby");
     for (var floor = 1; floor <= 19; floor++) Succeed(game.BuildFloorSpan(floor, 0, 32));
-    for (var floor = 0; floor < 19; floor++) Succeed(game.Transport.BuildStair(floor, 31, rules.StairCostMinor));
+    for (var floor = 0; floor < 19; floor++) Succeed(game.Transport.BuildStair(floor, 23, rules.StairCostMinor));
     Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 9, Enumerable.Range(0, 10).ToArray(), Capacity: 64), rules.ElevatorCostMinor));
     Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 19, [0, .. Enumerable.Range(10, 10)], Capacity: 64), rules.ElevatorCostMinor));
     Build("cafe"); Build("shop"); Build("studio"); Build("micro-studio"); Build("micro-studio");

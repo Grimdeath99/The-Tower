@@ -21,6 +21,10 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         ("Saved placement uses the same per-family room, width and clearance validation as construction", SharedPlacementValidation),
         ("Placement profile fingerprints preserve historical fields and reject current profile substitution", ProfileBoundary),
         ("Adjacent installations retain legacy spacing on load and resave without changing new districts", TransitSpacing),
+        ("Narrow stairs retain their footprint and riders while new flights take three bays", StairWidthMigration),
+        ("Escalator migration keeps one-bay lanes, mixed stair widths and active riders", EscalatorWidthMigration),
+        ("Single-lane profiles restore both directions and preserve active escalator rides", EscalatorLaneMigration),
+        ("Two and three-floor escalators restore mid-ride on the same lobby landings", LobbyEscalatorContinuation),
         ("Landing and placement arrays remain detached through capture and restore", DetachedPlacement),
         ("Rejected placement candidates preserve the last good primary, backup and live session", LastGoodPlacement)
     ];
@@ -43,6 +47,11 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(original[property], current[property]), "Placement migration altered authoritative state: " + property);
         var projected = current["transport"]!.DeepClone().AsObject(); projected["schemaVersion"] = 3;
+        foreach (var connection in projected["stairs"]!.AsArray().OfType<JsonObject>())
+        {
+            Check(connection["legacyNarrow"]!.GetValue<bool>(), "An original flight lost its one-bay footprint.");
+            connection.Remove("legacyNarrow");
+        }
         foreach (var bank in projected["banks"]!.AsArray().OfType<JsonObject>())
         { bank["definition"]!.AsObject().Remove("landings"); bank["definition"]!.AsObject().Remove("typeId"); }
         Check(JsonNode.DeepEquals(original["transport"], projected), "Migration moved a car, passenger, connection or queue.");
@@ -69,7 +78,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         Must(game.Transport.InstallBank(new BankDefinition(1, 0, 0, 3, [0, 3], Capacity: 2, TravelTicksPerFloor: 4,
             AdditionalShafts: [new(2, 0)]), rules.ElevatorCostMinor * 2));
         Must(game.Transport.BuildStair(0, 2, rules.StairCostMinor));
-        Must(game.Transport.BuildEscalator(1, 4, 1, rules.EscalatorCostMinor));
+        Must(game.Transport.BuildEscalator(1, 6, 1, rules.EscalatorCostMinor));
         if (!roomsFirst) Rooms();
         return game;
     }
@@ -149,7 +158,11 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
 
     private void SharedPlacementValidation()
     {
-        var game = CoLocated(); var snapshot = game.Transport.CaptureSnapshot();
+        var game = CoLocated();
+        // The wider stair puts the escalator beyond the first five-bay office.
+        // Keep a tenant at that landing for the escalator-only exclusion case.
+        Must(game.BuildRoom("office", 5, 2));
+        var snapshot = game.Transport.CaptureSnapshot();
         var noRooms = rules.Transport with { Placement = rules.Transport.Placement.Select(rule => rule with { AllowsRooms = false }).ToArray() };
         RejectedTransport(() => TransportSystem.RestoreSnapshot(game.World, snapshot, noRooms));
         var wide = rules.Transport with { Placement = rules.Transport.Placement.Select(rule => rule with { WidthBays = 3 }).ToArray() };
@@ -177,6 +190,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         businesses.Remove(businesses.Single(b => (string?)b?["id"] == "public-restroom"));
         var transport = projected["transport"]!.AsObject();
         transport.Remove("placement"); transport.Remove("localStopsAtEveryFloor"); transport.Remove("expressStopsAtEveryFloor");
+        transport.Remove("escalatorIncludesReturnLane");
         var oldHash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(projected, SimulationRules.JsonOptions)));
         Equal(Node(old)["rulesFingerprint"]!.GetValue<string>(), oldHash);
         Reject(current, root => root["rulesFingerprint"] = oldHash);
@@ -213,7 +227,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         Equal(saved, restored.Serialize());
         Check(restored.Rules.Transport.Placement.All(p => p.MinimumTransitGapBays == 0),
             "The historical session changed its rules profile.");
-        Must(restored.Transport.BuildEscalator(0, 2, -1));
+        Must(restored.Transport.BuildEscalator(0, 4, -1));
         Equal(restored.Serialize(), Read(restored.Serialize()).Serialize());
         var fresh = new GameSession(catalog, rules, locations);
         Must(fresh.World.BuildFloor(1));
@@ -222,6 +236,153 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         Reject(saved, root => root["rulesFingerprint"] = fresh.CaptureSnapshot().RulesFingerprint);
         oldContent["transport"]!["stairTravelTicks"] = rules.Transport.StairTravelTicks + 1;
         Rejected(() => Read(saved, SimulationRules.Load(oldContent.ToJsonString(), catalog)));
+    }
+
+    private void StairWidthMigration()
+    {
+        foreach (bool gap in new[] { false, true })
+        {
+            var oldContent = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
+            foreach (var placement in oldContent["transport"]!["placement"]!.AsArray().OfType<JsonObject>())
+            {
+                if (placement["family"]!.GetValue<string>() == "Stair") placement["widthBays"] = 1;
+                if (!gap) placement.Remove("minimumTransitGapBays");
+            }
+            var game = new GameSession(catalog, SimulationRules.Load(oldContent.ToJsonString(), catalog), locations, sandbox: true);
+            Must(game.BuildRoom("lobby", 0, 0));
+            Must(game.World.BuildFloor(1));
+            Must(game.Transport.BuildStair(0, 4, rules.StairCostMinor));
+            Must(game.Transport.BuildEscalator(0, gap ? 6 : 5, -1, rules.EscalatorCostMinor));
+            Must(game.BuildRoom("office", 0, 1));
+            Until(game, () => game.Transport.Journeys.Any(j => j.DrawFloor is > 0 and < 1), 1200);
+            var original = game.Serialize();
+            var migrated = Read(original);
+            var transport = migrated.Transport;
+            var narrow = transport.Stairs.Single(s => s.Direction == 0);
+            Equal(3, transport.Ruleset.PlacementFor(TransportFamily.Stair).WidthBays);
+            Equal(gap ? 1 : 0, transport.Ruleset.PlacementFor(TransportFamily.Stair).MinimumTransitGapBays);
+            Check(narrow.LegacyNarrow && transport.ConnectionWidth(narrow) == 1 && narrow.X == 4,
+                "The old stair moved or expanded into its neighbor.");
+            Check(!transport.Stairs.Single(s => s.Direction != 0).LegacyNarrow, "Escalator became a legacy stair.");
+            Check(JsonNode.DeepEquals(Node(original)["transport"]!["journeys"], Node(migrated.Serialize())["transport"]!["journeys"])
+                && game.World.Ledger.SequenceEqual(migrated.World.Ledger), "The migration changed a rider or charge.");
+            Reject(migrated.Serialize(), root => root["transport"]!["stairs"]![0]!.AsObject().Remove("legacyNarrow"));
+            Reject(original, root => root["transport"]!["stairs"]![0]!["legacyNarrow"] = true);
+            var resumed = Read(migrated.Serialize());
+            migrated.Advance(300); resumed.Advance(300); Equal(migrated.Serialize(), resumed.Serialize());
+            Must(transport.BuildStair(0, 10, rules.StairCostMinor));
+            Equal(3, transport.ConnectionWidth(transport.Stairs.Single(s => s.X == 10)));
+            Check(!transport.BuildStair(0, migrated.World.SiteWidth - 1).Success,
+                "Migrating a narrow stair unlocked one-bay purchases.");
+            Equal(migrated.Serialize(), Read(migrated.Serialize()).Serialize());
+        }
+    }
+
+    private void EscalatorWidthMigration()
+    {
+        foreach (bool gap in new[] { false, true })
+        foreach (bool oldStairs in new[] { false, true })
+        {
+            var oldContent = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
+            foreach (var placement in oldContent["transport"]!["placement"]!.AsArray().OfType<JsonObject>())
+            {
+                string family = placement["family"]!.GetValue<string>();
+                if (family == "Escalator" || oldStairs && family == "Stair") placement["widthBays"] = 1;
+                if (!gap) placement.Remove("minimumTransitGapBays");
+            }
+            var game = new GameSession(catalog, SimulationRules.Load(oldContent.ToJsonString(), catalog), locations, sandbox: true);
+            Must(game.BuildRoom("lobby", 0, 0));
+            Must(game.World.BuildFloor(1));
+            Must(game.Transport.BuildEscalator(0, 1, 1, rules.EscalatorCostMinor));
+            Must(game.Transport.BuildStair(0, gap ? 3 : 2, rules.StairCostMinor));
+            Must(game.Transport.BuildEscalator(0, 8, -1, rules.EscalatorCostMinor));
+            Must(game.BuildRoom("office", 0, 1));
+            Until(game, () => game.Transport.Journeys.Any(j => j.X == 1 && j.DrawFloor is > 0 and < 1), 1200);
+            string original = game.Serialize();
+            var migrated = Read(original);
+            var transport = migrated.Transport;
+            foreach (var connection in transport.Stairs)
+            {
+                bool narrow = oldStairs || connection.Direction != 0;
+                Equal(narrow, connection.LegacyNarrow);
+                Equal(narrow ? 1 : 3, transport.ConnectionWidth(connection));
+            }
+            Equal(3, transport.Ruleset.PlacementFor(TransportFamily.Escalator).WidthBays);
+            Equal(gap ? 1 : 0, transport.Ruleset.PlacementFor(TransportFamily.Escalator).MinimumTransitGapBays);
+            Check(JsonNode.DeepEquals(Node(original)["transport"]!["journeys"], Node(migrated.Serialize())["transport"]!["journeys"])
+                && game.World.Ledger.SequenceEqual(migrated.World.Ledger), "Migration changed an escalator rider or charge.");
+            Reject(original, root => root["transport"]!["stairs"]![0]!["legacyNarrow"] = true);
+            Reject(migrated.Serialize(), root => root["transport"]!["stairs"]![0]!.AsObject().Remove("legacyNarrow"));
+            oldContent["transport"]!["escalatorTravelTicks"] = rules.Transport.EscalatorTravelTicks + 1;
+            Rejected(() => Read(original, SimulationRules.Load(oldContent.ToJsonString(), catalog)));
+            var resumed = Read(migrated.Serialize());
+            migrated.Advance(300); resumed.Advance(300); Equal(migrated.Serialize(), resumed.Serialize());
+            Must(transport.RemoveStair(0, 8));
+            Must(transport.BuildEscalator(0, 8, -1, rules.EscalatorCostMinor));
+            Equal(3, transport.ConnectionWidth(transport.Stairs.Single(s => s.X == 8)));
+            Check(!transport.BuildEscalator(0, migrated.World.SiteWidth - 1, 1).Success, "New escalator used a legacy width.");
+            Equal(migrated.Serialize(), Read(migrated.Serialize()).Serialize());
+        }
+    }
+
+    private void LobbyEscalatorContinuation()
+    {
+        foreach (int height in new[] { 2, 3 })
+        {
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
+            Must(game.BuildLobby(0, 0, 12, height));
+            Must(game.BuildFloorSpan(height, 0, 12));
+            Must(game.Transport.BuildStairRun(0, 1, height, rules.EscalatorCostMinor, 1));
+            Must(game.BuildRoom("office", 0, height));
+            Until(game, () => game.Transport.Journeys.Any(j => j.DrawFloor is > 1 and < 2), 1200);
+            var save = game.Serialize();
+            var resumed = Read(save);
+            Equal(save, resumed.Serialize());
+            Check(resumed.Transport.CanReach(height, 0, 0, 0) && !resumed.World.HasFloor(1, 1),
+                "The return lane lost access or added an unpaid floor.");
+            game.Advance(300); resumed.Advance(300); Equal(game.Serialize(), resumed.Serialize());
+        }
+    }
+
+    private void EscalatorLaneMigration()
+    {
+        var old = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
+        var profile = old["transport"]!.AsObject();
+        profile["escalatorIncludesReturnLane"] = false;
+        var loaded = SimulationRules.Load(old.ToJsonString(), catalog);
+        Check(loaded.Transport.EscalatorIncludesReturnLane, "Old explicit false disabled the return lane.");
+        var game = new GameSession(catalog, loaded, locations, sandbox: true);
+        Must(game.BuildLobby(0, 0, 12, 1));
+        Must(game.BuildFloorSpan(1, 0, 12));
+        Must(game.Transport.BuildEscalator(0, 1, 1, rules.EscalatorCostMinor));
+        Must(game.BuildRoom("office", 0, 1));
+        var escalator = profile["placement"]!.AsArray().Single(p => p!["family"]!.GetValue<string>() == "Escalator")!;
+        foreach (int direction in new[] { 1, -1 })
+        {
+            if (direction == -1) game.Advance(rules.For("office")!.CloseHour * 3600 - game.ClockOriginSeconds - (int)game.Tick - 1);
+            Until(game, () => game.Transport.Journeys.Any(j => j.Floor == (direction == 1 ? 0 : 1)
+                && j.DrawFloor is > 0 and < 1), 1200);
+            foreach (int width in new[] { 3, 1 })
+            foreach (bool explicitFalse in new[] { true, false })
+            {
+                escalator["widthBays"] = width;
+                if (explicitFalse) profile["escalatorIncludesReturnLane"] = false;
+                else profile.Remove("escalatorIncludesReturnLane");
+                var source = Node(game.Serialize());
+                source["transport"]!["stairs"]![0]!["direction"] = direction;
+                source["rulesFingerprint"] = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(old, SimulationRules.JsonOptions)));
+                var migrated = Read(source.ToJsonString());
+                var installed = migrated.Transport.Stairs.Single();
+                Equal(direction, installed.Direction);
+                Equal(width, migrated.Transport.ConnectionWidth(installed));
+                Check(JsonNode.DeepEquals(source["transport"]!["journeys"], Node(migrated.Serialize())["transport"]!["journeys"])
+                    && game.World.Ledger.SequenceEqual(migrated.World.Ledger), "Pairing changed a rider or charge.");
+                Check(migrated.Transport.CanReach(1, 0, 0, 0) && migrated.Transport.CanReach(0, 0, 1, 0),
+                    "An old escalator still requires a separate return installation.");
+                var resumed = Read(migrated.Serialize());
+                migrated.Advance(300); resumed.Advance(300); Equal(migrated.Serialize(), resumed.Serialize());
+            }
+        }
     }
 
     private void DetachedPlacement()
@@ -235,7 +396,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         var profile = game.Transport.Ruleset; var placements = profile.Placement; placements[0] = placements[0] with { WidthBays = 8 };
         var view = game.Transport.Banks.Single().Definition; view.Landings![0] = 98;
         Equal(before, game.Serialize()); Equal(saved, JsonSerializer.Serialize(restored.CaptureSnapshot()));
-        Equal(1, profile.PlacementFor(TransportFamily.Stair).WidthBays);
+        Equal(3, profile.PlacementFor(TransportFamily.Stair).WidthBays);
     }
 
     private void LastGoodPlacement()

@@ -7,7 +7,7 @@ internal static class TransportRemovalCases
     public static void Register(List<(string, Action)> cases, ContentCatalog catalog)
     {
         cases.Add(("Removal: preserve the last permitted transfer for queued and riding passengers", RequiredLink));
-        cases.Add(("Removal: check the actual exit of a one-way approach and retain transfer walkers", RequiredBank));
+        cases.Add(("Removal: keep transfer walkers connected and allow a detour back via the escalator", RequiredBank));
         cases.Add(("Removal: a disconnected wing is not an alternative until both walkways exist", SplitTransfer));
 
         ConstructionWorld World()
@@ -23,14 +23,13 @@ internal static class TransportRemovalCases
             var t = new TransportSystem(world);
             Good(t.InstallBank(new(1, 2, 0, 1, [0, 1])));
             Good(t.BuildEscalator(1, 6, 1));
-            Good(t.BuildEscalator(1, 12, -1));
             Good(t.InstallBank(new(2, 18, 1, 2, [1, 2], ServiceOnly: true)));
             Good(t.RequestJourney(17, 0, 2, 2, 6));
             Check(t.JourneyFor(17)!.State == JourneyState.Waiting);
             Rejected(t, () => t.ValidateRemoveStair(1, 6), () => t.RemoveStair(1, 6));
             Until(t, () => t.JourneyFor(17)!.State == JourneyState.Riding && t.Cars[0].State == CarState.Traveling);
             Rejected(t, () => t.ValidateRemoveStair(1, 6), () => t.RemoveStair(1, 6));
-            Good(t.BuildStair(1, 24));
+            Good(t.BuildEscalator(1, 24, -1));
             var active = JsonSerializer.Serialize(t.JourneyFor(17));
             Good(t.ValidateRemoveStair(1, 6)); Good(t.RemoveStair(1, 6));
             Check(active == JsonSerializer.Serialize(t.JourneyFor(17)));
@@ -49,15 +48,15 @@ internal static class TransportRemovalCases
             var t = new TransportSystem(World());
             Good(t.BuildEscalator(0, 2, 1));
             Good(t.InstallBank(new(1, 8, 1, 2, [1, 2])));
-            Good(t.InstallBank(new(2, 24, 0, 2, [0, 2])));
             Good(t.RequestJourney(17, 0, 2, 2, 8));
             t.Step(1);
             Check(t.JourneyFor(17)!.DrawFloor is > 0 and < 1);
-            // Bank 2 is usable from the origin, but no return route exists from the exit.
+            // A passenger aboard the escalator still needs a route from its exit.
             Rejected(t, () => t.ValidateRemoveBank(1), () => t.RemoveBank(1));
             Until(t, () => t.JourneyFor(17) is { State: JourneyState.Walking, Floor: 1, X: > 2 and < 8 });
             Rejected(t, () => t.ValidateRemoveBank(1), () => t.RemoveBank(1));
-            Good(t.BuildEscalator(0, 14, -1));
+            // The new bank starts on G. The same escalator now provides a return path to it.
+            Good(t.InstallBank(new(2, 24, 0, 2, [0, 2])));
             Good(t.RemoveBank(1));
             Until(t, () => t.JourneyFor(17)!.State == JourneyState.Arrived);
         }

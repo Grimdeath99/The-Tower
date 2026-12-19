@@ -6,22 +6,31 @@ public sealed partial class TransportSystem
         => [new(1, definition.X), .. definition.AdditionalShafts ?? []];
     private static bool IsUnavailable(Bank bank, Car car) => bank.OutOfService || car.OutOfService;
 
+    // Cars share permanent halls only. Removing a temporary stair landing
+    // across a tall lobby must never split a bank or orphan a car assignment.
+    private bool SharesHall(int floor, int a, int b)
+    {
+        var span = ConstructionWorld.SpanMask(Math.Min(a, b), Math.Max(a, b) + 1);
+        return !span.IsZero && (_world.FloorMask(floor) & ~_world.SuiteVoidMask(floor) & ~_world.SkyBlockedMask(floor) & span) == span;
+    }
+
     // Cars that share corridors at every stop use the original common hall. Separate
     // wings can still reach a coordinated bank through their own physically distinct shaft.
     private IEnumerable<int> HallBays(Bank bank)
     {
         var halls = new List<int>();
         foreach (var x in bank.Cars.Values.Select(car => car.X).Distinct())
-            if (!halls.Any(hall => bank.Definition.Stops.All(floor => HasCorridor(floor, hall, x))))
+            if (!halls.Any(hall => bank.Definition.Stops.All(floor => SharesHall(floor, hall, x))))
                 halls.Add(x);
         return halls;
     }
 
     private bool ServesHall(Car car, int hallX, int fromFloor, int toFloor) =>
-        car.X == hallX || HasCorridor(fromFloor, hallX, car.X) && HasCorridor(toFloor, car.X, hallX);
+        car.X == hallX || SharesHall(fromFloor, hallX, car.X) && SharesHall(toFloor, car.X, hallX);
 
     private bool HasServingCar(Bank bank, int hallX, int fromFloor, int toFloor, bool ignoreAvailability = false)
-        => bank.Cars.Values.Any(car => (ignoreAvailability || !IsUnavailable(bank, car)) && ServesHall(car, hallX, fromFloor, toFloor));
+        => !ClosedSkyLanding(fromFloor, hallX) && !ClosedSkyLanding(toFloor, hallX)
+            && bank.Cars.Values.Any(car => (ignoreAvailability || !IsUnavailable(bank, car)) && ServesHall(car, hallX, fromFloor, toFloor));
 
     /// <summary>Adds an independent logical lane inside the existing visible installation.</summary>
     public CommandResult AddCar(int bankId, int carId, long costMinor = 0)

@@ -26,6 +26,7 @@ public sealed partial class TransportSystem
     private long _abandoned;
     private long _occupiedCarTicks;
     private long _availableSeatTicks;
+    internal Func<int, int, int>? MachineryWearByBank { get; set; }
     // Observe the same edges as the transport counters. No event replay when
     // restoring a snapshot, nor during planning, path finding or inspection.
     internal event Action<TrafficEvent, long, int, int>? TrafficObserved;
@@ -178,14 +179,15 @@ public sealed partial class TransportSystem
     {
         var valid = ValidateVerticalConnection(new(lowerFloor, x, direction), costMinor);
         if (!valid.Success) return valid;
-        var description = direction == 0 ? "Built staircase." : _ruleset.EscalatorIncludesReturnLane
-            ? "Built two-way escalator." : direction == 1 ? "Built upward escalator." : "Built downward escalator.";
+        var description = $"Built {ConnectionName(direction)}.";
         var payment = Charge(costMinor, description);
         if (!payment.Success) return payment;
         _stairs.Add(new StairDefinition(lowerFloor, x, direction));
         Changed();
         return new CommandResult(true, description, costMinor);
     }
+
+    private static string ConnectionName(int direction) => direction == 0 ? "staircase" : "two-way escalator";
 
     public CommandResult RemoveStair(int lowerFloor, int x)
     {
@@ -199,7 +201,7 @@ public sealed partial class TransportSystem
     public bool Occupies(int x, int floor) => _banks.Values.Any(b => floor >= b.Definition.MinFloor && floor <= b.Definition.MaxFloor
             && b.Cars.Values.Any(car => x >= car.X && x < car.X + _ruleset.PlacementFor(Family(b.Definition)).WidthBays))
         || _stairs.Any(s => (floor == s.LowerFloor || floor == s.LowerFloor + 1)
-            && x >= s.X && x < s.X + _ruleset.PlacementFor(Family(s)).WidthBays);
+            && x >= s.X && x < s.X + ConnectionWidth(s));
 
     public bool CanReach(int fromFloor, int fromX, int toFloor, int toX, bool service = false)
         => CanReach(fromFloor, fromX, toFloor, toX, service ? TransportActivity.MaintenanceDuty : TransportActivity.Public);
@@ -255,6 +257,7 @@ public sealed partial class TransportSystem
         if (journey.State == JourneyState.Riding) return Fail("A riding passenger may cancel after reaching a floor.");
         if (journey.State == JourneyState.Walking && journey.CurrentLeg is { Kind: RouteKind.Stair })
             return Fail("A person on stairs or an escalator may cancel after reaching the next floor.");
+        if (CrossingSkybridge(personId)) return Fail("A person on a skybridge may cancel after reaching the opposite landing.");
         if (journey.State == JourneyState.Walking && journey.CurrentLeg is { } walk)
             journey.X = walk.FromX + Math.Sign(walk.ToX - walk.FromX)
                 * (Math.Abs(walk.ToX - walk.FromX) * (journey.LegDuration - journey.RemainingTicks) / journey.LegDuration);
@@ -313,9 +316,11 @@ public sealed partial class TransportSystem
                 journey.Floor = leg.ToFloor;
                 journey.X = leg.ToX;
                 journey.LegIndex++;
+                if (DeckFor(leg) is long deck) _world.RecordSkyCrossing(deck);
                 if (leg.Kind == RouteKind.Stair) journey.LegacyTraversalAdmission = false;
                 if (journey.RouteVersion != _topologyVersion)
                 {
+                    if (leg.Kind == RouteKind.Stair && ContinueClosedStack(journey, leg)) continue;
                     // At the reached shaft, retain the committed hall request and its age
                     // before validating it against topology changes made during the walk.
                     if (journey.AssignedCarId != null && journey.CurrentLeg is { Kind: RouteKind.Elevator }) BeginLeg(journey);
@@ -349,6 +354,7 @@ public sealed partial class TransportSystem
                 if (!bank.Maintenance.Faulted)
                 {
                     int wear = 1 + Math.Min(3, Math.Abs(car.TargetFloor - car.TravelStartFloor) / 8);
+                    if (MachineryWearByBank != null) wear = MachineryWearByBank(bank.Definition.Id, wear);
                     bank.Maintenance = bank.Maintenance with { Wear = Math.Min(100, bank.Maintenance.Wear + wear) };
                 }
                 car.Floor = car.TargetFloor;
@@ -457,6 +463,11 @@ public sealed partial class TransportSystem
     private void Replan(Journey journey)
     {
         var previousWait = journey.State == JourneyState.Waiting ? journey.WaitSinceTick : -1;
+        if (LeaveClosedSkyLobby(journey))
+        {
+            if (previousWait >= 0) journey.TotalWaitTicks += checked((int)(CurrentTick - previousWait));
+            return;
+        }
         var previousLeg = journey.State == JourneyState.Waiting ? journey.CurrentLeg : null;
         // Keep a still-valid hall assignment and its original queue age across unrelated
         // construction. Only the onward route is refreshed, so inspection or congestion
@@ -497,7 +508,7 @@ public sealed partial class TransportSystem
     {
         if (journey.LegIndex >= journey.Route.Length) { journey.State = JourneyState.Arrived; journey.AssignedCarId = null; return; }
         var leg = journey.CurrentLeg!;
-        if (leg.Kind == RouteKind.Walk && !HasCorridor(leg.FromFloor, leg.FromX, leg.ToX)
+        if (leg.Kind == RouteKind.Walk && !CanWalk(leg)
             || leg.Kind == RouteKind.Elevator && (!_banks.TryGetValue(leg.BankId, out var bank) || !CanEnterElevator(journey, leg, bank))
             || leg.Kind == RouteKind.Stair && (ConnectionFor(leg) is not { } connection || !Allows(journey.Activity, connection)))
         {
@@ -569,7 +580,7 @@ public sealed partial class TransportSystem
     private readonly Dictionary<int, BigInteger> _reachableBays = [];
     public bool CanAccessAny(int fromFloor, int fromX, int targetX, IEnumerable<int> targetFloors, TransportActivity activity)
     {
-        if (!Enum.IsDefined(activity) || !_world.HasFloor(fromFloor, fromX) || targetX < 0 || targetX >= _world.SiteWidth)
+        if (!Enum.IsDefined(activity) || !CanStand(fromFloor, fromX) || targetX < 0 || targetX >= _world.SiteWidth)
             return false;
         var key = (fromFloor, fromX, activity, _world.TopologyVersion, _topologyVersion);
         if (_accessKey != key)
@@ -579,7 +590,7 @@ public sealed partial class TransportSystem
             foreach (var (floor, x) in routes.Keys.Append((fromFloor, fromX)))
             {
                 if ((_reachableBays.GetValueOrDefault(floor) & (BigInteger.One << x)) != 0) continue;
-                foreach (var (first, end) in ConstructionWorld.Runs(_world.FloorMask(floor)))
+                foreach (var (first, end) in ConstructionWorld.Runs(WalkableMask(floor)))
                     if (first <= x && x < end)
                         _reachableBays[floor] = _reachableBays.GetValueOrDefault(floor) | ConstructionWorld.SpanMask(first, end);
             }
@@ -595,11 +606,14 @@ public sealed partial class TransportSystem
     {
         var points = new HashSet<(int Floor, int X)> { start };
         if (goal.HasValue) points.Add(goal.Value);
+        RefreshSkyPorts();
+        foreach (var port in _skyPorts.Keys) points.Add(port);
         var usable = _banks.Values.Where(b => b.Definition.Id != excludedBankId
             && (ignoreAvailability || b.Cars.Values.Any(car => !IsUnavailable(b, car)))
             && (ignorePermissions || Allows(activity, b))).ToArray();
         var halls = usable.SelectMany(bank => HallBays(bank).Select(x => (Bank: bank, X: x))).ToArray();
-        var connections = _stairs.Where(s => !stepFree && s != excludedConnection && (ignorePermissions || Allows(activity, s))).ToArray();
+        var connections = _stairs.Where(s => !stepFree && s != excludedConnection && StairOpen(s)
+            && (ignorePermissions || Allows(activity, s))).ToArray();
         foreach (var hall in halls) foreach (var floor in hall.Bank.Definition.Stops) points.Add((floor, hall.X));
         foreach (var stair in connections) { points.Add((stair.LowerFloor, stair.X)); points.Add((stair.LowerFloor + 1, stair.X)); }
         var byFloor = points.GroupBy(p => p.Floor).ToDictionary(g => g.Key, g => g.OrderBy(p => p.X).ToArray());
@@ -611,8 +625,11 @@ public sealed partial class TransportSystem
         {
             if (priority.Cost != distance[here]) continue;
             if (here == goal) break;
+            if (_skyPorts.TryGetValue(here, out int opposite))
+                Relax(new RouteLeg(RouteKind.Walk, here.Floor, here.X, here.Floor, opposite),
+                    Math.Abs(opposite - here.X) * _ruleset.WalkTicksPerBay);
             foreach (var point in byFloor[here.Floor])
-                if (point != here && HasCorridor(here.Floor, here.X, point.X))
+                if (point != here && HasCorridor(here.Floor, here.X, point.X, excludedConnection))
                     Relax(new RouteLeg(RouteKind.Walk, here.Floor, here.X, point.Floor, point.X), Math.Abs(point.X - here.X) * _ruleset.WalkTicksPerBay);
             foreach (var stair in connections.Where(s => s.X == here.X && (s.LowerFloor == here.Floor || s.LowerFloor + 1 == here.Floor)
                 && _ruleset.CanTraverse(s, here.Floor == s.LowerFloor ? 1 : -1)))
@@ -679,14 +696,37 @@ public sealed partial class TransportSystem
 
     private IEnumerable<Journey> Waiting(int bankId, int? carId = null) => _journeys.Values.Where(j => j.State == JourneyState.Waiting
         && j.CurrentLeg?.BankId == bankId && (!carId.HasValue || j.AssignedCarId == carId));
-    private bool EndpointsValid(int ff, int fx, int tf, int tx) => _world.HasFloor(ff, fx) && _world.HasFloor(tf, tx) && OutsideVoid(ff,fx,fx) && OutsideVoid(tf,tx,tx);
-    private bool OutsideVoid(int floor, int firstX, int secondX)
+    private bool EndpointsValid(int ff, int fx, int tf, int tx) => CanStand(ff, fx) && CanStand(tf, tx);
+    private bool CanStand(int floor, int x) => (uint)x < _world.SiteWidth && ((WalkableMask(floor) >> x) & 1) != 0;
+
+    // Lobby landings are a removable walking surface. They never enter the
+    // construction ledger or make the rest of the open hall walkable.
+    private readonly Dictionary<int, BigInteger> _lobbyWalkways = [];
+    private (int Structure, int Transport, int Stairs, StairDefinition? Excluded) _walkwayVersion;
+    private BigInteger WalkableMask(int floor, StairDefinition? excluded = null)
     {
-        var mask = _world.SuiteVoidMask(floor);
-        return mask.IsZero || (mask & ConstructionWorld.SpanMask(Math.Min(firstX,secondX), Math.Max(firstX,secondX)+1)).IsZero;
+        var version = (_world.TopologyVersion, _topologyVersion, _stairs.Count, excluded);
+        if (_walkwayVersion != version)
+        {
+            _walkwayVersion = version;
+            _lobbyWalkways.Clear();
+        }
+        if (_lobbyWalkways.TryGetValue(floor, out var cached)) return cached;
+        var slabs = _world.FloorMask(floor) & ~_world.SuiteVoidMask(floor) & ~_world.SkyBlockedMask(floor);
+        var lobby = _world.LobbyVoidMask(floor) & ~_world.SkyClosedMask(floor);
+        if (!lobby.IsZero)
+            foreach (var stair in _stairs)
+                if (!stair.LegacyNarrow && stair != excluded && (floor == stair.LowerFloor || floor == stair.LowerFloor + 1))
+                    slabs |= lobby & ConstructionWorld.SpanMask(stair.X, stair.X + ConnectionWidth(stair));
+        _lobbyWalkways[floor] = slabs;
+        return slabs;
     }
-    private bool HasCorridor(int floor, int firstX, int secondX)
-        => _world.Covers(floor, Math.Min(firstX, secondX), Math.Max(firstX, secondX) + 1) && OutsideVoid(floor,firstX,secondX);
+
+    private bool HasCorridor(int floor, int firstX, int secondX, StairDefinition? excluded = null)
+    {
+        var needed = ConstructionWorld.SpanMask(Math.Min(firstX, secondX), Math.Max(firstX, secondX) + 1);
+        return !needed.IsZero && (WalkableMask(floor, excluded) & needed) == needed;
+    }
     private bool HasRoom(int x, int floor) => _world.Rooms.Any(r => x >= r.X && x < r.X + _world.RoomWidth(r)
         && floor >= r.Floor && floor < r.Floor + _world.RoomHeight(r));
     private CommandResult Charge(long cost, string description)

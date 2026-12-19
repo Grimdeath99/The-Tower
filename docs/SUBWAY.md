@@ -16,7 +16,7 @@ Select the station to see its local name and route. Search for a station name su
 
 1. Choose **New Game**, a regional start and the **transit plot** in one of the ten cities below. Look for a subway connection in the site notes. Standard games need **Rank 4**. A sandbox gives you the rank immediately. You still need the connected plot.
 2. Build an open lobby on **G**. Lay matching floor spans on **B1, B2 and B3**. Reserve the same 24 consecutive bays on each floor. You can put public transport inside those bays.
-3. Connect the lobby to the **lowest level** in both directions. A single downward escalator will strand returning visitors. Try a local elevator from G to B3, or stack stairs inside the station by clicking B3, B2 and B1 at the same bay.
+3. Connect the lobby to the **lowest level** in both directions. Try a local elevator from G to B3, or stack stairs or [two-way escalators](TRANSPORT_PLACEMENT.md#building-escalators) inside the station. Click B3, B2 and B1 at the same leftmost bay to connect all three floors.
 4. Choose **Build → Transport → Subway Concourse**. Click the **bottom-left bay on B3**. The room extends right and up. For example, clicking bay 7 on B3 fills bays 7–30 on B3, B2 and B1. Starting on B4 puts the ticket hall on B2.
 5. Select any of the three floors to inspect the whole station. Check the entrance, route, staff and operating status. Give arrivals somewhere to go by opening nearby shops, cafés, leisure venues or public services.
 

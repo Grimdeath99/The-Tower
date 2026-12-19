@@ -2,6 +2,10 @@
 
 You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
 
+Press **U** to open **Build → Utilities** for power, water, climate, telecom, waste, maintenance and [operations crews](UTILITIES.md#operations). [Restore water to a 36F hotel](UTILITIES.md) and learn to read the service map, size backup equipment and manage repairs.
+
+Use **Build → Structure** to drag an elevated hall or join two wings with a pedestrian bridge. You can run elevators, stairs and two-way escalators directly through the halls. See [Sky Lobbies and Skybridges](SKY_TRANSFERS.md) for the controls, prices, traffic counts and playable example.
+
 [Edit the room sprites](ROOM_SPRITES.md) to change interiors, storefronts and equipment in the project or the Windows game.
 
 The [20 Standard Office variations](standard-offices.png) share the same modern glass wall. Move the preview five bays to see the next arrangement. Occupants face their desks and only the screens in use light up.
@@ -119,7 +123,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 
 ![Extending a populated floor. The preview distinguishes existing and new bays.](floor-extend.png)
 
-**Blocked** means the entire release will be rejected. An **X** marks a conflict. Each upper bay needs support directly below. Excavation needs coverage directly above, toward G. A lobby ceiling supports the first normal floor above it. A sealed shaft can cross the open space. Stairs and landings require real floors. The game adds no implicit slabs. An access warning still allows unfinished construction. Connect the new space to an open lobby when you are ready.
+**Blocked** means the entire release will be rejected. An **X** marks a conflict. Each upper bay needs support directly below. Excavation needs coverage directly above, toward G. A lobby ceiling supports the first normal floor above it. A sealed shaft can cross the open space. Stairs and escalators carry people through a tall lobby on their own three-bay landings. Elevator doors still require solid floors. The game adds no implicit slabs. An access warning still allows unfinished construction. Connect the new space to an open lobby when you are ready.
 
 **Escape** or right click cancels a held drag. Switching tools, losing focus or releasing over the menus also cancels it. Saving during a gesture records only completed purchases. The **Blueprint** tool supports the same gestures and prices, with undo before payment.
 
@@ -142,11 +146,11 @@ Open [**Build → Restaurants & Cafés**](DINING.md) just below **Shops** or pre
 
 Use the facility guide to [compare all 64 menu items](DINING_CATALOGUE.md). After construction, **Manage → Orders** controls the current offer and **Analytics → Dining** tracks today’s bills, handoffs, waits and sales. Build the original **Corner Cafe** from **Rooms**.
 
-Open [**Build → Services**](SERVICES.md) or press **G**. Compare [24 rooms](SERVICES_REGISTRY.md) for Healthcare, Education, Convenience and Operations. Look at [the room gallery](services-gallery.png), then try a free First Aid Room or a Janitor Station. Use **Manage → Operations** for shifts and fees, and **Analytics → Services** for queues, costs and crew travel.
+Open [**Build → Services**](SERVICES.md) or press **G** for Healthcare, Education and Convenience. To build a Janitor Station or another crew facility, press **U** and select **Operations** in **Utilities**. Compare [prices and staffing](SERVICES_REGISTRY.md) or browse [the room gallery](services-gallery.png). Use **Manage → Operations** for shifts and fees, and **Analytics → Services** for queues, costs and crew travel.
 
 Open [**Build → Leisure**](LEISURE.md) or press **B**. Choose from [24 ticketed venues](leisure-gallery.png) or open Classic for the Screening Room and Event Hall. Inspect a venue and choose **Tickets** to see reservations, set admission prices and stagger group exits.
 
-Open [**Build → Hotel**](HOTEL.md) or press **J**. Choose from [16 guest designs, 8 suites and 8 facilities](HOTEL_CATALOGUE.md), plus the original Hotel Room. A Standard Double or Twin starts at $200 per night. Both need a route from the lobby. Place a Housekeeping Station or use an existing Janitor Station under **Services** (**G**). The lobby stays in **Rooms** (**R**).
+Open [**Build → Hotel**](HOTEL.md) or press **J**. Choose from [16 guest designs, 8 suites and 8 facilities](HOTEL_CATALOGUE.md), plus the original Hotel Room. A Standard Double or Twin starts at $200 per night. Both need a route from the lobby. Place a Housekeeping Station or connect a Janitor Station from **Utilities → Operations**. The lobby stays in **Rooms** (**R**).
 
 Choose **Analytics → Hotel → Reservations** to [book a stay](hotel-calendar.png) or inspect a room in **Manage → Tenants & rooms → Rooms → Booking**. Choose dates, beds and party size. A room can take a new booking on checkout day, but the next party needs to wait for cleaning.
 
@@ -160,7 +164,7 @@ Blueprints cover floor slabs and facilities. Build transport through its dedicat
 
 ## Keep people moving
 
-Open **Build → Transport**. Click the lower landing for stairs or a directed escalator. The tool stays active for the next pair of floors. Drag up or down for a local, express or service elevator. Build floor slabs first. The shaded bays show spacing between installations. A yellow access warning lets you build now and connect to the lobby later.
+Open **Build → Transport**. Click the leftmost bay of the lower landing for **3 × 1 stairs or escalators**. The tool stays active for the next pair of floors. Drag up or down for a local, express or service elevator. Build floor slabs first. The shaded bays show spacing between installations. A yellow access warning lets you build now and connect to the lobby later.
 
 ### Transport through any room
 
@@ -170,7 +174,7 @@ Elevators, stairs and escalators can cross **every room type**, including single
 - **Add transport later** by dragging an elevator through existing rooms or clicking each lower landing for stairs or escalators. Leave one bay between separate installations. Move any individual decoration that blocks the installation.
 - **Inspect room** reveals the full interior behind a shaft or flight. **Inspect transport** selects the connection instead. **Remove transport** leaves the room in place, though losing its only route can interrupt business.
 
-![A local elevator, stairs and down escalators crossing six floors of shops, offices, venues and services. The inspector shows the design agency on 06.](all-rooms-game.png)
+![A local elevator, stairs and two-way escalators crossing six floors of shops, offices, venues and services. The inspector shows the design agency on 06.](all-rooms-game.png)
 
 ### Transport through multi-storey rooms
 
@@ -178,11 +182,25 @@ You can place a stop or landing on every supported level within a single room.
 
 1. Lay a slab under every occupied level. For a five-floor headquarters above the lobby, drag a **Local elevator** from G to 05 inside the planned office. It starts with all six stops enabled.
 2. Place the headquarters on 01. Its employees need a route to the lobby and back on **each** floor. Other rooms keep their normal entrance, even if a lift stops on an upper level.
-3. For a second route, leave a bay between the shaft and the stairs. Click G, 01, 02, 03 and 04 in the same column to join all five floors. Stack escalators the same way. An up escalator needs a separate way down.
+3. For a second route, leave a bay between the shaft and the stairs. Click G, 01, 02, 03 and 04 in the same column to join all five floors. Stack escalators the same way. Every installation includes a return lane.
 
-![An elevator, stairs and up escalators serving all five floors of one headquarters. The elevator inspector shows stops G through 05.](passage-game.png)
+![An elevator, stairs and two-way escalators serving all five floors of one headquarters. The elevator inspector shows stops G through 05.](passage-game.png)
 
-A shaft can cross the open space above a tall lobby. Doors, stairs and escalators still need a solid floor at each landing.
+### Escalators in a tall lobby
+
+Choose **Build → Transport → Escalator · 3 bays**. Click the leftmost bay of the lower landing. One purchase builds both lanes. In lobbies you see the escalators head-on. People go **up on the left** and **down on the right**. Outside the lobby, [diagonal runs](escalator-side.png) alternate slope from floor to floor. Both views have red handrails, clear glass panels, moving silver steps and illuminated arrows.
+
+A **3 × 1** flight costs $7,000. For a tall lobby, first build a floor above all three bays. Then point at G for a **3 × 2** Gallery Lobby run or a **3 × 3** Grand Lobby run. The [placement preview](escalator-preview.png) shows the total before you click. Existing escalators carry passengers both ways when you load an older tower. See the [placement guide](LOBBY_CONSTRUCTION.md#escalators-in-a-tall-lobby) for prices and repairs.
+
+![Front-facing escalator with red handrails and two parallel lanes in a Grand Lobby](escalator-lobby-3.png)
+
+### Stairs in a tall lobby
+
+Build the floor directly above the lobby. Choose **Build → Transport → Stairs** and point at **G**. Keep the three highlighted bays inside the same lobby. The preview shows the full height and price. Click once to build **3 × 2** stairs in a Gallery Lobby or **3 × 3** stairs in a Grand Lobby. The glass rails leave the room visible as people climb.
+
+Select **Remove transport** to take out one flight at a time. Click the missing flight’s lower landing with **Stairs** to repair it. The [lobby guide](LOBBY_CONSTRUCTION.md#stairs-in-a-tall-lobby) shows both heights and their costs.
+
+![People climbing the open staircase in the Grand Lobby](stairs-commute.png)
 
 ### Change stops and check service
 
@@ -226,7 +244,8 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 | F11 or the fullscreen button | Preview a display change in a standalone game. Choose Keep within 15 seconds or the window returns to its previous state. |
 | F, V, X | Select Floor, inspect or demolish a single room. Escape or right click cancels the active tool. |
 | F6, F9 | Save the district or open the load menu. |
-| P → Settings, the gear or Manage → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Closing Settings from Manage returns to Manage. Opening it from the pause menu returns there. |
+| Top-right gear or P | Open the pause menu to save, load or change settings. **Resume** returns to the tower at the previous speed. |
+| Pause menu → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Closing Settings returns to the pause menu. |
 
 These are default keys. [Settings and keyboard reference](SETTINGS.md) lists all 30 rebindable actions, their defaults and the controls that stay fixed.
 

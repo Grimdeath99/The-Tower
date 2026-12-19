@@ -12,8 +12,15 @@ public sealed record BankDefinition(int Id, int X, int MinFloor, int MaxFloor, i
     int TravelTicksPerFloor = TransportRuleset.PrototypeTravelTicksPerFloor,
     int DoorTicks = TransportRuleset.PrototypeDoorTicks, bool ServiceOnly = false,
     ShaftDefinition[]? AdditionalShafts = null, int[]? Landings = null, string TypeId = "local");
-/// <summary>Direction 0 means stairs. +1/-1 is the primary escalator lane. The saved rules profile determines return service.</summary>
-public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0);
+/// <summary>Direction 0 means stairs. +1/-1 preserves the primary escalator lane. Both lanes always operate.</summary>
+public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0)
+{
+    // Historical installations retain their paid footprint, even when a wider
+    // flight could fit. Rebuilding always uses the current placement rule.
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyNarrow { get; internal init; }
+}
 public sealed record RouteLeg(RouteKind Kind, int FromFloor, int FromX, int ToFloor, int ToX, int BankId = 0, int CarId = 0);
 public sealed record BankView(BankDefinition Definition, bool IsOutOfService, int WaitingCount,
     int CarCount = 1, int AvailableCarCount = 1);

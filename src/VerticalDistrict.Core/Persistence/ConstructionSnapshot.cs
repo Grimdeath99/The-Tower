@@ -8,7 +8,8 @@ using System.Text.Json.Serialization;
 namespace VerticalDistrict.Core.Persistence;
 
 /// <summary>Floors indexes occupied structural levels. The purchase and demolition ledger replays
-/// their exact coverage. Schema 4 adds lobby volumes and extensions, schema 3 adds partial slabs,
+/// their exact coverage. Schema 5 adds Sky Lobby and Skybridge edits, work, access and traffic.
+/// Schema 4 adds lobby volumes and extensions, schema 3 adds partial slabs,
 /// and schema 1 and 2 purchases cover the original 32 bays. A lobby void is never a structural level.
 /// Draft gestures, route caches and visual edges are never serialized here.</summary>
 public sealed record ConstructionSnapshot(
@@ -29,6 +30,10 @@ public sealed record ConstructionSnapshot(
     // rewriting the original save or any historical ledger entry.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? SiteWidth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SkyStructure[]? SkyStructures { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SkyAccessVersion { get; init; }
 }
 
 /// <summary>Keep decimal JSON integers exact across the old 32-bit and wider ledgers.</summary>
@@ -60,14 +65,15 @@ public sealed record ConstructionClockSnapshot(
 
 public sealed class SaveValidationException(string message) : ArgumentException(message);
 
-internal enum CatalogueRevision { BeforePublicRestroom, BeforeShops, BeforeDining, BeforeResidential, BeforeDecor, BeforeLeisure, BeforeServices, BeforeSubway, BeforeOffices, BeforeHotelTypes, BeforeHotelExpansion, BeforeCinemaExpansion, BeforeCinemaSeating, BeforeSmallDecorRooms, BeforeStationCapacity, Current }
+internal enum CatalogueRevision { BeforePublicRestroom, BeforeShops, BeforeDining, BeforeResidential, BeforeDecor, BeforeLeisure, BeforeServices, BeforeSubway, BeforeOffices, BeforeHotelTypes, BeforeHotelExpansion, BeforeCinemaExpansion, BeforeCinemaSeating, BeforeSmallDecorRooms, BeforeStationCapacity, BeforeUtilities, Current }
 
 public static class ContentFingerprint
 {
     internal const int PreviousStationCapacity = 20;
 
     internal static bool Includes(CatalogueRevision revision, FacilityDefinition definition) =>
-        (revision > CatalogueRevision.BeforeSmallDecorRooms || !DecorCatalog.IsSmallRoom(definition.Id))
+        (revision > CatalogueRevision.BeforeUtilities || definition.Utility == null)
+            && (revision > CatalogueRevision.BeforeSmallDecorRooms || !DecorCatalog.IsSmallRoom(definition.Id))
             && (revision >= CatalogueRevision.BeforeCinemaExpansion || HotelCatalog.Find(definition.Id) == null ||
             revision == CatalogueRevision.BeforeHotelExpansion && HotelRoomTypes.IsStandard(definition.Id))
             && (revision >= CatalogueRevision.BeforeHotelTypes || definition.Office == null)
@@ -83,9 +89,17 @@ public static class ContentFingerprint
     // catalogue. An earlier save must not contain rooms introduced in a later revision.
     internal static CatalogueRevision RevisionOf(ContentCatalog catalog, ConstructionSnapshot snapshot)
     {
+        if (snapshot.SchemaVersion == 5)
+        {
+            if (snapshot.ContentFingerprint == ForSkyCatalog(catalog)) return CatalogueRevision.Current;
+            if (snapshot.ContentFingerprint == ForSkyCatalog(catalog, beforeUtilities: true)) return CatalogueRevision.BeforeUtilities;
+            throw new SaveValidationException("Saved construction catalogue or Sky Lobby and Skybridge rates have changed.");
+        }
         bool lobby = snapshot.SchemaVersion == 4;
         if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog) : ForCatalog(catalog)))
             return CatalogueRevision.Current;
+        if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog, beforeUtilities: true)
+            : ForCatalog(catalog, beforeUtilities: true))) return CatalogueRevision.BeforeUtilities;
         if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog, beforeStationCapacity: true)
             : ForCatalog(catalog, beforeStationCapacity: true))) return CatalogueRevision.BeforeStationCapacity;
         if (snapshot.ContentFingerprint == (lobby ? ForLobbyCatalog(catalog, beforeSmallDecorRooms: true)
@@ -119,8 +133,11 @@ public static class ContentFingerprint
         throw new SaveValidationException("Save content or lobby variants do not match the installed catalogue.");
     }
 
+    public static string ForSkyCatalog(ContentCatalog catalog, bool beforeUtilities = false) => Convert.ToHexString(SHA256.HashData(
+        JsonSerializer.SerializeToUtf8Bytes(new { BaseHash = ForLobbyCatalog(catalog, beforeUtilities: beforeUtilities), catalog.SkyRates })));
+
     /// <summary>Project only the additive definitions and metadata absent from a historical save.</summary>
-    public static string ForCatalog(ContentCatalog catalog, bool beforePublicRestroom = false, bool beforeShopExpansion = false, bool beforeDining = false, bool beforeResidential = false, bool beforeDecor = false, bool beforeLeisure = false, bool beforeServices = false, bool beforeSubway = false, bool beforeOffices = false, bool beforeHotelTypes = false, bool beforeHotelExpansion = false, bool beforeCinemaExpansion = false, bool beforeCinemaSeating = false, bool beforeSmallDecorRooms = false, bool beforeStationCapacity = false)
+    public static string ForCatalog(ContentCatalog catalog, bool beforePublicRestroom = false, bool beforeShopExpansion = false, bool beforeDining = false, bool beforeResidential = false, bool beforeDecor = false, bool beforeLeisure = false, bool beforeServices = false, bool beforeSubway = false, bool beforeOffices = false, bool beforeHotelTypes = false, bool beforeHotelExpansion = false, bool beforeCinemaExpansion = false, bool beforeCinemaSeating = false, bool beforeSmallDecorRooms = false, bool beforeStationCapacity = false, bool beforeUtilities = false)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var revision = beforePublicRestroom ? CatalogueRevision.BeforePublicRestroom
@@ -133,7 +150,8 @@ public static class ContentFingerprint
             : beforeCinemaExpansion ? CatalogueRevision.BeforeCinemaExpansion
             : beforeCinemaSeating ? CatalogueRevision.BeforeCinemaSeating
             : beforeSmallDecorRooms ? CatalogueRevision.BeforeSmallDecorRooms
-            : beforeStationCapacity ? CatalogueRevision.BeforeStationCapacity : CatalogueRevision.Current;
+            : beforeStationCapacity ? CatalogueRevision.BeforeStationCapacity
+            : beforeUtilities ? CatalogueRevision.BeforeUtilities : CatalogueRevision.Current;
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
             catalog.SchemaVersion,
@@ -172,11 +190,11 @@ public static class ContentFingerprint
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
-    public static string ForLobbyCatalog(ContentCatalog catalog, bool beforeShopExpansion = false, bool beforeDining = false, bool beforeResidential = false, bool beforeDecor = false, bool beforeLeisure = false, bool beforeServices = false, bool beforeSubway = false, bool beforeOffices = false, bool beforeHotelTypes = false, bool beforeHotelExpansion = false, bool beforeCinemaExpansion = false, bool beforeCinemaSeating = false, bool beforeSmallDecorRooms = false, bool beforeStationCapacity = false)
+    public static string ForLobbyCatalog(ContentCatalog catalog, bool beforeShopExpansion = false, bool beforeDining = false, bool beforeResidential = false, bool beforeDecor = false, bool beforeLeisure = false, bool beforeServices = false, bool beforeSubway = false, bool beforeOffices = false, bool beforeHotelTypes = false, bool beforeHotelExpansion = false, bool beforeCinemaExpansion = false, bool beforeCinemaSeating = false, bool beforeSmallDecorRooms = false, bool beforeStationCapacity = false, bool beforeUtilities = false)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            FacilitiesHash = ForCatalog(catalog, beforeShopExpansion: beforeShopExpansion, beforeDining: beforeDining, beforeResidential: beforeResidential, beforeDecor: beforeDecor, beforeLeisure: beforeLeisure, beforeServices: beforeServices, beforeSubway: beforeSubway, beforeOffices: beforeOffices, beforeHotelTypes: beforeHotelTypes, beforeHotelExpansion: beforeHotelExpansion, beforeCinemaExpansion: beforeCinemaExpansion, beforeCinemaSeating: beforeCinemaSeating, beforeSmallDecorRooms: beforeSmallDecorRooms, beforeStationCapacity: beforeStationCapacity),
+            FacilitiesHash = ForCatalog(catalog, beforeShopExpansion: beforeShopExpansion, beforeDining: beforeDining, beforeResidential: beforeResidential, beforeDecor: beforeDecor, beforeLeisure: beforeLeisure, beforeServices: beforeServices, beforeSubway: beforeSubway, beforeOffices: beforeOffices, beforeHotelTypes: beforeHotelTypes, beforeHotelExpansion: beforeHotelExpansion, beforeCinemaExpansion: beforeCinemaExpansion, beforeCinemaSeating: beforeCinemaSeating, beforeSmallDecorRooms: beforeSmallDecorRooms, beforeStationCapacity: beforeStationCapacity, beforeUtilities: beforeUtilities),
             Variants = catalog.LobbyVariants.OrderBy(v => v.Id, StringComparer.Ordinal)
         });
         return Convert.ToHexString(SHA256.HashData(bytes));

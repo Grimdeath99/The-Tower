@@ -52,7 +52,9 @@ public partial class TowerCanvas
         if (tool == "extend-elevator" && OwnerGame.ElevatorAt(x, floor)?.Definition is { } bank
             && (floor == bank.MinFloor || floor == bank.MaxFloor))
             return new(tool, bank.X, bank.MinFloor, bank.MaxFloor, bank.Id);
-        return new(tool, x, floor, Main.IsConnectionTool(tool) ? floor + 1 : floor);
+        int height = Main.IsConnectionTool(tool)
+            ? OwnerGame.Session.Transport.StairRunHeight(floor, x, Main.ConnectionDirection(tool)) : 0;
+        return new(tool, x, floor, floor + height);
     }
 
     private void BeginTransportDraft(Vector2 point)
@@ -123,6 +125,7 @@ public partial class TowerCanvas
             "inspect-transport" => "INSPECT", "remove-transport" => "REMOVE", _ => "READY" };
         var title = $"Bay {draft.X + 1}     {Main.FloorName(draft.MinFloor)}";
         if (draft.MinFloor != draft.MaxFloor) title += $" to {Main.FloorName(draft.MaxFloor)}";
+        if (Main.IsConnectionTool(draft.Tool)) title += $"     {OwnerGame.PlacementWidth(draft.Tool)} × {draft.MaxFloor - draft.MinFloor}";
         if (draft.BankId != 0) title += $"     Elevator #{draft.BankId}";
         var hint = check.Message;
         if (check.Success && Main.IsElevatorBuildTool(draft.Tool))
@@ -133,6 +136,11 @@ public partial class TowerCanvas
         }
         else if (check.Success && draft.Tool == "extend-elevator")
             hint = HasTransportDraft ? "Existing stops stay enabled. New landings start disabled." : "Drag this handle up or down.";
+        else if (check.Success && Main.IsConnectionTool(draft.Tool) && draft.MaxFloor - draft.MinFloor > 1)
+            hint = draft.Tool == "stair" ? "Click to build the full lobby staircase. Price includes every flight."
+                : "Click to build both lanes through the lobby. Left goes up, right goes down.";
+        else if (check.Success && draft.Tool == "escalator")
+            hint = "Both directions included. Keep one bay clear beside other transport.";
         else if (check.Success && Main.IsConnectionTool(draft.Tool))
             hint = OwnerGame.Session.Rules.Transport.PlacementFor(Main.DraftFamily(draft.Tool)).MinimumTransitGapBays > 0
                 ? "Click the lower landing. Shaded side bays show transport spacing." : "Click the lower landing.";
@@ -158,11 +166,13 @@ public partial class TowerCanvas
         _drawQuote = CurrentDraft();
         var (draft, check) = _drawQuote;
         var color = C(IsShaftAnchor(draft) ? "83ccff" : check.Success ? "a5e8cd" : "efa68c");
+        StairDefinition? existing = null;
         if (draft.Tool is "inspect-transport" or "remove-transport")
         {
-            if (OwnerGame.ConnectionAt(draft.X, draft.MinFloor) is { } stair)
+            existing = OwnerGame.ConnectionAt(draft.X, draft.MinFloor);
+            if (existing is { } stair)
                 draft = draft with { X = stair.X, MinFloor = stair.LowerFloor, MaxFloor = stair.LowerFloor + 1,
-                    Tool = stair.Direction == 0 ? "stair" : stair.Direction > 0 ? "escalator-up" : "escalator-down" };
+                    Tool = stair.Direction == 0 ? "stair" : "escalator" };
             else if (OwnerGame.ElevatorAt(draft.X, draft.MinFloor) is { } bank)
                 draft = draft with { X = bank.Definition.X, MinFloor = bank.Definition.MinFloor, MaxFloor = bank.Definition.MaxFloor,
                     Tool = bank.Definition.ServiceOnly ? "elevator-service" : "elevator", BankId = bank.Definition.Id };
@@ -170,9 +180,9 @@ public partial class TowerCanvas
         var selectedBank = draft.BankId == 0 ? null : OwnerGame.Session.Transport.Banks.FirstOrDefault(bank => bank.Definition.Id == draft.BankId)?.Definition;
         var family = selectedBank == null ? Main.DraftFamily(draft.Tool) : selectedBank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
         var geometry = OwnerGame.Session.Rules.Transport.PlacementFor(family);
-        var width = geometry.WidthBays * Bay;
+        var width = (existing == null ? geometry.WidthBays : OwnerGame.Session.Transport.ConnectionWidth(existing)) * Bay;
         var area = new Rect2(draft.X * Bay, -(draft.MaxFloor + 1) * Story, width, Math.Max(1, draft.MaxFloor - draft.MinFloor + 1) * Story);
-        var footprints = OwnerGame.TransportDraftFootprints(draft);
+        var footprints = existing == null ? OwnerGame.TransportDraftFootprints(draft) : OwnerGame.Session.Transport.FootprintsFor(existing);
         var stops = selectedBank?.Stops ?? (Main.IsElevatorBuildTool(draft.Tool) && footprints.Count > 0
             ? OwnerGame.DraftBank(draft).Stops : null);
         if (footprints.Count == 0) { DrawRect(area, new Color(color, .18f)); DrawRect(area, color, false, 2); }
@@ -189,10 +199,11 @@ public partial class TowerCanvas
                     {
                         float left = Math.Max(0, side), right = Math.Min(OwnerGame.World.SiteWidth * Bay, side + gap);
                         if (right <= left) continue;
-                        var margin = new Rect2(left, bounds.Position.Y, right - left, bounds.Size.Y);
+                        var margin = new Rect2(left, -(footprint.Floor + footprint.ClearanceHeight) * Story,
+                            right - left, footprint.ClearanceHeight * Story);
                         DrawRect(margin, new Color(C("102035"), .45f));
                         DrawRect(margin, new Color(color, .6f), false, 1);
-                        for (var y = Math.Max(bounds.Position.Y, -Origin.Y / Zoom); y < Math.Min(bounds.End.Y - 6, (Size.Y - Origin.Y) / Zoom); y += 14)
+                        for (var y = Math.Max(margin.Position.Y, -Origin.Y / Zoom); y < Math.Min(margin.End.Y - 6, (Size.Y - Origin.Y) / Zoom); y += 14)
                             DrawLine(new(left + 3, y + 6), new(right - 3, y), new Color(color, .55f), 1.5f);
                     }
                 }
@@ -215,7 +226,7 @@ public partial class TowerCanvas
         }
         if (Main.IsConnectionTool(draft.Tool))
         {
-            DrawConnectionPath(draft.X, draft.MinFloor, width, draft.Tool == "stair" ? 0 : draft.Tool == "escalator-up" ? 1 : -1, color);
+            DrawConnectionPath(draft.X, draft.MinFloor, width, draft.MaxFloor - draft.MinFloor, Main.ConnectionDirection(draft.Tool), color);
             var offset = area.End.X + 6 + Bay * Math.Max(geometry.HorizontalClearanceBays, geometry.MinimumTransitGapBays);
             DraftTag(new(offset, -draft.MinFloor * Story - 5), $"LOWER  {Main.FloorName(draft.MinFloor)}", color);
             DraftTag(new(offset, -draft.MaxFloor * Story - 5), $"UPPER  {Main.FloorName(draft.MaxFloor)}", color);
@@ -257,21 +268,28 @@ public partial class TowerCanvas
         }
     }
 
-    private void DrawConnectionPath(int x, int lower, int width, int direction, Color color)
+    private void DrawConnectionPath(int x, int lower, int width, int floors, int direction, Color color)
     {
+        if (width == StairWidth || direction != 0)
+        {
+            var flight = new FlightArt(x, lower, floors, direction, width);
+            var tint = new Color(color, .88f);
+            DrawFlightLayer(flight, 0, tint);
+            DrawFlightLayer(flight, 1, tint);
+            return;
+        }
         var opening = StairOpening(x, lower, width);
-        var start = direction == 0 ? StairPosition(opening, lower, 0) : new Vector2(opening.Position.X + opening.Size.X * .09f, -lower * Story - 6);
-        var end = direction == 0 ? StairPosition(opening, lower, 1) : new Vector2(opening.Position.X + opening.Size.X * .91f, -(lower + 1) * Story - 6);
+        var start = StairPosition(opening, lower, 0);
+        var end = StairPosition(opening, lower, 1);
         DrawLine(start - new Vector2(3, 0), start + new Vector2(5, 0), color, 3);
         DrawLine(end - new Vector2(5, 0), end + new Vector2(3, 0), color, 3);
-        var count = direction == 0 ? 20 : 14;
-        Vector2 At(float t) => direction == 0 ? StairPosition(opening, lower, t) : start.Lerp(end, t);
+        const int count = 20;
+        Vector2 At(float t) => StairPosition(opening, lower, t);
         for (var step = 0; step < count; step++)
         {
             var a = At((float)step / count); var b = At((float)(step + 1) / count);
             DrawLine(a, new Vector2(b.X, a.Y), color, 2);
             DrawLine(new Vector2(b.X, a.Y), b, color, 1);
         }
-        if (direction != 0) Caption(start.Lerp(end, .5f) + new Vector2(4, 0), OwnerGame.PairedEscalators ? "↑↓" : direction > 0 ? "↑" : "↓", 15, color);
     }
 }

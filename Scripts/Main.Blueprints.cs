@@ -9,6 +9,8 @@ internal sealed record BlueprintPlacement(string Tool, string Definition, int X,
     public CommandResult Build(GameSession game) => Tool switch
     {
         "floor" => game.BuildFloorSpan(Floor, X, LastExclusive),
+        "sky-lobby" => game.BuildSkyLobby(Floor, X, LastExclusive, Height),
+        "skybridge" => game.BuildSkybridge(Floor, X, LastExclusive - 1),
         "lobby" => game.BuildLobby(Floor, X, LastExclusive, Height),
         _ => game.BuildRoom(Definition, X, Floor)
     };

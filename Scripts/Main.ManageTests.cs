@@ -29,7 +29,9 @@ public partial class Main
             if (_sidebarManage.IsAncestorOf(target)) _sidebarScroll.EnsureControlVisible(target);
             await Layout();
             Check(target.IsVisibleInTree(),"Hidden control " + target.Name);
-            Hit(target.GetGlobalRect().GetCenter()); await Layout();
+            var point = target.GetGlobalRect().GetCenter();
+            if (target.GetViewport() is Window popup && popup != GetWindow()) point += popup.Position;
+            Hit(point); await Layout();
         }
         Task Press(string key) => Click(_manageControls[key]);
         void KeyPress(Key key)
@@ -94,10 +96,20 @@ public partial class Main
         Check(Managing && _manageSearch.Text == DirectoryTenantName(lease) && SelectedId == office.Id,"Lost search after Analytics.");
         await Press("detail-inspect"); await Press("inspector-back");
         Check(_directoryReport.Rows.Single().TenantId == lease.Id,"Inspector lost directory state.");
-        await Press("nav-Settings");
-        Check(SettingsActive,"Shared Settings did not open.");
+        Check(!_manageNav.ContainsKey("Settings") && !_manageControls.ContainsKey("nav-Settings"),
+            "Manage still offers Settings.");
+        await Click(_pauseMenuButton);
+        Check(_menu.Visible && !SettingsActive && _menu.GuiGetFocusOwner() == _menu.GetOkButton(),
+            "The top-right gear did not open the pause menu.");
+        await CaptureManagementView("pause-menu");
+        await Click(_pauseSettings);
+        Check(SettingsActive && !_menu.Visible, "Pause menu Settings did not open.");
         KeyPress(Key.Escape); await Layout();
-        Check(!SettingsActive && !_menu.Visible && Managing && _runner.Speed == 0 && _manageSearch.Text.Length > 0,"Settings lost return context.");
+        Check(!SettingsActive && _menu.Visible && _menu.GuiGetFocusOwner() == _pauseSettings,
+            "Closing Settings did not return to the pause menu.");
+        await Click(_menu.GetOkButton());
+        Check(!_menu.Visible && Managing && _runner.Speed == 0 && _manageSearch.Text == DirectoryTenantName(lease) &&
+            SelectedId == office.Id, "Resume lost the Manage selection, search or speed.");
         await Press("clear-search"); await Press("primary");
         await Press("rail"); await Press("list-larger"); await Press("pane-larger"); Fits();
         Check(_analyticsSidebar.Size.X < 110 && _manageCompact,"Rail did not collapse.");

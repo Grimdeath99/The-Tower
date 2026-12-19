@@ -38,7 +38,13 @@ public partial class Main
             return true;
         }
         if (key.Keycode == Key.F11) { ToggleFullscreen(); return true; }
-        var action = DistrictInput.Match(key, IsLobbyTool);
+        var action = DistrictInput.Match(key, IsLobbyTool || ActiveTool == "sky-lobby");
+        if (ActiveTool == "sky-lobby" && action is "lobby_1" or "lobby_2" or "lobby_3")
+        {
+            SkyHeight = action[^1] - '0';
+            SetTool("sky-lobby");
+            return true;
+        }
         switch (action)
         {
             case "floor": SetTool("floor"); break;

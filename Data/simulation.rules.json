@@ -43,14 +43,14 @@
     "defaultTravelTicksPerFloor": 2,
     "defaultDoorTicks": 2,
     "placement": [
-      { "family": "Stair", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
-      { "family": "Escalator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
+      { "family": "Stair", "widthBays": 3, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
+      { "family": "Escalator", "widthBays": 3, "allowsRooms": true, "sharesAdjacentLandings": true, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
       { "family": "PublicElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 },
       { "family": "ServiceElevator", "widthBays": 1, "allowsRooms": true, "sharesAdjacentLandings": false, "horizontalClearanceBays": 0, "minimumTransitGapBays": 1 }
     ],
     "localStopsAtEveryFloor": true,
     "expressStopsAtEveryFloor": false,
-    "escalatorIncludesReturnLane": false
+    "escalatorIncludesReturnLane": true
   },
   "management": {
     "leaseDays": 7,

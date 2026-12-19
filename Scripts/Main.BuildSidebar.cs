@@ -8,15 +8,16 @@ public partial class Main
     private static readonly (string Name, string Icon, string Contents)[] SidebarCategories =
     [
         ("Rooms", "cube", "Search all\nFloors, lobby"),
+        ("Structure", "layers", "Floors, lobbies,\nskybridges"),
         ("Offices", "office", "Suites, corporate,\nheadquarters"),
         ("Shops", "storefront", "Retail stores"),
         (DiningCategory, "dining", ""),
         ("Residential", "residential", "Apartments,\ncondominiums"),
         ("Hotel", "bed", "Rooms, suites,\nservice"),
         ("Transport", "lift", "Lifts, stairs,\nsubway"),
-        ("Utilities", "bolt", "Power, upkeep,\nrestrooms"),
+        ("Utilities", "bolt", "Power, water,\noperations"),
         ("Leisure", "film", "Fitness, games,\nshows, attractions"),
-        ("Services", "service", "Care, education,\nerrands, crews"),
+        ("Services", "service", "Healthcare,\nschools, errands"),
         ("Decor", "plant", "Rooms, pieces")
     ];
 
@@ -187,7 +188,7 @@ public partial class Main
     private void ShowSidebarHome(bool manage)
     {
         bool leavingCards = CardCatalogueOpen;
-        if (leavingCards || ActiveTool is "piece" or "pick-piece" || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
+        if (leavingCards || IsSkyTool || ActiveTool is "piece" or "pick-piece" || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
             SetTool("select");
         _sidebarHome.Visible = !manage;
         _sidebarManage.GetParent<Control>().Visible = manage;
@@ -216,6 +217,7 @@ public partial class Main
         AddTool(_sidebarStructure, "floor", "Floor   ·   Drag   [F]", "Build a lobby on G first. Drag along a level to add or extend a floor. A full floor costs " + ExactMoney(World.FloorCostMinor) + ".");
         _toolButtons["floor"].Name = "FloorSpan";
         BuildLobbyControls();
+        BuildSkyControls();
         _sidebarStructure.AddChild(Button("Blueprint", OpenSidebarBlueprint));
         _sidebarTransport = Column(4);
         BuildTransportToolPalette(_sidebarTransport);
@@ -228,6 +230,7 @@ public partial class Main
         };
         _sidebarPalette.AddChild(BuildDecorTabs());
         _sidebarPalette.AddChild(_search);
+        _sidebarPalette.AddChild(BuildUtilityTabs());
         _sidebarPalette.AddChild(BuildDecorFilters());
         _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
             Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Shop!.Group).Distinct());
@@ -265,7 +268,7 @@ public partial class Main
     }
 
     private VBoxContainer BuildGroupFilters(string name, IEnumerable<string> groups, Dictionary<string, Button> tabs,
-        Action<string> select, out GridContainer grid, out Button favorites)
+        Action<string> select, out GridContainer grid)
     {
         var panel = Column(4);
         panel.Name = name + "Tabs";
@@ -290,6 +293,13 @@ public partial class Main
             grid.AddChild(tab);
             tabs.Add(key, tab);
         }
+        return panel;
+    }
+
+    private VBoxContainer BuildGroupFilters(string name, IEnumerable<string> groups, Dictionary<string, Button> tabs,
+        Action<string> select, out GridContainer grid, out Button favorites)
+    {
+        var panel = BuildGroupFilters(name, groups, tabs, select, out grid);
         favorites = Button("Favorites only", () =>
         {
             RefreshRoomList();
@@ -312,14 +322,15 @@ public partial class Main
     private static bool IsHotel(FacilityDefinition d) => d.Operations.Model == "Hotel" || HotelCatalog.Find(d.Id) != null;
 
     private static string CatalogueGroup(FacilityDefinition d) =>
-        IsOffice(d) ? "Offices" : IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" : IsServiceRoom(d) ? "Services" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services" or "Offices";
+        IsOffice(d) ? "Offices" : IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" :
+        d.Service is { IsOperations: true } ? "Utilities" : IsServiceRoom(d) ? "Services" : d.Category;
+    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities";
     private bool CardCatalogueOpen => (UsesCards || _sidebarCategory == "Transport") && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
     private void ShowRoomsPalette() => ShowBuildCategory("Rooms");
 
-    private void ShowBuildCategory(string category)
+    private void ShowBuildCategory(string category, string? utilityFilter = null)
     {
         CloseManage();
         // Old Leisure links can contain just the group name or its filter key.
@@ -327,13 +338,19 @@ public partial class Main
         var leisureFilter = LeisureFilterKey(category);
         var serviceFilter = ServiceFilterKey(category);
         var officeFilter = OfficeFilterKey(category);
-        if (ActiveTool is "piece" or "pick-piece") SetTool("select");
-        if (diningFilter != null) category = DiningCategory;
+        if (IsSkyTool || ActiveTool is "piece" or "pick-piece") SetTool("select");
+        // Old crew links, including Find crews in the Services report, use this group name.
+        if (category.Equals("Operations", StringComparison.OrdinalIgnoreCase))
+        {
+            category = "Utilities";
+            utilityFilter = "operations";
+        }
+        else if (diningFilter != null) category = DiningCategory;
         else if (leisureFilter != null) category = "Leisure";
         else if (serviceFilter != null) category = "Services";
         else if (officeFilter != null) category = "Offices";
         category = category switch { "Workplaces" => "Offices", "Homes" => "Residential", "Hospitality" => "Hotel", _ => category };
-        if (CardCatalogueOpen && (_sidebarCategory != category || category is DiningCategory or "Leisure" or "Services" or "Offices") && ActiveTool == "room" && !IsLobbyTool)
+        if (CardCatalogueOpen && (_sidebarCategory != category || category is DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities") && ActiveTool == "room" && !IsLobbyTool)
             SetTool("select");
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = UsesCards ? category.ToUpperInvariant() : category;
@@ -344,12 +361,16 @@ public partial class Main
             "Hotel" => "Room, beds, service…",
             DiningCategory => "Name, dish or service…",
             "Leisure" => "Name or activity…",
-            "Services" => "Room, visit or job…",
+            "Services" => "Room or visit…",
             "Offices" => "Name, size or hours…",
+            "Utilities" => "Utility, HVAC or crew…",
             "Transport" => "Station, line or parking…",
             _ => "Search facilities…"
         };
         SetDecorVisibility(category == "Decor");
+        _utilityTabBar.Visible = category == "Utilities";
+        _utilityFilter = utilityFilter ?? _preferredUtilityFilter;
+        _favoriteCrewsOnly.SetPressedNoSignal(false);
         _shopGroup.Visible = category == "Shops";
         _diningTabBar.Visible = category == DiningCategory;
         _diningFilter = diningFilter ?? "all";
@@ -378,16 +399,19 @@ public partial class Main
         _catalogueFilter.SetItemText(2, category switch
         {
             "Hotel" or "Services" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
-            "Offices" => "Locked offices",
+            "Offices" => "Locked offices", "Utilities" => "Locked utilities",
             DiningCategory or "Leisure" => "Locked venues",
             _ => "Management models"
         });
         _shopGroup.Select(0);
         _shopGroup.TooltipText = "";
         _catalogueSort.Select(0);
-        _sidebarStructure.Visible = category == "Rooms";
+        _sidebarStructure.Visible = category is "Rooms" or "Structure";
+        _skyTools.Visible = category == "Structure";
+        _roomList.Visible = _search.Visible = category != "Structure";
+        if (category == "Structure") _ordinaryFilters.Visible = _ordinaryFilterButton.Visible = false;
         _sidebarTransport.Visible = category == "Transport";
-        _sidebarSiteTools.Visible = category == "Rooms";
+        _sidebarSiteTools.Visible = category is "Rooms" or "Structure";
         _sidebarHome.Visible = false;
         _sidebarManage.GetParent<Control>().Visible = false;
         _sidebarPalette.GetParent<Control>().Visible = true;
@@ -407,10 +431,10 @@ public partial class Main
         "Residential" => IsHousing(d),
         "Hotel" => IsHotel(d),
         "Transport" => d.Id is "parking" or "subway" or "dock",
-        "Utilities" => d.Id is "utility-room" or "service-room" or "public-restroom",
+        "Utilities" => UtilityGroup(d.Id) != null,
         DiningCategory => d.Dining != null,
         "Leisure" => IsLeisure(d),
-        "Services" => IsServiceRoom(d),
+        "Services" => IsServiceRoom(d) && d.Service?.IsOperations != true,
         "Offices" => IsOffice(d),
         "Decor" => DecorCatalog.IsRoom(d.Id) || d.Id is "atrium" or "billboard",
         _ => true
@@ -421,19 +445,26 @@ public partial class Main
     {
         SetTool("select");
         // Keep the original Screening Room when resolving a saved "cinema" link.
-        if (!Catalog.TryGet(id, out _) && (LeisureCatalog.ResolvePackId(id) ?? ServiceCatalog.ResolvePackId(id) ?? OfficeCatalog.ResolvePackId(id)) is { } canonical) id = canonical;
+        if (!Catalog.TryGet(id, out _) && (LeisureCatalog.ResolvePackId(id) ?? ServiceCatalog.ResolvePackId(id) ?? OfficeCatalog.ResolvePackId(id) ?? UtilityCatalog.ResolvePackId(id)) is { } canonical) id = canonical;
         if (Catalog.TryGet(id, out var facility) && facility != null)
         {
             if (facility.Dining is { } venue) category = venue.Group;
             else if (IsLeisure(facility)) category = LeisureGroup(facility);
             else if (IsServiceRoom(facility)) category = ServiceGroup(facility);
             else if (IsOffice(facility)) category = OfficeGroup(facility);
+            else if (UtilityCatalog.IsRoom(id)) category = "Utilities";
             else if (DecorCatalog.IsRoom(id)) category = "Decor";
             else if (id == "subway") category = "Transport";
             else if (id == "cafe") category = "Rooms";
         }
         ShowBuildCategory(category);
         if (category == "Decor") ShowDecorDesign(id);
+        if (category == "Utilities" && UtilityGroup(id) is {} system && _utilityFilter != "all" &&
+            _utilityFilter != system.ToLowerInvariant())
+        {
+            _utilityFilter = "all";
+            RefreshRoomList();
+        }
         var card = _roomList.GetNodeOrNull<Button>(id);
         if (card == null) return;
         card.GrabFocus();
@@ -462,8 +493,8 @@ public partial class Main
         title.AddChild(heading);
         info.AddChild(title);
         info.AddChild(Wrap("Use a Hotel Housekeeping Station or the shared Janitor Station for checkout cleaning.", 14, Muted));
-        var link = Button("Janitor Station  ›", () => FocusBuildEntry("Services", "service-room"),
-            "Open the shared Janitor Station in Build → Services.");
+        var link = Button("Janitor Station  ›", () => FocusBuildEntry("Utilities", "service-room"),
+            "Open the Janitor Station in Build → Utilities → Operations.");
         link.Name = "HotelCleaningLink";
         link.FocusMode = FocusModeEnum.All;
         link.ClipText = true;

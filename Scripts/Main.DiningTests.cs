@@ -75,7 +75,7 @@ public partial class Main
         Check(row.IsVisibleInTree() && _sidebarChoices[DiningCategory].Icon.Texture != null &&
             row.GetParent() == _sidebarChoices["Shops"].Row.GetParent() &&
             _sidebarChoices.OrderBy(pair => pair.Value.Row.GetIndex()).Select(pair => pair.Key).SequenceEqual(
-                new[] { "Rooms", "Offices", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
+                new[] { "Rooms", "Structure", "Offices", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
             "Build categories, order or dining icon.");
         await ClickPlacementControl(row);
         Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && _search.Text.Length == 0 &&
@@ -253,7 +253,7 @@ public partial class Main
             Check(Session.BuildRoom(type,x,floor).Success, "Office district " + type);
         Check(Session.Transport.InstallBank(new BankDefinition(1,18,0,3,[0,1,2,3],12),_rules.ElevatorCostMinor).Success, "Lift.");
         for (int floor = 0; floor < 3; floor++)
-            Check(Session.Transport.BuildStair(floor,40,_rules.StairCostMinor).Success, "Backup stairs.");
+            Check(Session.Transport.BuildStair(floor,42 - PlacementWidth("stair"),_rules.StairCostMinor).Success, "Backup stairs.");
         Session.Advance(10 * 3600 + 50 * 60 - Session.ClockOriginSeconds);
         foreach (var (floor, x, type) in new (int, int, string)[]
         {

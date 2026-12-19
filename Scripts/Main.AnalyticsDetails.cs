@@ -239,26 +239,13 @@ public partial class Main
     private void UtilityDetails()
     {
         var c = _report.Conditions;
-        Graph("Service coverage  ·  % of rooms supplied","%",Gold,c.UtilityTrend,"Sampling since " + ClockAt(c.SinceTick));
-        bool whole = _scope.Model == null && _scope.Floor == null;
-        Stats(("Current demand",$"{c.Demand:N0} slots"),("Shared supply · tower",$"{c.Supply:N0} slots"),
-            (whole ? "Tower load now" : "Coverage now",whole ? Score(TowerReport.Load(c.Demand,c.Supply),"%") : Score(TowerReport.Load(c.Served,c.Demand),"%")),
-            ("Unserved now",$"{c.Demand - c.Served:N0} rooms"),("Open service jobs",$"{c.Backlog} total · {c.Blocked} blocked"),
+        Stats(("Rooms supplied", $"{c.Served:N0} / {c.Demand:N0}"),
+            ("Utility charges today · tower", ExactMoney(Session.UtilityExpenseTodayMinor)));
+        UtilitySupplyControls();
+        UtilityReadings();
+        Graph("Combined service coverage  ·  % supplied","%",Gold,c.UtilityTrend,"Sampling since " + ClockAt(c.SinceTick));
+        Stats(("Open service jobs",$"{c.Backlog} total · {c.Blocked} blocked"),
             ("Noise index now",c.Noise.HasValue ? Score(c.Noise," /24") : "No sensitive rooms"));
-        Note("One slot per room. Tower view marks service ON or OFF. Separate power and water meters are unavailable.");
         Note("Noise measures local disturbance in rental homes, condos and hotels. Higher scores mean greater exposure.");
-        var rooms = c.Rooms.OrderBy(r => r.Supplied).ThenByDescending(r => r.Task != null)
-            .ThenByDescending(r => r.Noise).ThenBy(r => r.RoomId).ToArray();
-        int skip = Pages("Room services",rooms.Length,false);
-        foreach (var room in rooms.Skip(skip).Take(10))
-        {
-            var detail = room.Supplied ? "Supplied" : "Unserved";
-            if (room.Noise.HasValue) detail += $"   ·   Noise {room.Noise}/24";
-            if (room.Task is { } task) detail += $"\n{task.Kind} · {task.Status}   {task.Reason}";
-            AddRoomLine(_analyticsBody,room.RoomId,detail,"utility");
-            if (room.NoiseSourceId is long source)
-                _analyticsBody.AddChild(AnalyticsAction("source-" + room.RoomId, "Locate noise source  ·  #" + source,
-                    () => { CloseAnalytics(); LocateRoom(source); }));
-        }
     }
 }

@@ -156,7 +156,7 @@ public partial class Main
             lines.Add("SERVICE STAFF\nHire at a depot. Dispatched workers must return before dismissal. Wages are billed daily, including while closed.");
             foreach (var depot in crews)
                 lines.Add($"{FinanceRoomName(depot.DepotRoomId)}\nHired {depot.Hired} · available {depot.Available} · traveling {depot.Traveling} · working {depot.Working} · returning/blocked {depot.ReturningOrBlocked}\nDaily wages {FinanceMoney(depot.DailyWagesMinor)} · {(depot.Open ? "open" : "closed")} · {(depot.Accessible ? "staff commute connected" : "no staff commute route")}");
-            if (depotIds.Length == 0) lines.Add("No crew depot. Build and connect one in Build → Services → Operations.");
+            if (depotIds.Length == 0) lines.Add("No crew depot. Build and connect one in Build → Utilities → Operations.");
             var active = Session.ServiceTasks.Where(t => t.Status is not (ServiceTaskStatus.Completed or ServiceTaskStatus.Cancelled)).ToArray();
             lines.Add($"TASK QUEUE · {active.Length} unresolved");
             foreach (var task in active.OrderBy(t => t.Id)) lines.Add(ServiceTaskLine(task));

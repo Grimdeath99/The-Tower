@@ -18,10 +18,17 @@ public sealed partial class TransportSystem
 
     /// <summary>Builds a new system, so rejected snapshots cannot partially mutate the live game.</summary>
     public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot, TransportRuleset? ruleset = null)
+        => RestoreSnapshot(world, snapshot, ruleset, narrowStairs: false, narrowEscalators: false, addedReturns: false);
+
+    internal static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot,
+        TransportRuleset? ruleset, bool narrowStairs, bool narrowEscalators, bool addedReturns)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(snapshot);
         var profile = (ruleset ?? new TransportRuleset()).DetachedCopy();
+        narrowStairs |= snapshot.SchemaVersion < 4;
+        narrowEscalators |= snapshot.SchemaVersion < 4;
+        addedReturns |= snapshot.SchemaVersion < 4;
         if (snapshot.SchemaVersion == 1) snapshot = UpgradeLegacySnapshot(snapshot);
         if (snapshot.SchemaVersion == 2) snapshot = UpgradeLegacyActivities(snapshot, profile);
         if (snapshot.SchemaVersion == 3) snapshot = UpgradeLegacyPlacement(snapshot);
@@ -70,13 +77,21 @@ public sealed partial class TransportSystem
             }
             result._banks.Add(definition.Id, bank);
         }
-        foreach (var stair in snapshot.Stairs!)
+        foreach (var saved in snapshot.Stairs!)
         {
-            Require(stair is not null, "Missing vertical connection.");
-            var valid = result.ValidateVerticalConnection(stair!);
+            Require(saved is not null, "Missing vertical connection.");
+            bool narrow = saved.Direction == 0 ? narrowStairs : narrowEscalators;
+            int width = profile.PlacementFor(Family(saved)).WidthBays;
+            Require(!saved.LegacyNarrow || !narrow && width == 3, "Invalid legacy connection footprint.");
+            var stair = narrow && width == 3 ? saved with { LegacyNarrow = true } : saved;
+            var valid = result.ValidateVerticalConnection(stair);
             Require(valid.Success, valid.Message);
-            result._stairs.Add(stair!);
+            result._stairs.Add(stair);
         }
+        foreach (var hall in world.SkyStructures)
+            Require(!hall.PendingRemoval || !result.SkySupportRequired(hall),
+                "A pending Sky Lobby removal would leave transport in open air.");
+        bool retryBlocked = addedReturns && result._stairs.Any(s => s.Direction != 0);
         foreach (var state in snapshot.Journeys!)
         {
             Require(state is not null && state.PersonId > 0 && Enum.IsDefined(state.State)
@@ -105,7 +120,10 @@ public sealed partial class TransportSystem
                     bool currentPlan = index >= state.LegIndex && state.State is (JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
                         && state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion;
                     if (inProgress || currentPlan)
-                        Require(result.HasCorridor(leg.FromFloor, leg.FromX, leg.ToX), "A walking route crosses missing floor coverage.");
+                        Require(result.CanWalk(leg, committed: inProgress && !currentPlan), "A walking route crosses missing floor coverage.");
+                    if (inProgress && result.DeckFor(leg).HasValue)
+                        Require(state.LegDuration == Math.Abs(leg.ToX - leg.FromX) * profile.WalkTicksPerBay,
+                            "Invalid Skybridge traversal duration.");
                 }
                 if (leg.Kind == RouteKind.Stair) Require(!state.StepFree && Math.Abs(leg.FromFloor - leg.ToFloor) == 1 && leg.FromX == leg.ToX && leg.BankId == 0 && leg.CarId == 0, "Invalid stair route.");
                 if (leg.Kind == RouteKind.Elevator) Require(leg.FromFloor != leg.ToFloor && leg.FromX == leg.ToX && leg.BankId > 0 && leg.CarId >= 0, "Invalid elevator route.");
@@ -131,7 +149,7 @@ public sealed partial class TransportSystem
             }
             Require(state.CompletedRides >= state.Route.Take(state.LegIndex).Count(leg => leg.Kind == RouteKind.Elevator),
                 "Completed ride count disagrees with physical route progress.");
-            if (state.Route.Length > 0)
+            if (state.Route.Length > 0 && !result.IsSkyExit(state))
                 Require(state.Route[^1].ToFloor == state.DestinationFloor && state.Route[^1].ToX == state.DestinationX, "Route does not reach its destination.");
             var journey = new Journey(state.PersonId, state.Floor, state.X, state.DestinationFloor,
                 state.DestinationX, state.Activity, state.PatienceTicks)
@@ -143,12 +161,19 @@ public sealed partial class TransportSystem
                 AssignedCarId = state.AssignedCarId, CompletedRides = state.CompletedRides,
                 LegacyTraversalAdmission = state.LegacyTraversalAdmission
             };
+            // Retry failed one-way routes on the next tick without interrupting
+            // anyone already on a flight, standing in a queue or riding a lift.
+            if (retryBlocked && state.State == JourneyState.Unreachable) journey.RouteVersion = -1;
             if (state.State is JourneyState.Walking or JourneyState.Waiting or JourneyState.Riding)
             {
                 Require(journey.CurrentLeg is { } active && active.FromFloor == state.Floor && active.FromX == state.X,
                     "Active journey is not at its current route origin.");
                 var leg = journey.CurrentLeg!;
-                Require(world.HasFloor(state.Floor, state.X), "Active journey stands on a missing floor bay.");
+                Require(result.CanStand(state.Floor, state.X) ||
+                    (state.RouteVersion != snapshot.TopologyVersion || snapshot.ObservedWorldTopologyVersion != world.TopologyVersion)
+                    && result.ClosedSkyLanding(state.Floor, state.X)
+                    && (world.HasFloor(state.Floor, state.X) || leg.Kind == RouteKind.Stair && result.ConnectionFor(leg) != null),
+                    "Active journey stands on a missing floor or landing.");
                 Require(state.State != JourneyState.Walking || (leg.Kind != RouteKind.Elevator && state.RemainingTicks > 0), "Invalid walking phase.");
                 Require(state.State == JourneyState.Walking || leg.Kind == RouteKind.Elevator, "Queue and car ownership require an elevator leg.");
                 if (state.State == JourneyState.Riding)

@@ -9,6 +9,7 @@ internal static class CatalogueMigration
     internal static (string Catalog, string Rules) BeforeStationCapacity(string catalog, string rules)
     {
         var old = JsonNode.Parse(catalog)!;
+        old.AsObject().Remove("includeUtilities");
         var station = old["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "subway")!;
         station["operations"]!["capacity"] = 20;
         var balances = JsonNode.Parse(rules)!.AsObject();
@@ -27,6 +28,7 @@ internal static class CatalogueMigration
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>().Where(b =>
             (string?)b["model"] is "Leisure" or "Operations" or "PublicService"
+            || (string?)b["model"] == "Utility" && (string?)b["id"] != "utility-room"
             || ((string?)b["id"])?.StartsWith("hotel-", StringComparison.Ordinal) == true && (string?)b["id"] != "hotel-room"
             || ((string?)b["id"])?.StartsWith("office-", StringComparison.Ordinal) == true).ToArray())
             businesses.Remove(row);

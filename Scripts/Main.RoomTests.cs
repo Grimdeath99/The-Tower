@@ -119,7 +119,7 @@ public partial class Main
         {
             Check(Session.BuildFloorSpan(f, 8, 14).Success, "Upper slab " + f);
             Check(Session.BuildRoom(f % 30 == 4 ? "utility-room" : "studio", 8, f).Success, "Room " + f);
-            Check(Session.Transport.BuildStair(f - 1, 13, _rules.StairCostMinor).Success, "Stair " + f);
+            Check(Session.Transport.BuildStair(f - 1, 14 - PlacementWidth("stair"), _rules.StairCostMinor).Success, "Stair " + f);
         }
         Check(Session.BuildRoom("shop", World.SiteWidth - 4, 0).Success, "East boundary.");
         var tall = Session.Serialize();
@@ -158,17 +158,21 @@ public partial class Main
                 Session = new GameSession(Catalog, _rules, _locations, d.Id == "dock" ? "hawaii" : "tokyo",
                     d.Id == "dock" ? "waterfront" : "transit", sandbox: true);
                 check(Session.BuildRoom("lobby", 0, 0).Success, "Sprite fixture lobby");
-                int floor = d.Id is "subway" or "parking" ? -d.Height : 0;
-                for (int step = 1; step <= (floor < 0 ? -floor : d.Height - 1); step++)
+                int floor = d.Id is "subway" or "parking" or "pneumatic-waste-hub" ? -d.Height :
+                    d.Id is "waste-chute-inlet" or "lift-machinery-room" ? 1 : 0;
+                if (d.Id=="waste-chute-inlet") check(Session.BuildRoom("waste",10,0).Success,"Collection fixture");
+                for (int step = 1; step <= (floor < 0 ? -floor : floor + d.Height - 1); step++)
                 {
                     int level = floor < 0 ? -step : step;
                     check(Session.BuildFloorSpan(level, 0, 40).Success &&
                         Session.Transport.BuildStair(level < 0 ? level : level - 1, 5, _rules.StairCostMinor).Success,
                         $"Sprite fixture floor {level} for {d.Id}");
                 }
+                if (d.Id=="lift-machinery-room")
+                    check(Session.Transport.InstallBank(new(1,16,0,1,[0,1])).Success,"Machinery fixture");
                 var built = Session.BuildRoom(d.Id, 10, floor);
                 check(built.Success, $"{d.Id}: {built.Message}");
-                if (d.Office != null || d.Service != null || d.Leisure != null) Session.Advance(60);
+                if (d.Utility!=null || d.Office != null || d.Service != null || d.Leisure != null) Session.Advance(60);
                 var view = Session.PresentationFor(built.EntityId!.Value);
                 if (d.Id == "office-media-duplex") VerifyBroadcastOfficeSprites(d, view, check);
                 else if (d.Office != null)

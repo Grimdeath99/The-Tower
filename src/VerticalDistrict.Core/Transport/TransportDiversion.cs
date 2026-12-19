@@ -15,7 +15,7 @@ public sealed partial class TransportSystem
         var retained = current.State is JourneyState.Riding or JourneyState.Walking ? current.CurrentLeg : null;
         var remaining = current.RemainingTicks;
         var duration = current.LegDuration;
-        if (retained is { Kind: RouteKind.Walk } walk)
+        if (retained is { Kind: RouteKind.Walk } walk && !DeckFor(walk).HasValue)
         {
             // A horizontal walker can turn at any bay. Keep the final fraction of the
             // current step on profiles where one bay takes multiple simulation ticks.

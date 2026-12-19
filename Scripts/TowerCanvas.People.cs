@@ -32,6 +32,22 @@ public partial class TowerCanvas
 
     private readonly record struct PersonFrame(int Variant, bool Staff, PersonPose Pose, int Frame);
     private readonly Dictionary<PersonFrame, ImageTexture> _personFrames = [];
+    private ImageTexture? _walkSheet;
+
+    // Corridors, halls and decks use exactly the same four-frame walk cycle.
+    // Pack all 17 outfits and their staff versions into a single texture.
+    private static ImageTexture CreateWalkSheet()
+    {
+        using var sheet = Image.CreateEmpty(4 * 16, Wardrobe.Length * 2 * 29, false, Image.Format.Rgba8);
+        for (int row = 0; row < Wardrobe.Length * 2; row++)
+        for (int frame = 0; frame < 4; frame++)
+        {
+            using var pixels = new PixelArt(16, 29);
+            PaintResident(pixels, new PersonFrame(row % Wardrobe.Length, row >= Wardrobe.Length, PersonPose.Walk, frame));
+            pixels.CopyTo(sheet, new Vector2I(frame * 16, row * 29));
+        }
+        return ImageTexture.CreateFromImage(sheet);
+    }
 
     private void DrawOccupiedMonitor(CanvasItem surface, PersonVisual visual)
     {
@@ -63,13 +79,20 @@ public partial class TowerCanvas
             PersonPose.Read or PersonPose.Wait or PersonPose.Watch => 50,
             _ => 26
         };
-        int frame = pose is PersonPose.Stand or PersonPose.Sleep ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
+        int frame = pose is PersonPose.Stand or PersonPose.Sleep or PersonPose.EscalatorUp or PersonPose.EscalatorDown ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
         var key = new PersonFrame(variant, person.Role == "Staff", pose, frame);
-        var sprite = ResidentSprite(key);
         var at = (feet - new Vector2(8, 29)).Round();
         if (pose != PersonPose.Sleep) Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
         if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
             Rect(surface, at.X + 4, at.Y + 29, 8, 1, "edbc75");
+        if (pose == PersonPose.Walk)
+        {
+            int row = variant + (key.Staff ? Wardrobe.Length : 0);
+            surface.DrawTextureRectRegion(_walkSheet ??= CreateWalkSheet(),
+                new Rect2(at, new Vector2(left ? -16 : 16, 29)), new Rect2(frame * 16, row * 29, 16, 29));
+            return;
+        }
+        var sprite = ResidentSprite(key);
         if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
         else surface.DrawTexture(sprite, at);
     }
@@ -136,11 +159,61 @@ public partial class TowerCanvas
         }
     }
 
+    private static void PaintEscalatorRider(PixelArt p, PersonFrame key, Outfit look, string coat, string shade)
+    {
+        bool front = key.Pose == PersonPose.EscalatorDown;
+        // Feet, trousers and sleeves. Keep the same wardrobe in both views.
+        p.R(4, 17, 8, 11, PersonInk);
+        for (int x = 4; x <= 9; x += 5)
+        {
+            p.R(x, 18, 3, 9, "313958"); p.R(x, 19, 1, 7, "596380");
+            p.R(x - 1, 27, 5, 2, PersonInk); p.R(x, 27, 3, 1, "53506a");
+        }
+        p.R(3, 10, 10, 10, PersonInk); p.R(4, 9, 8, 10, shade); p.R(5, 10, 6, 8, coat);
+        foreach (int x in new[] { 1, 12 })
+        {
+            p.R(x, 11, 3, 9, PersonInk); p.R(x, 12, 2, 6, shade);
+            p.R(x + 1, 11, 1, 5, coat); p.R(x, 18, 2, 2, look.Skin);
+        }
+        p.R(6, 7, 4, 3, look.Skin);
+        if (front)
+        {
+            p.R(6, 10, 4, 1, "faf2d7"); p.R(7, 11, 2, 5, key.Staff ? "ffe46a" : shade);
+        }
+        else if (key.Variant % 3 != 0)
+        {
+            p.R(5, 10, 1, 3, PersonInk); p.R(10, 10, 1, 3, PersonInk);
+            p.R(4, 12, 8, 7, PersonInk); p.R(5, 12, 6, 6, "384965");
+            p.R(5, 13, 6, 1, "7891ab"); p.R(6, 15, 4, 2, "25344e");
+        }
+        p.R(3, 2, 10, 6, PersonInk); p.R(4, 1, 8, 8, PersonInk);
+        p.R(4, 2, 8, 6, look.Hair); p.R(5, 1, 6, 7, look.Hair); p.R(5, 2, 5, 1, look.Shine);
+        if (front)
+        {
+            p.R(5, 4, 6, 4, look.Skin); p.R(6, 5, 1, 1, PersonInk); p.R(9, 5, 1, 1, PersonInk);
+            p.R(7, 7, 2, 1, "ab5051"); p.R(5, 4, 2, 1, look.Hair);
+        }
+        if (key.Staff)
+        {
+            p.R(3, 1, 10, 3, "3471be"); p.R(4, 3, 8, 1, "152f6a"); p.R(7, 1, 2, 2, "ffe985");
+        }
+        else if (key.Variant % 3 == 2)
+        {
+            p.R(3, 5, 2, 6, look.Hair); p.R(11, 5, 2, 6, look.Hair);
+            if (!front) p.R(4, 6, 8, 5, look.Hair);
+        }
+    }
+
     private static void PaintResident(PixelArt p, PersonFrame key)
     {
         var (variant, staff, pose, frame) = key;
         var look = Wardrobe[variant];
         string skin = look.Skin, coat = staff ? "378bd4" : look.Coat, shade = staff ? "23407c" : look.Shade;
+        if (pose is PersonPose.EscalatorUp or PersonPose.EscalatorDown)
+        {
+            PaintEscalatorRider(p, key, look, coat, shade);
+            return;
+        }
         if (pose == PersonPose.Sleep)
         {
             // The mattress and duvet are part of the room. Just the resident's

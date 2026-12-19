@@ -7,7 +7,7 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    private Button _tutorialEntry = null!, _alerts = null!;
+    private Button _tutorialEntry = null!, _alerts = null!, _pauseMenuButton = null!;
     private Label _populationValue = null!, _satisfactionValue = null!, _operatingValue = null!, _calendar = null!;
     private TextureRect _weather = null!;
     private readonly TextureRect[] _stars = new TextureRect[5];
@@ -43,6 +43,7 @@ public partial class Main
         // The souvenir display uses the current location. The cutaway already
         // caches it by location, unlike the generic facility atlas below.
         var definition = Catalog.Get(id);
+        if (UtilityCatalog.IsRoom(id)) return TowerCanvas.UtilityThumbnail(id);
         if (id == "subway") return SubwayArt.Preview(Session.LocationId);
         if (id == "office" || IsHousing(definition) || definition.Operations.Model == "Shop")
             return Canvas.RoomPreview(definition);
@@ -181,9 +182,10 @@ public partial class Main
         _alerts.AddThemeConstantOverride("h_separation",12);
         row.AddChild(_alerts);
         Separator(row);
-        var settings = IconAction("settings", () => OpenSettings(SettingsOrigin.Pause), "Settings", 29,"9aafc9");
-        settings.Flat = true;
-        row.AddChild(settings);
+        _pauseMenuButton = IconAction("settings", OpenPauseMenu, "Pause menu", 29, "9aafc9");
+        _pauseMenuButton.Name = "PauseMenuButton";
+        _pauseMenuButton.Flat = true;
+        row.AddChild(_pauseMenuButton);
         var shell = Surface(row,"0c192b",15,6);
         shell.CustomMinimumSize = new Vector2(0,66);
         return shell;
@@ -285,7 +287,7 @@ public partial class Main
 
     private void ToggleFullscreen()
     {
-        if (DistrictDisplay.Available) OpenSettings(SettingsOrigin.Pause, true);
+        if (DistrictDisplay.Available) OpenSettings(Managing ? SettingsOrigin.Manage : SettingsOrigin.Pause, true);
     }
 
     private void UpdateSearch(string query)
@@ -307,6 +309,7 @@ public partial class Main
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
             if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
+            if (UtilityCatalog.Find(room.DefinitionId) is { } utility) aliases += " " + UtilityTerms(utility);
             if (OfficeCatalog.Find(room.DefinitionId) is { } studio)
                 aliases += " " + OfficeTerms(Catalog.Get(room.DefinitionId)) + " " +
                     string.Join(' ', Enumerable.Range(room.Floor, studio.Height).Select(FloorName));

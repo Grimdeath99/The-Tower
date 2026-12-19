@@ -39,6 +39,11 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
         foreach (var property in new[] { "world", "people", "operations", "management", "finance", "tick", "randomState", "nextPersonId" })
             Check(JsonNode.DeepEquals(old[property], current[property]), "Activity migration changed existing state " + property);
         var migratedTransport = current["transport"]!.DeepClone().AsObject(); migratedTransport["schemaVersion"] = 2;
+        foreach (var connection in migratedTransport["stairs"]!.AsArray().OfType<JsonObject>())
+        {
+            Check(connection["legacyNarrow"]!.GetValue<bool>(), "The historical flight was widened.");
+            connection.Remove("legacyNarrow");
+        }
         foreach (var bank in migratedTransport["banks"]!.AsArray().OfType<JsonObject>())
         {
             bank["definition"]!.AsObject().Remove("landings");
@@ -105,7 +110,7 @@ internal sealed class ActivityPersistenceCases(ContentCatalog catalog, Simulatio
         Equal(destination, game.Transport.JourneyFor(9)!.Floor); Check(!Worker(game).LegacyTraversalAdmission, "Legacy escalator access extended to a second flight.");
         game.Advance(120); resumed.Advance(120); Equal(game.Serialize(), resumed.Serialize());
         Equal(destination, game.Transport.JourneyFor(9)!.Floor);
-        for (var floor = 0; floor < 2; floor++) { Must(game.Transport.BuildStair(floor, 30)); Must(resumed.Transport.BuildStair(floor, 30)); }
+        for (var floor = 0; floor < 2; floor++) { Must(game.Transport.BuildStair(floor, 25)); Must(resumed.Transport.BuildStair(floor, 25)); }
         game.Advance(500); resumed.Advance(500); Equal(game.Serialize(), resumed.Serialize());
     }
 

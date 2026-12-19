@@ -36,6 +36,13 @@ public partial class Main
         var quote = BuildingSession.QuoteFloorSpan(floor, first, end);
         if (!quote.Check.Success || quote.NoChange)
         {
+            if (!quote.Check.Success && !IsPlanning && first >= 0 && end <= World.SiteWidth &&
+                Session.CoveredUtility(floor, first, end) is { } roof)
+            {
+                ClearEntitySelection();
+                SelectedId = roof.Id;
+                Refresh();
+            }
             SetStatus(quote.NoChange ? quote.Check.Message : "Floor blocked. " + quote.Check.Message);
             return;
         }

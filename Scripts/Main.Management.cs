@@ -33,6 +33,7 @@ public partial class Main
         _runner = new FixedStepRunner(_rules);
         _saveDirectory = ProjectSettings.GlobalizePath(OS.GetCmdlineUserArgs().Contains("--construction-smoke")
             ? "res://artifacts/smoke-saves/" + Guid.NewGuid().ToString("N")
+            : IsSkyExample ? "user://sky-example-saves"
             : IsInGroup("inhabited_fixture") ? "user://inhabited-test-saves"
             : IsInGroup("transport_fixture") ? "user://placement-test-saves" : "user://saves");
     }
@@ -95,6 +96,8 @@ public partial class Main
     {
         if (SelectedBankId is { } bankId) { _transportPanel.OpenFor(Session, bankId, SelectedCarId ?? 1); return; }
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
+        if (World.Rooms.FirstOrDefault(r => r.Id == id) is { } roomAt && UtilityCatalog.IsRoom(roomAt.DefinitionId))
+        { OpenUtilityControls(id); return; }
         if (Session.ServiceFor(id) != null) { OpenServiceControls(id); return; }
         if (Session.OfficeFor(id) != null) { OpenOfficeControls(id); return; }
         if (Managing) { ManageWorldRoom(id); return; }

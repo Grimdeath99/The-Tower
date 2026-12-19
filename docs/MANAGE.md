@@ -17,7 +17,8 @@ Open **Manage → Tenants & rooms → Rooms**. To prepare a vacant office, filte
 - Select a row to highlight its room, or click a room in the cutaway to open its details. **Locate** centers the camera. **Inspect** opens the property inspector. Choose **Return to Manage** to pick up where you left off.
 - Choose **Compact rail** to leave more room for the tower. Hover over an icon for its name. **››** restores the labels. Use **−** and **+** in each panel heading to adjust its width.
 - In a narrow window, selecting a row opens its details in place of the list. Use **Back** to leave a task or issue, then **List** to see your filtered results. At large text sizes, look for **Directory** and **Health** on the rail.
-- Opening Manage cancels the active construction tool and keeps your chosen speed. **Manage → Settings** returns here when you close Settings. **District** contains saves, the facility guide, transport controls, people and journeys, and the pause menu. **Build** or the cube icon returns to construction.
+- Opening Manage cancels the active construction tool and keeps your chosen speed. **District** contains saves, the facility guide, transport controls, people and journeys, and the pause menu. **Build** or the cube icon returns to construction.
+- To change preferences, click the top-right gear or press **P** to open the pause menu. Choose **[Settings](SETTINGS.md)**, then close Settings and select **Resume** to return to Manage.
 
 Select **Operations** or **Building health** again to return to the tower summary. On narrow screens, choose **Summary** below the list. [See the narrow layout](manage-compact.png).
 

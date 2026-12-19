@@ -79,6 +79,8 @@ public sealed partial class GameSession
             Require(task.WorkerPersonId == null || task.WorkerPersonId > 0 && task.WorkerPersonId < _nextPersonId,
                 "Invalid service worker reference.");
             Require(task.DepotRoomId == null || historicRooms.Contains(task.DepotRoomId.Value), "Invalid service depot reference.");
+            Require(!task.KitUsed || IsUpkeep(task.Kind) && task.Status != ServiceTaskStatus.Pending,
+                "Only a repair that reached the job site can consume a spare kit.");
             Require(task.WorkDueTick == null || task.WorkDueTick >= task.CreatedTick && task.WorkDueTick <= checked(Tick + Math.Max(3600,
                 (HotelCatalog.Find(Room(task.RoomId)?.DefinitionId ?? "")?.CleanMinutes ?? 0) * 60)),
                 "Invalid service work deadline.");

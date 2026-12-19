@@ -7,11 +7,16 @@ public sealed partial class ConstructionWorld
 {
     public ConstructionSnapshot CaptureSnapshot()
     {
+        var skyHistory = _ledger.Any(e => e.Sky != null);
         var lobbyHistory = _ledger.Any(e => e.AddedLobbyMask.HasValue);
-        var schema = lobbyHistory ? 4 : _ledger.Any(e => e.AddedFloorMask.HasValue) ? 3 : 2;
-        var fingerprint = lobbyHistory ? ContentFingerprint.ForLobbyCatalog(Catalog) : ContentFingerprint.ForCatalog(Catalog);
+        var schema = skyHistory ? 5 : lobbyHistory ? 4 : _ledger.Any(e => e.AddedFloorMask.HasValue) ? 3 : 2;
+        var fingerprint = skyHistory ? ContentFingerprint.ForSkyCatalog(Catalog)
+            : lobbyHistory ? ContentFingerprint.ForLobbyCatalog(Catalog) : ContentFingerprint.ForCatalog(Catalog);
         return new(schema, fingerprint, StartingCashMinor, CashMinor, Rank, _nextRoomId, _commandSequence,
-            TopologyVersion, _floorMasks.Keys.ToArray(), _rooms.ToArray(), _ledger.ToArray(), _clock) { SiteWidth = SiteWidth };
+            TopologyVersion, _floorMasks.Keys.ToArray(), _rooms.ToArray(), _ledger.ToArray(), _clock)
+        {
+            SiteWidth = SiteWidth, SkyStructures = skyHistory ? _sky.ToArray() : null, SkyAccessVersion = _skyAccessVersion
+        };
     }
 
     /// <summary>Validates a detached candidate completely before returning a replacement world.</summary>
@@ -19,7 +24,7 @@ public sealed partial class ConstructionWorld
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        RequireSave(snapshot.SchemaVersion is >= 1 and <= 4, "Unsupported construction save schema; supported versions are 1 through 4.");
+        RequireSave(snapshot.SchemaVersion is >= 1 and <= 5, "Unsupported construction save schema; supported versions are 1 through 5.");
         RequireSave(snapshot.SchemaVersion != 1 || snapshot.Clock is null, "Construction schema 1 cannot contain clock metadata.");
         var revision = ContentFingerprint.RevisionOf(catalog, snapshot);
         RequireSave(snapshot.StartingCashMinor >= 0, "Starting cash cannot be negative.");
@@ -48,7 +53,12 @@ public sealed partial class ConstructionWorld
                 if (rooms[i] is { DefinitionId: "multiplex-cinema" } cinema)
                     rooms[i] = cinema with { LegacyCinema = true };
         }
-        RequireSave((snapshot.SchemaVersion == 4) == ledger.Any(e => e?.Category is "Construction.Lobby" or "Construction.LobbyExtension")
+        RequireSave((snapshot.SchemaVersion == 5) == ledger.Any(e => e?.Sky != null)
+            && (snapshot.SchemaVersion == 5) == (snapshot.SkyStructures != null)
+            && (snapshot.SchemaVersion == 5 ? snapshot.SkyAccessVersion >= 0 : snapshot.SkyAccessVersion == 0),
+            "Sky structures and construction history disagree.");
+        RequireSave(snapshot.SchemaVersion == 5 ||
+            (snapshot.SchemaVersion == 4) == ledger.Any(e => e?.Category is "Construction.Lobby" or "Construction.LobbyExtension")
             && (snapshot.SchemaVersion == 4 || (snapshot.SchemaVersion == 3) == ledger.Any(e => e?.AddedFloorMask != null)),
             "The construction schema and floor or lobby history disagree.");
         RequireSave(floors.Length is >= 1 and <= MaxFloor - MinFloor + 1, "Save has an invalid number of floors.");
@@ -81,7 +91,7 @@ public sealed partial class ConstructionWorld
             // Legacy lobbies really were fixed catalogue rooms, including upper transfer rooms.
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
             if (room.LobbyWidth.HasValue || room.LobbyHeight.HasValue)
-                RequireSave(snapshot.SchemaVersion == 4 && room.DefinitionId == "lobby" && room.Floor == 0
+                RequireSave(snapshot.SchemaVersion >= 4 && room.DefinitionId == "lobby" && room.Floor == 0
                     && room.LobbyWidth >= 1 && room.LobbyWidth <= candidate.SiteWidth && room.LobbyHeight is >= 1 and <= 3,
                     "Save contains invalid lobby dimensions or base.");
             int width = candidate.RoomWidth(room), height = candidate.RoomHeight(room);
@@ -98,6 +108,7 @@ public sealed partial class ConstructionWorld
             liveRooms.Add(room.Id, room);
         }
         candidate.ReplaySavedLedger(snapshot, ledger, floors, liveRooms, revision);
+        if (snapshot.SkyStructures != null) candidate.RestoreSkyState(snapshot.SkyStructures, snapshot.SkyAccessVersion);
         RequireSave(candidate._rooms.SequenceEqual(rooms), "Save room dimensions or locations differ from their construction history.");
         candidate.CashMinor = snapshot.CashMinor;
         candidate._nextRoomId = snapshot.NextRoomId;
@@ -141,6 +152,8 @@ public sealed partial class ConstructionWorld
             RequireSave(entry.Category is "Construction.Lobby" or "Construction.LobbyExtension"
                 || entry.AddedLobbyMask == null && entry.PreviousLobbyMask == null && entry.LobbyHeight == null && entry.LobbyVariantId == null,
                 "Only lobby purchases carry lobby geometry and a variant.");
+            RequireSave((entry.Category is "Construction.SkyLobby" or "Construction.Skybridge" or "Construction.SkyResize"
+                or "Demolition.Sky" or "Construction.SkyUndo") == (entry.Sky != null), "Invalid Sky Lobby or Skybridge ledger data.");
             CashMinor = balance;
             try { balance = checked(balance + entry.AmountMinor); }
             catch (OverflowException) { throw new SaveValidationException("Save ledger balance overflows."); }
@@ -167,12 +180,19 @@ public sealed partial class ConstructionWorld
             var floor = entry.Floor!.Value;
             switch (entry.Category)
             {
+                case "Construction.SkyLobby":
+                case "Construction.Skybridge":
+                case "Construction.SkyResize":
+                case "Demolition.Sky":
+                case "Construction.SkyUndo":
+                    ReplaySky(entry);
+                    break;
                 case "Construction.Floor":
                     var added = entry.AddedFloorMask ?? LegacySlab;
                     var before = coverage.GetValueOrDefault(floor);
                     var support = coverage.GetValueOrDefault(floor > 0 ? floor - 1 : floor + 1) | LobbySupportMask(floor);
                     RequireSave(entry.EntityId is null && floor != 0 && added != 0 && (before & added) == 0
-                        && (support & added) == added && (LobbyVoidMask(floor) & added) == 0,
+                        && (support & added) == added && ((LobbyVoidMask(floor) | SkyMask(floor)) & added) == 0,
                         "Save floor purchase is empty, redundant, unsupported or inside an open lobby.");
                     // A single drag may cross existing coverage. It cannot leave an unpurchased
                     // hole between the first and last new bays unless that hole was built earlier.
@@ -185,6 +205,7 @@ public sealed partial class ConstructionWorld
                     break;
                 case "Demolition.Floor":
                     RequireSave(entry.EntityId is null && floor != 0 && coverage.ContainsKey(floor)
+                        && (SkyMask(floor) & coverage[floor]) == 0
                         && !coverage.Keys.Any(other => floor > 0 ? other > floor : other < floor)
                         && !historicRooms.Values.Any(room => floor >= room.Purchase.Floor && floor < room.Purchase.Floor + room.Height)
                         && entry.AmountMinor == 0,
@@ -261,7 +282,7 @@ public sealed partial class ConstructionWorld
             _ledger.Add(entry);
         }
         RequireSave(balance == snapshot.CashMinor, "Save cash does not match its ledger.");
-        RequireSave(topology == snapshot.TopologyVersion, "Save topology does not match its structural changes.");
+        RequireSave((long)topology + snapshot.SkyAccessVersion == snapshot.TopologyVersion, "Save topology does not match its structural changes.");
         RequireSave(_nextRoomId == snapshot.NextRoomId, "Save next room ID does not match its construction history.");
         RequireSave(coverage.Keys.SequenceEqual(floors), "Save floors do not match their construction history.");
         RequireSave(historicRooms.Keys.ToHashSet().SetEquals(liveRooms.Keys), "Save rooms do not match their construction history.");

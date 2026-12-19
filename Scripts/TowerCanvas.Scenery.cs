@@ -54,6 +54,7 @@ public partial class TowerCanvas
             }
         }
 
+        public void CopyTo(Image sheet, Vector2I at) => sheet.BlitRect(_image, new Rect2I(0, 0, Width, Height), at);
         public ImageTexture Finish() => ImageTexture.CreateFromImage(_image);
         public void Dispose() => _image.Dispose();
     }

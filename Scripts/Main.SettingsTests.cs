@@ -211,6 +211,11 @@ public partial class Main
             KeyPress(Key.P);
             await Frames();
             Check(_menu.Visible && _runner.Speed == 4, "Open pause");
+            await Click(_menu.GetOkButton());
+            Check(!_menu.Visible && _runner.Speed == 4, "Resume after keyboard pause");
+            await Click(_pauseMenuButton);
+            Check(_menu.Visible && !SettingsActive && BlocksWorldInput && _runner.Speed == 4,
+                "The top-right gear must pause the game and preserve speed");
             var snapshot = Session.Serialize();
             await Click(_pauseSettings);
             Check(SettingsActive && !_menu.Visible && BlocksWorldInput && Session.Serialize() == snapshot, $"Pause origin. Active {SettingsActive}, menu {_menu.Visible}, focus {_menu.GuiGetFocusOwner()?.Name}, same {Session.Serialize()==snapshot}");

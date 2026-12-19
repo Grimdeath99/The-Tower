@@ -35,7 +35,7 @@ public sealed partial class GameSession
     private bool NeedsCleaning(RoomOperation operation)
         => operation.Dirty || operation.Cleanliness < Rules.Management.ServiceCleanThreshold;
     private bool NeedsMaintenance(RoomOperation operation)
-        => operation.Condition < Rules.Management.ServiceRepairThreshold;
+        => operation.Condition < Rules.Management.ServiceRepairThreshold || UtilityRepairRequested(operation.RoomId);
     private ServiceTaskKind NeededServiceKind(RoomOperation operation)
         => NeedsCleaning(operation) ? NeedsMaintenance(operation) ? ServiceTaskKind.CleaningAndMaintenance : ServiceTaskKind.Cleaning
             : ServiceTaskKind.Maintenance;
@@ -176,15 +176,26 @@ public sealed partial class GameSession
                 BlockUnclaimedTask(task, "The hotel room is occupied; work must wait for checkout.");
                 ReturnServiceWorker(worker); continue;
             }
-            var workDue = checked(Tick + WorkDuration(depot, target, task.Kind, task.Id));
+            int duration = WorkDuration(depot, target, task.Kind, task.Id);
+            var workDue = checked(Tick + duration);
             if (workDue > LastFinish(_facilities[depot.Id]))
             {
                 BlockUnclaimedTask(task, "Not enough shift remaining for this job.");
                 ReturnServiceWorker(worker); continue;
             }
+            // Withdraw a kit only after the crew arrives and is cleared to work.
+            // Retries keep the original ticket. Partial hotel work has already
+            // been shortened, so never discount those same seconds twice.
+            if (task.Kind is ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance
+                && !_hotelWorkLeft.ContainsKey(task.Id) && (task.KitUsed || TryUseUtilityKit(task)))
+            {
+                task = task with { KitUsed = true };
+                workDue -= duration / 4;
+            }
             _people[worker.Id] = worker with { Activity = PersonActivity.Working, ActionAt = workDue };
             _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.InProgress, UpdatedTick = Tick,
-                WorkDueTick = workDue, Reason = "Worker is on site; work duration is in progress." };
+                WorkDueTick = workDue, Reason = task.KitUsed ? "Repair underway with a spare kit. On-site work takes 25% less time."
+                    : "Worker is on site; work duration is in progress." };
         }
     }
 
@@ -221,6 +232,7 @@ public sealed partial class GameSession
         }
         SetOp(_operations[task.RoomId] with { Cleanliness = clean ? 100 : op.Cleanliness,
             Dirty = clean ? false : op.Dirty, Condition = repair ? 100 : op.Condition });
+        if (repair) CompleteUtilityRepair(task.RoomId);
         FinishWorkOrder(task, worker);
         CountService();
         FinishServiceTask(task, ServiceTaskStatus.Completed, "On-site work completed; worker is returning to the depot.");
@@ -232,7 +244,7 @@ public sealed partial class GameSession
     {
         var journey = Transport.JourneyFor(worker.Id); var depot = Room(worker.RoomId);
         if (worker.Activity == PersonActivity.Returning && journey is { State: not (JourneyState.Abandoned or JourneyState.Unreachable or JourneyState.Arrived) }) return;
-        if (journey?.State == JourneyState.Riding || journey is { State: JourneyState.Walking }
+        if (journey?.State == JourneyState.Riding || Transport.CrossingSkybridge(worker.Id) || journey is { State: JourneyState.Walking }
             && journey.RemainingRoute?.FirstOrDefault()?.Kind == RouteKind.Stair)
         {
             // Cancellation waits for a safe landing. The car retains ownership of its rider.

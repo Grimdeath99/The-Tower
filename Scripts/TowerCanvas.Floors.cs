@@ -20,6 +20,11 @@ public partial class TowerCanvas
     {
         if (HasFloorDrag || !IsWorldPoint(local)) return;
         var (x, floor) = Cell(local);
+        if (OwnerGame.IsSkyTool)
+        {
+            BeginSkyDrag(x, floor, local);
+            return;
+        }
         if (OwnerGame.IsLobbyTool && (floor != 0 || x < 0 || x >= OwnerGame.World.SiteWidth))
         {
             OwnerGame.SetStatus("Start a lobby on G inside the plot. Drag sideways to choose its width.");
@@ -34,6 +39,7 @@ public partial class TowerCanvas
     {
         if (!HasFloorDrag) return;
         _floorAnchor = null;
+        _skyAnchor = null;
         _hovering = false;
         QueueRedraw();
     }
@@ -76,6 +82,15 @@ public partial class TowerCanvas
         }
         if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } released) return false;
         var point = GetGlobalTransformWithCanvas().AffineInverse() * released.Position;
+        if (_skyAnchor is { } sky)
+        {
+            CancelFloorDrag();
+            if (IsWorldPoint(point) && OwnerGame.ActiveTool == sky.Tool)
+                OwnerGame.CommitSky(sky, SkyPoint(point));
+            else OwnerGame.SetStatus("Construction cancelled. No charge.");
+            GetViewport().SetInputAsHandled();
+            return true;
+        }
         var (start, floor, height) = _floorAnchor!.Value;
         CancelFloorDrag();
         bool sameTool = height == 0 ? OwnerGame.ActiveTool == "floor" : OwnerGame.IsLobbyTool && OwnerGame.LobbyHeight == height;

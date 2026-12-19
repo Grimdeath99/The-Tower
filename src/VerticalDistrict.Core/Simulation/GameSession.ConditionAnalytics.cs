@@ -53,7 +53,7 @@ public sealed partial class GameSession
         int capacity = UtilityCapacity;
         _conditionHours[hour] = CombineConditionTotals(World.Rooms.OrderBy(r => r.Id)
             .Select((room, slot) => new ConditionTotals(room.Floor, Rules.For(room.DefinitionId)!.Model,
-                1, _experiences[room.Id].Satisfaction, slot < capacity ? 1 : 0)));
+                1, _experiences[room.Id].Satisfaction, (Metered ? HasUtilities(room.Id) : slot < capacity) ? 1 : 0)));
     }
 
     private (AnalyticsPoint[] Satisfaction, AnalyticsPoint[] Coverage) ConditionSeries(AnalyticsScope scope)
@@ -93,7 +93,7 @@ public sealed partial class GameSession
         int slot = 0;
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
-            bool supplied = slot++ < capacity;
+            bool supplied = Metered ? HasUtilities(room.Id) : slot++ < capacity;
             var model = Rules.For(room.DefinitionId)!.Model;
             if (!scope.Includes(room.Floor, model) || !_experiences.TryGetValue(room.Id, out var score)) continue;
             // Exposure applies only to homes, condos and hotels. In these rooms
@@ -185,7 +185,7 @@ public sealed partial class GameSession
             if (complaint.Code == "Closed" && op.Open || complaint.Code == "Staff" && op.Staff >= rule.Staff) continue;
             if (complaint.Code == "Utilities")
             {
-                bool supplied = observed?.Supplied ?? (suppliedIds ??= World.Rooms.OrderBy(r => r.Id)
+                bool supplied = Metered ? HasUtilities(room.Id) : observed?.Supplied ?? (suppliedIds ??= World.Rooms.OrderBy(r => r.Id)
                     .Take(UtilityCapacity).Select(r => r.Id).ToHashSet()).Contains(room.Id);
                 if (supplied) continue;
             }
@@ -206,7 +206,7 @@ public sealed partial class GameSession
                 "Closed" => ("Satisfaction", "Room closed", "Closed by the manager."),
                 "Access" => ("Traffic", "No public route", complaint.Message),
                 "Staff" => ("Satisfaction", "Below minimum staff", $"{op.Staff} assigned · {rule.Staff} required"),
-                "Utilities" => ("Utilities", "Utility shortage", $"No free utility slot for room #{room.Id}."),
+                "Utilities" => ("Utilities", "Utility shortage", Metered ? UtilityInfo(room.Id)?.Status ?? "Disconnected" : $"No free utility slot for room #{room.Id}."),
                 "Cleaning" => ("Utilities", "Cleaning overdue", $"Cleanliness {op.Cleanliness}/100"),
                 "Condition" => ("Utilities", "Maintenance needed", $"Condition {op.Condition}/100"),
                 "ServiceRoute" => ("Utilities", "No service route", complaint.Message),

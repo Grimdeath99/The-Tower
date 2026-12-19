@@ -163,7 +163,8 @@ public partial class Main
                 && Session.IsAccessible(upstairs!.Id), $"lift had false landings or missing access at {h}");
             if (h > 1)
             {
-                Check(!Session.Transport.ValidateStair(0, start + 1).Success, "stair landed in upper void");
+                Check(Session.Transport.ValidateStair(0, start + 1).Success, "lobby staircase rejected");
+                Check(Session.Transport.ValidateEscalator(0, start + 1, 1).Success, "lobby escalator rejected");
                 Check(!Session.ValidateDemolishRoom(room.Id).Success, "demolishing support was offered");
             }
             Reload();

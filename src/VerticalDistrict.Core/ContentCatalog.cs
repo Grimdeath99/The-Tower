@@ -15,7 +15,8 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResidentialProfile? Residential = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeisureVenue? Leisure = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] UtilityDefinition? Utility = null)
 {
     internal bool RequiresConnectedSite(bool legacySubway = false) =>
         Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway ||
@@ -81,6 +82,9 @@ public sealed record RankDefinition(int Rank, string Name, int AboveGroundFloorC
 /// <summary>Variants share the lobby facility's operating rule, rank and street access on G.</summary>
 public sealed record LobbyVariant(string Id, string Name, int Height, long CostPerBayMinor, string VisualId);
 
+public sealed record SkyRates(long LobbyBayMinor = 150_000, long BridgeBayMinor = 300_000,
+    long ConnectionMinor = 400_000, int RefundPercent = 50, int LobbyWorkTicks = 60, int BridgeWorkTicks = 45);
+
 public sealed class ContentValidationException(string message) : ArgumentException(message);
 
 public sealed class ContentCatalog
@@ -90,6 +94,7 @@ public sealed class ContentCatalog
     public string CurrencyCode { get; }
     public int MinorUnitsPerMajor { get; }
     public long FloorConstructionCostMinor { get; }
+    public SkyRates SkyRates { get; }
     public IReadOnlyList<FacilityDefinition> Definitions { get; }
     public IReadOnlyList<RankDefinition> Ranks { get; }
     public IReadOnlyList<LobbyVariant> LobbyVariants { get; }
@@ -100,6 +105,7 @@ public sealed class ContentCatalog
         CurrencyCode = data.CurrencyCode!;
         MinorUnitsPerMajor = data.MinorUnitsPerMajor;
         FloorConstructionCostMinor = data.FloorConstructionCostMinor;
+        SkyRates = data.SkyRates ?? new();
         Definitions = Array.AsReadOnly(facilities);
         Ranks = Array.AsReadOnly(ranks);
         LobbyVariants = Array.AsReadOnly(variants);
@@ -147,6 +153,15 @@ public sealed class ContentCatalog
         Require(data.MinorUnitsPerMajor == 100, "This construction catalog uses 100 minor units per currency unit.");
         Require(data.FloorConstructionCostMinor is > 0 and <= long.MaxValue / (ConstructionWorld.MaximumSiteWidth / ConstructionWorld.LegacyWidth),
             "Floor construction cost must be positive and fit the accounting range.");
+        if (data.SkyRates is { } rates)
+        {
+            Require(rates.LobbyBayMinor is > 0 and <= long.MaxValue / (3 * ConstructionWorld.MaximumSiteWidth)
+                    && rates.BridgeBayMinor > 0 && rates.ConnectionMinor >= 0
+                    && rates.BridgeBayMinor <= (long.MaxValue - rates.ConnectionMinor) / ConstructionWorld.MaximumSiteWidth,
+                "Sky construction rates must fit the largest legal footprint.");
+            Require(rates.RefundPercent is >= 0 and <= 100 && rates.LobbyWorkTicks >= 0 && rates.BridgeWorkTicks >= 0,
+                "Use 0–100 percent salvage and nonnegative Sky Lobby and Skybridge construction times.");
+        }
         Require(data.Ranks is { Length: 7 }, "Exactly seven rank definitions are required.");
         var ranks = data.Ranks!.Select(r => r ?? throw new ContentValidationException("A rank definition is null."))
             .OrderBy(r => r.Rank).ToArray();
@@ -322,6 +337,23 @@ public sealed class ContentCatalog
                 facilities.Add(hotel);
             }
         }
+        if (data.IncludeUtilities)
+        {
+            foreach (var utility in UtilityCatalog.All)
+            {
+                if (ids.Add(utility.Id)) facilities.Add(UtilityCatalog.Facility(utility));
+                else
+                {
+                    int index = facilities.FindIndex(f => f.Id == utility.Id);
+                    var original = facilities[index];
+                    Require(original.Operations.Model == "Utility" && original.Width == utility.Width && original.Height == 1
+                        && original.MinimumRank == utility.Rank && original.CostMinor == utility.CostMinor
+                        && original.Operations.DailyUpkeepMinor == utility.UpkeepMinor && original.Operations.StaffRequired == utility.Staff,
+                        $"{utility.Id}: conflicting utility footprint or balance.");
+                    facilities[index] = original with { Utility = utility };
+                }
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -349,7 +381,8 @@ public sealed class ContentCatalog
         long FloorConstructionCostMinor, RankDefinition?[]? Ranks, FacilityData?[]? Facilities, LobbyVariant?[]? LobbyVariants,
         bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false,
         bool IncludeHotelTypes = false, bool IncludeHotelExpansion = false, bool IncludeExpandedCinema = false,
-        bool IncludeCinemaSeating = false, bool IncludeSmallDecorRooms = false);
+        bool IncludeCinemaSeating = false, bool IncludeSmallDecorRooms = false, SkyRates? SkyRates = null,
+        bool IncludeUtilities = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

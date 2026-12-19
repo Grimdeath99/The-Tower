@@ -1,6 +1,6 @@
 # Lobby construction
 
-Godot 4.7.2 .NET · C# · 2026-12-12
+Godot 4.7.2 .NET · C# · 2026-12-18
 
 ## Start with the street
 
@@ -24,6 +24,44 @@ A lobby needs clear space across its full height. Try the three versions on sepa
 
 ![Grand Lobby with fourteen bays](lobby-3.png)
 
+For a lobby above ground, see [Place transport inside a Sky Lobby](SKY_TRANSFERS.md#place-transport-inside-a-sky-lobby).
+
+## Stairs in a tall lobby
+
+1. Build the first regular floor over the lobby. Cover at least the three bays where the stairs will arrive.
+2. Select **Build → Transport → Stairs**. On **G**, point to the leftmost of three bays inside the same lobby. Leave one bay between separate transport installations.
+3. Check the footprint and full price in the preview. Click once to buy all the flights together. If any flight is blocked, the entire purchase is cancelled.
+
+| Lobby | Stair size | Connects | Total |
+|---|---|---|---:|
+| Street | 3 × 1 | G to 01 | $3,500 |
+| Gallery | 3 × 2 | G to 02 | $7,000 |
+| Grand | 3 × 3 | G to 03 | $10,500 |
+
+[Gallery Lobby with silver rails](stairs-lobby-2.png) · [Grand Lobby with gold rails](stairs-lobby-3.png) · [People on the stairs](stairs-commute.png)
+
+Each height has its own transparent pixel sprite. The room stays visible between the treads and through the glass. People can travel both ways. The intermediate landings cover only the three stair bays. They do not create a floor for rooms or elevator doors.
+
+Without a completed floor above the lobby, the tool offers a single flight. You can also build one flight at a time in the transport controls. Stack the flights in the same three bays to complete the staircase. **Inspect transport** and **Remove transport** still target individual flights. To repair a gap, select **Stairs** and click at the bottom of the missing flight. Older one-bay stairs keep their original width.
+
+## Escalators in a tall lobby
+
+Build the first regular floor over the lobby. Cover at least three bays where the escalator will arrive. Select **Build → Transport → Escalator · 3 bays** and point at the leftmost bay on **G**. Keep the whole width inside one lobby. The [placement preview](escalator-preview.png) shows the height and total price before you click.
+
+| Lobby | Run | Floors | Both lanes | Example |
+|---|---|---|---:|---|
+| Street | 3 × 1 | G and 01 | $7,000 | [Single flight](escalator-lobby-1.png) |
+| Gallery | 3 × 2 | G through 02 | $14,000 | [Double height](escalator-lobby-2.png) |
+| Grand | 3 × 3 | G through 03 | $21,000 | [Triple height](escalator-lobby-3.png) |
+
+**Every escalator carries passengers both ways.** In lobbies, the left lane moves up and the right lane moves down. A single three-bay installation supplies both lanes. [See a passenger on the escalator](escalator-ride.png).
+
+The front view appears when the entire lower landing fits inside a lobby. An escalator from B1 to G, or one starting on the floor above a lobby, uses the [side view](passage-game.png). Both views have the same red handrails, silver steps and glass panels.
+
+A complete run costs one payment. An obstruction blocks the entire purchase. Without a floor above, build one flight at a time. Stack flights in the same three bays to finish the run. The landings support passengers only. **Inspect room** still selects the lobby behind the escalator.
+
+Use **Remove transport** on a single flight and click its lower landing with **Escalator** to replace both lanes for $7,000. In older saves every escalator gains return service automatically. Old one-bay links retain their size until you remove them. A replacement needs three bays.
+
 ## Extend or cancel
 
 The preview outlines the entire volume. A **+** marks new work, an **=** marks existing work and an **X** marks a blocked selection. The label over the ceiling identifies the first ordinary floor you can build. The quote includes the ceiling structure. A normal floor above the hall is a separate purchase.
@@ -42,7 +80,7 @@ A detached drag, a different height, an intervening room or slab, or inadequate 
 
 - The three catalogue entries `lobby-1`, `lobby-2` and `lobby-3` share the existing public lobby model. They inherit its rank, opening hours, staff and upkeep once per room. Height does not multiply street arrivals. The one-floor rate retains the current six-bay price of $12,000. The taller rates are provisional independent balance choices. The minimum width is one bay. The standard plot is [256 bays across](WIDE_SITES.md).
 - The player command in `GameSession` checks the street lobby on preview, blueprint replay and release, including extensions and excavations. The low-level structural builder also serves scenario setup and migration. It can reconstruct pre-rule layouts in their original transaction order. Those saves need a ground lobby for further floor construction.
-- Each lobby is one room on G. Its footprint stores width and height. The upper void and ceiling support are derived from that room. Only G carries lobby foot traffic. A sealed shaft can pass through a tall lobby between real supporting floors. It gains no landing, stop, walk connection or stair endpoint in the void. Exterior wings and level 249 retain their normal limits.
+- Each lobby is one room on G. Its footprint stores width and height. The upper void and ceiling support are derived from that room. People enter on G and can cross the hall on installed stairs or escalators. A sealed elevator shaft can pass through the open space between real floors. It gains no stop in that space. Exterior wings and level 249 retain their normal limits.
 - A successful release posts one capital expense and one topology change. The transaction records the variant, new bays and prior coverage. Rejected releases, preview, undo and paid overlap leave the live ledger unchanged. Demolition uses half of the actual construction and extension spending. Remove dependent slabs or shafts first and clear the existing operational safeguards.
 - Construction schema 4 records variable lobby history. Schemas 1–3 keep fixed six-by-one rooms, including adjacent ground sections and upper transfer lobbies. A legacy site with several adjoining lobby IDs can grow one outside edge at a time. A single modern lobby can grow both edges at once. Older game binaries cannot read the new schema.
 - The lobby interiors are original modular pixel artwork generated in the cutaway renderer. Glazing, doorways, reception desks, plants and lamps are drawn at their own scales. There is no automated height conversion, stepped roof or mezzanine tool.

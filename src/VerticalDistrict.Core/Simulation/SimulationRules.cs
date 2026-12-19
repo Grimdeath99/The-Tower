@@ -79,6 +79,9 @@ public sealed class SimulationRules
             rules._businesses = [.. rules.Businesses, hotel with { Id = HotelRoomTypes.Double, PriceMinor = 20_000 },
                 hotel with { Id = HotelRoomTypes.Twin, PriceMinor = 20_000 }];
         }
+        rules._businesses = [.. rules.Businesses, .. UtilityCatalog.All
+            .Where(d => catalog.TryGet(d.Id, out var facility) && facility!.Utility != null && !known.Contains(d.Id))
+            .Select(UtilityCatalog.Rule)];
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {
@@ -104,6 +107,8 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: conflicting public room capacity, price or hours.");
             if (facility.Office is { } office && b != OfficeCatalog.Rule(office))
                 throw new ContentValidationException($"{b.Id}: conflicting office capacity, hours or lease pricing.");
+            if (facility.Utility is { } plant && b != UtilityCatalog.Rule(plant))
+                throw new ContentValidationException($"{b.Id}: conflicting utility upkeep, operating hours or staffing.");
             if (facility.Leisure is { } venue && b != LeisureCatalog.Rule(venue))
                 throw new ContentValidationException($"{b.Id}: conflicting Leisure admission or staffing rules.");
             if (facility.Service is { IsLegacy: false } service && b != ServiceCatalog.Rule(service))

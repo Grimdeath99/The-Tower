@@ -12,6 +12,7 @@ public sealed partial class GameSession
         legacy["transport"]!.AsObject().Remove("placement");
         legacy["transport"]!.AsObject().Remove("localStopsAtEveryFloor");
         legacy["transport"]!.AsObject().Remove("expressStopsAtEveryFloor");
+        legacy["transport"]!.AsObject().Remove("escalatorIncludesReturnLane");
         return Fingerprint(legacy);
     }
 

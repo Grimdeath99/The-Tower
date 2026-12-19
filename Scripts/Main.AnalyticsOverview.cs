@@ -29,7 +29,6 @@ public partial class Main
             _ => TowerReport.RelativeChange(result,basis.Value)!.Value.ToString("+0.#;-0.#;0",CultureInfo.InvariantCulture)
                 + "% vs prior"
         };
-        bool full = !_scope.Floor.HasValue && _scope.Model == null;
         yield return new("Operating result","dollar",Green, money.Available ? ShortCash(result) : "—",
             PeriodLabel, money.Available ? comparison : "No history", "Finance",
             money.Available ? FinanceMoney(result) + " · Income less operating expenses. Comparisons use matching elapsed time and the absolute prior result."
@@ -48,11 +47,11 @@ public partial class Main
         yield return new("Satisfaction","smile",Aqua,Score(c.Satisfaction," /100"), "Current · rooms",
             c.Rooms.Length == 0 ? "No rooms" : $"{c.Rooms.Length:N0} scored", "Satisfaction",
             "Mean score of room experiences. The sparkline shows observed scores during the selected period.", c.SatisfactionTrend);
-        var load = full ? TowerReport.Load(c.Demand,c.Supply) : TowerReport.Load(c.Served,c.Demand);
-        yield return new(full ? "Utility load" : "Utility coverage", "bolt",Gold,Score(load,"%"),
-            full ? $"Current · {c.Demand} / {c.Supply}" : $"Current · {c.Served} / {c.Demand}",
+        var load = TowerReport.Load(c.Served,c.Demand);
+        yield return new("Utility coverage", "bolt",Gold,Score(load,"%"),
+            $"Current · {c.Served} / {c.Demand}",
             c.Demand > c.Served ? $"{c.Demand - c.Served} unserved" : c.Demand == 0 ? "No demand" : "All supplied",
-            "Utilities",full ? "Room slots required / shared slots available. This can exceed 100%." : "Supplied rooms / rooms requiring service.");
+            "Utilities","Supplied rooms / rooms requiring service.");
         yield return new("Noise index","noise",Lilac,Score(c.Noise," /24"),"Current · exposure",
             c.Noise == null ? "No sensitive rooms" : $"{c.Rooms.Count(r => r.Noise.HasValue)} sensitive rooms","Utilities",
             "Mean disturbance in homes, condos and hotel rooms. Higher means noisier.");

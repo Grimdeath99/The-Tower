@@ -57,6 +57,7 @@ public sealed partial class GameSession
         _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
         Transport = new TransportSystem(World, rules.Transport);
+        Transport.MachineryWearByBank=AdjustLiftWear;
         AttachTraffic();
         Notice("Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.", "Tutorial");
     }
@@ -118,6 +119,7 @@ public sealed partial class GameSession
     }
     public bool HasUtilities(long roomId)
     {
+        if (Metered) return SuppliedByGrid(roomId);
         // A provisional municipal connection supports the first 16 rooms; staffed plants extend capacity.
         var capacity = UtilityCapacity;
         return World.Rooms.OrderBy(r => r.Id).Take(capacity).Any(r => r.Id == roomId);
@@ -128,6 +130,7 @@ public sealed partial class GameSession
         if (op == null || room == null) return "Not commissioned";
         var rule = Rules.For(room.DefinitionId)!;
         if (!op.Open) return "Closed by manager";
+        if (_plant.ContainsKey(id)) return UtilityInfo(id)?.Status ?? "Not commissioned";
         if (FittingDecor(id)) return "Under construction";
         if (FittingVenue(id) || FittingService(id)) return "Installing equipment";
         if (OfficeCatalog.Find(rule.Id) is { } office)
@@ -141,7 +144,7 @@ public sealed partial class GameSession
     }
     private string? OperationIssue(RoomOperation op, BusinessRule rule, bool supplied, bool checkHours)
     {
-        if (!supplied) return "Utility capacity exceeded";
+        if (!supplied) return Metered ? UtilityInfo(op.RoomId)?.Status ?? "Disconnected" : "Utility capacity exceeded";
         if (ServiceCatalog.Find(rule.Id) is { } d)
         {
             if (FittingService(op.RoomId)) return "Installing equipment";
@@ -166,6 +169,7 @@ public sealed partial class GameSession
         foreach (var room in World.Rooms)
             if (!_operations.ContainsKey(room.Id) && Rules.For(room.DefinitionId) is { } rule)
             {
+                if (UtilityCatalog.Find(room.DefinitionId) is { } plant) AddUtility(room,plant);
                 if (OfficeCatalog.Find(room.DefinitionId) is { } office) AddOffice(room, office);
                 if (ServiceCatalog.Find(room.DefinitionId) is { } service) AddService(room, service);
                 if (World.Catalog.Get(room.DefinitionId).Leisure is { } v) AddVenue(room, v);
@@ -178,6 +182,7 @@ public sealed partial class GameSession
         foreach (var id in _operations.Keys.Where(id => Room(id) == null).ToArray())
         {
             _operations.Remove(id);
+            ForgetUtility(id);
             _offices.Remove(id);
             _leisure.Remove(id);
             RemoveService(id);
@@ -190,7 +195,9 @@ public sealed partial class GameSession
     {
         Tick = checked(Tick + 1);
         World.SetSimulationClock(Tick);
+        AdvanceSkyStructures();
         Transport.Step(Tick);
+        if (_plant.Count>0 && _plant.Values.Any(a=>a.Ready==Tick)) ResetGrid();
         if ((Tick + ClockOriginSeconds) % 86400 == 0) { CloseHotelNight(); StartServiceDay(); }
         AdvanceOffices();
         ResolveServiceWorkers();
@@ -202,6 +209,7 @@ public sealed partial class GameSession
         if (Tick % 60 == 0)
         {
             SynchronizeConstruction();
+            AdvanceUtilities();
             UpdateWallets();
             UpdateBusinesses();
             ScheduleServices();
@@ -232,6 +240,7 @@ public sealed partial class GameSession
         => PostBatch([new FinancialPosting(roomId, amount, category, description)]);
     private void SetOp(RoomOperation operation)
     {
+        if (Metered && _operations.TryGetValue(operation.RoomId,out var old) && (old.Open!=operation.Open || old.Staff!=operation.Staff || old.Condition!=operation.Condition)) ResetGrid();
         _presentations?.OperationChanged(operation);
         _operations[operation.RoomId] = operation;
     }

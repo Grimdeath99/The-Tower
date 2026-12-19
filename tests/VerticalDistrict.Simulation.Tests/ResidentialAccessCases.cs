@@ -29,11 +29,11 @@ internal static class ResidentialAccessCases
             var preview = game.ValidateRoom(home, 10, 1);
             Check(!preview.Success && preview.Message.Contains("floor 1") &&
                 !game.BuildRoom(home, 10, 1).Success && before == game.Serialize(),
-                "A disconnected or one-way entrance allowed a purchase or lost a payment.");
+                "A disconnected entrance allowed a purchase or lost a payment.");
         }
         RejectEntrance();
         Must(game.Transport.BuildEscalator(0, 3, 1, rules.EscalatorCostMinor));
-        RejectEntrance();
+        Must(game.ValidateRoom(home, 10, 1));
         Must(game.Transport.BuildStair(0, 7, rules.StairCostMinor));
         long id = Must(game.BuildRoom(home, 10, 1)).EntityId!.Value;
         long townhouse = Must(game.BuildRoom("tower-townhouse", 13, 1)).EntityId!.Value;

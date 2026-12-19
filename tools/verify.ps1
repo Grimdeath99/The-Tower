@@ -28,7 +28,7 @@ try {
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
         $flags = @("--$Scenario-smoke")
-        if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','subway','offices','company','passage')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -47,6 +47,10 @@ try {
         if ($smoke.ExitCode -ne 0) { throw "Godot exited with code $($smoke.ExitCode). Log: $logPath" }
         if ($errors.Count -gt 0) { throw "Godot reported errors: $($errors -join [Environment]::NewLine). Log: $logPath" }
         # Require a fresh marker in this process, even if a stale log was present.
+        if ($Scenario -eq 'services' -and $processOutput -cnotmatch '(?m)^OPERATIONS_MENU_PASS:') { throw "Crew menu checks failed. Log: $logPath" }
+        if ($Scenario -eq 'sky' -and $processOutput -cnotmatch '(?m)^SKY_TRANSPORT_PASS:') { throw "Sky Lobby transport checks failed. Log: $logPath" }
+        if ($Scenario -eq 'passage' -and $processOutput -cnotmatch '(?m)^ESCALATORS_SMOKE_PASS:') { throw "Escalator checks failed. Log: $logPath" }
+        if ($Scenario -eq 'passage' -and $processOutput -cnotmatch '(?m)^STAIRS_SMOKE_PASS:') { throw "Staircase checks failed. Log: $logPath" }
         if ($Scenario -eq 'subway' -and $processOutput -cnotmatch '(?m)^SUBWAY_ANIMATION_PASS:') { throw "Subway animation checks failed. Log: $logPath" }
         if ($Scenario -eq 'subway' -and $processOutput -cnotmatch '(?m)^SUBWAY_DEMAND_PASS:') { throw "Subway demand checks failed. Log: $logPath" }
         if ($Scenario -eq 'decor' -and $processOutput -cnotmatch '(?m)^SMALL_DECOR_PASS:') { throw "Small Decor checks failed. Log: $logPath" }
@@ -67,15 +71,17 @@ try {
     Invoke-VerticalDistrictSceneCheck -Scenario 'shops' -LogName 'shops-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'residential' -LogName 'residential-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'dining' -LogName 'dining-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'sky' -LogName 'sky-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'passage' -LogName 'passage-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'company' -LogName 'company-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'offices' -LogName 'offices-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'subway' -LogName 'subway-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'services' -LogName 'services-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'utility' -LogName 'utility-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'leisure' -LogName 'leisure-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'decor' -LogName 'decor-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'hotel' -LogName 'hotel-smoke.log'
-    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings, Analytics, Manage, scenery, room, shop, residential, dining, leisure, services, subway, offices, company names, multi-floor transport, decor and hotel scenes.'
+    Write-Host 'Verification passed. Solution build, seven test suites, construction, title, settings, Analytics, Manage, scenery, room, shop, residential, dining, leisure, services, utilities, subway, offices, company names, multi-floor transport, decor and hotel scenes.'
 }
 finally {
     Pop-Location

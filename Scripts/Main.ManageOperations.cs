@@ -129,7 +129,8 @@ public partial class Main
             RoomFact(body,"Open jobs",$"{health.Backlog:N0}","wrench");
             RoomFact(body,"Blocked",$"{health.Blocked:N0}");
             RoomFact(body,"Rooms supplied",$"{health.Served:N0} / {health.Demand:N0}","bolt");
-            RoomFact(body,"Shared utility slots",$"{health.Supply:N0}");
+            RoomFact(body,"Utility charges today",ExactMoney(Session.UtilityExpenseTodayMinor),"dollar");
+            body.AddChild(ManageButton("health-utilities", "Utility networks", () => OpenUtilityReport()));
             RoomNote(body,"Choose a room or job to investigate. The most urgent issues appear first by default.");
             foreach (var bank in Session.Transport.Banks.Where(b => b.AvailableCarCount == 0))
             {

@@ -23,6 +23,7 @@ public partial class TowerCanvas
                 : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+        if (definition.Utility!=null) return UtilityFrame(view);
         if (HotelCatalog.Find(definition.Id) is { } hotel) return HotelInterior(hotel, view);
         if (definition.Leisure != null) return LeisureInterior(definition, view);
         if (definition.Service != null) return ServiceInterior(definition, view);
@@ -40,6 +41,7 @@ public partial class TowerCanvas
 
     private Texture2D Interior(FacilityDefinition definition, bool bare, int style, bool bedDown = false)
     {
+        if (definition.Utility!=null) return RoomSprites.Get(definition.Id,"utility-0");
         if (definition.Id == "subway") return SubwayArt.Preview(OwnerGame?.Session?.LocationId ?? "tokyo");
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id, 0);
         if (definition.Leisure is { } venue) return LeisureArt.Interior(venue, 0, "quiet", 0);

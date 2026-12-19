@@ -36,6 +36,28 @@ public partial class TowerCanvas
                 index++;
             }
         }
+        // A lift can unload a whole group on one tick. Spread its walkers within
+        // their current span, converging at the doors. Hit testing uses this same pass.
+        if (OwnerGame.World.SkyStructures.Count > 0)
+        {
+            foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Walking
+                && j.RemainingRoute?.FirstOrDefault() is { Kind: RouteKind.Walk }
+                && OwnerGame.World.SkyAt((int)Math.Floor(j.X + .5), j.Floor) is { } hall && hall.Floor == j.Floor)
+                .GroupBy(j => (j.Floor, j.X, Leg: j.RemainingRoute![0])))
+            {
+                var (_, x, leg) = group.Key;
+                int count = group.Count();
+                if (count < 2) continue;
+                float available = (float)Math.Min(Math.Abs(x - leg.FromX), Math.Abs(x - leg.ToX)) * Bay;
+                float spacing = Math.Min(15, 2 * available / count);
+                int i = 0;
+                foreach (var walker in group.OrderBy(j => j.PersonId))
+                {
+                    queueOffsets[walker.PersonId] = new Vector2((i - (count - 1) * .5f) * spacing, -(i % 3) * 2);
+                    i++;
+                }
+            }
+        }
         foreach (var person in OwnerGame.Session.People)
         {
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
@@ -53,10 +75,40 @@ public partial class TowerCanvas
                 var connection = OwnerGame.Session.Transport.Stairs.FirstOrDefault(stair => stair.LowerFloor == lower && stair.X == leg.FromX);
                 if (connection != null)
                 {
-                    var width = OwnerGame.PlacementWidth(connection.Direction == 0 ? "stair" : "escalator-up");
+                    var width = OwnerGame.Session.Transport.ConnectionWidth(connection);
                     var area = StairOpening(connection.X, lower, width * Bay);
-                    position.X = connection.Direction == 0 ? StairPosition(area, lower, journey.DrawFloor - lower).X
-                        : (float)(area.Position.X + area.Size.X * (.09 + .82 * (journey.DrawFloor - lower)));
+                    if (connection.Direction == 0)
+                    {
+                        double progress = journey.DrawFloor - lower;
+                        position = StairPosition(area, lower, progress);
+                        left = leg.ToFloor > leg.FromFloor ? progress > .5 : progress < .5;
+                    }
+                    else if (!UsesLobbyEscalator(connection.X, lower, width))
+                    {
+                        // Side view alternates slope between floors. The return belt
+                        // sits one step behind the near belt and meets it at the ends.
+                        bool reverse = (lower & 1) != 0;
+                        bool up = leg.ToFloor > leg.FromFloor;
+                        float t = (float)Math.Clamp(journey.DrawFloor - lower, 0, 1);
+                        float run = reverse ? 1 - t : t;
+                        position.X = connection.X * Bay + width * Bay * ((8 + 64 * run) / StairWidth);
+                        if (!up) position.Y -= Math.Min(6, 64 * Math.Min(t, 1 - t));
+                        left = up == reverse;
+                        pose = PersonPose.Stand;
+                    }
+                    else
+                    {
+                        // Both belts run straight through a tall lobby. Use the same taper
+                        // as the sprite, including on old down-facing links.
+                        bool up = leg.ToFloor > leg.FromFloor;
+                        var (start, levels) = VisibleStairRun(connection.X, lower);
+                        float t = (float)Math.Clamp((journey.DrawFloor - start) / levels, 0, 1);
+                        float laneOffset = width == 1 ? 7 - 1.5f * t : (width * Bay / (float)StairWidth) *
+                            (levels == 1 ? 17 - 5 * t : 18 - 6 * t);
+                        position.X = (connection.X + width * .5f) * Bay + (up ? -laneOffset : laneOffset);
+                        left = false;
+                        pose = up ? PersonPose.EscalatorUp : PersonPose.EscalatorDown;
+                    }
                 }
             }
             // Walking, riding and changing floors always belong to transport. A contract,
@@ -144,7 +196,7 @@ public partial class TowerCanvas
         var worldPoint = (point - Origin) / Zoom;
         foreach (var link in OwnerGame.Session.Transport.Stairs.Where(s => s.LowerFloor == cell.Floor))
         {
-            int bays = OwnerGame.PlacementWidth(link.Direction == 0 ? "stair" : "escalator-up");
+            int bays = OwnerGame.Session.Transport.ConnectionWidth(link);
             if (StairOpening(link.X, cell.Floor, bays * Bay).HasPoint(worldPoint)) return OwnerGame.InspectTransportAt(link.X, cell.Floor);
         }
         return false;

@@ -10,7 +10,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 |---|---|---|
 | `floor` | Playable | Drag along a supported level, including basements, to build or extend sections. Overlapping existing coverage is free. Intentional gaps interrupt walking until connected. The playable site now spans [256 bays](WIDE_SITES.md). |
 | `lobby` | Playable | Drag or extend a contiguous lobby on G before building floors or basements. Arrivals use its left edge and rooms expose their route from that entrance. Independent lobby-throughput limits remain planned. |
-| `lobby_multilevel` | Playable | One entrance serves all three selectable heights. The hall reserves open space above G and supports a paid slab above its ceiling. Elevator shafts may pass through the interior without stops. The Double-height Atrium remains a separate amenity. |
+| `lobby_multilevel` | Playable | One entrance serves all three selectable heights. The hall supports a paid slab above its ceiling. Stairs and escalators carry three-bay landings through the open interior. Elevator shafts may pass through without stops. The Double-height Atrium remains a separate amenity. |
 | `transfer_lounge` | Partial | People walk between served banks on supported transfer floors. The lounge with its own footprint, amenities and expenses is planned. |
 | `skybridge`, `roof_terrace`, `facade` | Planned | Wing links, rooftop gardens and exterior sign anchors still need construction tools and operating rules. |
 | `plant_clearance` | Partial | Shafts and landings have reserved geometry and placement checks. Dedicated machinery floors and billable equipment clearance are planned. |
@@ -66,8 +66,8 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 
 | Design ID | Coverage | Gameplay |
 |---|---|---|
-| `stairs` | Playable | A bidirectional stair unit joins adjacent floors. Public and duty traffic can use it, offering an alternative to queued cars. Evacuation rules and individual fatigue budgets remain planned. |
-| `escalator` | Partial | Build an upward or downward unit between adjacent floors. It grants directional public access. A separate admission queue, ongoing belt occupancy and power outages remain planned. |
+| `stairs` | Playable | Three-bay flights join adjacent floors in both directions. A single click can connect a double or triple lobby to the floor above. Public and duty traffic can use the stairs. Evacuation rules and individual fatigue budgets remain planned. |
+| `escalator` | Partial | [Three-bay escalators](TRANSPORT_PLACEMENT.md#building-escalators) carry passengers both ways for $7,000 per floor. A single purchase spans one floor or a two- or three-floor lobby. All escalators use red rails, clear glass and silver treads. Ordinary floors show mirrored diagonals from the side. Only lobbies show the twin lanes from the front. A separate admission queue, ongoing belt occupancy and power outages remain planned. |
 | `elevator_local` | Playable | Drag a shaft between built floors, configure stops and add cars to its installation. People queue, board, ride and leave at their actual stops. Car and passenger inspectors expose waits and journeys. |
 | `elevator_express` | Partial | Express installations permit sparse stops and genuine local-to-express transfers. A distinct machinery footprint and fully balanced express economics remain planned. |
 | `elevator_service` | Partial | Service-only banks carry permitted duty journeys, including housekeeping and maintenance. Bulk supplies, waste collections and freight loads remain planned. |

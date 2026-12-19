@@ -182,7 +182,7 @@ public partial class Main
         ShowBuildCategory("Homes");
         Check(_sidebarCategory == "Residential" && Entries().Length == homes.Length, "Homes route.");
         ShowBuildCategory("Services");
-        Check(!Entries().Contains("hotel-room") && Entries().Contains("service-room") &&
+        Check(!Entries().Contains("hotel-room") && !Entries().Contains("service-room") && Entries().Contains("family-clinic") &&
             !Entries().Intersect(homes.Select(d => d.Id)).Any()
             && Session.Serialize() == original, "Hospitality routing or world mutation during navigation.");
 

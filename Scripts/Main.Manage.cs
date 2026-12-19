@@ -66,7 +66,6 @@ public partial class Main
             ("Health","Building health","wrench","Condition, jobs"),
             ("Analytics","Analytics","chart","Trends, alerts"),
             ("Policies","Policies","layers","Elevator access"),
-            ("Settings","Settings","settings","Game preferences"),
             ("District","District","district","Saves, guides")
         })
         {
@@ -269,7 +268,6 @@ public partial class Main
     private void VisitManagePage(string page)
     {
         if (page == "Pricing") { OpenPricing(); return; }
-        if (page == "Settings") { OpenSettings(SettingsOrigin.Manage); return; }
         if (page == "Analytics") { ToggleAnalytics(); return; }
         if (AnalyticsOpen) CloseAnalytics();
         _manageSearch.ReleaseFocus();

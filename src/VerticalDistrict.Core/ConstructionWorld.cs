@@ -69,6 +69,8 @@ public sealed record LedgerEntry(
     public bool ExpandedSubway { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ExpandedCinema { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SkyChange? Sky { get; init; }
 }
 
 /// <summary>
@@ -122,6 +124,7 @@ public sealed partial class ConstructionWorld
         CashMinor = startingCash;
         Rank = rank;
         Rooms = _rooms.AsReadOnly();
+        SkyStructures = _sky.AsReadOnly();
         Ledger = _ledger.AsReadOnly();
     }
 
@@ -153,6 +156,13 @@ public sealed partial class ConstructionWorld
         if (topFloor >= floorLimit)
             return room.Office == null ? Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.")
                 : Fail($"Floor {floorLimit}, bay {x + 1} exceeds the {floorLimit}-floor limit at rank {Rank}.");
+        if (_sky.Count > 0)
+            for (int level = floor; level <= topFloor; level++)
+            {
+                var overlap = SkyMask(level) & SpanMask(x, x + room.Width);
+                if (overlap != 0)
+                    return Fail($"Floor {level}, bay {FirstBay(overlap) + 1} is reserved for a Sky Lobby or Skybridge.");
+            }
         // Report the first missing slab or overlapping room, bottom-up and left-to-right.
         if (room.Office != null)
         {
@@ -204,6 +214,9 @@ public sealed partial class ConstructionWorld
     {
         var room = _rooms.Find(r => r.Id == id);
         if (room is null) return Fail("This room no longer exists.");
+        if (room.DefinitionId == "lobby" && room.Floor == 0 && _sky.Count > 0
+            && !_rooms.Any(r => r.Id != id && r.Floor == 0 && r.DefinitionId == "lobby"))
+            return Fail("The Sky Lobbies need a street entrance. Keep the last ground lobby.");
         if (room.LobbyHeight is > 1 && (FloorMask(room.Floor + RoomHeight(room)) & RoomMask(room)) != 0)
             return Fail("Remove the floor supported by this lobby's ceiling first.");
         // Salvage is rounded down in minor units, once, on removing the actual instance.
@@ -227,6 +240,7 @@ public sealed partial class ConstructionWorld
     {
         if (floor == 0) return Fail("The ground floor is the permanent structural foundation.");
         if (!_floorMasks.ContainsKey(floor)) return Fail("There is no floor slab here.");
+        if ((SkyMask(floor) & FloorMask(floor)) != 0) return Fail("Remove the Sky Lobby on this floor first.");
         if (_rooms.Any(room => floor >= room.Floor && floor < room.Floor + (room.LobbyHeight.HasValue ? 1 : RoomHeight(room))))
             return Fail("Demolish every room touching this floor first.");
         if (Floors.Any(other => floor > 0 ? other > floor : other < floor))

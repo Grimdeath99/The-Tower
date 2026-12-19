@@ -6,7 +6,11 @@ public enum ServiceTaskStatus { Pending, Assigned, Traveling, InProgress, Comple
 /// <summary>One authoritative job. Terminal entries retain historical references, not live ownership.</summary>
 public sealed record ServiceTask(long Id, long RoomId, ServiceTaskKind Kind, ServiceTaskStatus Status,
     long? WorkerPersonId, long? DepotRoomId, long CreatedTick, long UpdatedTick, long? WorkDueTick,
-    long? FinishedTick, string Reason);
+    long? FinishedTick, string Reason)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KitUsed { get; init; }
+}
 
 public sealed record ServiceStaffSummary(long DepotRoomId, int Hired, int Available, int Dispatched,
     int Traveling, int Working, int ReturningOrBlocked, long DailyWagesMinor, bool Open, bool Accessible);

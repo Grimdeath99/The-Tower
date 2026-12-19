@@ -6,18 +6,50 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    // The transport layer obscures furniture, not the corridor in front of it.
+    // Enclosed shafts obscure furniture. Open stair flights leave the room visible.
     // Index physical bays only. Landing clearances and spacing still show room art.
-    private readonly Dictionary<(int X, int Floor), (int Bank, bool UpperOnly)> _passages = [];
+    private readonly Dictionary<(int X, int Floor), int> _passages = [];
     private TransportSystem? _passageTransport;
-    private int _passageVersion;
+    private int _passageVersion, _passageWorldVersion;
+    private readonly Dictionary<(int X, int Floor), (int Base, int Height)> _lobbyStairRuns = [];
+
+    // The lower landing determines the view. The whole opening must fit inside
+    // one lobby, including its open upper levels. B1 entering G stays side-on.
+    private readonly Dictionary<(int X, int Floor), (int End, int Base, int Height)> _lobbyOpenings = [];
+
+    internal bool UsesLobbyEscalator(int x, int lower, int widthBays)
+    {
+        RefreshPassages();
+        return _lobbyOpenings.TryGetValue((x, lower), out var hall) && x + widthBays <= hall.End;
+    }
+
+    internal (int Base, int Height) VisibleStairRun(int x, int lower)
+    {
+        RefreshPassages();
+        return _lobbyStairRuns.GetValueOrDefault((x, lower), (lower, 1));
+    }
 
     private void RefreshPassages()
     {
         var transport = OwnerGame.Session.Transport;
-        if (_passageTransport == transport && _passageVersion == transport.TopologyVersion) return;
+        if (_passageTransport == transport && _passageVersion == transport.TopologyVersion &&
+            _passageWorldVersion == OwnerGame.World.TopologyVersion) return;
+        _passageWorldVersion = OwnerGame.World.TopologyVersion;
         _passageTransport = transport;
         _passageVersion = transport.TopologyVersion;
+        _lobbyOpenings.Clear();
+        void IndexHall(int first, int end, int bottom, int height)
+        {
+            for (int bay = first; bay < end; bay++)
+            for (int floor = bottom; floor < bottom + height; floor++)
+                _lobbyOpenings[(bay, floor)] = (end, bottom, height);
+        }
+        foreach (var room in OwnerGame.World.Rooms)
+            if (room.DefinitionId == "lobby")
+                IndexHall(room.X, room.X + OwnerGame.World.RoomWidth(room), room.Floor, OwnerGame.World.RoomHeight(room));
+        foreach (var hall in OwnerGame.World.SkyStructures)
+            if (!hall.IsBridge)
+                IndexHall(hall.X, hall.End, hall.Floor, hall.Height);
         _passages.Clear();
         foreach (var bank in transport.Banks)
         foreach (var part in transport.FootprintsFor(bank.Definition))
@@ -25,23 +57,30 @@ public partial class TowerCanvas
             if (part.Channel != PlacementChannel.TransportInstallation) continue;
             for (int bay = part.X; bay < part.X + part.Width; bay++)
             for (int floor = part.Floor; floor < part.Floor + part.Height; floor++)
-                _passages[(bay, floor)] = (bank.Definition.Id, false);
+                _passages[(bay, floor)] = bank.Definition.Id;
         }
+        // A complete aligned stack shares one sprite, even when built flight by flight
+        // or loaded from a save. Missing flights leave the others individually visible.
+        _lobbyStairRuns.Clear();
+        var flights = new HashSet<(int X, int Lower, bool Belt)>();
         foreach (var stair in transport.Stairs)
+            if (transport.ConnectionWidth(stair) * Bay == StairWidth)
+                flights.Add((stair.X, stair.LowerFloor, stair.Direction != 0));
+        foreach (var (x, lower, belt) in flights)
         {
-            int width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up");
-            for (int bay = stair.X; bay < stair.X + width; bay++)
-            {
-                _passages[(bay, stair.LowerFloor)] = (0, false);
-                // A continuing flight owns the shared landing, regardless of build order.
-                _passages.TryAdd((bay, stair.LowerFloor + 1), (0, true));
-            }
+            if (!_lobbyOpenings.TryGetValue((x, lower), out var hall) || hall.Base != lower ||
+                hall.Height is not (2 or 3) || x + StairWidth / Bay > hall.End ||
+                !flights.Contains((x, lower + 1, belt)) ||
+                hall.Height == 3 && !flights.Contains((x, lower + 2, belt))) continue;
+            // Separate stacks can share an axis, e.g. a street hall and several
+            // transfer halls directly above it. Index every rider's current leg.
+            for (int level = lower; level < lower + hall.Height; level++)
+                _lobbyStairRuns[(x, level)] = (lower, hall.Height);
         }
     }
 
     private bool VisiblePassage(int bay, int floor) =>
-        OwnerGame.ActiveTool != "inspect-room" && _passages.TryGetValue((bay, floor), out var part)
-        && (part.Bank == 0 || OwnerGame.ShowShaft(part.Bank));
+        OwnerGame.ActiveTool != "inspect-room" && _passages.TryGetValue((bay, floor), out int bank) && OwnerGame.ShowShaft(bank);
 
     private IEnumerable<(int Start, int End)> RoomSpans(int x, int floor, int width)
     {
@@ -73,7 +112,9 @@ public partial class TowerCanvas
 
     private Rect2 StairOpening(int bay, int floor, int width)
     {
+        if (width == 3 * Bay) return CoreOpening(bay, floor, width);
         bool Clear(int x, int level) => OwnerGame.World.HasFloor(level, x) && OwnerGame.RoomAt(x, level) == null
+            && OwnerGame.World.SkyAt(x, level) == null
             && !OwnerGame.Session.Transport.Occupies(x, level);
         // Two separate flights can trim into the same empty bay from opposite sides.
         float Apron(int x) => Clear(x, floor) && Clear(x, floor + 1) ? Bay * .45f : 0;
@@ -166,76 +207,70 @@ public partial class TowerCanvas
     private static Vector2 StairPosition(Rect2 bounds, int floor, double progress)
     {
         float t = (float)Math.Clamp(progress, 0, 1);
+        if (bounds.Size.X == 3 * Bay)
+        {
+            // The first and last three bays line up on every stacked flight.
+            // Sixteen 3 × 2 treads lead to a short horizontal half landing.
+            float rise = t <= .5f ? t * 2 : 2 - t * 2;
+            float run = Math.Min(1, rise * 1.125f);
+            float y = (t <= .5f ? run : 2 - run) * 32;
+            return new Vector2(bounds.Position.X + 13 + 54 * rise, -floor * Story - 7 - y);
+        }
         float x = bounds.Position.X + bounds.Size.X * (.11f + .78f * (1 - Math.Abs(2 * t - 1)));
         return new Vector2(x, -(floor + t) * Story - 6);
     }
 
-    private static void PaintStairWall(PixelArt p, bool basement, bool alternate)
+    // Treads and glass rails are separate transparent layers, with passengers between them.
+    private const int StairWidth = 3 * Bay;
+    private readonly record struct FlightArt(int X, int Lower, int Floors, int Direction, int Width);
+    private readonly List<FlightArt> _visibleFlights = [];
+    private readonly Texture2D?[] _stairSheets = new Texture2D?[3];
+    private readonly Texture2D?[] _escalatorSheets = new Texture2D?[3];
+
+    private Texture2D? _narrowEscalator, _sideEscalator;
+
+    private void DrawFlightLayer(FlightArt flight, int layer, Color tint)
     {
-        int w = p.Width, h = p.Height;
-        p.R(0, 0, w, h, "242c33");
-        p.R(2, 2, w - 5, h - 4, basement ? "515c5e" : alternate ? "716d64" : "697172");
-        p.R(3, 5, w - 7, 5, basement ? "434c4f" : "555958");
-        p.R(3, 10, w - 7, 2, basement ? "4a5557" : "626663");
-        p.R(2, h / 2 - 1, w - 5, 5, basement ? "3c484c" : "4b5557");
-        p.R(3, h / 2 + 5, w - 7, 1, basement ? "65706d" : "88877b");
-        p.R(3, h - 12, w - 6, 9, basement ? "3e494d" : "475154");
-        p.R(2, h - 4, w - 4, 2, "787b72");
-        p.R(w - 6, 3, 3, h - 7, "434b4c"); p.R(w - 3, 2, 2, h - 3, "252f34");
-        p.R(2, 1, w - 4, 2, "7b7f78"); p.R(4, 4, w - 8, 1, "414949");
-
-        // A recessed door at the lower landing, with a glazed upper panel and horizontal push bar.
-        int dx = 5, dw = Math.Clamp(w / 4, 8, 16), dy = h - 28;
-        p.R(dx + 2, dy - 1, dw + 2, 26, "354044");
-        p.R(dx, dy, dw, 25, "202c32"); p.R(dx + 1, dy + 1, dw - 2, 23, "7c8581");
-        p.R(dx + 2, dy + 2, dw - 4, 21, basement ? "485957" : "536367");
-        p.R(dx + 3, dy + 4, dw - 6, 8, "32444b"); p.R(dx + 4, dy + 5, Math.Max(1, dw - 8), 4, "829290");
-        p.R(dx + 2, dy + 14, dw - 4, 1, "b8beb0"); p.R(dx + 2, dy + 15, dw - 4, 1, "3a4649");
-        p.R(dx + 2, dy - 4, dw - 4, 2, basement ? "82ac94" : "a3b7a3");
-
-        // Modest stepped pools of light keep the pale rails in front legible.
-        int lamp = Math.Clamp((int)(w * .68f), 9, w - 8);
-        p.R(lamp - 2, 10, 5, 5, "838075"); p.R(lamp - 4, 13, 9, 6, "817f72");
-        p.R(lamp - 5, 19, 11, 5, "77786d"); p.R(lamp - 6, 24, 13, 3, "70736b");
-        p.R(lamp - 3, 8, 7, 3, "3b474a"); p.R(lamp - 2, 9, 5, 2, "f3d9a1");
-        p.R(lamp - 1, 11, 3, 1, "c4ae80");
-        if (basement)
-        {
-            p.R(w - 9, 7, 2, h - 14, "788582"); p.R(w - 10, 16, 4, 2, "495557");
-        }
+        bool belt = flight.Direction != 0;
+        var sheets = belt ? _escalatorSheets : _stairSheets;
+        int height = Story * flight.Floors + (belt ? 24 : 20);
+        bool side = belt && !UsesLobbyEscalator(flight.X, flight.Lower, flight.Width / Bay);
+        bool narrow = belt && !side && flight.Width == Bay;
+        var sheet = side ? (_sideEscalator ??= GD.Load<Texture2D>("res://Assets/Cutaway/escalator-side.png"))
+            : narrow ? (_narrowEscalator ??= GD.Load<Texture2D>("res://Assets/Cutaway/escalator-narrow.png"))
+            : (sheets[flight.Floors - 1] ??= LoadFlightSheet(belt, flight.Floors));
+        int phase = belt && RoomMotion ? (int)(_decorSeconds * 12) % 8 : 0;
+        int sourceWidth = narrow ? Bay : StairWidth;
+        var target = new Rect2(flight.X * Bay, -flight.Lower * Story - height, flight.Width, height);
+        int row = side ? flight.Lower & 1 : 0;
+        var source = new Rect2((phase * 2 + layer) * sourceWidth, row * height, sourceWidth, height);
+        DrawTextureRectRegion(sheet, target, source, tint);
     }
 
-    private void DrawStairwell(int column, int lower, int width, int direction, Color trim)
+    private static Texture2D LoadFlightSheet(bool belt, int floors)
     {
-        var area = StairOpening(column, lower, width);
-        float x = area.Position.X, w = area.Size.X;
-        float floorY = -lower * Story - 6;
-        int pixels = Mathf.RoundToInt(w);
-        bool basement = lower < 0, alternate = lower % 2 == 0;
-        var wall = Art($"stair-wall-{pixels}-{basement}-{alternate}", pixels, Story, p => PaintStairWall(p, basement, alternate));
-        DrawTextureRect(wall, new Rect2(x, floorY - Story, w, Story), false);
-        // Mark the last upper landing against the room interior.
-        if (_passages[(column, lower + 1)].UpperOnly &&
-            OwnerGame.RoomAt(column, lower + 1) != null)
+        string family = belt ? "escalator" : "stairs";
+        string suffix = floors == 1 ? "" : $"-{floors}";
+        return GD.Load<Texture2D>($"res://Assets/Cutaway/{family}{suffix}.png");
+    }
+
+    private void DrawStairwell(int column, int lower, int width, int direction, Color trim, int floors)
+    {
+        if (width == StairWidth || direction != 0)
         {
-            float left = column * Bay, top = floorY - Story - 37;
-            Rect(left, top, width, 37, "222e37");
-            Rect(left + 2, top + 2, width - 4, 34, "525f63");
-            Rect(left + 4, top + 8, width - 8, 28, "24303c");
-            Rect(left + 6, top + 10, width - 12, 24, "3d5059");
-            Rect(left + 8, top + 12, width - 16, 8, "84a0a9");
-            Rect(left + 6, top + 23, width - 12, 1, "bfc9bf");
-            Rect(left + width / 2 - 4, top + 4, 8, 2, direction == 0 ? "a7ead1" : "ffcd77");
-            DrawLine(new(left, top + 37), new(left + width, top + 37), trim, 2);
+            var flightArt = new FlightArt(column, lower, floors, direction, width);
+            DrawFlightLayer(flightArt, 0, Colors.White);
+            _visibleFlights.Add(flightArt);
+            return;
         }
-        int flights = direction == 0 ? 2 : 1;
-        for (int flight = 0; flight < flights; flight++)
+
+        // Keep pre-expansion stairs within their original opening.
+        var area = StairOpening(column, lower, width);
+        for (int flight = 0; flight < 2; flight++)
         {
-            Vector2 start = direction == 0 ? StairPosition(area, lower, flight / 2f)
-                : new Vector2(x + w * .09f, floorY);
-            Vector2 end = direction == 0 ? StairPosition(area, lower, (flight + 1) / 2f)
-                : new Vector2(x + w * .91f, floorY - Story);
-            int steps = flights == 2 ? 10 : 14;
+            Vector2 start = StairPosition(area, lower, flight / 2f);
+            Vector2 end = StairPosition(area, lower, (flight + 1) / 2f);
+            const int steps = 10;
             DrawLine(start + new Vector2(0, 2), end + new Vector2(0, 2), C("282f33"), 3);
             for (int s = 0; s < steps; s++)
             {
@@ -248,6 +283,5 @@ public partial class TowerCanvas
             DrawLine(start - new Vector2(0, 9), end - new Vector2(0, 9), C("e1e3db"), 1.5f);
             DrawLine(start - new Vector2(4, 0), start + new Vector2(4, 0), trim, 2);
         }
-        if (direction != 0) Caption(new Vector2(x + 4, floorY - 5), OwnerGame.PairedEscalators ? "↑↓" : direction > 0 ? "↑" : "↓", 13, C("f2c789"));
     }
 }

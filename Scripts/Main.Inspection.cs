@@ -66,7 +66,7 @@ public partial class Main
     }
 
     private void ClearEntitySelection()
-    { SelectedPieceId = null; SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; SelectedConnection = null; }
+    { SelectedSkyId = null; SelectedPieceId = null; SelectedId = null; SelectedPersonId = null; SelectedBankId = null; SelectedCarId = null; SelectedConnection = null; }
 
     private void LocateSelectedPerson()
     {
@@ -268,6 +268,8 @@ public partial class Main
 
     private void ResetSessionView()
     {
+        _utilityReportRoom = MovingUtility = null;
+        UtilityOverlay = _preferredUtilityOverlay;
         _removedRoom = null;
         _signShowing = null;
         _hiddenShafts.Clear();
@@ -278,7 +280,6 @@ public partial class Main
         ClearEntitySelection();
         foreach (var window in _managementWindows) window.Hide();
         ResetDashboard();
-        RefreshEscalatorTools();
         Canvas.ResetView(); SetTool("select"); Refresh();
     }
 

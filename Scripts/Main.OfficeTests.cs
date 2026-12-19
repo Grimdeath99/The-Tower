@@ -51,7 +51,7 @@ public partial class Main
         GD.Print("OFFICES_ART_PASS: 24 cutaways, six states and 1560 distinct employee positions.");
 
         Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
-        Build(Session.BuildLobby(0,0,14,1));
+        Build(Session.BuildLobby(0,0,12,1));
         for (int floor=1; floor<=8; floor++) Build(Session.BuildFloorSpan(floor,0,30));
         Build(Session.Transport.InstallBank(new BankDefinition(1,3,0,8,Enumerable.Range(0,9).ToArray()),_rules.ElevatorCostMinor));
         for (int level=0; level<8; level++) Build(Session.Transport.BuildStair(level,5,_rules.StairCostMinor));
@@ -113,9 +113,9 @@ public partial class Main
         var hq = RoomAt(6,8)!;
         Build(Session.SetOfficeAsk(hq.Id,80));
         Build(Session.BuildRoom("utility-room",26,0));
-        Build(Session.BuildRoom("cafe",14,0));
-        Build(Session.BuildRoom("shop",20,0));
-        Build(Session.BuildRoom("public-restroom",18,0));
+        Build(Session.BuildRoom("cafe",12,0));
+        Build(Session.BuildRoom("shop",18,0));
+        Build(Session.BuildRoom("public-restroom",16,0));
         Build(Session.BuildRoom("maintenance-shop",23,3));
         Build(Session.BuildRoom("public-restroom",28,3));
         Build(Session.BuildRoom("security-room",0,1));

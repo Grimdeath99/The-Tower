@@ -43,8 +43,8 @@ internal static class TransportFloorSpanCases
             Good(world.BuildFloorSpan(2, width - 10, width));
             Good(t.ResizeBank(1, 0, 2, 1));
             Good(t.ConfigureBank(t.Banks.Single().Definition with { Stops = [0, 1, 2] }));
-            Good(t.BuildStair(1, right - 3));
-            Good(t.BuildEscalator(0, right - 6, 1));
+            Good(t.BuildStair(1, right - 4));
+            Good(t.BuildEscalator(0, right - 8, 1));
             Check(t.CanReach(0, 0, 2, right) && t.Occupies(right, 2) && t.Occupies(right - 6, 1),
                 "Transport failed to reach the new upper floor.");
             Good(t.SetBankOutOfService(1, true));
@@ -104,7 +104,7 @@ internal static class TransportFloorSpanCases
         void SeparateHalls()
         {
             var world = World();
-            Good(world.BuildFloorSpan(1, 0, 5)); Good(world.BuildFloorSpan(1, 10, 16));
+            Good(world.BuildFloorSpan(1, 0, 6)); Good(world.BuildFloorSpan(1, 10, 17));
             var t = new TransportSystem(world);
             Good(t.InstallBank(new(1, 1, 0, 1, [0, 1], Capacity: 1, AdditionalShafts: [new(2, 12)])));
             Good(t.SetCarOutOfService(1, 2, true));
@@ -216,7 +216,7 @@ internal static class TransportFloorSpanCases
         {
             var rules = SimulationRules.Load(File.ReadAllText("Data/simulation.rules.json"), catalog);
             var game = new GameSession(catalog, rules, LocationCatalog.Load(File.ReadAllText("Data/locations.json")));
-            Good(game.World.BuildFloorSpan(1, 0, 7)); Good(game.World.BuildFloorSpan(1, 8, 17));
+            Good(game.World.BuildFloorSpan(1, 0, 7)); Good(game.World.BuildFloorSpan(1, 8, 18));
             Good(game.BuildRoom("lobby", 0, 0)); Good(game.Transport.BuildStair(0, 1)); Good(game.Transport.BuildStair(0, 15));
             var cafe = game.BuildRoom("cafe", 2, 1); Good(cafe);
             Good(game.BuildRoom("public-restroom", 8, 1));

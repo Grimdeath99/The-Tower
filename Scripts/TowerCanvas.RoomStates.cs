@@ -81,6 +81,7 @@ public partial class TowerCanvas
     private void DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
     {
         var room = view.Room;
+        if (UtilityCatalog.Find(room.DefinitionId) is {} utility) { PlantTechnicians(surface,x,y,w,view,utility); return; }
         if (room.DefinitionId == "subway") { DrawSubway(surface, x, y, view); return; }
         var state = view.State;
         if (DecorCatalog.IsSmallRoom(room.DefinitionId))

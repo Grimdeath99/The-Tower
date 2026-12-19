@@ -51,6 +51,7 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
         "subway" or "dock" => new(RoomActivityPolicy.Circulation, BusyFlow: 3, RetainFlow: 2),
         _ when ServiceCatalog.Find(definitionId) is { } service =>
             new(service.IsOperations ? RoomActivityPolicy.Dispatch : RoomActivityPolicy.PublicService),
+        _ when UtilityCatalog.IsRoom(definitionId) => new(RoomActivityPolicy.Plant, BusyPercent: 80, RetainPercent: 65),
         "utility-room" => new(RoomActivityPolicy.Plant, BusyPercent: 80, RetainPercent: 65),
         "public-restroom" => new(RoomActivityPolicy.Restroom),
         "billboard" => new(RoomActivityPolicy.ServiceOnly),
@@ -102,6 +103,7 @@ public sealed record RoomPresentation(RoomInstance Room, RoomVisualProfile Profi
     public int OutsideQueue => WaitingOutside.Count;
     public string Label => State switch
     {
+        RoomVisualState.SomePeople when UtilityCatalog.IsRoom(Room.DefinitionId) => "Moderate load",
         RoomVisualState.SomePeople => "Some people",
         RoomVisualState.Vacant when Profile.Vacancy == RoomVacancyPolicy.Ownership => "For sale",
         RoomVisualState.Vacant when Profile.Activity == RoomActivityPolicy.Household => "For rent",

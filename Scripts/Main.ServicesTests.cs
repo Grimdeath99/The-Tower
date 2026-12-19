@@ -51,8 +51,13 @@ public partial class Main
         ResetSessionView();
         ShowSidebarHome(false);
         _runner.SetSpeed(0);
-        Build(Session.BuildRoom("tower-service-center",8,0));
         FramePlacement(12,1);
+        await ClickPlacementControl(_sidebarChoices["Utilities"].Row);
+        await ClickPlacementControl(_utilityTabs["operations"]);
+        await Layout();
+        await ClickPlacementControl(_roomList.GetNode<Button>("tower-service-center"));
+        await PointerClick(8,0);
+        Check(RoomAt(8,0)?.DefinitionId == "tower-service-center", "Construct a crew depot from Utilities");
         var hub = RoomAt(12,2)!.Id;
         Check(hub == RoomAt(8,0)?.Id,"Triple-height identity");
         SetTool("demolish");
@@ -86,6 +91,9 @@ public partial class Main
         await ClickPlacementControl(_serviceTabs["healthcare"]);
         Canvas.VerifyOccupantAnchors();
         await Capture("menu");
+        ShowBuildCategory("Operations");
+        await Layout();
+        await Capture("crews");
         OpenServiceControls(clinic);
         await Capture("operations");
         OpenServicesReport();

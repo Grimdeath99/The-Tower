@@ -84,6 +84,10 @@ public sealed partial class ConstructionWorld
         long cost = FloorSpanCost(Catalog.FloorConstructionCostMinor, before, added);
         var bounds = ValidateFloorBounds(floor);
         if (!bounds.Success) return new(floor, first, lastExclusive, existing, added, 0, bounds with { CostMinor = cost });
+        BigInteger sky = added & SkyMask(floor);
+        if (sky != 0)
+            return new(floor, first, lastExclusive, existing, added, sky,
+                new(false, $"Bay {FirstBay(sky) + 1} is reserved for a Sky Lobby or Skybridge.", cost));
         // A tall lobby has no walkable intermediate surface. Its roof carries a normal paid slab.
         BigInteger reserved = added & LobbyVoidMask(floor);
         if (reserved != 0)

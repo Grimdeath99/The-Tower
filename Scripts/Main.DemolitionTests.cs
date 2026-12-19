@@ -33,7 +33,7 @@ public partial class Main
         Build(game.SetStaff(depot, 1));
         Build(game.RepairRoom(target));
         Build(game.BuildRoom("atrium", 11, 1));
-        Build(game.BuildRoom("shop", 16, 0));
+        Build(game.BuildRoom("shop", 12, 0));
         Build(game.BuildRoom("cafe", 20, 0));
         Build(game.BuildRoom("studio", 5, 2));
         if (game.Occupancy(office) == 0 || game.HotelBookingFor(hotel)?.Status != HotelBookingStatus.Reserved ||

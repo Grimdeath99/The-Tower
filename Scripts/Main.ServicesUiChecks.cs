@@ -40,8 +40,11 @@ public partial class Main
         ShowSidebarHome(false);
         await Layout();
         await ClickPlacementControl(_sidebarChoices["Services"].Row);
-        Check(_roomList.GetChildCount() == ServiceCatalog.Rooms.Count + 1 && _roomList.HasNode("public-restroom"), "Card count");
-        foreach (var room in ServiceCatalog.Rooms)
+        var crews = ServiceCatalog.Rooms.Where(room => room.IsOperations).ToArray();
+        Check(_roomList.GetChildCount() == 19 && _roomList.HasNode("public-restroom") &&
+            !_serviceTabs.ContainsKey("operations") && crews.All(room => !_roomList.HasNode(room.Id)),
+            "Services should only contain public facilities");
+        void CheckCard(ServiceDefinition room)
         {
             var card = _roomList.GetNode<Button>(room.Id);
             var expected = new[] { room.Name, room.Group, $"{room.Width} × {room.Height}", ServiceHours(room.OpenHour, room.CloseHour),
@@ -52,12 +55,22 @@ public partial class Main
                 card.FindChild("Interior", true, false) is TextureRect { Texture: not null }, room.Id + " card, " + labels);
             Check(CatalogueDescription(Catalog.Get(room.Id)).Contains(room.Description), "Guide " + room.Id);
         }
-        foreach (string group in ServiceCatalog.Groups)
+        foreach (var room in ServiceCatalog.Rooms.Where(room => !room.IsOperations)) CheckCard(room);
+        foreach (string group in PublicServiceGroups)
         {
             await ClickPlacementControl(_serviceTabs[group.ToLowerInvariant()]);
             Check(_roomList.GetChildCount() == (group == "Convenience" ? 7 : 6) &&
                 ServiceCatalog.Rooms.Where(d => d.Group == group).All(d => _roomList.HasNode(d.Id)), group);
         }
+        await ClickPlacementControl(_serviceTabs["all"]);
+        _search.Text = "janitor_station";
+        RefreshRoomList();
+        Check(!_roomList.HasNode("service-room"), "Crew search leaked into Services");
+        ShowBuildCategory("Operations");
+        await Layout();
+        Check(_sidebarCategory == "Utilities" && _utilityFilter == "operations" &&
+            _roomList.GetChildCount() == 6 && crews.All(r => _roomList.HasNode(r.Id)), "Find crews link");
+        foreach (var room in crews) CheckCard(room);
         _search.Text = "janitor_station";
         RefreshRoomList();
         Check(_roomList.GetChildCount() == 1 && _roomList.HasNode("service-room"), "Shared cleaner ID");
@@ -66,12 +79,26 @@ public partial class Main
         LoadServiceFavorites();
         Check(star.ButtonPressed && _favoriteServices.Contains("service-room") && ActiveTool == "select", "Favorite");
         _search.Clear();
-        _favoriteServicesOnly.SetPressedNoSignal(true);
+        _favoriteCrewsOnly.SetPressedNoSignal(true);
         RefreshRoomList();
         Check(_roomList.GetChildCount() == 1 && _roomList.HasNode("service-room"), "Favorites filter");
         FocusBuildEntry("Services", "security_office");
         await Layout();
-        Check(_serviceFilter == "operations" && _roomList.HasNode("security-room") && ActiveTool == "select", "Alias link");
+        Check(_sidebarCategory == "Utilities" && _utilityFilter == "operations" &&
+            _roomList.HasNode("security-room") && !_favoriteCrewsOnly.ButtonPressed && ActiveTool == "select", "Alias link");
+        foreach (var crew in crews)
+        {
+            Check(CatalogueGroup(Catalog.Get(crew.Id)) == "Utilities", "Global category " + crew.Id);
+            await ClickPlacementControl(_roomList.GetNode<Button>(crew.Id));
+            Check(ActiveDefinition == crew.Id && ActiveTool == "room" && _sidebarCategory == "Utilities", crew.Id + " placement tool");
+        }
+        await ClickPlacementControl(_utilityTabs["maintenance"]);
+        Check(ActiveTool == "select" && crews.All(r => !_roomList.HasNode(r.Id)), "Unexpected duplicate or armed crew tool");
+        SetTool("room", "janitor_station");
+        Check(ActiveDefinition == "service-room" && _utilityFilter == "operations" && _sidebarCategory == "Utilities",
+            "Civic Center direct build");
+        SetTool("select");
+        GD.Print("OPERATIONS_MENU_PASS: six crew rooms in Utilities, 19 public facilities in Services, favorites, aliases and placement.");
         ShowSidebarHome(false);
         Check(Session.Serialize() == before, "Browsing mutated simulation");
 

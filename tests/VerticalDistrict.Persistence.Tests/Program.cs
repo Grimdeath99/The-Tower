@@ -59,6 +59,7 @@ internal static class Program
             ("Elevator inspection shows transfer stops rather than final destinations", InspectTransferBank),
             ("Service inspection distinguishes assigned target, working deadline, and return depot", InspectServicePerson),
             .. new ManagementPersistenceCases(_catalog, _rules, _locations).Cases(),
+            ("Utilities preserve a running legacy Utility Plant, Skybridge and ledger", () => UtilityMigration(rulesJson)),
             ("Subway capacity expands in place while preserving the original station and train schedule",
                 () => StationCapacityMigration(previous.Catalog, previous.Rules)),
             ("Small Decor migration preserves existing visitors and furnishings across a mixed expansion",
@@ -71,6 +72,7 @@ internal static class Program
             .. new ActivityPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new PlacementPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new FloorSpanPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new SkySessionCases(_catalog, _rules, _locations).Cases(),
             .. new LobbyPersistenceCases(_catalog, _rules, _locations).Cases()
         ];
         var failures = 0;
@@ -81,6 +83,35 @@ internal static class Program
         }
         Console.WriteLine($"{cases.Length - failures}/{cases.Length} persistence tests passed.");
         return failures == 0 ? 0 : 1;
+    }
+
+    private static void UtilityMigration(string rulesJson)
+    {
+        var old = JsonNode.Parse(_catalogJson)!.AsObject();
+        Require(old.Remove("includeUtilities"));
+        var prior = ContentCatalog.Load(old.ToJsonString());
+        var source = new GameSession(prior, SimulationRules.Load(rulesJson, prior), _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 8, 1));
+        Success(source.BuildRoom("utility-room", 8, 0));
+        Success(source.BuildFloorSpan(1, 0, 12));
+        Success(source.BuildFloorSpan(1, 16, 28));
+        Success(source.BuildSkyLobby(1, 4, 12, 1));
+        Success(source.BuildSkyLobby(1, 16, 24, 1));
+        source.Advance(prior.SkyRates.LobbyWorkTicks);
+        Success(source.BuildSkybridge(1, 11, 16));
+        source.Advance(prior.SkyRates.BridgeWorkTicks);
+        var saved = source.Serialize();
+        var upgraded = GameSession.Deserialize(_catalog, _rules, _locations, saved);
+        Equal(source.World.CashMinor, upgraded.World.CashMinor);
+        Require(source.World.Ledger.SequenceEqual(upgraded.World.Ledger) && source.World.Rooms.SequenceEqual(upgraded.World.Rooms)
+            && source.World.SkyStructures.SequenceEqual(upgraded.World.SkyStructures));
+        Equal(source.OperationFor(2), upgraded.OperationFor(2));
+        Equal(source.Rules.For("utility-room"), upgraded.Rules.For("utility-room"));
+        foreach (var d in UtilityCatalog.All)
+            Require(upgraded.Rules.Businesses.Count(b => b.Id == d.Id && b.Model == "Utility" && b.PriceMinor == 0
+                && b.UpkeepMinor == d.UpkeepMinor && b.Staff == d.Staff) == 1);
+        var current = upgraded.Serialize();
+        Equal(current, GameSession.Deserialize(_catalog, _rules, _locations, current).Serialize());
     }
 
     private static void StationCapacityMigration(string catalogueJson, string rulesJson)

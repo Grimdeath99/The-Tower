@@ -127,7 +127,7 @@ public partial class Main
         void Must(VerticalDistrict.Core.CommandResult result) { if (!result.Success) throw new Exception(result.Message); }
         Must(World.BuildFloor(1)); Must(Session.BuildRoom("lobby", 0, 0)); Must(Session.BuildRoom("service-room", 6, 0));
         var built = Session.BuildRoom("shop", 0, 1); Must(built); var shop = built.EntityId!.Value;
-        built = Session.BuildRoom("cafe", 6, 1); Must(built); var cafe = built.EntityId!.Value;
+        built = Session.BuildRoom("cafe", Catalog.Get("shop").Width, 1); Must(built); var cafe = built.EntityId!.Value;
         Must(Session.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], 12), _rules.ElevatorCostMinor));
         for (var second = 0; second < 24000 && !Session.RetailOrders.Any(o => o.RoomId == shop && o.Status == FoodOrderStatus.Serving); second++) Session.Step();
         var accepted = Session.RetailOrders.FirstOrDefault(o => o.RoomId == shop && o.Status == FoodOrderStatus.Serving)

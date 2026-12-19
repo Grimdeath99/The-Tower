@@ -33,6 +33,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public HotelServicesSnapshot? HotelServices { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HotelNight[]? HotelNights { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UtilitySnapshot? Utilities { get; init; }
     public AnalyticsArchive? Analytics { get; init; }
 }
 
@@ -46,10 +48,12 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
+                    && !(type.Type == typeof(ServiceTask) && p.Name == "kitUsed")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
-                    && !(type.Type == typeof(ConstructionSnapshot) && p.Name == "siteWidth")
+                    && !(type.Type == typeof(StairDefinition) && p.Name == "legacyNarrow")
+                    && !(type.Type == typeof(ConstructionSnapshot) && p.Name is "siteWidth" or "skyStructures" or "skyAccessVersion")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext" or "lastSubwayArrivals")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
@@ -64,7 +68,7 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(Outing) && p.Name == "decor")
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
-                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "companyId")
+                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "companyId" or "sky")
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
@@ -91,7 +95,7 @@ public sealed partial class GameSession
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
             HotelNights = _hotelNights.Count > 0 ? _hotelNights.ToArray() : null,
-            Companies = CaptureCompanies(),
+            Companies = CaptureCompanies(), Utilities = CaptureUtilities(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
             {
                 DecorVisits = _decorVisits.Count == 0 ? null : _decorVisits.Select(item =>
@@ -232,20 +236,55 @@ public sealed partial class GameSession
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             Require(save.World != null, "Missing construction snapshot.");
             var fingerprintRules = RulesForSavedCatalogue(catalog, save.World!, rules);
-            // Schemas through 8 predate placement rules. Schema 9 can have either
-            // profile, but its entire fingerprint must match, including all other tuning.
-            var profileHash = Fingerprint(fingerprintRules);
-            if (legacyPlacement || save.RulesFingerprint != profileHash)
+            // Before schema 9 both connections were one bay. Later profiles widened
+            // stairs and escalators separately, including in resaved no-gap towers.
+            bool narrowStairs = legacyPlacement;
+            bool narrowEscalators = legacyPlacement;
+            bool addedReturns = legacyPlacement;
+            bool MatchesPlacement(SimulationRules profile)
             {
-                var previous = BeforeTransitSpacing(fingerprintRules);
-                rules = ReferenceEquals(fingerprintRules, rules) ? previous : BeforeTransitSpacing(rules);
-                profileHash = Fingerprint(previous);
+                if (save.RulesFingerprint == Fingerprint(profile)) return true;
+                var previous = JsonSerializer.SerializeToNode(profile, SimulationRules.JsonOptions)!;
+                var transport = previous["transport"]!.AsObject();
+                var placements = transport["placement"]!.AsArray();
+                JsonNode Placement(TransportFamily family) =>
+                    placements.Single(p => p!["family"]!.GetValue<string>() == family.ToString())!;
+                var stair = Placement(TransportFamily.Stair);
+                var escalator = Placement(TransportFamily.Escalator);
+                int stairWidth = stair["widthBays"]!.GetValue<int>();
+                int escalatorWidth = escalator["widthBays"]!.GetValue<int>();
+                // The old single-lane profile normally omitted false from its
+                // fingerprint. Accept explicit false too, checking all other fields.
+                foreach (var (oldStairs, oldEscalators) in new[] { (false, false), (false, true), (true, true), (true, false) })
+                {
+                    if (oldStairs && stairWidth != 3 || oldEscalators && escalatorWidth != 3) continue;
+                    stair["widthBays"] = oldStairs ? 1 : stairWidth;
+                    escalator["widthBays"] = oldEscalators ? 1 : escalatorWidth;
+                    transport["escalatorIncludesReturnLane"] = true;
+                    if (!(oldStairs || oldEscalators) || save.RulesFingerprint != Fingerprint(previous))
+                    {
+                        transport.Remove("escalatorIncludesReturnLane");
+                        if (save.RulesFingerprint != Fingerprint(previous))
+                        {
+                            transport["escalatorIncludesReturnLane"] = false;
+                            if (save.RulesFingerprint != Fingerprint(previous)) continue;
+                        }
+                        addedReturns = true;
+                    }
+                    narrowStairs = oldStairs;
+                    narrowEscalators = oldEscalators;
+                    return true;
+                }
+                return false;
             }
+            bool originalSpacing = legacyPlacement || !MatchesPlacement(fingerprintRules);
+            if (originalSpacing) rules = BeforeTransitSpacing(rules);
             Require((legacyRetail
                     ? save.RulesFingerprint == LegacyRulesFingerprint(fingerprintRules, false)
                         || legacyManagement && save.RulesFingerprint == LegacyRulesFingerprint(fingerprintRules, true)
-                    : save.RulesFingerprint == (legacyAccess ? LegacyTransportRulesFingerprint(fingerprintRules)
-                        : legacyPlacement ? LegacyPlacementRulesFingerprint(fingerprintRules) : profileHash))
+                    : legacyAccess ? save.RulesFingerprint == LegacyTransportRulesFingerprint(fingerprintRules)
+                    : legacyPlacement ? save.RulesFingerprint == LegacyPlacementRulesFingerprint(fingerprintRules)
+                    : !originalSpacing || MatchesPlacement(BeforeTransitSpacing(fingerprintRules)))
                 && save.GeographyFingerprint == Fingerprint(locations.Locations), "This save uses different balance or geography definitions.");
             Require(save.World != null && save.Transport != null && save.Operations != null && save.People != null && save.Reports != null && save.Notices != null, "Missing session state.");
             Require(save.Tick is >= 0 and <= 315360000 && save.NextPersonId > 0 && save.RandomState != 0, "Invalid clock, ID, or random state.");
@@ -257,7 +296,7 @@ public sealed partial class GameSession
             if (legacyClock) world.SetSimulationClock(save.Tick);
             Require(save.Transport!.SchemaVersion == 4, "Current sessions require the current transport schema.");
             TransportSystem transport;
-            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport); }
+            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport, narrowStairs, narrowEscalators, addedReturns); }
             catch (ArgumentException ex) { throw new SaveValidationException(ex.Message); }
             Require(save.Transport!.CurrentTick == save.Tick, "Transport and world clocks disagree.");
             var session = new GameSession(catalog, rules, locations, save.LocationId, save.SiteId, save.Sandbox)
@@ -285,6 +324,7 @@ public sealed partial class GameSession
                 session._operations.Add(op.RoomId, op);
             }
             Require(session._operations.Count == world.Rooms.Count, "The save does not contain exactly one operation per room.");
+            session.RestoreUtilities(save.Utilities);
             foreach (var person in save.People!)
             {
                 Require(person != null && person.Id > 0 && person.Id < save.NextPersonId && !session._people.ContainsKey(person.Id), "Invalid or duplicate person ID.");

@@ -8,8 +8,8 @@ The reference is **English Windows Yoot Tower / Tower II**. The [reference ledge
 
 | Tool or control | Action |
 | --- | --- |
-| Stairs | Hover over the **lower** floor. The two labels identify the landings. Click once to create one bidirectional connection. Click on the next floor to continue. |
-| Escalator · up / down | Click the lower landing for either direction. Each click buys one complete directed installation. The down version boards on the upper floor. |
+| Stairs | Click the **leftmost bay on the lower floor**. One flight spans three bays and connects adjacent levels in both directions. In a double or triple lobby, the preview can offer the entire run from G in one click. |
+| Escalator · 3 bays | Click the **leftmost bay on the lower floor** to build both lanes together. One click on G can span a two- or three-floor lobby. |
 | Local / Express / Service elevator | Press at either end and drag vertically. The initial bay remains fixed. Release to buy one installation with one car. Solid squares show enabled stops and hollow squares show available landings. |
 | Edit shaft extent | Drag the labeled top or bottom handle. The other end stays fixed. Use the elevator build tool to start a separate installation. |
 | Inspect transport | Click an installation. At a shared landing, the unit **starting** on that floor takes priority. Hover to check the highlighted floor pair. Click the lower landing of the unit below to select that one. |
@@ -21,7 +21,30 @@ The reference is **English Windows Yoot Tower / Tower II**. The [reference ledge
 
 **Escape** or right-click cancels. Release a drag outside the cutaway or over a sidebar to cancel it. A modal also cancels a held draft. Transport purchases are live construction actions. Finish or discard any pending blueprint before editing transport.
 
-**Mint** means the placement is valid. **Coral** explains a hard failure. **Amber** indicates a valid purchase without a current route from the lobby to a boarding point. For example, reaching the exit of a down escalator from below does not give access to its entrance. Access checks use the permitted activity and enabled stops, including intermediate floors. People can detour between disconnected wings using other levels. Direct walking requires a continuous floor span.
+**Mint** means the placement is valid. **Coral** explains a hard failure. An **amber placement warning** indicates a valid purchase without a current route from the lobby to a boarding point. For example, an escalator on a detached wing may have landings on two floors but no public approach from G. Access checks use the permitted activity and enabled stops, including intermediate floors. People can detour between disconnected wings using other levels. Direct walking requires continuous support from slabs or stair and escalator landings.
+
+## Building stairs
+
+Choose **Build → Transport → Stairs**. Point at bay 7 on the lower floor to cover bays 7–9 on both levels. Leave one bay between those landings and another transport installation. You can place a lift at bay 11, leaving bay 10 free of transport. To continue upstairs, click bay 7 on the next floor. Aligned flights share the middle landing. The open stair artwork keeps the room, furniture and occupants visible.
+
+## Building escalators
+
+Choose **Build → Transport → Escalator · 3 bays**. A single **3 × 1** installation carries people in both directions. The **$7,000** price covers both lanes for one floor. All escalators have red handrails, clear glass sides and silver treads. Ordinary floors show the two lanes from the side on mirrored diagonals. Only lobby floors show them from the front, with passengers riding up on the left and down on the right.
+
+Click bay 7 on the lower floor to cover bays 7–9. Leave bay 10 clear of transport if you want to place a lift at bay 11. Maintenance, housekeeping and waste crews still need stairs or a service elevator for duty journeys.
+
+## Double and triple lobbies
+
+1. Build the first regular floor over the lobby. Cover at least three bays where the top landing will go.
+2. Select **Stairs** or **Escalator · 3 bays**. On **G**, point at the leftmost of three bays inside the same lobby. Check the full height and total price in the preview.
+3. Click once to buy all flights together. In a tall lobby, two front-facing escalator lanes run continuously between red handrails. Each intermediate landing gives people three walkable bays and leaves the rest of the opening clear.
+
+| Lobby | Top landing | Size | Stairs | Escalator with both lanes |
+| --- | --- | --- | ---: | ---: |
+| Gallery | 02 | 3 × 2 | $7,000 | $14,000 |
+| Grand | 03 | 3 × 3 | $10,500 | $21,000 |
+
+If the floor above is missing or part of the stack already exists, build individual flights at the same left bay. The last flight needs a supported floor at the top. **Inspect transport** and **Remove transport** still act on one flight at a time. To fill a gap, select the same tool and click the lower landing of the missing flight. Replacing an escalator flight restores both lanes for $7,000.
 
 ## Inside any room
 
@@ -33,25 +56,27 @@ The catalogue test builds each of the 206 room definitions before and after each
 
 [See the five-floor headquarters example](FEATURES.md#transport-through-multi-storey-rooms). Each supported floor can host an elevator stop or a stair or escalator landing. Place the route first when the room needs it for construction. Adding another route later leaves the lease, staff and furnishings intact. A marked landing on an intermediate level serves that floor even if the room itself uses a different entrance.
 
-The Godot scene check runs with `--construction-smoke --passage-smoke`. It builds a headquarters over stairs, removes one flight, checks that up escalators alone cannot carry people home and connects the return trip by elevator. It also checks a middle stop and separate inspection of the room and flight. A second tower places single-floor offices, venues and services along the three routes and tests a downward elevator drag, down escalators and stair replacement. Add `--passage-capture` in a graphical run to write `artifacts/passage-game.png` and `artifacts/all-rooms-game.png`.
+The Godot scene check runs with `--construction-smoke --passage-smoke`. It builds a headquarters over stairs and checks access in both directions, a middle elevator stop and separate inspection of the room and flight. A second tower places single-floor offices, venues and services along the three routes and tests a downward elevator drag, escalators and stair replacement. Add `--passage-capture` in a graphical run to write `artifacts/passage-game.png` and `artifacts/all-rooms-game.png`.
 
 ## Geometry and charges
 
-Build the [floor slabs](FLOOR_CONSTRUCTION.md) first. Both ends of a connection and all boarding points need real slabs, including any configured landing margin. A shaft needs support along its full height, with one exception. It can pass through the open interior of a multi-level lobby between supported endpoints. The open volume receives no floors, stops or landings. No hidden slab purchase occurs. This differs from the original manual's automatic floor policy. The standard site has [256 bays](WIDE_SITES.md), B10 through B1, G and 01 through 249, subject to permits. Elevators can start away from G. There is no forced 15-floor transfer grid.
+Build the [floor slabs](FLOOR_CONSTRUCTION.md) first. Inside a tall lobby, stairs and escalators support their own three-bay landings. Any extra landing clearance still needs a slab. The landings add no floor area for rooms. An elevator shaft may pass through that opening between supported endpoints, with no intermediate stops. Transport never buys slabs automatically.
+
+The standard site has [256 bays](WIDE_SITES.md), B10 through B1, G and 01 through 249, subject to permits. Elevators can start away from G. There is no forced 15-floor transfer grid.
 
 The [placement validator](../src/VerticalDistrict.Core/Transport/TransportPlacement.cs) keeps structure, tenants, installations and landing space separate. The renderer draws rooms, transport, routes, people and previews in separate passes. The old panel's search for a room-free column could skip legal placements. Suggestions now use the same validation as the cutaway. Buildings retain their rooms, operations, contracts, capacity and occupants in both construction orders.
 
-- New games assign a one-bay body to each family and require **one bay between different transit bodies on a shared floor**. The shaded side bays show this spacing. They may contain compatible rooms. The gap ends at a building edge.
+- New stairs and escalators occupy **three bays**. Each elevator shaft occupies one. New games require **one bay between separate installations on a shared floor**. The shaded side bays show this spacing. They may contain compatible rooms. The gap ends at a building edge.
 - Each family in [simulation.rules.json](../Data/simulation.rules.json) controls width, room compatibility, the minimum gap, exclusive landing margin and shared landings. The larger of the two gap values applies. A landing margin adds separately supported, exclusive space on both sides. It defaults to zero. See the [family table](TRANSPORT_PLACEMENT_REFERENCE.md#geometry-for-new-games).
 - Aligned consecutive stairs or aligned consecutive escalators may share their middle landing. Duplicates, mixed-family intersections and other conflicts fail. A drawing extending beyond its logical footprint does not reserve a bay.
-- The default `escalatorIncludesReturnLane` is false. An experimental profile can set it to true to test an alternative interpretation. The palette then offers one escalator pair. Both directions share a footprint, price, admission policy and removal action. The trip and placement tests check the return direction separately. This option is not a finding about the original game.
+- Both escalator lanes share one footprint, construction charge, access policy and removal action. Passengers can board at either end. Removing a flight closes both lanes between those two levels.
 - Local and service lifts initially stop at all landings. Express lifts start with the two ends enabled. See `localStopsAtEveryFloor` and `expressStopsAtEveryFloor`. The construction price comes from the current simulation rules. [Extent edits](../src/VerticalDistrict.Core/Transport/TransportResize.cs) use one existing floor-cost amount per **added level per distinct physical column**. Shared cars do not multiply this cost. Repeating an extent has no charge. Shortening gives no refund.
 - Existing enabled stops survive extension. New landings start disabled. Shortening requires deactivating stops outside the remaining extent, stopped empty cars within it and no waiting or approaching assignments. Demolition protects occupied connections and required onward transfers. An alternative counts only if it can be reached from the passenger's actual position or committed exit.
 - Preview and commit use the same rules. Commit repeats the checks, including current funds and geometry. A paid purchase adds one ledger entry and invalidates routes. A failed edit leaves the authoritative state intact. Lobby reachability is cached by origin, activity, structural version and transport version.
 
 ## Saves
 
-Session schema **9** and transport schema **4** retain IDs, types, extents, landings, enabled stops, car lanes, direction, journeys and the independent rooms. Geometry is reproduced from the installation data and validated rules fingerprint. [Matching older profiles](../src/VerticalDistrict.Core/Simulation/GameSession.Persistence.cs) keep their zero-gap rules through subsequent saves, so adjacent legacy installations remain legal. A different unrelated tuning change still fails fingerprint validation.
+Existing stairs and escalators keep their original width when you load an older tower. Every existing escalator gains two-way service at no extra cost, even if it occupies one bay. New stairs and escalators use three bays, including replacements after demolition. Saved installations retain their IDs, types, extents, landings, enabled stops, car lanes, journeys and independent rooms. [Matching older profiles](../src/VerticalDistrict.Core/Simulation/GameSession.Persistence.cs) keep their zero-gap rules through subsequent saves, so adjacent legacy installations remain legal. A different unrelated tuning change still fails fingerprint validation.
 
 The [schema-8 fixture](../tests/VerticalDistrict.Persistence.Tests/Fixtures/schema8-separate-shafts-active.json) includes separate shaft columns, an escalator, stairs, four rooms, twenty waiting journeys and four riders. Migration infers types and landings while keeping those columns, people and accounts. See [fixture provenance](../tests/VerticalDistrict.Persistence.Tests/Fixtures/README.md) and [persistence tests](../tests/VerticalDistrict.Persistence.Tests/PlacementPersistenceCases.cs) for the older save paths and rejection checks.
 
@@ -59,9 +84,9 @@ The [schema-8 fixture](../tests/VerticalDistrict.Persistence.Tests/Fixtures/sche
 
 The [fixture](../Scripts/Main.TransportPlacement.cs) has B1 through 03, an occupied office on 03, an office and shop on 04, and an elevator at bay 28 from G through 03. Floors 04 and 05 have two wings, bays 1–9 and 21–32. Bay labels in the game and this checklist start at 1. Leave time paused unless instructed to run it.
 
-1. At bay 3 on 03, hover and click **Stairs**. Confirm the preview covers 03–04, cash drops once and the office stays at 8/8. Click the same spot again. It should reject the duplicate. Click on 04 to continue to 05. Inspect each link and the room, then use **Remove transport** at 03. The office and upper unit should remain.
-2. Try stairs from 03 at bay 15, where 04 has no slab. Then try bay 27 beside the existing shaft. Both should fail without charging. Bay 26 should succeed. Avoid building above bay 26 until step 3.
-3. On 04 at bay 30, select **Escalator · down**. The accessible lower exit does not supply an entrance on 05 in this wing. Confirm the amber warning, then click once. Inspect the down direction. Build the up unit at bay 32. Confirm both connections remain.
+1. At bay 3 on 03, hover and click **Stairs**. Confirm the preview covers bays 3–5 on 03–04, cash drops once and the office stays at 8/8. Click the same spot again. It should reject the duplicate. Click bay 3 on 04 to continue to 05. Inspect each link and the room, then use **Remove transport** at 03. The office and upper unit should remain.
+2. Try stairs from 03 at bay 15, where 04 has no slab. Then try bay 29 beside the existing shaft. Both should fail without charging. Bay 30 should succeed, covering bays 30–32. Leave the right wing of 05 disconnected until step 3.
+3. Select **Escalator · 3 bays**. On 04 at bay 25, check that the preview covers bays 25–27. Click once. Confirm a single $7,000 charge and inspect the link between 04 and 05. Passengers can travel both ways.
 4. Drag **Local elevator** from bay 23 on 05 down to 03, moving sideways before release. It should stay at bay 23 through the shop. Choose **Inspect transport**, hide and show the shaft, then click **05** to skip it. Select **Edit extent**. Drag the top down to 04 and back to 05. Confirm the original ID, one level of extension cost and a skipped 05. Click **05** again to restore service.
 5. Drag an **Express elevator** from G to 02 at bay 23. Both installations should stay distinct and the express should skip 01. Drag its top to 03 with **Edit shaft extent**. It should reject the conflict. Add a car from **Configure bank** and check the shaft width. Remove the upper elevator and inspect the shop and lower elevator.
 6. Start a vertical drag and press Escape. Repeat and release over a sidebar. Neither attempt should cost money. Pan with middle drag, zoom with the wheel, change text size and place a connection. Confirm the preview aligns with the purchase.
@@ -84,13 +109,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\review-transport
 | Case | Expected and observed result |
 | --- | --- |
 | A | One stair click over an occupied office creates both landings, one charge and immediate duty access. A duplicate leaves the snapshot unchanged. |
-| B–C | One click builds a directed escalator. Its boarding direction is enforced. Consecutive pairs of the same family stack. The alternate lane profile allows both directions for one charge and resumes a return trip after loading. |
+| B–C | One click builds both escalator lanes for one charge. Consecutive flights share a landing. Passengers can travel in both directions and resume a return trip after loading. |
 | D | Rooms before and after transport retain their full footprints. Occupied office identity, tenant, population and occupancy survive the purchase. Restrictive profiles work in either order. |
 | E | Missing slabs, crossed installations, insufficient gaps and landing margins fail. Changes in funds or geometry after the initial quote are detected on release. |
 | F | Upward local and downward express drags retain their bay and correct initial stops. A start at a supported roof works. Two vertically adjacent installations remain independent. Both drag directions cross a tall lobby without intermediate landings. |
 | G | Both ends extend while a car carries riders. Existing car and journey snapshots survive. Removing, shortening and changing stops while occupied fail. An empty car can be shortened safely. |
 | H–I | Escape, modal dialogs, sidebars and outside releases prevent purchases. Placement stays aligned after panning, zooming and text scaling. |
-| J | Isolated supported transit shows an access warning and can be bought. Gaps, one-way boarding and middle stops affect reachability. |
+| J | Isolated supported transit shows an access warning and can be bought. Gaps, available landings and middle stops affect reachability. |
 | K | Clicking a floor changes service. Hiding one shaft changes only the view. Separate selection and demolition retain the overlapping room. |
 | L | An extended, occupied installation reloads and continues identically for 400 more simulation ticks. The split roof, co-located rooms, transport and rules also round-trip. |
 
@@ -98,6 +123,6 @@ The focused renderer checks for 14 fresh images in `artifacts`, including [stair
 
 ## Reference limits
 
-The manual establishes separation, adjacent-floor links, adjustable shafts and stop controls. Exact dimensions, clearance conversion, room-specific exceptions, shared landing exceptions, escalator lane count, initial stop patterns, gearbox layout, original prices and Windows drag gestures remain open. The default profile keeps one directed lane per escalator purchase. No mirror gesture is inferred. See [R01–R15](TRANSPORT_PLACEMENT_REFERENCE.md#reference-action-cases) for the corresponding accepted, rejected and unknown outcomes.
+The manual establishes separation, adjacent-floor links, adjustable shafts and stop controls. Exact dimensions, clearance conversion, room-specific exceptions, shared landing exceptions, escalator lane count, initial stop patterns, gearbox layout, original prices and Windows drag gestures remain open. Vertical District includes two lanes in one escalator purchase. No mirror gesture is inferred. See [R01–R15](TRANSPORT_PLACEMENT_REFERENCE.md#reference-action-cases) for the corresponding accepted, rejected and unknown outcomes.
 
 [Earlier export records](EXPORT.md) and [activity tests](TRANSPORT_ACCESS.md) describe their own builds. A fresh source verification does not update a previously exported Windows package.

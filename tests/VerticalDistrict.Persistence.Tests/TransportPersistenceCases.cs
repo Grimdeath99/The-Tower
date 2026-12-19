@@ -36,6 +36,7 @@ internal sealed class TransportPersistenceCases(ContentCatalog catalog, Simulati
     internal static JsonObject LegacyTransportProjection(JsonNode transport)
     {
         var result = transport.DeepClone().AsObject(); result["schemaVersion"] = 1;
+        foreach (var stair in result["stairs"]!.AsArray().OfType<JsonObject>()) stair.Remove("legacyNarrow");
         foreach (var bank in result["banks"]!.AsArray().OfType<JsonObject>())
         {
             Check(bank["additionalCars"] is not JsonArray additional || additional.Count == 0, "Cannot project a genuine multi-car bank into old state.");

@@ -12,6 +12,8 @@ var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "lo
 var rulesJson = File.ReadAllText(Path.Combine(dataPath, "simulation.rules.json"));
 var rules = SimulationRules.Load(rulesJson, catalog);
 var cases = new List<(string Name, Action Test)>();
+UtilitySolverCases.Register(cases);
+GameSessionUtilityCases.Register(cases, catalog, rules, locations);
 cases.Add(("Duplex entrances use public routes and private stairs stay inside one household",
     () => ResidentialAccessCases.Run(catalog, rules, locations)));
 void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -493,22 +495,24 @@ cases.Add(("Subway rank-four permit, three basement floors, shared transport and
         Check(!game.BuildRoom("office", 23, level).Success && !game.World.ValidateDemolishFloor(level).Success,
             $"Station lost support or occupancy on {level}.");
     Check(game.Serialize() == saved, "Rejected room overlap changed the station.");
-    Succeed(game.Transport.BuildStair(-1, 23, rules.StairCostMinor));
-    Succeed(game.Transport.BuildEscalator(-2, 14, 1, rules.EscalatorCostMinor));
+    Succeed(game.Transport.BuildStair(-1, 16, rules.StairCostMinor));
+    Succeed(game.Transport.BuildEscalator(-2, 12, 1, rules.EscalatorCostMinor));
     Succeed(game.Transport.InstallBank(new BankDefinition(2, 2, -3, 0, [-3, -2, -1, 0]), rules.ElevatorCostMinor));
     var connected = game.Serialize();
     Check(GameSession.Deserialize(catalog, rules, locations, connected).Serialize() == connected,
         "Connections on the three station levels changed on reload.");
     game = GameSession.Deserialize(catalog, rules, locations, saved);
     Check(game.Serialize() == saved, "Station changed on reload.");
-    // A downward escalator still connects the inbound leg. The terminal must stop
-    // accepting visitors once the only public return path disappears.
-    var oneWay = GameSession.Deserialize(catalog, rules, locations, saved);
-    Succeed(oneWay.Transport.RemoveStair(-3, 20));
-    Succeed(oneWay.Transport.BuildEscalator(-3, 28, -1, rules.EscalatorCostMinor));
-    Check(oneWay.Transport.CanReach(0, 0, -3, 0) && !oneWay.IsAccessible(station) &&
-        oneWay.DiagnoseRoomAccess(station).Reason.Contains("Return") &&
-        !oneWay.ValidateRoom("subway", 70, -3).Success, "An inbound-only route admitted visitors.");
+    // Removing the only connection blocks the terminal. One new escalator
+    // reconnects both routes, including when built with the former down flag.
+    var detour = GameSession.Deserialize(catalog, rules, locations, saved);
+    Succeed(detour.Transport.RemoveStair(-3, 20));
+    Check(!detour.IsAccessible(station) && !detour.ValidateRoom("subway", 70, -3).Success,
+        "An isolated terminal admitted visitors.");
+    Succeed(detour.Transport.BuildEscalator(-3, 28, -1, rules.EscalatorCostMinor));
+    Check(detour.Transport.CanReach(0, 0, -3, 0) && detour.Transport.CanReach(-3, 0, 0, 0) &&
+        detour.IsAccessible(station) && detour.ValidateRoom("subway", 70, -3).Success,
+        "A single escalator did not reconnect the station in both directions.");
     Succeed(game.DemolishRoom(station));
     Check(game.World.CashMinor == cash - definition.CostMinor + definition.CostMinor / 2 &&
         !game.DemolishRoom(station).Success, "Incorrect station salvage.");

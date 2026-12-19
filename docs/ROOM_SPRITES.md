@@ -31,6 +31,36 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 
 In **frames.json**, look up the room ID, then its frame name. Each frame lists the sheet number, left edge, top edge, width and height in that order. Sheet numbers start at zero. Pixel coordinates start in the upper left.
 
+## Escalator overlays
+
+Each escalator row has eight animation frames at 12 frames per second. Each frame has a background layer for the moving steps and a foreground layer for red handrails, glass and direction lights. Align the two layers at the same origin. Keep 24 pixels above the highest landing for the rail and end caps.
+
+| Sheet under Assets/Cutaway | Run | Full PNG | Layer |
+| --- | --- | --- | --- |
+| `escalator-side.png` | 3 × 1 | 1296 × 176 | 81 × 88 |
+| `escalator.png` | 3 × 1 | 1296 × 88 | 81 × 88 |
+| `escalator-2.png` | 3 × 2 | 1296 × 152 | 81 × 152 |
+| `escalator-3.png` | 3 × 3 | 1296 × 216 | 81 × 216 |
+| `escalator-narrow.png` | Legacy 1 × 1 | 432 × 88 | 27 × 88 |
+
+The [side view](escalator-side.png) uses the first row for even lower floors and the second for odd ones. The near belt rises and the far belt descends. Old one-bay links fit the side view into their original width.
+
+The front view applies only when all bays of the lower landing are inside a lobby. The left lane runs up and the right lane runs down. Riders face away on the way up and toward the viewer on the way down. The multilevel sprites span the [whole lobby](LOBBY_CONSTRUCTION.md#escalators-in-a-tall-lobby). Pausing freezes the moving treads. Arrows stay visible with motion disabled.
+
+The same front views serve [Sky Lobbies](SKY_TRANSFERS.md#place-transport-inside-a-sky-lobby). A completed two- or three-storey run uses the lobby's actual base level for its sprite and rider positions.
+
+## Stair overlays
+
+The [public stairs](FEATURES.md#transport-through-any-room) use separate transparent PNGs under **Assets/Cutaway**. Edit them in the Godot source project. Keep the stair art out of the room sheets so the same stairs can cross any furnished interior.
+
+| Sheet | Run | Full PNG | Each layer |
+| --- | --- | --- | --- |
+| `stairs.png` | One flight | 162 × 84 | 81 × 84 |
+| `stairs-2.png` | Double lobby | 162 × 148 | 81 × 148 |
+| `stairs-3.png` | Triple lobby | 162 × 212 | 81 × 212 |
+
+Each sheet contains two side-by-side layers. The left half draws behind the people and the right half draws the foreground rails. Align both halves at the same origin. The 81-pixel width spans three bays. Allow 64 pixels per level plus 20 pixels at the top for the upper railing. Keep the gaps between flights transparent so the room, furniture and occupants remain visible.
+
 ## Subway Concourse
 
 [Compare the ten stations](subway-gallery.png) · [Tokyo service levels](subway-tokyo.png)

@@ -138,6 +138,14 @@ public partial class Main
 
     private void SwitchAnalytics(string tab, AnalyticsAlert? alert = null)
     {
+        _utilityReportRoom = alert?.RoomId;
+        if (tab == "Utilities" && alert?.RoomId is long target && Session.UtilityInfo(target) is { } report)
+        {
+            ClearEntitySelection();
+            SelectedId = target;
+            UtilityOverlay = UtilitySystems.Contains(report.Group) ? report.Group : "All";
+            SelectView("Utilities");
+        }
         if (_analyticsTab == "Overview") _overviewScroll = _analyticsScroll.ScrollVertical;
         if (alert != null)
         {
@@ -159,6 +167,7 @@ public partial class Main
 
     private void FilterAnalytics(AnalyticsScope scope)
     {
+        _utilityReportRoom = null;
         if (scope.Floor != _scope.Floor || scope.Model != _scope.Model)
         {
             _analyticsFinanceRoom = null;

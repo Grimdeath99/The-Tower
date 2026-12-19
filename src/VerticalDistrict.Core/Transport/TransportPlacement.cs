@@ -3,7 +3,11 @@ namespace VerticalDistrict.Core.Transport;
 /// <summary>Logical channels are independent of the renderer's decoration bounds.</summary>
 public enum PlacementChannel { StructuralSupport, TenantRoom, TransportInstallation, Landing }
 public sealed record PlacementFootprint(PlacementChannel Channel, int X, int Floor, int Width, int Height,
-    int MinimumTransitGapBays = 0);
+    int MinimumTransitGapBays = 0)
+{
+    // One flight rises one storey, but its upper landing also needs transit spacing.
+    public int ClearanceHeight { get; init; } = Height;
+}
 
 public sealed partial class TransportSystem
 {
@@ -18,7 +22,8 @@ public sealed partial class TransportSystem
     }
 
     private static TransportFamily Family(BankDefinition bank) => bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
-    private static TransportFamily Family(StairDefinition connection) => connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator;
+    private static TransportFamily Family(int direction) => direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator;
+    private static TransportFamily Family(StairDefinition connection) => Family(connection.Direction);
     private int[] LandingsFor(BankDefinition bank) => bank.Landings ??
         Enumerable.Range(bank.MinFloor, bank.MaxFloor - bank.MinFloor + 1)
             .Where(floor => !CrossesLobbyVoid(bank, floor)).ToArray();
@@ -39,13 +44,18 @@ public sealed partial class TransportSystem
             x + rule.WidthBays + rule.HorizontalClearanceBays) & _world.LobbyVoidMask(floor)) != 0;
     }
 
+    public int ConnectionWidth(StairDefinition connection) =>
+        connection.LegacyNarrow ? 1 : _ruleset.PlacementFor(Family(connection)).WidthBays;
+
     public IReadOnlyList<PlacementFootprint> FootprintsFor(StairDefinition connection)
     {
         var rule = _ruleset.PlacementFor(Family(connection));
-        return [new(PlacementChannel.StructuralSupport, connection.X, connection.LowerFloor, rule.WidthBays, 2),
-            new(PlacementChannel.TransportInstallation, connection.X, connection.LowerFloor, rule.WidthBays, 2, rule.MinimumTransitGapBays),
+        int width = ConnectionWidth(connection);
+        return [new(PlacementChannel.StructuralSupport, connection.X, connection.LowerFloor, width, 2),
+            new(PlacementChannel.TransportInstallation, connection.X, connection.LowerFloor, width, 1,
+                rule.MinimumTransitGapBays) { ClearanceHeight = 2 },
             new(PlacementChannel.Landing, connection.X - rule.HorizontalClearanceBays, connection.LowerFloor,
-                rule.WidthBays + 2 * rule.HorizontalClearanceBays, 2)];
+                width + 2 * rule.HorizontalClearanceBays, 2)];
     }
     public IReadOnlyList<PlacementFootprint> FootprintsFor(BankDefinition bank)
     {
@@ -85,7 +95,7 @@ public sealed partial class TransportSystem
             return Fail("Stairs and escalators need a valid complete adjacent-floor unit.");
         var family = Family(connection); var rule = _ruleset.PlacementFor(family);
         var footprints = FootprintsFor(connection);
-        var support = ValidateSupport(footprints, rule.AllowsRooms);
+        var support = ValidateSupport(footprints, rule.AllowsRooms, stair: connection);
         if (!support.Success) return support;
         foreach (var bank in _banks.Values)
             if (PlacementConflict(footprints, FootprintsFor(bank.Definition), "an elevator") is { } conflict) return conflict;
@@ -122,27 +132,48 @@ public sealed partial class TransportSystem
         return TransferBlocker(bankId: bankId) ?? ValidateTopologyChange("Elevator installation can be removed.");
     }
 
-    private CommandResult ValidateSupport(IReadOnlyList<PlacementFootprint> footprints, bool allowsRooms, bool shaft = false)
+    private CommandResult ValidateSupport(IReadOnlyList<PlacementFootprint> footprints, bool allowsRooms,
+        bool shaft = false, StairDefinition? stair = null)
     {
+        // Modern stairs and escalators carry their own landings in a tall lobby.
+        // The landings cover only the flight width, never extra clearance bays.
+        var treads = stair is { LegacyNarrow: false }
+            ? ConstructionWorld.SpanMask(stair.X, stair.X + ConnectionWidth(stair)) : 0;
         foreach (var part in footprints)
         {
             if (part.X < 0 || part.Width <= 0 || part.X > _world.SiteWidth - part.Width)
                 return Fail("The installation and its configured landing clearance must fit inside the building.");
             if (ConflictsWithDecor?.Invoke(part) == true)
                 return Fail("Move the decoration out of the installation or landing first.");
+            // Machinery is dedicated plant space. Protect it even when the
+            // drive was installed before this shaft, stair or landing.
+            if (_world.Rooms.Any(r => r.DefinitionId == "lift-machinery-room" &&
+                r.Floor >= part.Floor && r.Floor < part.Floor + part.Height &&
+                r.X < part.X + part.Width && r.X + _world.RoomWidth(r) > part.X))
+                return Fail("Keep the Lift Machinery Room clear of transport and landing space.");
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {
+                if ((needed & _world.SkyBridgeMask(floor)) != 0)
+                    return Fail($"Keep the Skybridge deck clear on floor {floor}. Place transport inside a Sky Lobby.");
                 if ((needed & _world.SuiteVoidMask(floor)) != 0)
                     return Fail("The Sky Suite salon is open to the gallery. Keep both bays clear.");
+                // A paid slab enclosed by an atrium is no longer a landing.
                 var missing = needed & ~_world.FloorMask(floor);
-                if (missing != 0 && (missing & _world.LobbyVoidMask(floor)) != 0)
+                var atrium = needed & _world.SkyVoidMask(floor);
+                if (!(missing & atrium).IsZero && _world.SkyStructures.Any(s => !s.IsBridge && s.PendingRemoval
+                    && floor > s.Floor && floor < s.Floor + s.Height && part.X < s.End && part.X + part.Width > s.X))
+                    return Fail("Cancel Sky Lobby removal before installing transport through the opening.");
+                missing |= atrium;
+                var lobby = missing.IsZero ? 0 : _world.LobbyVoidMask(floor);
+                missing &= ~(treads & lobby);
+                if ((missing & lobby) != 0)
                 {
                     if (!shaft || part.Channel == PlacementChannel.Landing)
                         return Fail($"Level {floor:00} is open lobby space. A landing needs a real floor.");
                     if (floor == part.Floor || floor == part.Floor + part.Height - 1)
                         return Fail("A shaft may pass through the lobby but must end on a supported floor.");
-                    missing &= ~_world.LobbyVoidMask(floor);
+                    missing &= ~lobby;
                 }
                 if (missing != 0)
                 {
@@ -169,7 +200,7 @@ public sealed partial class TransportSystem
             if (a.Channel == PlacementChannel.StructuralSupport) continue;
             foreach (var b in second)
             {
-                if (b.Channel == PlacementChannel.StructuralSupport || a.Floor >= b.Floor + b.Height || b.Floor >= a.Floor + a.Height)
+                if (b.Channel == PlacementChannel.StructuralSupport || a.Floor >= b.Floor + b.ClearanceHeight || b.Floor >= a.Floor + a.ClearanceHeight)
                     continue;
                 var floor = Math.Max(a.Floor, b.Floor);
                 var gap = Math.Max(a.X - (b.X + b.Width), b.X - (a.X + a.Width));

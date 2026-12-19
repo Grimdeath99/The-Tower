@@ -11,10 +11,20 @@ public sealed partial class TransportSystem
     {
         if (!Enum.IsDefined(activity) || !EndpointsValid(fromFloor, fromX, floor, x)) return null;
         RouteLeg? nearest = null;
+        // A service may be reached from a lift in the opposite wing. This is
+        // only a distance preview. Live walkers still use explicit deck legs.
+        var corridor = WalkableMask(floor);
+        if (!_world.SkyWalkMask(floor).IsZero)
+        {
+            RefreshSkyPorts();
+            foreach (var ((level, a), b) in _skyPorts)
+                if (level == floor && a < b) corridor |= ConstructionWorld.SpanMask(a, b + 1);
+        }
         bool Closer(int bay) => (nearest == null || Math.Abs(x - bay) < Math.Abs(x - nearest.ToX))
-            && HasCorridor(floor, bay, x);
+            && (ConstructionWorld.SpanMask(Math.Min(bay, x), Math.Max(bay, x) + 1) & ~corridor).IsZero;
         foreach (var stair in _stairs)
         {
+            if (!StairOpen(stair)) continue;
             if (stair.LowerFloor != floor && stair.LowerFloor + 1 != floor) continue;
             int direction = stair.LowerFloor == floor ? -1 : 1;
             if (Closer(stair.X) && Allows(activity, stair) && _ruleset.CanTraverse(stair, direction)
@@ -44,6 +54,12 @@ public sealed partial class TransportSystem
 
     private bool Allows(TransportActivity activity, StairDefinition connection)
         => _ruleset.Allows(activity, connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator);
+
+    private bool ClosedSkyLanding(int floor, int bay) => !_world.SkyClosedMask(floor).IsZero
+        && ((_world.SkyClosedMask(floor) >> bay) & 1) != 0;
+
+    private bool StairOpen(StairDefinition link) => !ClosedSkyLanding(link.LowerFloor, link.X)
+        && !ClosedSkyLanding(link.LowerFloor + 1, link.X);
 
     private StairDefinition? ConnectionFor(RouteLeg leg) => _stairs.FirstOrDefault(connection => connection.X == leg.FromX
         && connection.LowerFloor == Math.Min(leg.FromFloor, leg.ToFloor)

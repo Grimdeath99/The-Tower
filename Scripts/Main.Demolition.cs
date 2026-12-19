@@ -116,14 +116,15 @@ public partial class Main
     {
         var host = World.Rooms.FirstOrDefault(r => r.Id == offer.RoomId);
         bool venue = host != null && (host.DefinitionId == "subway" || IsLeisure(Catalog.Get(host.DefinitionId))
-            || ServiceCatalog.IsRoom(host.DefinitionId) || OfficeCatalog.IsRoom(host.DefinitionId));
+            || ServiceCatalog.IsRoom(host.DefinitionId) || OfficeCatalog.IsRoom(host.DefinitionId)
+            || UtilityCatalog.IsRoom(host.DefinitionId));
         bool remember = SimulationPaused && host != null &&
             (venue || DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
         var before = remember ? Session.Serialize() : null;
         var result = Session.DemolishRoom(offer.RoomId, offer);
         if (result.Success)
         {
-            _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize(), venue);
+            _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize(), venue, "removal");
             if (SelectedId == offer.RoomId) ClearEntitySelection();
             if (_facilityRoomId == offer.RoomId) _facilityRoomId = null;
             if (Managing) RefreshManage();

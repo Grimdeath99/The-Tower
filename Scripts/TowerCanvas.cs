@@ -130,7 +130,7 @@ public partial class TowerCanvas : Control
                     break;
                 }
                 if (Main.IsTransportTool(OwnerGame.ActiveTool) && !IsWorldPoint(button.Position)) break;
-                if (OwnerGame.ActiveTool == "floor" || OwnerGame.IsLobbyTool)
+                if (OwnerGame.ActiveTool == "floor" || OwnerGame.IsLobbyTool || OwnerGame.IsSkyTool)
                 {
                     if ((button.ButtonMask & MouseButtonMask.Middle) == 0) BeginFloorDrag(button.Position);
                     break;
@@ -194,9 +194,13 @@ public partial class TowerCanvas : Control
             DrawRoom(room, def, OwnerGame.Session.PresentationFor(room.Id));
             DrawOverlay(room, def);
         }
+        DrawSkyStructures();
+        _visibleFlights.Clear();
         if (OwnerGame.ActiveTool != "inspect-room") DrawTransport();
         DrawSelectedRoute();
         DrawPeople();
+        foreach (var flight in _visibleFlights) DrawFlightLayer(flight, 1, Colors.White);
+        DrawSkyFronts();
         if (OwnerGame.AnalyticsLevel is int inspected)
         {
             foreach (var (first,end) in ConstructionWorld.Runs(world.FloorMask(inspected) & visible))
@@ -209,7 +213,8 @@ public partial class TowerCanvas : Control
             if (DemolitionTarget() is { } target) DrawDemolition(target);
             return;
         }
-        if (OwnerGame.IsLobbyTool) DrawLobbyPreview();
+        if (OwnerGame.IsSkyTool) DrawSkyDraft();
+        else if (OwnerGame.IsLobbyTool) DrawLobbyPreview();
         else if (OwnerGame.ActiveTool == "floor") DrawFloorPreview();
         else DrawPreview();
         DrawSetTransform(Vector2.Zero);
@@ -217,11 +222,17 @@ public partial class TowerCanvas : Control
         if (Zoom < .35f && OwnerGame.ActiveTool == "select") DrawBayRuler();
         if ((_hovering || HasFloorDrag) && OwnerGame.ActiveTool != "select")
         {
+            if (OwnerGame.IsSkyTool) { DrawSkyFeedback(); return; }
             if (OwnerGame.IsLobbyTool) { DrawLobbyFeedback(); return; }
             if (OwnerGame.ActiveTool == "floor") { DrawFloorFeedback(); return; }
             if (DrawTransportFeedback()) return;
             var cell = Cell(_hover);
             var result = OwnerGame.PreviewAt(cell.X, cell.Floor);
+            if (OwnerGame.ActiveTool == "room" && UtilityCatalog.IsRoom(OwnerGame.ActiveDefinition))
+            {
+                DrawUtilityFeedback(cell.X, cell.Floor, result);
+                return;
+            }
             var message = (result.Success ? "VALID" : "BLOCKED") + "  ·  " + result.Message;
             var panel = ConstructionHintArea(54);
             DrawRect(panel, C("102631"));
@@ -302,7 +313,7 @@ public partial class TowerCanvas : Control
     {
         foreach (var stage in OwnerGame.DraftPlacements)
         {
-            if (stage.Tool is "floor" or "lobby")
+            if (stage.Tool is "floor" or "lobby" or "sky-lobby" or "skybridge")
             {
                 foreach (var (first, end) in ConstructionWorld.Runs(stage.Added))
                 {
@@ -354,6 +365,8 @@ public partial class TowerCanvas : Control
         {
             var d = OwnerGame.Catalog.Get(OwnerGame.ActiveDefinition);
             w = d.Width * Bay; h = d.Height * Story; y = -(cell.Floor + d.Height) * Story;
+            if (d.Utility != null && validation.Success && !OwnerGame.MovingUtility.HasValue)
+                DrawUtilityBenefits(cell.X, cell.Floor);
             DrawRoomGhost(d, cell.X, cell.Floor, C(validation.Success ? "edffeacd" : "fa969472"));
         }
         if (OwnerGame.ActiveTool == "inspect-room" && OwnerGame.RoomAt(cell.X, cell.Floor) is { } room)
@@ -380,19 +393,22 @@ public partial class TowerCanvas : Control
         var session = OwnerGame.Session; var op = session.OperationFor(room.Id);
         ulong interval = Time.GetTicksMsec() / 300;
         if (_overlaySession != session || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
+            || _meterGroup != OwnerGame.UtilityOverlay
             || _overlayStructure != session.World.TopologyVersion || _overlayTransport != session.Transport.TopologyVersion)
         {
             _overlaySession = session; _cachedOverlay = OwnerGame.Overlay; _overlayInterval = interval;
             _overlayStructure = session.World.TopologyVersion;
             _overlayTransport = session.Transport.TopologyVersion;
             _overlayValues.Clear();
+            _utilityReadings.Clear();
+            _meterGroup = OwnerGame.UtilityOverlay;
         }
+        if (OwnerGame.Overlay == "Utilities") { DrawServiceMap(room, definition); return; }
         if (!_overlayValues.TryGetValue(room.Id, out int value))
         {
             value = OwnerGame.Overlay switch
             {
                 "Access" => session.IsAccessible(room.Id) ? 100 : 0,
-                "Utilities" => session.HasUtilities(room.Id) ? 100 : 0,
                 "Services" => op?.Cleanliness ?? 0,
                 "Condition" => op?.Condition ?? 0,
                 "Tenants" => session.Rules.For(definition.Id)?.Capacity is > 0 and var capacity
@@ -409,7 +425,7 @@ public partial class TowerCanvas : Control
         DrawRect(area, new Color(color, .32f));
         var caption = OwnerGame.Overlay switch
         {
-            "Satisfaction" => value + "/100", "Utilities" => value == 0 ? "OFF" : "ON", _ => value + "%"
+            "Satisfaction" => value + "/100", _ => value + "%"
         };
         var badge = OwnerGame.Overlay == "Satisfaction" ? 56 : 38;
         var band = RoomSignBand(room);
@@ -451,13 +467,18 @@ public partial class TowerCanvas : Control
         foreach (var stair in OwnerGame.Session.Transport.Stairs)
         {
             var color = stair.Direction == 0 ? C("d7d9d4") : C("ddb976");
-            var width = OwnerGame.PlacementWidth(stair.Direction == 0 ? "stair" : "escalator-up") * Bay;
+            var width = OwnerGame.Session.Transport.ConnectionWidth(stair) * Bay;
             if (!VisibleSpan(stair.X * Bay, stair.X * Bay + width)) continue;
-            float y = -(stair.LowerFloor + 1) * Story;
-            if ((y + Story) * Zoom + Origin.Y < 0 || (y - 43) * Zoom + Origin.Y > Size.Y) continue;
-            DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color);
+            var (start, floors) = VisibleStairRun(stair.X, stair.LowerFloor);
+            float y = -stair.LowerFloor * Story;
+            if (y * Zoom + Origin.Y < 0 || (y - floors * Story - 43) * Zoom + Origin.Y > Size.Y) continue;
+            if (stair.LowerFloor == start)
+                DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color, floors);
             if (OwnerGame.SelectedConnection == (stair.LowerFloor, stair.X))
-                DrawRect(new Rect2(stair.X * Bay, -(stair.LowerFloor + 2) * Story, width, Story * 2), C("b1f0cc"), false, 2);
+            {
+                int height = Story;
+                DrawRect(new Rect2(stair.X * Bay, -stair.LowerFloor * Story - height, width, height), C("b1f0cc"), false, 2);
+            }
         }
     }
     private void DrawPeople()

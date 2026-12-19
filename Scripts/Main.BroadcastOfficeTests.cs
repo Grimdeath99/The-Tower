@@ -108,9 +108,9 @@ public partial class Main
             if (!result.Success) throw new InvalidOperationException(result.Message);
         }
         Session = new GameSession(Catalog, _rules, _locations, sandbox: true);
-        Build(Session.BuildLobby(0, 0, 18, 1));
-        Build(Session.BuildRoom("cafe", 18, 0));
-        Build(Session.BuildRoom("shop", 22, 0));
+        Build(Session.BuildLobby(0, 0, 14, 1));
+        Build(Session.BuildRoom("cafe", 14, 0));
+        Build(Session.BuildRoom("shop", 18, 0));
         Build(Session.BuildRoom("service-room", 26, 0));
         Build(Session.BuildRoom("service-room", 29, 0));
         Build(Session.BuildRoom("utility-room", 32, 0));

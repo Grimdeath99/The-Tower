@@ -26,7 +26,7 @@ public partial class Main
             "Office" when OfficeCatalog.IsRoom(room.DefinitionId) => "Lease",
             "Office" or "Home" => tenant == null ? "Terms" : "Lease",
             "Condo" => "Owners", "Hotel" => "Booking", "Food" or "Shop" => "Orders",
-            "Service" => "Crew", "Leisure" => "Tickets", _ => "Activity"
+            "Service" => "Crew", "Leisure" => "Tickets", "Utility" when UtilityCatalog.IsRoom(room.DefinitionId) => "Network", _ => "Activity"
         };
         string[] tabs = ["Overview", context, "Money", "Service"];
         if (_roomDetailSelection != id || !tabs.Contains(_roomDetailTab))
@@ -51,6 +51,13 @@ public partial class Main
             navigation.AddChild(button);
         }
         body.AddChild(navigation);
+        if (_roomDetailTab is "Overview" or "Network" && UtilityCatalog.Find(room.DefinitionId) is { } utility)
+        {
+            UtilityControls(body, room, utility, op, _roomDetailTab == "Network");
+            return;
+        }
+        if (_roomDetailTab == "Overview" && _managePage == "Health")
+            UtilityConsumerCard(body, id);
         if (_roomDetailTab is "Overview" or "Lease" && OfficeCatalog.Find(room.DefinitionId) is { } office &&
             Session.OfficeFor(id) is { } report)
         {
@@ -130,6 +137,7 @@ public partial class Main
         };
         var identity = Row(10);
         var definition = Catalog.Get(view.Room.DefinitionId);
+        if (definition.Utility != null && Session.UtilityInfo(id) is { } meter) status = meter.State;
         var profile = definition.Shop;
         var operation = Session.ServiceFor(id);
         var office = definition.Office == null ? null : Session.OfficeFor(id);

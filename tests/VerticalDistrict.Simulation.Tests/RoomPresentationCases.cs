@@ -18,9 +18,35 @@ internal static class RoomPresentationCases
             return result.EntityId ?? 0;
         }
 
-        cases.Add(("Room presentation: all profiles, slot allocation, paused edits and snapshot isolation", () =>
+        cases.Add(("Room presentation: equipment construction with no tenant or premature supply", () =>
         {
-            // Structural fixture includes every location's definitions together, without changing permits.
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
+            Must(game.BuildLobby(0, 0, 6, 1));
+            int x = 6;
+            foreach (var d in UtilityCatalog.All)
+            {
+                // Structural gallery only. The permit tests cover roof and basement restrictions.
+                Must(game.World.BuildRoom(d.Id, x, 0));
+                x += d.Width;
+            }
+            game.SynchronizeConstruction();
+            var before = game.Serialize();
+            var profiles = game.RoomPresentations;
+            foreach (var item in game.World.Rooms.Where(r => UtilityCatalog.IsRoom(r.DefinitionId)))
+            {
+                var room = profiles[item.Id];
+                Check(room is { State: RoomVisualState.Construction, Inside: 0, OutsideQueue: 0,
+                    Profile.Activity: RoomActivityPolicy.Plant, Powered: false } && !game.HasUtilities(item.Id)
+                    && room.Profile == RoomVisualProfile.For(item.DefinitionId),
+                    $"Incorrect equipment presentation in {item.DefinitionId}.");
+            }
+            Check(before == game.Serialize(), "Equipment inspection changed the tower.");
+        }));
+
+        cases.Add(("Room presentation: legacy profiles, slot allocation, paused edits and snapshot isolation", () =>
+        {
+            // Before the first metered installation, the original plants still allocate room slots.
+            var legacy = catalog.Definitions.Where(d => d.Utility == null).ToArray();
             var game = new GameSession(catalog, rules, locations, sandbox: true);
             int municipal = game.UtilityCapacity;
             int plantCapacity = rules.For("utility-room")!.Capacity;
@@ -31,7 +57,7 @@ internal static class RoomPresentationCases
             int x = firstRoom, floor = 0, extraPlants = 0;
             // Count the extra plants themselves as consumers. Keep the fixture just
             // large enough for removing one staff allocation to cut power at the end.
-            while (catalog.Definitions.Count + extraPlants > municipal + (extraPlants + 1) * plantCapacity)
+            while (legacy.Length + extraPlants > municipal + (extraPlants + 1) * plantCapacity)
             {
                 Must(game.World.BuildRoom("utility-room", x, 0));
                 x += catalog.Get("utility-room").Width;
@@ -41,7 +67,7 @@ internal static class RoomPresentationCases
             // this fixture above it without changing the game's staffing rules.
             int slots = (extraPlants + 1) * plantCapacity;
             int busyLoad = (slots * RoomVisualProfile.For("utility-room").BusyPercent + 99) / 100;
-            int extraLoads = Math.Max(0, municipal + busyLoad - catalog.Definitions.Count - extraPlants);
+            int extraLoads = Math.Max(0, municipal + busyLoad - legacy.Length - extraPlants);
             for (int i = 0; i < extraLoads; i++)
             {
                 Must(game.World.BuildRoom("office", x, 0));
@@ -51,7 +77,7 @@ internal static class RoomPresentationCases
             // A commissioned public room at the end verifies a utility loss still forces closure.
             // An upper hotel suite is a private void. Place these after the offices
             // so no office entrance is cut off from the stair when the catalogue grows.
-            foreach (var def in catalog.Definitions.OrderBy(d => d.Id == "public-restroom" ? 2 :
+            foreach (var def in legacy.OrderBy(d => d.Id == "public-restroom" ? 2 :
                          d.Height > 1 && HotelCatalog.Find(d.Id) != null ? 1 : 0).ThenBy(d => d.Height))
             {
                 if (def.Id == "subway")
@@ -83,7 +109,7 @@ internal static class RoomPresentationCases
             game.SynchronizeConstruction();
             var before = game.Serialize();
             var all = game.RoomPresentations;
-            Check(all.Count == catalog.Definitions.Count + extraPlants + extraLoads, "Missing presentation.");
+            Check(all.Count == legacy.Length + extraPlants + extraLoads, "Missing presentation.");
             foreach (var (name, id) in ids)
             {
                 var room = all[id];

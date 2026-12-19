@@ -55,6 +55,11 @@ public partial class Main
     private static string RoomNow(RoomPresentation view)
     {
         string details = RoomSignals(view);
+        if (UtilityCatalog.Find(view.Room.DefinitionId) is {} unit)
+        {
+            string crew = unit.Staff == 0 ? "Automated" : $"{view.StaffInside} on site";
+            return $"{view.Label}  ·  {crew}" + (details.Length > 0 ? "\n" + details : "");
+        }
         return $"{view.Label}  ·  {InsideCount(view)} inside" + (details.Length > 0 ? "\n" + details : "");
     }
 

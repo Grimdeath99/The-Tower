@@ -44,12 +44,11 @@ public sealed record TransportRuleset
     }
     [JsonRequired] public bool LocalStopsAtEveryFloor { get; init; } = true;
     [JsonRequired] public bool ExpressStopsAtEveryFloor { get; init; }
-    // The Windows reference does not settle lane count. Omit the single-lane
-    // default when hashing profiles to keep existing districts compatible.
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool EscalatorIncludesReturnLane { get; init; }
+    // Keep reading the old setting, including explicit false, but always give
+    // each installation an up lane and a down lane in the same footprint.
+    public bool EscalatorIncludesReturnLane { get => true; init { } }
     public bool CanTraverse(StairDefinition link, int direction) =>
-        direction is 1 or -1 && (link.Direction == 0 || link.Direction == direction || EscalatorIncludesReturnLane);
+        direction is 1 or -1 && link.Direction is >= -1 and <= 1;
     public TransportPlacementRule PlacementFor(TransportFamily family)
         => _placement.Single(rule => rule.Family == family);
 
@@ -103,8 +102,8 @@ public sealed record TransportRuleset
     ];
     private static TransportPlacementRule[] DefaultPlacement() =>
     [
-        new(TransportFamily.Stair, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
-        new(TransportFamily.Escalator, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
+        new(TransportFamily.Stair, WidthBays: 3, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
+        new(TransportFamily.Escalator, WidthBays: 3, SharesAdjacentLandings: true, MinimumTransitGapBays: 1),
         new(TransportFamily.PublicElevator, MinimumTransitGapBays: 1),
         new(TransportFamily.ServiceElevator, MinimumTransitGapBays: 1)
     ];

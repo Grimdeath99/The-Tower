@@ -121,11 +121,11 @@ public partial class Main
             ?? throw new InvalidOperationException("No link to the shared cleaning depot.");
         await ClickPlacementControl(cleaning);
         await Layout();
-        Check(_sidebarCategory == "Services" && _roomList.GetNode<Button>("service-room").HasFocus()
+        Check(_sidebarCategory == "Utilities" && _utilityFilter == "operations" && _roomList.GetNode<Button>("service-room").HasFocus()
             && ActiveTool == "select", "Cleaning link did not focus the shared service card.");
         await Shortcut("services");
-        Check(_sidebarCategory == "Services" && !Entries().Contains(d.Id) && Entries().Contains("service-room")
-            && Entries().Contains("security-room") && Entries().Contains("public-restroom"), "Shared service placement.");
+        Check(_sidebarCategory == "Services" && !Entries().Contains(d.Id) && !Entries().Contains("service-room")
+            && !Entries().Contains("security-room") && Entries().Contains("public-restroom"), "Shared service placement.");
         await Shortcut("rooms");
         Check(_sidebarCategory == "Rooms" && _lobbyTool.IsVisibleInTree() && _lobbyHeights.Count == 3
             && !Entries().Contains(d.Id), "Rooms or lobby routing.");

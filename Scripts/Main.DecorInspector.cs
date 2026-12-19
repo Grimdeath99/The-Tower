@@ -198,7 +198,7 @@ public partial class Main
 
     // Only the unmodified post-removal tower can be restored. Never rewind intervening
     // transactions, a changed placement, another district or even one simulation tick.
-    private (GameSession Owner, long Tick, long Room, string Before, string After, bool Venue)? _removedRoom;
+    private (GameSession Owner, long Tick, long? Room, string Before, string After, bool Venue, string Change)? _removedRoom;
     private bool CanUndoRoom => _removedRoom is { } saved && saved.Owner == Session && saved.Tick == Session.Tick;
     private bool RestoreRemovedRoom()
     {
@@ -210,7 +210,8 @@ public partial class Main
             SelectedId = saved.Room;
             Refresh();
             if (Managing) ManageWorldRoom(saved.Room);
-            SetStatus(saved.Venue ? "Room, requests and funds restored." : "Room, furnishings and funds restored.");
+            SetStatus(saved.Change != "removal" ? "Utility " + saved.Change + " undone. Funds restored." :
+                saved.Venue ? "Room, requests and funds restored." : "Room, furnishings and funds restored.");
             return true;
         }
         _removedRoom = null;
@@ -223,7 +224,7 @@ public partial class Main
         SetTool("select");
         if (RestoreRemovedRoom()) return;
         Refresh();
-        SetStatus("The tower has changed since removal. Later edits were kept.");
+        SetStatus("The tower has changed. Later edits were kept.");
     }
 
     private void UndoDecor()

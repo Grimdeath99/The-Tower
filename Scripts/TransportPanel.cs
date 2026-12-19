@@ -40,10 +40,6 @@ public partial class TransportPanel : AcceptDialog
         _session = session;
         if (!_built) return;
         _x.MaxValue = _stairX.MaxValue = session.World.SiteWidth;
-        var paired = session.Rules.Transport.EscalatorIncludesReturnLane;
-        _connectorType.SetItemText(1, paired ? "Escalator pair" : "Escalator up");
-        _connectorType.SetItemDisabled(2, paired);
-        if (paired && _connectorType.Selected == 2) _connectorType.Selected = 1;
         _status.Text = "Select an installation to inspect it, or New bank to preview a complete elevator in the cutaway.";
         _status.AddThemeColorOverride("font_color", new Color("8dabb7"));
         RefreshBanks(selectedBankId);
@@ -147,9 +143,10 @@ public partial class TransportPanel : AcceptDialog
         content.AddChild(Label("STAIRS & ESCALATORS", 18, "8ed9bd"));
         var stairRow = new HBoxContainer();
         _connectorType = new OptionButton { CustomMinimumSize = new Vector2(170, 36) };
-        _connectorType.AddItem("Stairs (both ways)", 0);
-        _connectorType.AddItem("Escalator up", 1);
-        _connectorType.AddItem("Escalator down", 2);
+        _connectorType.AddItem("Stairs · 3 × 1 ↔", 0);
+        _connectorType.SetItemTooltip(0, "Build one flight here. Use the Stairs tool on G to span a whole lobby.");
+        _connectorType.AddItem("Escalator · 3 × 1 ↔", 1);
+        _connectorType.SetItemTooltip(1, "Both directions, one floor. Use the escalator tool on G to span a whole lobby.");
         stairRow.AddChild(_connectorType);
         _stairFloor = Number(ConstructionWorld.MinFloor, ConstructionWorld.MaxFloor - 1, 0);
         _stairX = Number(1, ConstructionWorld.Width, 1);
@@ -159,8 +156,7 @@ public partial class TransportPanel : AcceptDialog
         stairRow.AddChild(ActionButton("Build", () =>
         {
             if (_session == null) return;
-            var selection = _connectorType.GetItemId(_connectorType.Selected);
-            var direction = selection == 2 ? -1 : selection;
+            var direction = _connectorType.GetItemId(_connectorType.Selected);
             Report(direction == 0
                 ? _session.Transport.BuildStair((int)_stairFloor.Value, (int)_stairX.Value - 1, _session.Rules.StairCostMinor)
                 : _session.Transport.BuildEscalator((int)_stairFloor.Value, (int)_stairX.Value - 1, direction, _session.Rules.EscalatorCostMinor));
@@ -244,7 +240,7 @@ public partial class TransportPanel : AcceptDialog
     private void SuggestConnectionBay()
     {
         if (_session == null) return;
-        int direction = _connectorType.Selected == 2 ? -1 : _connectorType.Selected;
+        int direction = _connectorType.GetItemId(_connectorType.Selected);
         _stairX.Value = 1 + Enumerable.Range(0, _session.World.SiteWidth).FirstOrDefault(x =>
             _session.Transport.ValidateVerticalConnection(new((int)_stairFloor.Value, x, direction)).Success);
     }
@@ -391,9 +387,9 @@ public partial class TransportPanel : AcceptDialog
         var banks = _session.Transport.Banks.ToDictionary(b => b.Definition.Id);
         _carDetails.Text = _session.Transport.Cars.Count == 0 ? "No elevator banks installed." : string.Join("\n", _session.Transport.Cars.Select(car =>
             $"Bank {car.BankId} / car {car.CarId} / bay {car.X + 1}: {car.State}   |   floor {car.DrawFloor:F1} → {car.TargetFloor}   |   {car.PassengerCount}/{car.Capacity} onboard   |   {banks[car.BankId].WaitingCount} bank queue"));
-        _stairDetails.Text = _session.Transport.Stairs.Count == 0 ? "No stairs or escalators installed. Escalators carry people only in their configured direction; each connection joins two adjacent floors." :
+        _stairDetails.Text = _session.Transport.Stairs.Count == 0 ? "No stairs or escalators installed. Both carry people up and down between adjacent floors." :
             string.Join("   •   ", _session.Transport.Stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).Select(s =>
-                $"{(s.Direction == 0 ? "Stairs" : "Escalator")} {s.LowerFloor} {(s.Direction == 0 || _session.Rules.Transport.EscalatorIncludesReturnLane ? "↔" : s.Direction > 0 ? "→" : "←")} {s.LowerFloor + 1}, bay {s.X + 1}"));
+                $"{(s.Direction == 0 ? (s.LegacyNarrow ? "Original stairs" : "Stairs · 3 × 1") : s.LegacyNarrow ? "Original escalator" : "Escalator · 3 × 1")} {s.LowerFloor} ↔ {s.LowerFloor + 1}, bay {s.X + 1}"));
         var selected = banks.GetValueOrDefault(SelectedBankId);
         var maintenance = _session.Transport.MaintenanceFor(SelectedBankId);
         _equipment.Text = _session.LiftServiceStatus(SelectedBankId);

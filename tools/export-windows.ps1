@@ -127,9 +127,15 @@ try {
     Write-Host "Verified local Windows x86_64 templates: $templateRoot"
     if ($PrepareTemplatesOnly) { return }
 
-    # Room sheets are loaded by ID at runtime. Godot cannot discover them through scene dependencies.
+    # Dynamic texture paths cannot be discovered through scene dependencies.
     $preset = [IO.File]::ReadAllText((Join-Path $repositoryRoot 'export_presets.cfg'))
     if ($preset.Contains('export_filter="resources"')) {
+        foreach ($sheet in @('stairs.png', 'stairs-2.png', 'stairs-3.png', 'escalator.png', 'escalator-2.png', 'escalator-3.png', 'escalator-narrow.png', 'escalator-side.png', 'sky-transfers.png')) {
+            if (!$preset.Contains('"res://Assets/Cutaway/' + $sheet + '"') -or
+                !(Test-Path -LiteralPath (Join-Path $repositoryRoot ('Assets/Cutaway/' + $sheet)) -PathType Leaf)) {
+                throw "Missing transport sprite in the project or export_presets.cfg - $sheet"
+            }
+        }
         $roomSheets = [IO.File]::ReadAllText((Join-Path $repositoryRoot 'Assets/Rooms/frames.json')) | ConvertFrom-Json
         foreach ($entry in $roomSheets.PSObject.Properties) {
             foreach ($sheet in $entry.Value.sheets) {
@@ -184,12 +190,14 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-full.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'cinema.png', 'cinema-closed.png', 'cinema-construction.png', 'leisure-cinema-construction.png', 'cinema-films.png', 'leisure-cinema-audience.png', 'leisure-cinema-closed.png', 'leisure-cinema.png', 'leisure-cinema-preview.png', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-small-gallery.png', 'decor-small-page-1.png', 'decor-small-page-2.png', 'decor-small-double.png', 'decor-small-preview.png', 'decor-small-construction.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
+    foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-full.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-crews.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'cinema.png', 'cinema-closed.png', 'cinema-construction.png', 'leisure-cinema-construction.png', 'cinema-films.png', 'leisure-cinema-audience.png', 'leisure-cinema-closed.png', 'leisure-cinema.png', 'leisure-cinema-preview.png', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-small-gallery.png', 'decor-small-page-1.png', 'decor-small-page-2.png', 'decor-small-double.png', 'decor-small-preview.png', 'decor-small-construction.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
         'HOTEL.md', 'HOTEL_CATALOGUE.md', 'HOTEL_SERVICES.md', 'hotel-gallery.png', 'hotel-night.png', 'hotel-calendar.png', 'hotel-suites.png', 'hotel-facilities.png', 'hotel-performance.png', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
-        'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
-        'LOBBY_CONSTRUCTION.md', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
+        'DEMOLITION.md', 'demolition-target.png', 'demolition-confirm.png', 'demolition-blocked.png', 'SETTINGS.md', 'pause-menu.png', 'settings-display.png', 'settings-audio.png', 'settings-confirm.png', 'title-screen.png', 'GDD_COVERAGE.md', 'Vertical_District_GDD_v0.8.md', 'district-overview.png', 'floor-extend.png', 'floor-unsupported.png', 'FLOOR_CONSTRUCTION.md',
+        'UTILITIES.md', 'utility-build.png', 'utility-management.png', 'utility-forecast.png', 'utility-analytics.png', 'utility-equipment.png',
+        'SKY_TRANSFERS.md', 'sky-traffic.png', 'sky-quote.png', 'sky-transport.png', 'sky-access.png', 'LOBBY_CONSTRUCTION.md', 'escalator-lobby-1.png', 'escalator-lobby-2.png', 'escalator-lobby-3.png', 'escalator-ride.png', 'escalator-preview.png', 'escalator-side.png',
+        'stairs-lobby-2.png', 'stairs-lobby-3.png', 'stairs-commute.png', 'lobby-1.png', 'lobby-2.png', 'lobby-3.png', 'lobby-extension.png', 'lobby-conflict.png', 'lobby-preview.png', 'lobby-required.png')) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot ('docs/' + $guide)) -Destination $guideRoot
     }
     $skylineGallery = Join-Path $artifactsRoot 'VerticalDistrict-Skylines.html'
@@ -267,10 +275,27 @@ try {
     $passageLog = Join-Path $artifactsRoot 'export-passage.log'
     $passage = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $passageLog, '--', '--construction-smoke', '--passage-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $passageOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-passage-process.log') -Result $passage
-    if ($passage.ExitCode -ne 0 -or $passageOutput -notmatch '(?m)^PASSAGE_SMOKE_PASS:') {
+    if ($passage.ExitCode -ne 0 -or $passageOutput -notmatch '(?m)^PASSAGE_SMOKE_PASS:' -or $passageOutput -notmatch '(?m)^STAIRS_SMOKE_PASS:' -or $passageOutput -notmatch '(?m)^ESCALATORS_SMOKE_PASS:') {
         throw 'Exported multi-floor transport check failed. See artifacts/export-passage-process.log.'
     }
     Assert-NoEngineErrors -Text $passageOutput -Context 'Exported multi-floor transport checks'
+    Write-Host 'Checking Sky Lobby and Skybridge tools, traffic, closure and undo...'
+    $skyLog = Join-Path $artifactsRoot 'export-sky.log'
+    $sky = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $skyLog, '--', '--construction-smoke', '--sky-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 90
+    $skyOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-sky-process.log') -Result $sky
+    if ($sky.ExitCode -ne 0 -or $skyOutput -notmatch '(?m)^SKY_SMOKE_PASS:' -or $skyOutput -notmatch '(?m)^SKY_TRANSPORT_PASS:' -or
+        $skyOutput -notmatch '(?m)^SKY_CONNECTION_PASS:') {
+        throw 'Exported Sky Lobby and Skybridge check failed. See artifacts/export-sky-process.log.'
+    }
+    Assert-NoEngineErrors -Text $skyOutput -Context 'Exported Sky Lobby and Skybridge checks'
+    Write-Host 'Checking Utilities construction, forecasts, outage controls and service map...'
+    $utilityLog = Join-Path $artifactsRoot 'export-utility.log'
+    $utility = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $utilityLog, '--', '--construction-smoke', '--utility-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 120
+    $utilityOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-utility-process.log') -Result $utility
+    if ($utility.ExitCode -ne 0 -or $utilityOutput -notmatch '(?m)^UTILITY_SMOKE_PASS:') {
+        throw 'Exported Utilities check failed. See artifacts/export-utility-process.log.'
+    }
+    Assert-NoEngineErrors -Text $utilityOutput -Context 'Exported Utilities checks'
     Write-Host 'Checking company names, locations, stale edits and picker...'
     $companyLog = Join-Path $artifactsRoot 'export-company.log'
     $company = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $companyLog, '--', '--construction-smoke', '--company-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
@@ -300,7 +325,8 @@ try {
     $servicesLog = Join-Path $artifactsRoot 'export-services.log'
     $services = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $servicesLog, '--', '--construction-smoke', '--services-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $servicesOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-services-process.log') -Result $services
-    if ($services.ExitCode -ne 0 -or $servicesOutput -notmatch '(?m)^SERVICES_SMOKE_PASS:') {
+    if ($services.ExitCode -ne 0 -or $servicesOutput -notmatch '(?m)^SERVICES_SMOKE_PASS:' -or
+        $servicesOutput -notmatch '(?m)^OPERATIONS_MENU_PASS:') {
         throw 'Exported Services check failed. See artifacts/export-services-process.log.'
     }
     Assert-NoEngineErrors -Text $servicesOutput -Context 'Exported Services checks'

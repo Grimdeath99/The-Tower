@@ -22,6 +22,8 @@ public static class FinanceClassification
 {
     public static FinancialFlowKind Classify(string category, long amountMinor) => category switch
     {
+        "Construction.SkyLobby" or "Construction.Skybridge" or "Construction.SkyResize" or "Demolition.Sky" or "Construction.SkyUndo"
+            => amountMinor > 0 ? FinancialFlowKind.CapitalReceipt : FinancialFlowKind.CapitalSpending,
         "Construction.Floor" or "Construction.Room" or "Construction.Lobby" or "Construction.LobbyExtension"
             or "Decor.Install" or "Decor.Restore"
             or "Transport.Construction" or "Condo.Buyback" or "Maintenance.Insulation"
@@ -32,7 +34,7 @@ public static class FinanceClassification
             or "Sales.Leisure" or "Sales.Services" or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
             when amountMinor >= 0 => FinancialFlowKind.OperatingRevenue,
         "Operations.Upkeep" or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Maintenance.Repair" or "Maintenance.Cleaning"
-            or "Operations.Goods" or "Operations.Ingredients" or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
+            or "Operations.Goods" or "Operations.Ingredients" or "Operations.Electricity" or "Operations.UtilitySupply" or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
         _ => FinancialFlowKind.Other
     };
 
@@ -40,7 +42,7 @@ public static class FinanceClassification
         or "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
         or "Sales.Leisure" or "Sales.Services" or "Sales.Event" or "Parking.Departure" or "Advertising.Contract" or "Operations.Upkeep"
         or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Operations.Goods" or "Operations.Ingredients"
-        or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
+        or "Operations.Electricity" or "Operations.UtilitySupply" or "Maintenance.Repair" or "Maintenance.Cleaning" or "Maintenance.Insulation" or "Event.Preparation";
 }
 
 public sealed partial class GameSession

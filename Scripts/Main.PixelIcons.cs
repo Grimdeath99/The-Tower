@@ -100,11 +100,10 @@ public partial class Main
                     if (i < 3) Fill(5 + 4*i, 12 - 4*i, 1, 4);
                 }
                 Stroke(2, 10, 10, 2, shade); break;
-            case "escalator-up": case "escalator-down":
-                for (int i = 0; i < 3; i++) Stroke(5, 14+i, 15, 4+i, i == 0 ? bright : ink);
-                Fill(1,14,5,3); Fill(14,4,5,3);
-                if (name == "escalator-up") { Stroke(2,8,8,2); Fill(4,2,5,1); Fill(8,2,1,5); }
-                else { Stroke(11,17,17,11); Fill(11,17,5,1); Fill(11,13,1,5); }
+            case "escalator":
+                Fill(1, 2, 1, 16, shade); Fill(9, 2, 2, 16, shade); Fill(18, 2, 1, 16, shade);
+                Fill(5, 5, 1, 11, bright); Stroke(3, 7, 5, 4); Stroke(5, 4, 7, 7);
+                Fill(14, 4, 1, 11, bright); Stroke(12, 12, 14, 15); Stroke(14, 15, 16, 12);
                 break;
             case "noise":
                 Fill(1,8,4,5); for (int i=0;i<5;i++) Fill(5+i,8-i,1,5+2*i);

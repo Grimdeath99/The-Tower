@@ -15,6 +15,8 @@ public sealed partial class GameSession
         var proposal = World.QuoteFloorSpan(floor, first, lastExclusive);
         if (!HasGroundLobby && proposal.Added != 0)
             return proposal with { Check = new(false, LobbyRequired, proposal.Check.CostMinor) };
+        if (proposal.Check.Success && proposal.Added!=0 && CoveredUtility(floor,first,lastExclusive) is { } roof)
+            return proposal with { Check=new(false,$"Move {World.Catalog.Get(roof.DefinitionId).Name} #{roof.Id} before covering its roof.",proposal.Check.CostMinor) };
         return proposal;
     }
 
@@ -70,6 +72,7 @@ public sealed partial class GameSession
             var placement = Transport.ValidateRoomFootprint(x, level, d.Width, 1);
             if (!placement.Success) return placement with { Message = $"Floor {level}. {placement.Message}", CostMinor = result.CostMinor };
         }
+        if (d.Utility is { } plant) return ValidatePlant(plant,x,floor,result);
         if (d.Office != null)
         {
             if (BlockedOfficeFloor(Entrance, x, floor, d.Height) is int blocked)
@@ -85,7 +88,7 @@ public sealed partial class GameSession
                     || !Transport.CanReach(floor, x, lobby.Floor, lobby.X)))
                 return new(false, $"Connect the lower entrance on floor {floor} to an open ground lobby in both directions.", result.CostMinor);
         }
-        if (d.RequiresConnectedSite() && id != "subway" && World.Rooms.Count >= UtilityCapacity)
+        if (d.RequiresConnectedSite() && id != "subway" && !Metered && World.Rooms.Count >= UtilityCapacity)
             return new(false, "Provide utility capacity by opening a staffed Utility Room.", result.CostMinor);
         if (id == "dock")
         {
@@ -121,6 +124,7 @@ public sealed partial class GameSession
     public CommandResult SetPrice(long id, long price)
     {
         if (!_operations.TryGetValue(id, out var op) || price < 0) return new(false, "Select a room and enter a non-negative amount.");
+        if (_plant.ContainsKey(id)) return new(false,"Utility rooms have no rentable space.");
         if (op.CondoSold || OwnershipFor(id)?.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating)
             return new(false, "An owned condo has no active listing.");
         if (!ValidAskingPrice(id, price)) return new(false, "Choose a price from $0 to $1,000,000.");
@@ -189,7 +193,8 @@ public sealed partial class GameSession
     public CommandResult RepairRoom(long id)
     {
         if (!_operations.TryGetValue(id, out var op)) return new(false, "Select a room.");
-        if (!op.Dirty && op.Condition >= 85 && op.Cleanliness >= 85) return new(false, "This room does not need cleaning or repair.");
+        if (!op.Dirty && op.Condition >= 85 && op.Cleanliness >= 85 && !UtilityRepairRequested(id))
+            return new(false, "This room does not need cleaning or repair.");
         if (RoomCareFor(id) is { } existing && ServiceTaskIsClaimed(existing))
             return new(true, "A worker is already assigned to this room.");
         AssignServiceWork(id);

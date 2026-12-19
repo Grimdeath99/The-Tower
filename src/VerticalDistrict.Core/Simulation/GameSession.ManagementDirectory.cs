@@ -40,7 +40,7 @@ public sealed partial class GameSession
         var alerts = problems.Alerts.Where(a => a.RoomId.HasValue).ToLookup(a => a.RoomId!.Value);
         var complaints = problems.Complaints.ToLookup(c => c.RoomId);
         var entrance = Entrance;
-        var supplied = World.Rooms.OrderBy(r => r.Id).Take(UtilityCapacity).Select(r => r.Id).ToHashSet();
+        var supplied = Metered ? World.Rooms.Where(r=>HasUtilities(r.Id)).Select(r=>r.Id).ToHashSet() : World.Rooms.OrderBy(r => r.Id).Take(UtilityCapacity).Select(r => r.Id).ToHashSet();
         var search = query.Search.Trim();
         if (search.StartsWith("Room #",StringComparison.OrdinalIgnoreCase)) search = search[5..];
         int dash = search.LastIndexOf('-');
@@ -278,7 +278,7 @@ public sealed partial class GameSession
         if (task?.Status == ServiceTaskStatus.Blocked)
             return (2, $"Job #{task.Id} blocked · {task.Reason}");
         if (!accessible) return (2, "No public route from an open ground lobby.");
-        if (!supplied) return (2, "No free utility slot for this room.");
+        if (!supplied) return (2, Metered ? UtilityInfo(op.RoomId)?.Status ?? "Disconnected" : "No free utility slot for this room.");
         if (op.Condition < 30) return (2, $"Maintenance required · condition {op.Condition}/100.");
         if (op.Dirty || op.Cleanliness < 35) return (2, $"Cleaning required · cleanliness {op.Cleanliness}/100.");
         if (alert != null) return (alert.Severity == "Critical" ? 2 : 1, $"{alert.Condition} · {alert.Evidence}");

@@ -18,13 +18,15 @@ public static partial class Program
         }
         RejectFloor(1);
         Succeed(game.Transport.BuildEscalator(0, 18, 1, Rules.EscalatorCostMinor));
-        RejectFloor(1); // Upward route only.
+        Succeed(game.ValidateRoom("fern-bench", 10, 1));
         Succeed(game.Transport.BuildStair(0, 11, Rules.StairCostMinor));
         long bench = Build(game, "fern-bench", 10, 1);
         Check(game.IsAccessible(bench) && game.Transport.Occupies(11, 1), "The two-bay bench displaced a landing.");
         Succeed(game.Transport.RemoveStair(0, 11));
+        Check(game.IsAccessible(bench), "The remaining escalator did not provide a return route.");
+        Succeed(game.Transport.RemoveStair(0, 18));
         game.Advance(GameSession.DecorFittingSeconds);
-        Check(!game.DecorUseFor(bench).Open, "A one-way route kept the amenity open.");
+        Check(!game.DecorUseFor(bench).Open, "A disconnected amenity stayed open.");
         int remaining = game.UtilityCapacity - game.World.Rooms.Count;
         for (int i = 0; i < remaining; i++) Build(game, "clock-niche", 20 + i, 0);
         RejectFloor(0);

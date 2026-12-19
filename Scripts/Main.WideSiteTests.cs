@@ -124,7 +124,7 @@ public partial class Main
         Check(ElevatorAt(247, 2) != null, "Elevator extension failed.");
         SetTool("stair");
         await PointerClick(242, 1);
-        SetTool("escalator-up");
+        SetTool("escalator");
         await PointerClick(251, 0);
         Check(ConnectionAt(242, 1) != null && ConnectionAt(251, 0) != null &&
             Session.Transport.CanReach(0, 26, 2, 255), "Stairs or escalator access.");
@@ -139,14 +139,16 @@ public partial class Main
         await ClickPlacementControl(_sidebarChoices["Shops"].Row);
         await ClickPlacementControl(_roomList.GetNode<Button>("shop"));
         var cash = World.CashMinor;
-        await PointerMove(252, 1);
-        Check(PreviewAt(252, 1).Success && !PreviewAt(253, 1).Success, "Shop edge validation.");
+        int lastStart = World.SiteWidth - Catalog.Get("shop").Width;
+        Check(lastStart == 248, "Expected the convenience store to occupy the final eight bays.");
+        await PointerMove(lastStart, 1);
+        Check(PreviewAt(lastStart, 1).Success && !PreviewAt(lastStart + 1, 1).Success, "Shop edge validation.");
         await Capture("shop-preview");
-        await PointerClick(253, 1);
+        await PointerClick(lastStart + 1, 1);
         Check(World.CashMinor == cash, "Outside placement charged cash.");
-        await PointerClick(252, 1);
+        await PointerClick(lastStart, 1);
         var shop = RoomAt(255, 1)!;
-        Check(shop.DefinitionId == "shop" && shop.X == 252 && World.CashMinor == cash - Catalog.Get("shop").CostMinor,
+        Check(shop.DefinitionId == "shop" && shop.X == lastStart && World.CashMinor == cash - Catalog.Get("shop").CostMinor,
             "Far shop purchase or identity.");
         SetTool("select");
         Canvas.ChangeZoom(1.4f, Canvas.CellCenter(255, 1));
@@ -177,8 +179,8 @@ public partial class Main
         await PointerMove(255, 1);
         Check(Canvas.DemolitionHoverId == shop.Id, "Demolition hover missed the saved footprint.");
         await PointerClick(255, 1);
-        Check(RoomAt(252, 1) == null && World.HasFloor(1, 255) && ElevatorAt(247, 2) != null &&
-            Session.ValidateRoom("shop", 252, 1).Success, "Demolition damaged floor or shaft.");
+        Check(RoomAt(lastStart, 1) == null && World.HasFloor(1, 255) && ElevatorAt(247, 2) != null &&
+            Session.ValidateRoom("shop", lastStart, 1).Success, "Demolition damaged floor or shaft.");
         GD.Print("WIDE_SITE_SMOKE_PASS D,I,J: repeated disk restore, same width and IDs, demolition and reusable footprint.");
     }
 }

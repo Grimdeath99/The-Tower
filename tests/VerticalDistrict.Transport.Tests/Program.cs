@@ -24,8 +24,8 @@ var cases = new List<(string, Action)>
     ("Removed destinations remain explicitly unreachable and survive saving", DemolishedDestination),
     ("Unrelated construction keeps queue fairness and patience intact", QueueAge),
     ("Cancellation preserves walked position and never teleports from stairs", SafeCancellation),
-    ("Escalators enforce direction and charge only valid geometry", EscalatorDirection),
-    ("Escalator to elevator transfers retain direction after active save/load", EscalatorTransferSave),
+    ("One escalator serves both ways and charges only for valid geometry", EscalatorDirection),
+    ("Escalator to elevator transfers retain both ways after active save/load", EscalatorTransferSave),
     ("Continuous terminal demand cannot starve an older intermediate hall call", StarvationPrevention),
     ("Paused construction access queries are pure and simulation observes edits exactly once", PausedAccessQueries),
     ("Coordinated cars occupy distinct costed shafts and expose detached definitions", CoordinatedGeometry),
@@ -46,6 +46,7 @@ TransportAccessCases.Register(cases, catalog);
 TransportPlacementCases.Register(cases, catalog);
 TransportFloorSpanCases.Register(cases, catalog);
 TransportLobbyCases.Register(cases, catalog);
+TransportSkyCases.Register(cases, catalog);
 TransportRemovalCases.Register(cases, catalog);
 var failed = 0;
 foreach (var (name, run) in cases)
@@ -360,7 +361,7 @@ void EscalatorDirection()
     Assert(world.CashMinor == cash);
     Assert(system.BuildEscalator(0, 2, 1, 100).Success);
     Assert(world.CashMinor == cash - 100);
-    Assert(system.CanReach(0, 2, 1, 2) && !system.CanReach(1, 2, 0, 2));
+    Assert(system.CanReach(0, 2, 1, 2) && system.CanReach(1, 2, 0, 2));
     Assert(!system.BuildEscalator(0, 2, -1).Success);
     Assert(!system.BuildStair(0, 2).Success);
     Assert(system.RequestJourney(1, 0, 2, 1, 2).Success);
@@ -369,13 +370,15 @@ void EscalatorDirection()
     Assert(!system.RemoveStair(0, 2).Success);
     Advance(system, 4);
     Assert(system.Journeys[0].State == JourneyState.Arrived);
-    Assert(system.BuildEscalator(0, 4, -1).Success);
-    Assert(system.CanReach(1, 2, 0, 2));
     Assert(system.RequestJourney(1, 1, 2, 0, 2).Success);
+    Advance(system, 4);
+    Assert(system.Journeys[0].DrawFloor == .5 && !system.RemoveStair(0, 2).Success);
     Until(system, () => system.Journeys[0].State == JourneyState.Arrived);
     Assert(system.Journeys[0].Floor == 0);
     Assert(system.RemoveStair(0, 2).Success);
-    Assert(!system.CanReach(0, 2, 1, 2) && system.CanReach(1, 2, 0, 2));
+    Assert(!system.CanReach(0, 2, 1, 2) && !system.CanReach(1, 2, 0, 2));
+    Assert(system.BuildEscalator(0, 6, -1).Success);
+    Assert(system.CanReach(0, 2, 1, 2) && system.CanReach(1, 2, 0, 2));
 }
 
 void EscalatorTransferSave()
@@ -383,15 +386,15 @@ void EscalatorTransferSave()
     var world = World(3);
     var system = new TransportSystem(world);
     Assert(system.BuildEscalator(0, 2, 1).Success);
-    Assert(system.BuildEscalator(0, 4, -1).Success);
-    Assert(system.InstallBank(new BankDefinition(1, 6, 1, 3, [1, 3])).Success);
+    Assert(system.BuildEscalator(0, 6, -1).Success);
+    Assert(system.InstallBank(new BankDefinition(1, 10, 1, 3, [1, 3])).Success);
     Assert(system.RequestJourney(1, 0, 2, 3, 5).Success);
     Advance(system, 4);
     Assert(system.Journeys[0].DrawFloor == .5);
     var json = JsonSerializer.Serialize(system.CaptureSnapshot());
     var restored = TransportSystem.RestoreSnapshot(world, JsonSerializer.Deserialize<TransportSnapshot>(json)!);
     Assert(restored.Stairs.Single(s => s.X == 2).Direction == 1);
-    Assert(restored.Stairs.Single(s => s.X == 4).Direction == -1);
+    Assert(restored.Stairs.Single(s => s.X == 6).Direction == -1);
     for (var i = 0; i < 50; i++)
     {
         Advance(system, 1); Advance(restored, 1);

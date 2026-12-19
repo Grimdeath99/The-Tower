@@ -9,9 +9,18 @@
     "includeHotelExpansion": true,
     "includeExpandedCinema": true,
     "includeCinemaSeating": true,
+    "includeUtilities": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,
+    "skyRates": {
+        "lobbyBayMinor": 150000,
+        "bridgeBayMinor": 300000,
+        "connectionMinor": 400000,
+        "refundPercent": 50,
+        "lobbyWorkTicks": 60,
+        "bridgeWorkTicks": 45
+    },
     "lobbyVariants": [
         { "id": "lobby-1", "name": "Street Lobby", "height": 1, "costPerBayMinor": 200000, "visualId": "compact" },
         { "id": "lobby-2", "name": "Gallery Lobby", "height": 2, "costPerBayMinor": 325000, "visualId": "gallery" },

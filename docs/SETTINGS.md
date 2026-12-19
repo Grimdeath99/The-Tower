@@ -1,8 +1,8 @@
 # Vertical District settings
 
-Open **Settings** on the title screen, or press **P** in a tower and choose **Settings**. Both routes use the same preferences. Opening Settings from the title leaves your tower unloaded. The pause menu holds the tower clock until you choose **Resume**, then returns to the speed you selected, including a manual pause.
+On the title screen, choose **Settings**. In a tower, click the top-right gear or press **P** to open the pause menu, then choose **Settings**. Both routes use the same preferences. Opening Settings from the title leaves your tower unloaded. Closing Settings in a tower returns to the pause menu. The clock stays paused until you choose **Resume**, which restores your previous speed, including a manual pause.
 
-[Display settings](settings-display.png) · [Audio preview](settings-audio.png) · [Display confirmation at 960 × 540](settings-confirm.png)
+[Pause menu](pause-menu.png) · [Display settings](settings-display.png) · [Audio preview](settings-audio.png) · [Display confirmation at 960 × 540](settings-confirm.png)
 
 ## Editing and saving
 
@@ -101,7 +101,7 @@ Use a disposable player profile and a throwaway tower for these checks, especial
 
 | Check | Steps and expected result |
 |---|---|
-| A · Entry and focus | Open and cancel from the title, then from P at 4×. Focus returns to Settings in each menu. The tower clock stays fixed until Resume, then runs at 4×. |
+| A · Entry and focus | Open Settings from the title and cancel. At 4×, click the top-right gear, choose Settings and cancel. Repeat using P. Focus returns to Settings in each menu. The tower clock stays fixed until Resume, then runs at 4×. |
 | B · Preview | Change Music, play the test cue, mute Master and test again. Cancel restores the previous levels and stops the cue. |
 | C · Apply then cancel | Apply 50% Master, change to 20%, cancel and reopen. Master reads 50%. |
 | D · Reset | Reset Audio after C. Check that Master previews 100%, then cancel and reopen to find 50%. Repeat with a custom key. |

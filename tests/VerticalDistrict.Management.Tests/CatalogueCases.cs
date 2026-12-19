@@ -19,7 +19,9 @@ public static partial class Program
         cases.Add(("Services registry: independent work orders share an address and keep unique task IDs", ServicesWorkDirectory));
         cases.Add(("Leisure placement: all locations and sites preserve rank gates, lobby routes and narrow footprints", LeisureSites));
         cases.Add(("Leisure placement: two-way entrance, upper volume, shared transport and utility supply", LeisurePermits));
-        cases.Add(("Catalogue: every room shares each transport family in both build orders", CatalogueTransport));
+        cases.Add(("Catalogue: shared room and transport footprints in both build orders", CatalogueTransport));
+        cases.Add(("Utilities: spare kits shorten on-site maintenance exactly once across reload", UtilityPartsWork));
+        cases.Add(("Utilities: machinery rooms save a quarter of lift wear across reload", UtilityLiftWear));
         cases.Add(("Catalogue: unsupported operating models and duplicate utility references identify the facility", () =>
         {
             CatalogueReject(() => ContentCatalog.Load(CatalogueEdit(root => CatalogueFacility(root, "shop")["operations"]!["model"] = "InventoryMagic")), "shop", "unsupported");
@@ -94,9 +96,9 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 256 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 286 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 256, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 286, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
@@ -105,7 +107,7 @@ public static partial class Program
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
                 if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
                 if (game.World.Rank < facility.MinimumRank) Succeed(game.World.PromoteRank(facility.MinimumRank));
-                var floor = facility.Id is "subway" or "parking" ? -facility.Height : 0;
+                var floor = PlacementLevel(facility);
                 for (int level = -1; level >= floor; level--)
                 {
                     Succeed(game.World.BuildFloorSpan(level, 0, 60));
@@ -114,10 +116,16 @@ public static partial class Program
                 for (int level = 1; level < floor + facility.Height; level++)
                 {
                     Succeed(game.World.BuildFloor(level));
-                    if (facility.Office != null)
-                        Succeed(game.Transport.BuildStair(level - 1, 8, Rules.StairCostMinor));
+                    if (facility.Office != null || facility.Utility != null)
+                        Succeed(game.Transport.BuildStair(level - 1, 4, Rules.StairCostMinor));
                 }
                 Build(game, "lobby", 0, 0);
+                if (facility.Id == "waste-chute-inlet") Build(game, "waste", 10, 0);
+                if (facility.Id == "lift-machinery-room")
+                {
+                    Succeed(game.Transport.InstallBank(new(1, 8, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
+                    Succeed(game.Transport.InstallBank(new(2, 18, 0, 1, [0, 1]), Rules.ElevatorCostMinor));
+                }
                 var beforePreview = game.Serialize();
                 Succeed(game.ValidateRoom(facility.Id, 10, floor));
                 Check(game.Serialize() == beforePreview, facility.Id + ": placement preview mutated the session.");
@@ -173,9 +181,18 @@ public static partial class Program
         }));
     }
 
+    private static int PlacementLevel(FacilityDefinition d) => d.Id switch
+    {
+        "subway" or "parking" or "pneumatic-waste-hub" => -d.Height,
+        "lift-machinery-room" or "waste-chute-inlet" => 1,
+        _ => d.Utility is { Roof: true } ? 1 : 0
+    };
+
     private static void CatalogueTransport()
     {
-        foreach (var facility in Catalog.Definitions)
+        // Machinery has its own adjacent-bank and clearance tests.
+        var shared = Catalog.Definitions.Where(d => d.Id != "lift-machinery-room").ToArray();
+        foreach (var facility in shared)
         foreach (var family in Enum.GetValues<TransportFamily>())
         {
             var game = new GameSession(Catalog, Rules, Locations, facility.Id == "dock" ? "hawaii" : "tokyo",
@@ -183,12 +200,15 @@ public static partial class Program
             // The fixed-width lobby definition may coexist with other fixed lobbies.
             // A variable-width street lobby instead extends its own entrance.
             Build(game, "lobby", 0, 0);
-            int floor = facility.Id is "subway" or "parking" ? -facility.Height : 0;
-            int top = Math.Max(1, floor + facility.Height);
-            for (int level = -1; level >= floor; level--) Succeed(game.BuildFloorSpan(level, 0, 60));
+            int floor = PlacementLevel(facility);
+            int bottom = Math.Min(0, floor);
+            int top = floor == 1 ? 1 : Math.Max(1, floor + facility.Height);
+            for (int level = -1; level >= bottom; level--) Succeed(game.BuildFloorSpan(level, 0, 60));
             for (int level = 1; level <= top; level++) Succeed(game.BuildFloorSpan(level, 0, 60));
             // Meet entrance requirements independently. Only the tested installations reach the extra floor.
-            for (int level = floor; level < top - 1; level++) Succeed(game.Transport.BuildStair(level, 5, Rules.StairCostMinor));
+            for (int level = bottom; level < top - 1; level++) Succeed(game.Transport.BuildStair(level, 5, Rules.StairCostMinor));
+            if (floor == 1) Succeed(game.Transport.BuildStair(0, 5, Rules.StairCostMinor));
+            if (facility.Id == "waste-chute-inlet") Build(game, "waste", 10, 0);
 
             var context = $"{facility.Id} / {family}";
             var service = family == TransportFamily.ServiceElevator;
@@ -196,33 +216,37 @@ public static partial class Program
             {
                 if (family is TransportFamily.PublicElevator or TransportFamily.ServiceElevator)
                 {
-                    var stops = Enumerable.Range(floor, top - floor + 1).ToArray();
-                    Succeed(game.Transport.InstallBank(new(bank, x, floor, top, stops, ServiceOnly: service), Rules.ElevatorCostMinor));
+                    var stops = Enumerable.Range(bottom, top - bottom + 1).ToArray();
+                    Succeed(game.Transport.InstallBank(new(bank, x, bottom, top, stops, ServiceOnly: service), Rules.ElevatorCostMinor));
                 }
-                else for (int level = floor; level < top; level++)
+                else for (int level = bottom; level < top; level++)
                     Succeed(family == TransportFamily.Stair ? game.Transport.BuildStair(level, x, Rules.StairCostMinor)
                         : game.Transport.BuildEscalator(level, x, 1, Rules.EscalatorCostMinor));
             }
 
             const int left = 10;
-            int right = left + facility.Width + 2;
+            var placement = game.Transport.Ruleset.PlacementFor(family);
+            int right = left + Math.Max(facility.Width + 2, placement.WidthBays + placement.MinimumTransitGapBays);
+            // The Sky Suite's upper salon is open over offsets 1 and 2. A full
+            // flight fits in the three supported bays beyond the opening.
+            int offset = facility.Id == HotelCatalog.Sky && placement.WidthBays > 1 ? 3 : 0;
             var first = Build(game, facility.Id, left, floor);
             var original = game.OperationFor(first);
-            Install(left, 1);
-            Install(right, 2);
+            Install(left + offset, 1);
+            Install(right + offset, 2);
             Succeed(game.ValidateRoom(facility.Id, right, floor));
             var second = Build(game, facility.Id, right, floor);
             Check(game.OperationFor(first) == original && game.IsAccessible(first) && game.IsAccessible(second),
                 $"{context} changed room operation or access.");
-            for (int level = floor; level <= top; level++)
-                Check(game.Transport.Occupies(left, level) && game.Transport.Occupies(right, level),
+            for (int level = bottom; level <= top; level++)
+                Check(game.Transport.Occupies(left + offset, level) && game.Transport.Occupies(right + offset, level),
                     $"{context} lost transport on level {level}.");
             var loaded = Restore(game);
-            Check(loaded.Serialize() == game.Serialize() && loaded.Transport.CanReach(floor, left, top, left, service)
-                && loaded.Transport.CanReach(top, left, floor, left, service) == (family != TransportFamily.Escalator),
-                $"{context} changed on reload or lost directional access.");
+            Check(loaded.Serialize() == game.Serialize() && loaded.Transport.CanReach(bottom, left, top, left, service)
+                && loaded.Transport.CanReach(top, left, bottom, left, service),
+                $"{context} changed on reload or lost two-way access.");
         }
-        Console.WriteLine($"Checked {Catalog.Definitions.Count} rooms with {Enum.GetValues<TransportFamily>().Length} transport families in both orders.");
+        Console.WriteLine($"Checked {shared.Length} shared rooms with {Enum.GetValues<TransportFamily>().Length} transport families in both orders.");
     }
 
     private static void LeisureSites()
@@ -263,8 +287,8 @@ public static partial class Program
         const string wheel = "indoor-sky-wheel";
         Reject(wheel, 8, 1, "both directions");
         Succeed(game.Transport.BuildEscalator(0, 3, 1, Rules.EscalatorCostMinor));
-        Reject(wheel, 8, 1, "both directions");
-        Succeed(game.Transport.BuildStair(0, 6, Rules.StairCostMinor));
+        Succeed(game.ValidateRoom(wheel, 8, 1));
+        Succeed(game.Transport.BuildStair(0, 18, Rules.StairCostMinor));
         // Only the top level overlaps the transport fixtures.
         Succeed(game.Transport.BuildStair(3, 17, Rules.StairCostMinor));
         Succeed(game.Transport.BuildEscalator(3, 26, 1, Rules.EscalatorCostMinor));
@@ -272,9 +296,9 @@ public static partial class Program
         foreach (int bay in new[] { 17, 26, 35 }) Succeed(game.ValidateRoom(wheel, bay, 1));
         var id = Build(game, wheel, 8, 1);
         Check(game.IsAccessible(id) && !game.Transport.CanReach(1, 8, 3, 8), "A ride became public transport.");
-        Succeed(game.Transport.BuildStair(1, 9, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildStair(1, 7, Rules.StairCostMinor));
         Succeed(game.Transport.BuildEscalator(2, 11, 1, Rules.EscalatorCostMinor));
-        Succeed(game.Transport.InstallBank(new BankDefinition(2, 13, 1, 4, [1, 2, 3, 4]), Rules.ElevatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 15, 1, 4, [1, 2, 3, 4]), Rules.ElevatorCostMinor));
         Check(game.Transport.CanReach(1, 8, 4, 8) && Restore(game).Serialize() == game.Serialize(),
             "The public shaft through the wheel did not connect above it or survive reload.");
 

@@ -2,7 +2,9 @@
 
 [All 24 rooms and prices](SERVICES_REGISTRY.md) · [Pixel art gallery](services-gallery.png) · [Player guide](FEATURES.md)
 
-Open **Build → Services** with **G**. Choose **Healthcare**, **Education**, **Convenience** or **Operations**. **All** also includes the existing Public Restroom. Use the search box to find a room or job. Star a card to save it, then use **Favorites** to narrow the list.
+Press **G** to open **Build → Services**. Browse **Healthcare**, **Education** and **Convenience**. The 19 cards include the Public Restroom under Convenience. Search by room name or star a card and select **Favorites**.
+
+To [send a crew](#send-a-crew), press **U** and choose **Operations** in **Build → Utilities**. The six crew facilities share the existing job queues and reports.
 
 ![The service menu beside a working tower](services-menu.png)
 
@@ -32,13 +34,15 @@ Visitors compare price, travel in both directions, expected waiting and time lef
 | Post Office | Staff accept mail. Someone arriving at 18:50 can finish at 19:00. An 18:51 arrival is too late at the default hours. |
 | Parcel Lockers | Three self-service lockers stay open overnight. Each delivery goes to one locker. A waiting shipment moves in when a locker frees up. The $1 fee posts at collection. |
 | Bank Branch | Only the service fee counts as income. Regular household and office customers can move part of their remaining allowance into savings and retrieve it on a later visit. |
-| Laundromat | Personal washes finish in 35 minutes. For hotel linen, choose Central Laundry in Operations. |
+| Laundromat | Personal washes finish in 35 minutes. For hotel linen, choose Central Laundry in **Utilities → Operations**. |
 
 The tower receives a paid visit's fee **on completion**. Open the room's **Controls** to set hours, fees and staffing. **Pause requests** lets existing customers finish. **Close** interrupts unfinished visits and releases their charges. A blocked passenger may have to wait for a route home.
 
 ![Operations showing a clinic, visiting crew, and shift controls](services-operations.png)
 
 ## Send a crew
+
+Choose a depot in [**Build → Utilities → Operations**](UTILITIES.md#operations). Use **Manage → Operations** to set shifts and staffing. Existing crews keep their assignments.
 
 Open a target room's **Service** tab for maintenance or to report assistance, linen and recycling needs. Each order has one target and one assigned worker. The worker travels, works at the site and returns to the depot before taking another order. Equal priorities go to older orders first.
 

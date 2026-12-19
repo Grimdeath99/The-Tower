@@ -8,6 +8,7 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
+    private static readonly string[] PublicServiceGroups = ServiceCatalog.Groups.Where(g => g != "Operations").ToArray();
     private Control _serviceTabBar = null!;
     private GridContainer _serviceGroups = null!;
     private readonly Dictionary<string, Button> _serviceTabs = new();
@@ -21,7 +22,7 @@ public partial class Main
     private static bool IsServiceRoom(FacilityDefinition d) => d.Service != null || d.Id == "public-restroom";
     private static string ServiceGroup(FacilityDefinition d) => d.Service?.Group ?? "Convenience";
     private static string? ServiceFilterKey(string category) =>
-        ServiceCatalog.Groups.FirstOrDefault(g => g.Equals(category, StringComparison.OrdinalIgnoreCase))?.ToLowerInvariant();
+        PublicServiceGroups.FirstOrDefault(g => g.Equals(category, StringComparison.OrdinalIgnoreCase))?.ToLowerInvariant();
 
     private void LoadServiceFavorites()
     {
@@ -44,7 +45,7 @@ public partial class Main
 
     private Control BuildServiceTabs()
     {
-        _serviceTabBar = BuildGroupFilters("Services", ServiceCatalog.Groups, _serviceTabs, key =>
+        _serviceTabBar = BuildGroupFilters("Services", PublicServiceGroups, _serviceTabs, key =>
         {
             if (_serviceFilter == key) return;
             if (ActiveTool == "room") SetTool("select");
@@ -55,7 +56,6 @@ public partial class Main
         _favoriteServicesOnly.Text = "Favorites";
         _favoriteServicesOnly.AccessibilityName = "Favorites only";
         _favoriteServicesOnly.AddThemeFontSizeOverride("font_size", 13);
-        _favoriteServicesOnly.Reparent(_serviceGroups);
         return _serviceTabBar;
     }
 
@@ -83,7 +83,7 @@ public partial class Main
     };
 
     private static string ServiceTerms(ServiceDefinition d) =>
-        $"Services {d.Name} {d.PackId} {d.Group} {d.Description} " + (d.FeeMinor == 0 ? "free " : "") + (d.Id switch
+        $"{(d.IsOperations ? "Utilities crews" : "Services")} {d.Name} {d.PackId} {d.Group} {d.Description} " + (d.FeeMinor == 0 ? "free " : "") + (d.Id switch
         {
             "medical-center" => "hospital clinic first aid",
             "parcel-lockers" => "mail packages self service",

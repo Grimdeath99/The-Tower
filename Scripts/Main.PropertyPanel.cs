@@ -175,6 +175,11 @@ public partial class Main
             AddPropertyMetric(icon);
         _propertySignals = Wrap("", 14, PropertyMuted);
         _propertySummary.AddChild(_propertySignals);
+        _utilityWarning = PropertyButton("", "bolt", TraceSelectedUtility);
+        _utilityWarning.Name = "UtilityWarning";
+        _utilityWarning.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _utilityWarning.Visible = false;
+        _propertySummary.AddChild(_utilityWarning);
         BuildLeisureActions(_propertySummary);
         BuildDecorActions(_propertySummary);
         _propertyAlternate = Wrap("", 15, PropertyInk);
@@ -184,6 +189,7 @@ public partial class Main
 
         _inspector = Wrap("", 15, PropertyInk);
         content.AddChild(_inspector);
+        BuildSkyInspector(content);
         _propertyOtherActions = new HBoxContainer();
         _locateSelection = PropertyButton("Locate selection", "lift", LocateSelection);
         _demolishSelection = PropertyButton("Demolish room", "trash", DemolishSelection, true);
@@ -338,7 +344,12 @@ public partial class Main
             "Food" => "cup", "Shop" => "cube", "Leisure" => "film", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
         _propertyEmblem.Texture = definition.Shop is { } shop ? ShopIcon(shop.Icon) : HudIcon(icon, 36, "e6f4ff");
         bool customLobby = room.LobbyHeight.HasValue;
-        if (definition.Office is { } design && office != null)
+        if (definition.Utility is { } device)
+        {
+            _propertyTenant.Text = device.Group;
+            _propertyIndustry.Text = device.Capacity;
+        }
+        else if (definition.Office is { } design && office != null)
         {
             _propertyName.Text = design.Name == "International Headquarters" ? "International HQ" : design.Name;
             _propertyAddress.Text = OfficeSpan(room.Floor, design.Height);
@@ -400,7 +411,7 @@ public partial class Main
                 : definition.Shop?.Group ?? definition.Dining?.Group ?? definition.Category;
         }
         _manageSelection.Visible = true;
-        _manageSelection.Text = office != null ? "Lease" : services != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
+        _manageSelection.Text = office != null ? "Lease" : services != null || definition.Utility != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
         _propertyTabs[1].Text = services != null ? "Queue" : leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
         _propertySummary.Visible = _propertyTab == 0;
         _propertyAlternate.Visible = _propertyTab is 1 or 2;
@@ -413,11 +424,16 @@ public partial class Main
             : rule.Model == "Condo" ? "Sale price" : rule.Model == "Hotel" ? "Nightly rate"
             : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
-        _propertyService.Icon = HudIcon(services == null && office == null ? "upgrade" : "chart", 17, "d3e2f5");
-        _propertyService.Text = office != null ? "Office report" : services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
+        _propertyService.Icon = HudIcon(services == null && office == null && definition.Utility == null ? "upgrade" : "chart", 17, "d3e2f5");
+        _propertyService.Text = definition.Utility != null ? "Utility report" : office != null ? "Office report" : services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
             ? "Insulate · " + Money(GameSession.InsulationCostMinor) : "Manage Service";
         _propertyEvict.Text = tenant != null ? "End lease" : op.Open ? "Close Facility" : "Open Facility";
         _propertyEvict.Disabled = tenant?.Status == TenancyStatus.Departing;
+        if (definition.Utility is { } unit && _propertyTab == 0 && Session.UtilityInfo(room.Id) is { } meter)
+        {
+            UtilityMetrics(unit, meter, op);
+            return;
+        }
         if (office != null && _propertyTab == 0)
         {
             OfficeMetrics(office, definition.Office!, tenant);
@@ -599,6 +615,7 @@ public partial class Main
     private void ManageInspectedRoom()
     {
         if (SelectedId is not long id) { OpenSelectedFacility(); return; }
+        if (_propertyView?.Room is { } room && UtilityCatalog.IsRoom(room.DefinitionId)) { OpenUtilityControls(id); return; }
         if (Session.ServiceFor(id) != null) { OpenServiceControls(id); return; }
         if (Session.OfficeFor(id) != null) { OpenOfficeControls(id); return; }
         if (!Managing) ShowSidebarHome(true);
@@ -637,6 +654,7 @@ public partial class Main
     {
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
         var room = World.Rooms.First(r => r.Id == id);
+        if (UtilityCatalog.Find(room.DefinitionId) is { } plant) { OpenUtilityReport(plant.Group); return; }
         if (Session.ServiceFor(id) != null) { OpenServicesReport(); return; }
         if (OfficeCatalog.IsRoom(room.DefinitionId)) { OpenOfficesReport(); return; }
         if (GameSession.CanInsulateModel(_rules.For(room.DefinitionId)!.Model) && !op.Insulated)

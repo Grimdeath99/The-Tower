@@ -325,7 +325,7 @@ public partial class Main
         body.AddChild(Heading("Room health", 23));
         RoomFact(body, "Condition", $"{op.Condition}%", "wrench", op.Condition);
         RoomFact(body, "Cleanliness", $"{op.Cleanliness}%", "plant", op.Cleanliness);
-        RoomFact(body, "Utilities", Session.HasUtilities(id) ? "Supplied" : "No free slot", "bolt");
+        UtilityConsumerCard(body, id);
         RoomFact(body, "Public route", Session.IsAccessible(id) ? "Connected" : "Blocked", "layers");
         var duty = Session.DiagnoseServiceAccess(id, Session.RoomCareFor(id)?.Kind == ServiceTaskKind.Maintenance
             ? TransportActivity.MaintenanceDuty : TransportActivity.HousekeepingDuty);

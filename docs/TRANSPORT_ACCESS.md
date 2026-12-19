@@ -13,7 +13,9 @@ The first corrective slice replaces the old “service staff may use public tran
 | Public normal/express elevators | Allowed | Denied |
 | Service elevators | Denied | Allowed |
 
-Every segment uses the profile when planning, entering a connection, assigning a car, boarding and replanning. Transfers cannot lend permission to another segment. Route caches include activity. Read-only queries do not advance people, reserve capacity or change cash. Existing floor stops, directions, capacity, physical walking, dispatch, outage handling and queue age remain authoritative.
+**Every escalator carries passengers both ways.** The lanes move in opposite directions between red handrails. Ordinary floors show mirrored diagonals from the side. Only lobbies show the lanes from the front, with the up lane on the left and the down lane on the right. [Two- and three-floor lobby runs](TRANSPORT_PLACEMENT.md#double-and-triple-lobbies) extend the pair through the full height of the hall. Older towers retain their original escalator widths and gain both directions without a new purchase.
+
+Every segment uses the profile when planning, entering a connection, assigning a car, boarding and replanning. Transfers cannot lend permission to another segment. Route caches include activity. Read-only queries do not advance people, reserve capacity or change cash. Floor stops, access permissions, capacity, physical walking, dispatch, outage handling and queue age remain authoritative.
 
 General maintenance uses housekeeping permissions as an explicit project extension. Cleaning and combined cleaning/repair jobs use `HousekeepingDuty`; repair-only jobs use `MaintenanceDuty`. Maintenance and housekeeping permissions must agree in a valid profile because combined jobs use one worker. Workers retain duty access while returning to their depot. Security and waste activity categories have executable routing coverage; they do not add new patrol or waste-collection gameplay. Daily staff commute actors are not added: `StaffCommute` currently governs depot eligibility and explicit transport journeys.
 
@@ -70,7 +72,7 @@ The fresh [Windows package](../artifacts/windows/VerticalDistrict.exe) exported 
 
 ## Remaining correction work
 
-Continuous escalator admission queues, throughput, separate occupant state and drain controls remain incomplete. Current escalators are directed adjacent links, not a completed continuous-flow system. Stair path/landing artwork and willingness budgets still need their later slice; no unverified original journey limit is invented.
+Escalators connect adjacent floors, including the three-bay landings inside tall lobbies. A two-floor run takes two travel legs and a three-floor run takes three. Escalator admission queues, throughput limits, separate occupant state and drain controls remain incomplete. [Three-bay stairs](TRANSPORT_PLACEMENT.md#building-stairs) also carry housekeeping, waste and maintenance workers. Individual stair fatigue budgets remain planned.
 
 The previous separate-shaft-per-car implementation is retained only as an interim behavior. Compact installations, distinct shaft/landing/enabled-stop definitions, shaft extension costs, reconciled normal/large/express content and additional operating controls are pending. Transport discomfort and longer-term history still use the existing satisfaction model; this slice only corrects its duty-access cause. No original executable was playtested, and no rendered-FPS or exhaustive interactive-export claim is made.
 

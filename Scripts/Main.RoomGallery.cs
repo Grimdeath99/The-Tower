@@ -66,7 +66,7 @@ public partial class Main
         for (int level = -1; level >= -station.Height; level--)
         {
             Must(Session.BuildFloorSpan(level, 0, door + station.Width + 2));
-            Must(Session.Transport.BuildStair(level, door - 2, _rules.StairCostMinor));
+            Must(Session.Transport.BuildStair(level, door - PlacementWidth("stair"), _rules.StairCostMinor));
         }
         Must(Session.BuildRoom(station.Id, door, -station.Height));
     }

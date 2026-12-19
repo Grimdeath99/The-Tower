@@ -91,9 +91,10 @@ public static partial class Program
         Reject("Floor 1, bay 17");
         Succeed(game.BuildFloorSpan(1, 16, 32));
         Succeed(game.BuildFloorSpan(2, 0, 32));
-        Succeed(game.Transport.BuildEscalator(0, 5, 1, Rules.EscalatorCostMinor));
         Reject("Floor 1, bay 9");
-        Succeed(game.Transport.BuildStair(0, 3, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildEscalator(0, 6, 1, Rules.EscalatorCostMinor));
+        Succeed(game.ValidateRoom(suite, 8, 0));
+        Succeed(game.Transport.BuildStair(0, 2, Rules.StairCostMinor));
         var later = Build(game, "office", 15, 1);
         var earlier = Build(game, "office", 9, 1);
         Reject("Floor 1, bay 10");
@@ -110,20 +111,22 @@ public static partial class Program
         Check(game.ManagementDirectory(new("Tenants", Floor: 1)).Rows.Single() is { TenantId: null, State: "Vacant" }
             && game.ManagementDirectory(new("Tenants", "1F")).Rows.Single().RoomId == id,
             "Upper floor search lost the vacant suite.");
-        Succeed(game.Transport.BuildEscalator(1, 12, 1, Rules.EscalatorCostMinor));
-        Succeed(game.Transport.InstallBank(new(1, 14, 1, 2, [1, 2]), Rules.ElevatorCostMinor));
+        Succeed(game.Transport.BuildEscalator(1, 14, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new(1, 18, 1, 2, [1, 2]), Rules.ElevatorCostMinor));
         var snapshot = game.Serialize();
         Check(!game.Transport.BuildStair(1, 14, Rules.StairCostMinor).Success
             && !game.Transport.BuildEscalator(1, 11, 1, Rules.EscalatorCostMinor).Success
             && !game.Transport.InstallBank(new(2, 10, 1, 2, [1, 2]), Rules.ElevatorCostMinor).Success
             && game.Serialize() == snapshot, "Sharing a room bypassed installation spacing or double-charged construction.");
-        Succeed(game.Transport.RemoveStair(0, 3));
+        Succeed(game.Transport.RemoveStair(0, 2));
+        Check(game.IsAccessible(id), "The remaining escalator did not keep the upper office accessible.");
+        Succeed(game.Transport.RemoveStair(0, 6));
         Check(!game.IsAccessible(id) && game.BlockedOfficeFloor(id) == 1
             && game.PresentationFor(id).ClosureReason.Contains("Floor 1")
             && game.DiagnoseRoomAccess(id).Status != RouteStatus.Reachable
-            && game.ManagedRoom(id)!.Issue.Contains("Floor 1"), "A one-way upper level appeared accessible.");
+            && game.ManagedRoom(id)!.Issue.Contains("Floor 1"), "A disconnected upper level appeared accessible.");
         Check(Restore(game).Serialize() == game.Serialize(), "An existing blocked office failed to load.");
-        Succeed(game.Transport.BuildStair(0, 3, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildStair(0, 2, Rules.StairCostMinor));
         Check(game.IsAccessible(id) && game.BlockedOfficeFloor(id) == null, "Repaired route remained blocked.");
         Succeed(game.DemolishRoom(id));
         Succeed(game.ValidateRoom(suite, 8, 0));
@@ -165,11 +168,9 @@ public static partial class Program
         Succeed(game.Transport.RemoveBank(1));
         for (int lower = 0; lower < 5; lower++)
             Succeed(game.Transport.BuildEscalator(lower, 12, 1, Rules.EscalatorCostMinor));
-        Check(game.Transport.CanReach(0, 0, 5, 8) && !game.IsAccessible(id), "Up escalators alone provided a return route.");
-        for (int lower = 0; lower < 5; lower++)
-            Succeed(game.Transport.BuildEscalator(lower, 14, -1, Rules.EscalatorCostMinor));
-        Check(game.IsAccessible(id) && game.Operations.Count(op => op.RoomId == id) == 1,
-            "Paired escalators failed to serve every door of the same suite.");
+        Check(game.Transport.CanReach(0, 0, 5, 8) && game.Transport.CanReach(5, 8, 0, 0) &&
+            game.IsAccessible(id) && game.Operations.Count(op => op.RoomId == id) == 1,
+            "One stack of paired escalators must serve every door in both directions.");
         Succeed(game.DemolishRoom(id));
         Check(game.Transport.CanReach(0, 0, 5, 8) && game.Transport.CanReach(5, 8, 0, 0),
             "Removing the suite severed the independent escalators.");

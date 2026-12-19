@@ -129,21 +129,21 @@ public partial class Main
         SetTool("stair"); FramePlacement(2, 1); await PointerClick(2, 1); await PointerClick(2, 2);
         if (Session.Transport.Stairs.Count != 2) throw new Exception("Successive stair units could not share their landing floor.");
         await CaptureManagementView("placement-stacked");
-        await ChooseTransportTool("escalator-up"); FramePlacement(8, 0); await PointerClick(8, 0); await PointerClick(8, 1);
-        if (Session.Transport.Stairs.Count(connection => connection.X == 8 && connection.Direction == 1) != 2)
+        await ChooseTransportTool("escalator"); FramePlacement(6, 0); await PointerClick(6, 0); await PointerClick(6, 1);
+        if (Session.Transport.Stairs.Count(connection => connection.X == 6 && connection.Direction == 1) != 2)
             throw new Exception("One-click complete escalators or their consecutive placement failed.");
         var connections = JsonSerializer.Serialize(Session.Transport.Stairs);
         SetTool("room", "office"); FramePlacement(6, 1); await PointerClick(6, 1);
-        if (RoomAt(8, 1)?.DefinitionId != "office" || connections != JsonSerializer.Serialize(Session.Transport.Stairs))
+        if (RoomAt(6, 1)?.DefinitionId != "office" || connections != JsonSerializer.Serialize(Session.Transport.Stairs))
             throw new Exception("Building a room after transport changed its connections.");
         SetTool("room", "office"); FramePlacement(6, 2); await PointerClick(6, 2);
-        var roomId = RoomAt(8, 2)?.Id ?? throw new Exception("Reverse-order room fixture failed.");
-        SetTool("escalator-up"); await PointerClick(8, 2);
-        if (RoomAt(8, 2)?.Id != roomId || Session.Transport.Stairs.Count(connection => connection.X == 8) != 3)
+        var roomId = RoomAt(6, 2)?.Id ?? throw new Exception("Reverse-order room fixture failed.");
+        SetTool("escalator"); await PointerClick(6, 2);
+        if (RoomAt(6, 2)?.Id != roomId || Session.Transport.Stairs.Count(connection => connection.X == 6) != 3)
             throw new Exception("Transport after room construction replaced the room or rejected a shared landing.");
-        await ChooseTransportTool("escalator-down"); FramePlacement(10, 0); await PointerClick(10, 0);
-        if (!Session.Transport.Stairs.Any(connection => connection.X == 10 && connection.Direction == -1))
-            throw new Exception("Downward complete escalator placement failed.");
+        if (TransportPlacementWarning(Canvas.TransportDraftAt(6, 0)) != "" ||
+            !Session.Transport.CanReach(3, 6, 0, 6) || !Session.Transport.CanReach(0, 6, 3, 6))
+            throw new Exception("A complete escalator stack must connect in both directions.");
         await CaptureManagementView("placement-escalators");
         SetTool("stair"); await PointerMove(8, 1); var before = Session.Serialize();
         if (PreviewAt(8, 1).Success) throw new Exception("Incompatible connection overlap was accepted.");
@@ -155,8 +155,8 @@ public partial class Main
         // The exact same pointer-to-grid path is exercised after camera and text layout changes.
         Canvas.ChangeZoom(.75f); Canvas.Pan(new Vector2(41, -27)); ApplyInterfaceTextSize(18);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        SetTool("stair"); FramePlacement(24, 0); await PointerClick(24, 0);
-        if (!Session.Transport.Stairs.Any(connection => connection.X == 24 && connection.LowerFloor == 0))
+        SetTool("stair"); FramePlacement(23, 0); await PointerClick(23, 0);
+        if (!Session.Transport.Stairs.Any(connection => connection.X == 23 && connection.LowerFloor == 0))
             throw new Exception("Camera/text scaling changed committed placement coordinates.");
         ApplyInterfaceTextSize(15); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
@@ -262,11 +262,11 @@ public partial class Main
         if (PreviewAt(14, 3).Success || saved != Session.Serialize())
             throw new Exception("Stairs found support across the gap between the wings.");
         FramePlacement(27, 3);
-        await PointerClick(26, 3);
-        if (!PreviewAt(26, 3).Message.Contains("between transport") || Session.Serialize() != saved)
+        await PointerClick(28, 3);
+        if (!PreviewAt(28, 3).Message.Contains("between transport") || Session.Serialize() != saved)
             throw new Exception("The default lateral transport gap was ignored.");
-        await PointerClick(25, 3);
-        if (!Session.Transport.CanReach(0, 0, 4, 25) || Session.Transport.CanReach(0, 0, 4, 2))
+        await PointerClick(29, 3);
+        if (!Session.Transport.CanReach(0, 0, 4, 29) || Session.Transport.CanReach(0, 0, 4, 2))
             throw new Exception("Separate wings incorrectly shared landing access.");
         FramePlacement(2, 4);
         if (!TransportPlacementWarning(Canvas.TransportDraftAt(2, 4)).StartsWith("Access warning:"))
@@ -274,12 +274,12 @@ public partial class Main
         await PointerClick(2, 3);
         if (TransportPlacementWarning(Canvas.TransportDraftAt(2, 4)) != "")
             throw new Exception("Cached access ignored a new stair to the west wing.");
-        await ChooseTransportTool("escalator-down");
-        if (!TransportPlacementWarning(Canvas.TransportDraftAt(6, 4)).StartsWith("Access warning:"))
-            throw new Exception("A reachable escalator exit was treated as an entrance.");
+        await ChooseTransportTool("escalator");
+        if (TransportPlacementWarning(Canvas.TransportDraftAt(6, 4)) != "")
+            throw new Exception("The lower landing is a valid boarding point.");
         await PointerClick(6, 4);
-        if (!Session.Transport.CanReach(5, 6, 4, 6) || Session.Transport.CanReach(4, 6, 5, 6))
-            throw new Exception("A single escalator click did not supply the selected direction.");
+        if (!Session.Transport.CanReach(5, 6, 4, 6) || !Session.Transport.CanReach(4, 6, 5, 6))
+            throw new Exception("A single escalator click must supply both directions.");
         var shop = RoomAt(22, 4);
         await ChooseTransportTool("elevator"); FramePlacement(22, 4);
         if (!PreviewAt(22, 5).Success || Canvas.TransportDraftAt(22, 5).MinFloor != 4)
@@ -353,7 +353,7 @@ public partial class Main
         saved = Session.Serialize(); await PointerButton(14, 2, false);
         if (saved != Session.Serialize() || !_status.Text.Contains("Insufficient"))
             throw new Exception("Release failed to revalidate construction funds.");
-        GD.Print("TRANSPORT_WINGS_PASS: sidebar actions, missing support, one-bay spacing, isolated wings, directed entrances, middle stops, shaft visibility, landing clicks, safe shortening, independent shafts in one bay, panel/outside cancellation and release-time geometry and funds.");
+        GD.Print("TRANSPORT_WINGS_PASS: sidebar actions, missing support, one-bay spacing, isolated wings, two-way escalators, middle stops, shaft visibility, landing clicks, safe shortening, independent shafts in one bay, panel/outside cancellation and release-time geometry and funds.");
     }
 
     private async Task VerifyShaftThroughEntrance()
@@ -365,8 +365,15 @@ public partial class Main
         Refresh(); FramePlacement(12, 1);
         await ChooseTransportTool("stair");
         var saved = Session.Serialize();
-        await PointerClick(12, 0);
-        if (saved != Session.Serialize()) throw new Exception("Stairs landed inside open lobby space.");
+        await PointerClick(11, 0);
+        for (int level = 0; level < 3; level++)
+        {
+            if (ConnectionAt(13, level) is not { Direction: 0, X: 11 } stair || stair.LowerFloor != level)
+                throw new Exception("Stacked stairs must span all three bays inside the lobby.");
+        }
+        if (!Session.Transport.CanReach(0, 6, 3, 19) || !Session.Transport.CanReach(3, 19, 0, 6)
+            || Session.Transport.CanReach(0, 6, 1, 14) || World.HasFloor(1, 11) || World.HasFloor(2, 13))
+            throw new Exception("Lobby stairs need a two-way route without exposing the surrounding void.");
         await ChooseTransportTool("elevator");
         await PointerDrag(9, 0, 9, 3);
         await PointerDrag(15, 3, 15, 0);
@@ -391,7 +398,7 @@ public partial class Main
         content["transport"]!["escalatorIncludesReturnLane"] = true;
         var custom = SimulationRules.Load(content.ToJsonString(), Catalog);
         Session = new GameSession(Catalog, custom, _locations); ResetSessionView(); _runner.SetSpeed(0);
-        if (!World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth).Success || !Session.Transport.InstallBank(new(1, 8, 0, 1, [0, 1]), custom.ElevatorCostMinor).Success)
+        if (!World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth).Success || !Session.Transport.InstallBank(new(1, 10, 0, 1, [0, 1]), custom.ElevatorCostMinor).Success)
             throw new Exception("Configured-clearance fixture failed.");
         await ChooseTransportTool("stair"); FramePlacement(6, 0); await PointerMove(6, 0);
         var before = Session.Serialize();
@@ -404,12 +411,12 @@ public partial class Main
         await PointerClick(5, 0);
         if (!Session.Transport.Stairs.Any(connection => connection.X == 5)) throw new Exception("Separated connection still rejected valid landing clearance.");
         if (!World.BuildFloorSpan(2, 0, ConstructionWorld.LegacyWidth).Success) throw new Exception("Could not build the upper escalator landing.");
-        await ChooseTransportTool("escalator-up"); FramePlacement(14, 1);
+        await ChooseTransportTool("escalator"); FramePlacement(14, 1);
         var entries = World.Ledger.Count;
         await PointerClick(14, 1);
-        if (_toolButtons["escalator-down"].Visible || World.Ledger.Count != entries + 1 || Session.Transport.Stairs.Count != 2
+        if (_toolButtons.Keys.Count(key => key.StartsWith("escalator", StringComparison.Ordinal)) != 1 || World.Ledger.Count != entries + 1 || Session.Transport.Stairs.Count != 2
             || !Session.Transport.CanReach(1, 14, 2, 14) || !Session.Transport.CanReach(2, 14, 1, 14))
-            throw new Exception("The optional two-lane test profile required a second purchase or lost a direction.");
+            throw new Exception("The escalator required a second purchase or lost a direction.");
         await ChooseTransportTool("stair");
         var saved = Session.Serialize();
         if (GameSession.Deserialize(Catalog, custom, _locations, saved).Serialize() != saved)

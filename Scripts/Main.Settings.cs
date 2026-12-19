@@ -28,7 +28,6 @@ public partial class Main
     internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false)
     {
         if (SettingsActive) return;
-        if (origin == SettingsOrigin.Pause && Managing && !_menu.Visible) origin = SettingsOrigin.Manage;
         if (origin != SettingsOrigin.Title)
         {
             if (!_initialized || _reset.Visible || _managementWindows.Any(w => w != _menu && w.Visible)) return;
@@ -61,7 +60,7 @@ public partial class Main
         else if (origin == SettingsOrigin.Manage)
         {
             RefreshManage();
-            _manageNav["Settings"].GrabFocus();
+            _manageNav[AnalyticsOpen ? "Analytics" : _managePage].GrabFocus();
         }
         else
         {

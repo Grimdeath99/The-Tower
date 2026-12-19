@@ -72,6 +72,23 @@ public sealed partial class GameSession
         if (!accessible) reasons.Add("No route from a ground lobby.");
         if (op.Staff < rule.Staff) reasons.Add("Insufficient staff for service.");
         if (!HasUtilities(roomId)) reasons.Add("Utility capacity exceeded.");
+        if (Metered && op.Open && ReadGrid() is {} meter &&
+            meter.Output.TryGetValue(meter.Branches.At(room.Floor,room.X),out var branch) &&
+            branch.Consumers.TryGetValue(roomId,out var supply))
+        {
+            void CheckCoverage(string label,UtilityFlow flow)
+            {
+                if (flow.Served) return;
+                factors=[..factors,new(label,(int)Math.Clamp(100*flow.Delivered/flow.Demand,0,100))];
+                reasons.Add("Utility service · "+flow.Reason);
+            }
+            CheckCoverage("Fresh air",supply.Air);
+            CheckCoverage("Heating",supply.Heating);
+            CheckCoverage("Cooling",supply.Cooling);
+            CheckCoverage("Network",supply.Data);
+            CheckCoverage("Local applications",supply.Apps);
+            CheckCoverage("Waste collection",supply.Waste);
+        }
         if (op.Dirty || op.Cleanliness < 70) reasons.Add("Room is awaiting cleaning.");
         if (op.Condition < 70) reasons.Add("Room condition needs maintenance.");
         if ((op.Dirty || op.Cleanliness < 70 || op.Condition < 70)
@@ -138,6 +155,7 @@ public sealed partial class GameSession
     }
 
     private static string ComplaintCode(string message) => message switch {
+        _ when message.StartsWith("Utility service · ",StringComparison.Ordinal) => "Utilities",
         "Closed by manager." => "Closed", "No route from a ground lobby." => "Access",
         "Insufficient staff for service." => "Staff", "Utility capacity exceeded." => "Utilities",
         "Room is awaiting cleaning." => "Cleaning", "Room condition needs maintenance." => "Condition",

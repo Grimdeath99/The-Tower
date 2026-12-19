@@ -47,7 +47,7 @@ public partial class Main : Control
             CreateTheme();
             ApplyContrast(Preferences.HighContrast);
             InitializeSettingsChecks();
-            if (IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
+            if (!IsSkyExample && IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
             {
                 OpenTitle();
                 return;
@@ -55,7 +55,7 @@ public partial class Main : Control
             var placementFixture = IsInGroup("transport_fixture");
             var lobbyFixture = IsInGroup("lobby_fixture");
             var demolitionFixture = IsInGroup("demolition_fixture");
-            Session = IsInGroup("inhabited_fixture") ? InhabitedScenario.Create(Catalog, _rules, _locations) : demolitionFixture ? DemolitionSite() : lobbyFixture ? LobbySite() : placementFixture ? PlacementFixture(splitRoof: true) : MorningDistrictScenario.Create(Catalog, _rules, _locations);
+            Session = IsSkyExample ? SkySite(true) : IsInGroup("inhabited_fixture") ? InhabitedScenario.Create(Catalog, _rules, _locations) : demolitionFixture ? DemolitionSite() : lobbyFixture ? LobbySite() : placementFixture ? PlacementFixture(splitRoof: true) : MorningDistrictScenario.Create(Catalog, _rules, _locations);
             BuildInterface();
             BuildManagementDialogs();
             ResetSessionView();
@@ -63,6 +63,7 @@ public partial class Main : Control
             Refresh();
             _statusPanel.Visible = false;
             _initialized = true;
+            if (IsSkyExample) Callable.From(ShowSkyExample).CallDeferred();
             if (demolitionFixture)
             {
                 _runner.SetSpeed(0);
@@ -250,9 +251,10 @@ public partial class Main : Control
                 () =>
                 {
                     if (DecorCatalog.IsRoom(d.Id)) FocusBuildEntry("Decor", d.Id);
+                    else if (UtilityCatalog.IsRoom(d.Id)) FocusBuildEntry("Utilities", d.Id);
                     else if (d.Office != null) FocusBuildEntry("Offices", d.Id);
                     else if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
-                    else if (IsServiceRoom(d)) FocusBuildEntry("Services", d.Id);
+                    else if (IsServiceRoom(d)) FocusBuildEntry(CatalogueGroup(d), d.Id);
                     else if (IsLeisure(d)) FocusBuildEntry("Leisure", d.Id);
                     else if (gate.Length == 0) SetTool("room", d.Id);
                     else OpenCatalogueEntry(d.Id);
@@ -285,20 +287,21 @@ public partial class Main : Control
             {
                 "Hotel" => "No matching hotel designs. Clear your search or change the filters.",
                 DiningCategory => "No matches in this tab. Try another tab or clear the filters.",
+                "Utilities" when _utilityFilter == "operations" && _favoriteCrewsOnly.ButtonPressed => "No matching crews. Star a crew room or turn off Favorites only.",
                 "Services" when _favoriteServicesOnly.ButtonPressed => "No matching favorites. Star a service or turn off Favorites only.",
                 "Offices" when _favoriteOfficesOnly.ButtonPressed => "No matching favorites. Star an office or turn off Favorites only.",
                 "Offices" => "No matching offices. Try All or clear the search.",
                 "Leisure" when _favoriteLeisureOnly.ButtonPressed => "No matching favorites. Star a venue or turn off Favorites only.",
-                "Leisure" or "Services" => "No matches in this group. Try All or clear the filters.",
+                "Leisure" or "Services" or "Utilities" => "No matches in this group. Try All or clear the filters.",
                 "Residential" when _favoriteHomesOnly.ButtonPressed => "No matching favorites. Turn off Favorites only to see all homes.",
                 "Residential" => "No matching homes. Clear your search or change the filters.",
                 "Shops" => "No matching shops. Clear your search or change the filters.",
                 _ => "No matching facilities."
             };
             _roomList.AddChild(Wrap(empty, 14, Muted));
-            if (_sidebarCategory is DiningCategory or "Leisure" or "Services" or "Offices")
+            if (_sidebarCategory is DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities")
             {
-                var reset = Button(_sidebarCategory switch { "Services" => "All services", "Offices" => "All offices", _ => "Show all venues" }, () => ShowBuildCategory(_sidebarCategory));
+                var reset = Button(_sidebarCategory switch { "Services" => "All services", "Offices" => "All offices", "Utilities" => "All utilities", _ => "Show all venues" }, () => ShowBuildCategory(_sidebarCategory, "all"));
                 reset.FocusMode = FocusModeEnum.All;
                 var actions = Column(0);
                 actions.AddChild(reset);
@@ -308,7 +311,7 @@ public partial class Main : Control
     }
     public void SetTool(string tool, string? definition = null)
     {
-        if (_draftWorld != null && tool is not ("floor" or "room" or "select"))
+        if (_draftWorld != null && tool is not ("floor" or "room" or "select" or "sky-lobby" or "skybridge"))
         {
             if (_toolButtons.TryGetValue(tool, out var unavailable)) unavailable.SetPressedNoSignal(false);
             SetStatus("Blueprints accept floor slabs and facilities. Build or discard this plan to edit transport or salvage.");
@@ -323,9 +326,10 @@ public partial class Main : Control
         // Route before arming placement, since switching pages cancels a preview.
         if (tool == "room" && definition != null)
         {
-            if (!Catalog.TryGet(definition, out _) && (LeisureCatalog.ResolvePackId(definition) ?? ServiceCatalog.ResolvePackId(definition) ?? OfficeCatalog.ResolvePackId(definition)) is { } canonical) definition = canonical;
+            if (!Catalog.TryGet(definition, out _) && (LeisureCatalog.ResolvePackId(definition) ?? ServiceCatalog.ResolvePackId(definition) ?? OfficeCatalog.ResolvePackId(definition) ?? UtilityCatalog.ResolvePackId(definition)) is { } canonical) definition = canonical;
             var facility = Catalog.Get(definition);
-            string? category = facility.Office != null ? "Offices" : definition == "subway" ? "Transport" : DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
+            string? category = UtilityCatalog.IsRoom(definition) || facility.Service is { IsOperations: true } ? "Utilities" :
+                facility.Office != null ? "Offices" : definition == "subway" ? "Transport" : DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
                 FocusBuildEntry(category, definition);
@@ -334,23 +338,32 @@ public partial class Main : Control
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
         if (tool != "piece") _movingPiece = null;
+        MovingUtility = null;
         ActiveTool = tool;
         if (definition != null) ActiveDefinition = definition;
         if (IsLobbyTool && !_sidebarStructure.IsVisibleInTree()) ShowRoomsPalette();
         RefreshLobbyControls();
+        if (IsSkyTool) RefreshSkyTools();
         foreach (var entry in _toolButtons) entry.Value.SetPressedNoSignal(entry.Key == tool);
         foreach (var child in _roomList.GetChildren()) if (child is Button { ToggleMode: true } b) b.SetPressedNoSignal(tool == "room" && b.Name == ActiveDefinition || tool == "piece" && b.Name == PieceDefinition);
         var transportChoice = Array.FindIndex(ConstructionTools, choice => choice.Tool == tool);
-        _toolPanel.Visible = !IsLobbyTool && tool is not ("select" or "floor" or "demolish");
+        _toolPanel.Visible = !IsLobbyTool && !IsSkyTool && tool is not ("select" or "floor" or "demolish");
         _toolLabel.Text = tool == "piece" ? (_movingPiece.HasValue ? "MOVE  /  " : "PLACE  /  ") + DecorCatalog.Get(PieceDefinition).Name.ToUpperInvariant()
             : tool == "pick-piece" ? "INSPECT DECOR" : tool == "room" ? "BUILD  /  " + (Catalog.Get(ActiveDefinition).Service?.Name ?? Catalog.Get(ActiveDefinition).Name).ToUpperInvariant()
             : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant() : tool.ToUpperInvariant();
         if (tool == "select") _statusPanel.Hide();
         else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
         else if (IsLobbyTool) SetStatus($"{LobbyHeight}-floor lobby   ·   Drag along G. Change height with {BoundKey("lobby_1")}, {BoundKey("lobby_2")} or {BoundKey("lobby_3")}. Escape cancels.");
+        else if (IsSkyTool) SetStatus(tool switch
+        {
+            "skybridge" => "Drag between facing arrows. Amber means the lobby needs public access.",
+            "sky-resize" => "Drag an end handle. The opposite end stays fixed.",
+            _ => "Drag two or more bays on an elevated floor. Choose 1F, 2F or 3F."
+        });
         else SetStatus(tool switch { "floor" => "Drag across a level and release to build. Click for one bay. Right click or Escape cancels.",
             "piece" => "Click a free bay in a lobby or Double-height Atrium. Right click to cancel.",
             "pick-piece" => "Click a furnished bay. Repeat to select a different layer.",
+            "room" when UtilityCatalog.Find(ActiveDefinition) is { } plant => plant.Connections,
             "room" when ActiveDefinition == "subway" => "24 × 3  ·  Click the bottom-left bay on B3 or deeper. Keep a two-way route from here to G.",
             "room" when Catalog.Get(ActiveDefinition).Office is { } office =>
                 $"{office.Width} × {office.Height}  ·  {ExactMoney(office.CostMinor)}  ·  Place the bottom-left bay. Every level needs a route to and from G.",
@@ -363,10 +376,8 @@ public partial class Main : Control
                 $"{home.Width} × {home.Height}  ·  {HousingPrice(home)}  ·  " +
                 (home.Height == 2 ? "Place the lower entrance. Both floors can share space with transport." : "Choose a supported floor. Transport can pass through the home."),
             "room" => "Move over a floor to preview placement, including over transport. Left click to build. Right click to cancel.",
-            "stair" => "Click the lower landing inside or outside a room. Repeat one floor up to extend the stairs. Both landings need slabs.",
-            "escalator-up" or "escalator-down" => PairedEscalators
-                ? "Click the lower landing to build both lanes. Repeat one floor up to continue through the room."
-                : "Click the lower landing for either direction. Repeat one floor up to continue through the room.",
+            "stair" => "Click the lower left bay. Build the floor above an entrance or Sky Lobby for full-height stairs.",
+            "escalator" => "Click the lower left bay for both lanes. Build the floor above a lobby for a full-height run.",
             "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through any room. Stops need built floors. Inspect the elevator to change its stops.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
@@ -390,6 +401,7 @@ public partial class Main : Control
             "room" when IsLobbyTool => BuildingSession.QuoteLobby(floor, x, x + 1, LobbyHeight).Check,
             "piece" => PiecePreview(x, floor).Check,
             "pick-piece" => new(PiecesAt(x, floor).Any(), "Inspect furniture at this bay."),
+            "room" when MovingUtility is long source => Session.QuoteUtilityMove(source, x, floor),
             "room" => RoomBuildPreview(x, floor),
             "inspect-room" => RoomAt(x, floor) is { } room ? new(true, $"Inspect {Catalog.Get(room.DefinitionId).Name} #{room.Id}.")
                 : new(false, "No room at this location."),
@@ -406,6 +418,11 @@ public partial class Main : Control
             return;
         }
         _search.ReleaseFocus();
+        if (ActiveTool is "select" or "inspect-room" && World.SkyAt(x, floor) is { } sky)
+        {
+            SelectSky(sky.Id);
+            return;
+        }
         if (ActiveTool == "piece") { PlaceDecorPiece(x, floor); return; }
         if (!Managing && ActiveTool is "select" or "pick-piece" && PickDecorPiece(x, floor)) return;
         SelectedPieceId = null;
@@ -426,6 +443,7 @@ public partial class Main : Control
         }
         var valid = PreviewAt(x, floor);
         if (!valid.Success) { SetStatus("CANNOT BUILD: " + valid.Message); return; }
+        if (ActiveTool == "room" && UtilityCatalog.IsRoom(ActiveDefinition)) { PlaceUtility(x, floor); return; }
         var result = ActiveTool switch
         {
             "room" => Session.BuildRoom(ActiveDefinition, x, floor),
@@ -459,6 +477,7 @@ public partial class Main : Control
         RefreshCatalogueUnlocks();
         RefreshDecorTools();
         _leisureUndo.Visible = SimulationPaused && !IsPlanning && CanUndoRoom && _removedRoom is { Venue: true };
+        if (_leisureUndo.Visible) _leisureUndo.Text = "Undo room " + _removedRoom!.Value.Change;
         RefreshCivicGuide();
         _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
@@ -475,6 +494,8 @@ public partial class Main : Control
             _inspector.Text = "Click a room, passenger or elevator to see its activity and controls.";
         }
         RefreshPropertyPanel(inspectingEntity || room != null);
+        RefreshUtilityWarning(room);
+        RefreshSkyInspector();
         RefreshPeopleBrowser();
         RefreshFinances();
         RefreshReports();
@@ -514,6 +535,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--utility-smoke") || OS.GetCmdlineUserArgs().Contains("--utility-capture"))
+            {
+                await UtilitySmoke();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--rooms-smoke"))
             {
                 await VerifyRoomPresentations();
@@ -568,6 +594,11 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--subway-smoke"))
             {
                 await SubwaySmoke();
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--sky-smoke"))
+            {
+                await SkySmoke();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--passage-smoke"))

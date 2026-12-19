@@ -2,7 +2,7 @@
 
 [Services guide](SERVICES.md) · [Pixel art gallery](services-gallery.png)
 
-Build → Services lists 24 service facilities across four groups. The 22 new IDs bring the construction catalogue to 182 definitions. Two existing depots keep their original IDs. Both Godot and headless simulation read the same embedded catalogue. Saves, favourites and ledger entries use the room ID. Use `ServiceCatalog.ResolvePackId` to translate an underscore alias or its dashed form. The aliases follow the room names in the supplied tables.
+The registry covers 24 facilities. Find the 18 public facilities in **Build → Services** and the [six crew facilities](#operations) in **Build → Utilities → Operations**. The Services menu also includes the Public Restroom under Convenience. Both Godot and headless simulation read the same embedded catalogue. Saves, favourites and ledger entries use the room ID. Use `ServiceCatalog.ResolvePackId` to translate an underscore alias or its dashed form. The aliases follow the room names in the supplied tables.
 
 ## Existing towers
 
@@ -52,6 +52,8 @@ All prices are in game dollars. Fees are per completed public visit. The Medical
 | Civic Center | `civic_center` | `civic-center` | 5 | 6 × 2 | 8 / 4 | 08:00–18:00 | 20 | 8 | $8 | $8,900 | $278 | 6 |
 
 ### Operations
+
+Press **U** and select **Operations** to build these depots. Use **Manage → Operations** for staffing and **Analytics → Services** for dispatch reports.
 
 | Room | Import alias | Room ID | Rank | Bays × levels | Places / staff | Hours | Minutes | Line | Fee | Build | Daily | Noise |
 |---|---|---|---:|:---:|:---:|:---:|---:|---:|---:|---:|---:|---:|

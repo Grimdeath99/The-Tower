@@ -131,7 +131,7 @@ public sealed partial class GameSession
                     _plantSlots += game.Rules.For(room.DefinitionId)!.Capacity;
             }
             // Same increasing-ID supply allocation as HasUtilities. Plants contribute to a common pool.
-            _powered.UnionWith(_rooms.Keys.Order().Take(MunicipalUtilityCapacity + _plantSlots));
+            _powered.UnionWith(game.Metered ? _rooms.Keys.Where(game.HasUtilities) : _rooms.Keys.Order().Take(MunicipalUtilityCapacity + _plantSlots));
             foreach (var id in _busy.Keys.Where(id => !_rooms.ContainsKey(id)).ToArray()) _busy.Remove(id);
         }
 
@@ -327,6 +327,17 @@ public sealed partial class GameSession
                     : profile.ResolveActivity(room.DefinitionId == "daycare" ? game.DaycareSlots(id).Length : occupants.Count - staff,
                         staff, capacity, waiting.Count, work, limit, retain);
             var state = primary ?? (reason.Length > 0 ? RoomVisualState.Closed : Activity(false));
+            if (UtilityCatalog.IsRoom(room.DefinitionId) && game.UtilityInfo(id) is {} plant)
+            {
+                reason=plant.Status;
+                state=game.FittingUtility(id) ? RoomVisualState.Construction :
+                    plant.State is "Offline" or "Disconnected" ? RoomVisualState.Closed :
+                    plant.Utilization >= .8 ? RoomVisualState.Busy :
+                    plant.Utilization >= .1 || task?.Status==ServiceTaskStatus.InProgress ? RoomVisualState.SomePeople : RoomVisualState.Quiet;
+                powered=game.HasUtilities(id);
+                work=(int)(plant.Utilization*100);
+                limit=100;
+            }
             if (state == RoomVisualState.Busy) _busy[id] = (game.Tick, agreement);
             else if (primary == null && reason.Length == 0 && _busy.TryGetValue(id, out var prior)
                 && prior.Assignment == agreement && game.Tick - prior.Tick <= 30 && Activity(true) == RoomVisualState.Busy)

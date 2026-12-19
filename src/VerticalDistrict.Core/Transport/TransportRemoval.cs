@@ -25,15 +25,26 @@ public sealed partial class TransportSystem
 
     private CommandResult? TransferBlocker(int bankId = 0, StairDefinition? connection = null)
     {
+        // A walk across an intermediate landing can depend on a flight even if
+        // the route uses a different vertical connection. Shared landings stay
+        // available while another flight still carries them.
+        bool LosesLanding(RouteLeg leg) => connection is { LegacyNarrow: false } && leg.Kind == RouteKind.Walk
+            && !_world.LobbyVoidMask(leg.FromFloor).IsZero
+            && (leg.FromFloor == connection.LowerFloor || leg.FromFloor == connection.LowerFloor + 1)
+            && Math.Max(leg.FromX, leg.ToX) >= connection.X && Math.Min(leg.FromX, leg.ToX) < connection.X + ConnectionWidth(connection)
+            && !HasCorridor(leg.FromFloor, leg.FromX, leg.ToX, connection);
+
         bool UsesTarget(RouteLeg leg) => connection == null
             ? leg.Kind == RouteKind.Elevator && leg.BankId == bankId
-            : leg.Kind == RouteKind.Stair && leg.FromX == connection.X
-                && Math.Min(leg.FromFloor, leg.ToFloor) == connection.LowerFloor;
+            : (leg.Kind == RouteKind.Stair && leg.FromX == connection.X
+                && Math.Min(leg.FromFloor, leg.ToFloor) == connection.LowerFloor) || LosesLanding(leg);
 
         foreach (var journey in _journeys.Values)
         {
             if (journey.State is not (JourneyState.Riding or JourneyState.Walking or JourneyState.Waiting)
                 || journey.CurrentLeg is not { } leg) continue;
+            if (LosesLanding(leg))
+                return Fail($"Wait for passenger #{journey.PersonId} to cross the landing.");
             // Explicit recovery handles this bank's own assignments. Ordinary removal
             // already rejects its riders and hall calls before checking other transfers.
             if (bankId != 0 && HallJourneyLeg(journey)?.BankId == bankId) continue;

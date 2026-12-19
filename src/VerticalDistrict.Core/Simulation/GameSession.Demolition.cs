@@ -44,6 +44,9 @@ public sealed partial class GameSession
                 for (int x = room.X; x < room.X + World.RoomWidth(room); x++)
                     if (Transport.Occupies(x, level))
                         return Block("Reroute the transport passing through this lobby first.");
+        if (room.DefinitionId == "lobby" && room.Floor == 0 && World.SkyStructures.Count > 0
+            && !World.Rooms.Any(r => r.DefinitionId == "lobby" && r.Floor == 0 && r.Id != room.Id))
+            return Block("Keep a ground entrance while elevated public halls remain.");
         if (room.DefinitionId == "lobby" && _people.Count > 0)
             return Block("The entrance must stay while people remain in the tower.");
         if (DisplacementBlocker(id, out movePeople) is { } blocked) return Block(blocked);
@@ -163,6 +166,7 @@ public sealed partial class GameSession
         ResolveDecorAttachments(id);
         ResolveDemolitionObligations(id);
         _operations.Remove(id);
+        ForgetUtility(id);
         SynchronizeSatisfaction();
         return result with { CostMinor = check.CostMinor };
     }

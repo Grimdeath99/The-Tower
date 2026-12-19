@@ -111,7 +111,7 @@ public partial class Main
             if (_sidebarCategory == "Leisure" && _favoriteLeisureOnly.ButtonPressed && !_favoriteLeisure.Contains(d.Id)) return false;
             if (_sidebarCategory == "Services" && _favoriteServicesOnly.ButtonPressed && !_favoriteServices.Contains(d.Id)) return false;
             if (_sidebarCategory == "Offices" && _favoriteOfficesOnly.ButtonPressed && !_favoriteOffices.Contains(d.Id)) return false;
-            if (browseRooms && (IsHotel(d) || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || DecorCatalog.IsRoom(d.Id))) return false;
+            if (browseRooms && (IsHotel(d) || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || DecorCatalog.IsRoom(d.Id) || UtilityCatalog.IsRoom(d.Id))) return false;
             if (group != null && CatalogueGroup(d) != group) return false;
             if (_catalogueFilter.Selected == 1 && CatalogueGate(d).Length > 0) return false;
             if (_catalogueFilter.Selected == 2 && (UsesCards ? CatalogueGate(d).Length == 0 : !HasManagementLifecycle(d))) return false;
@@ -119,7 +119,8 @@ public partial class Main
             // "Residential" is a category request even though it also occurs in "Presidential".
             if (words.Length == 1 && words[0].Equals("Residential", StringComparison.OrdinalIgnoreCase))
                 return IsHousing(d);
-            var terms = $"{d.Id} {d.Name} {d.Category} {d.Operations.Model}";
+            var terms = $"{d.Id} {d.Name} {(d.Service == null ? d.Category : CatalogueGroup(d))} {d.Operations.Model}";
+            if (d.Utility is { } utility) terms += " " + UtilityTerms(utility);
             if (DecorCatalog.IsRoom(d.Id)) terms += " " + DecorCatalog.Get(d.Id).Group + " " + d.Description;
             if (d.Id == "subway") terms += " " + SubwayTerms;
             if (IsHotel(d)) terms += HotelCatalog.Find(d.Id) is { } h
@@ -149,6 +150,7 @@ public partial class Main
         if (!UsesCards) return results;
         if (_sidebarCategory == DiningCategory) results = FilterDining(results);
         if (_sidebarCategory == "Services") results = FilterServices(results);
+        if (_sidebarCategory == "Utilities") results = FilterUtilities(results);
         if (_sidebarCategory == "Hotel") results = FilterHotel(results);
         if (_sidebarCategory == "Offices") results = FilterOffices(results);
         if (_sidebarCategory == "Leisure") results = FilterLeisure(results);
@@ -186,7 +188,7 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        bool fullImage = hotel || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office";
+        bool fullImage = _sidebarCategory == "Utilities" || hotel || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office";
         var body = Column(home || IsOffice(d) || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);
@@ -215,14 +217,17 @@ public partial class Main
         title.AddChild(name);
         if (home) title.AddChild(HomeFavoriteButton(d));
         if (hotel) title.AddChild(FavoriteStar(d.Id,d.Name,_favoriteHotels,_hotelFavoritesPath,_favoriteHotelsOnly));
-        if (IsServiceRoom(d)) title.AddChild(FavoriteStar(d.Id, card.AccessibilityName, _favoriteServices, _favoriteServicesPath, _favoriteServicesOnly));
+        if (_sidebarCategory == "Services" || d.Service is { IsOperations: true })
+            title.AddChild(FavoriteStar(d.Id, card.AccessibilityName, _favoriteServices, _favoriteServicesPath,
+                d.Service is { IsOperations: true } ? _favoriteCrewsOnly : _favoriteServicesOnly));
         if (IsOffice(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteOffices, _favoriteOfficesPath, _favoriteOfficesOnly));
         if (IsLeisure(d)) title.AddChild(FavoriteStar(d.Id, d.Name, _favoriteLeisure, _favoriteLeisurePath, _favoriteLeisureOnly));
         body.AddChild(title);
         var rule = _rules.For(d.Id)!;
         if (d.Id == "subway") SubwayCard(body, d, rule);
+        else if (_sidebarCategory == "Services" || d.Service is { IsOperations: true }) ServiceCard(body, d, rule);
+        else if (_sidebarCategory == "Utilities") UtilityCard(body, d, rule);
         else if (IsOffice(d)) OfficeCard(body, d, rule);
-        else if (_sidebarCategory == "Services") ServiceCard(body, d, rule);
         else if (d.Leisure is { } activity) LeisureCard(body, d, activity, rule);
         else if (_sidebarCategory is DiningCategory or "Leisure")
             VenueCard(body, d, rule);
@@ -293,7 +298,7 @@ public partial class Main
             UpdateCardState(state, definition, CatalogueGate(definition));
     }
 
-    private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service" or "Leisure" || d.Service != null;
+    private static bool HasManagementLifecycle(FacilityDefinition d) => d.Operations.Model is "Office" or "Home" or "Condo" or "Food" or "Shop" or "Hotel" or "Service" or "Leisure" || d.Service != null || UtilityCatalog.IsRoom(d.Id);
 
     private string CatalogueGate(FacilityDefinition d)
     {
@@ -311,7 +316,7 @@ public partial class Main
         "Condo" => "Persistent ownership, physical purchase and returning residents. Reacquisition refunds the recorded purchase price.",
         "Food" => "Selectable original café offerings, frozen quotes, physical queues, timed service and payment on completion. Lunch demand rises from 11:00 to 14:00. An open public restroom within six bays on this floor supports café demand.",
         "Service" => "Workers physically travel from this depot to clean and repair rooms, then return. Staffing bounds concurrent jobs.",
-        "Utility" => "Abstract municipal capacity for 16 rooms; each open, staffed and accessible plant adds capacity. No pipe or cable simulation.",
+        "Utility" => "The original plant adds utility capacity while open, staffed and accessible.",
         "Security" => "A staffed Security Office provides security coverage and sends reachable officers to handle assistance requests.",
         "Public" => "Structural circulation. Ground lobbies provide the entrance used by physical routes; atria are public room shells.",
         "Shop" => "Player-operated retail. Customers share a limited budget across visits. A receipt and supply cost post together after service. Accepted orders keep their price.",
@@ -337,6 +342,7 @@ public partial class Main
                 "Keep a route between the lobby and the bottom-left bay. " + RoomTransportHint;
         }
         if (d.Id == "subway") return SubwayGuide(d, rule, gate);
+        if (UtilityCatalog.Find(d.Id) is { } utility) return UtilityGuide(utility, gate);
         if (d.Dining != null) return DiningGuide(d, rule, gate);
         if (d.Service is { } service) return ServiceGuide(service, rule, gate);
         if (IsOffice(d)) return OfficeGuide(d, rule, gate);
@@ -420,8 +426,8 @@ public partial class Main
     {
         var d = Catalog.Definitions[_catalogueEntry.Selected];
         _catalogueText.Text = CatalogueDescription(d);
-        _officeGuideArt.Visible = d.Office != null;
-        if (d.Office == null) return;
+        _officeGuideArt.Visible = d.Office != null || UtilityCatalog.IsRoom(d.Id);
+        if (!_officeGuideArt.Visible) return;
         var image = PropertyPhoto(d.Id);
         _officeGuideArt.Texture = image;
         _officeGuideArt.CustomMinimumSize = new Vector2(0, Math.Min(image.GetHeight(), 680f * image.GetHeight() / image.GetWidth()));

@@ -12,6 +12,7 @@ internal static partial class Program
     private static readonly List<(string Name, Action Body)> Cases =
     [
         ("Catalogue loads unique, usable construction definitions", CatalogDefinitions),
+        ("Utilities retain six starter systems and register 24 single-storey upgrades once", UtilityRegistry),
         ("Constructor rejects invalid cash and ranks", ConstructorLimits),
         ("Ground and inclusive -10/249 floor boundaries", FloorBoundaries),
         ("All seven ranks enforce their data-driven floor caps", RankCaps),
@@ -29,6 +30,12 @@ internal static partial class Program
         ("Lobby roofs support normal paid floors and protect their dependencies", LobbyRoofs),
         ("Original transfer and adjoining street sections preserve their separate IDs", LegacyLobbyExtension),
         ("Lobby variants validate prices, ranks, bounds and content IDs", LobbyContent),
+        ("Floor 25 Sky Lobby pair and Skybridge charge exactly the supported footprint", SkyPair),
+        ("Sky previews reject unsupported space, reserved rooms, rank, gaps and stale funds", SkyRejections),
+        ("Sky Lobby resize retains IDs and ports and protects roof support", SkyResize),
+        ("Sky access, pending removal, crossing stats and inverse transactions survive reload", SkySave),
+        ("Sky save replay rejects forged shapes, landing references and work", SkyReplay),
+        ("The highest three-floor Sky Lobbies support a chain across multiple wings", SkyHeight),
         ("Room footprint requires every occupied slab", RoomNeedsAllFloors),
         ("Room width boundaries and extreme coordinates are safe", RoomWidthBoundaries),
         ("Variable room widths allow adjacency and reject overlap", VariableWidths),
@@ -559,6 +566,7 @@ internal static partial class Program
     private static ContentCatalog BeforePricing(params string[] earlierExpansions) => AlterCatalog(root =>
     {
         Facility(root, "subway")["operations"]!["capacity"] = 20;
+        root.Remove("includeUtilities");
         root.Remove("includeSmallDecorRooms");
         root.Remove("includeCinemaSeating");
         root.Remove("includeExpandedCinema");
@@ -582,7 +590,7 @@ internal static partial class Program
         {
             world.CashMinor, world.Rank, world.TopologyVersion,
             Floors = world.Floors.OrderBy(floor => floor).Select(floor => new { Floor = floor, Mask = world.FloorMask(floor).ToString("X") }),
-            world.Rooms, world.Ledger
+            world.Rooms, world.Ledger, world.SkyStructures
         });
 
     private static void RejectedUnchanged(ConstructionWorld world, Func<CommandResult> command, string context)

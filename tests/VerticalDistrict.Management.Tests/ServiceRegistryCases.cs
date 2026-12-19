@@ -49,8 +49,8 @@ public static partial class Program
                 before == game.Serialize(), $"{id}: rejecting {x} on {floor} changed the tower.");
         }
         Reject(center, 8, 1);
-        Succeed(game.Transport.BuildEscalator(0, 3, 1, Rules.EscalatorCostMinor));
-        Reject(center, 8, 1);
+        Succeed(game.Transport.BuildEscalator(0, 2, 1, Rules.EscalatorCostMinor));
+        Succeed(game.ValidateRoom(center, 8, 1));
         Succeed(game.Transport.BuildStair(0, 6, Rules.StairCostMinor));
         Succeed(game.Transport.BuildStair(3, 16, Rules.StairCostMinor));
         Succeed(game.Transport.BuildEscalator(3, 23, 1, Rules.EscalatorCostMinor));
@@ -63,9 +63,9 @@ public static partial class Program
         Check(game.IsAccessible(id) && !game.Transport.CanReach(1, 8, 3, 8) &&
             game.World.CashMinor == cash - Catalog.Get(center).CostMinor, "Expected one base entrance and one commission.");
         Reject("office", 8, 3);
-        Succeed(game.Transport.BuildStair(3, 9, Rules.StairCostMinor));
-        Succeed(game.Transport.BuildEscalator(3, 11, 1, Rules.EscalatorCostMinor));
-        Succeed(game.Transport.InstallBank(new BankDefinition(2, 13, 0, 3, [0, 1, 2, 3], ServiceOnly: true), Rules.ElevatorCostMinor));
+        Succeed(game.Transport.BuildStair(3, 6, Rules.StairCostMinor));
+        Succeed(game.Transport.BuildEscalator(3, 12, 1, Rules.EscalatorCostMinor));
+        Succeed(game.Transport.InstallBank(new BankDefinition(2, 10, 0, 3, [0, 1, 2, 3], ServiceOnly: true), Rules.ElevatorCostMinor));
         Check(game.Transport.CanReach(0, 0, 3, 8, service: true) && !game.Transport.CanReach(0, 0, 3, 8)
             && Restore(game).Serialize() == game.Serialize(), "Sharing the service center changed elevator permissions or persistence.");
         Succeed(game.DemolishRoom(id));

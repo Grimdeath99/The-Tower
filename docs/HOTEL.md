@@ -9,7 +9,7 @@ Open **Build → Hotel** beside Residential and Shops. Use **All**, **Guest Room
 ## First arrivals
 
 1. Build a ground lobby with **Build → Rooms**. Place a Standard Double and a Standard Twin on connected floor space. Each costs $20,000, covers three bays and accommodates up to two people. The Twin also accepts a request for two separate beds.
-2. Place a Housekeeping Station nearby or connect an existing Janitor Station from **Services**. Check the return route for staff as well as the arrival route. Add Hotel Reception to issue keys faster when several parties arrive together.
+2. Place a Housekeeping Station nearby or connect a Janitor Station from [**Build → Utilities → Operations**](UTILITIES.md#operations). Check the return route for staff as well as the arrival route. Add Hotel Reception to issue keys faster when several parties arrive together.
 3. Let travellers choose rooms automatically, or select a guest room in **Manage → Tenants & rooms → Rooms → Booking**. Choose **Reservations** to open the calendar. You can also open it from **Analytics → Hotel**.
 4. Choose a room and arrival day. Set nights and guests, then select any requirements. **Reserve this room** requests the selected unit. **Book best available room** checks the tower for a suitable offer. A declined request leaves the booking calendar and ledger unchanged.
 5. Watch for arrivals from 14:00. One party holds the room until its 11:00 checkout, including time away at restaurants. A cleaner must reach the room and finish the reset before another party checks in.

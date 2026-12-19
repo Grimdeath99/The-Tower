@@ -29,12 +29,12 @@ public sealed partial class ConstructionWorld
             .Sum(entry => -entry.AmountMinor);
     }
 
-    // Only the base is a corridor. The upper volume and roof are derived from the room itself
-    // and never become independent walkable or separately purchasable interior geometry.
+    // Only the base supplies a floor. A stair can carry its own walkable landing
+    // in the upper volume without adding a slab or supporting another room.
     public BigInteger LobbyVoidMask(int floor)
     {
-        if (floor is < 1 or > 2) return 0;
-        BigInteger mask = 0;
+        BigInteger mask = SkyVoidMask(floor);
+        if (floor is < 1 or > 2) return mask;
         foreach (var room in _rooms)
             if (room.LobbyHeight > floor) mask |= RoomMask(room);
         return mask;
@@ -42,8 +42,11 @@ public sealed partial class ConstructionWorld
 
     public BigInteger LobbySupportMask(int floor)
     {
-        if (floor is < 1 or > 3) return 0;
         BigInteger mask = 0;
+        foreach (var hall in _sky)
+            if (hall is { IsBridge: false, WorkRemaining: 0, PendingRemoval: false } && hall.Floor + hall.Height == floor)
+                mask |= SpanMask(hall.X, hall.End);
+        if (floor is < 1 or > 3) return mask;
         foreach (var room in _rooms)
             if (room.LobbyHeight == floor) mask |= RoomMask(room);
         return mask;
@@ -103,6 +106,7 @@ public sealed partial class ConstructionWorld
         }
         for (int level = 1; level < height; level++)
         {
+            if ((added & SkyMask(level)) != 0) return Block($"Floor {level} is reserved for a Sky Lobby or Skybridge.");
             BigInteger blocked = added & FloorMask(level);
             if (blocked != 0)
                 return Block($"Floor {level} occupies bay {FirstBay(blocked) + 1} inside this lobby.");

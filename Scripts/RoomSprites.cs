@@ -16,6 +16,16 @@ internal static class RoomSprites
     private static readonly Dictionary<string, Texture2D> Sheets = new();
     private static readonly Dictionary<(string Id, string Variant), Texture2D> Frames = new();
 
+    static RoomSprites()
+    {
+        foreach (var d in UtilityCatalog.All)
+        {
+            var frames=new Dictionary<string,int[]>();
+            for(int i=0;i<12;i++) frames["utility-"+i]=[0,0,i*56,d.Width*27-3,56];
+            Index.Add(d.Id,new([d.Sprite],frames));
+        }
+    }
+
     internal static bool Has(string id, string variant) =>
         Index.TryGetValue(id, out var set) && set.Frames.ContainsKey(variant);
 
@@ -27,6 +37,8 @@ internal static class RoomSprites
 
     private static Texture2D ReadSheet(string name)
     {
+        if (name.StartsWith("res://vd_utilities/")) return GD.Load<Texture2D>(name)
+            ?? throw new InvalidDataException($"Missing utility sheet {name}.");
         // A Windows player can replace an individual PNG beside the executable.
         // Project runs use the editor's lossless import, as do unmodified exports.
         if (!OS.HasFeature("editor"))
