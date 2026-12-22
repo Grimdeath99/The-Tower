@@ -134,14 +134,26 @@ public sealed partial class GameSession
     {
         try
         {
-            StrictJson.Validate(json);
             using var document = JsonDocument.Parse(json);
-            Require(document.RootElement.ValueKind == JsonValueKind.Object, "Invalid session JSON document.");
+            return FromSaveElement(catalog, rules, locations, document.RootElement);
+        }
+        catch (JsonException ex) { throw new SaveValidationException("Invalid session JSON: " + ex.Message); }
+    }
+
+    // Portable saves already have a parsed world. Keep validation identical to
+    // standalone sessions without producing another full UTF-16 copy of the JSON.
+    internal static GameSession FromSaveElement(ContentCatalog catalog, SimulationRules rules,
+        LocationCatalog locations, JsonElement source)
+    {
+        try
+        {
+            StrictJson.RequireUniqueNames(source);
+            Require(source.ValueKind == JsonValueKind.Object, "Invalid session JSON document.");
             // Tested migration of an earlier standalone construction schema into the live-session format.
-            if (document.RootElement.TryGetProperty("contentFingerprint", out _) && !document.RootElement.TryGetProperty("world", out _))
+            if (source.TryGetProperty("contentFingerprint", out _) && !source.TryGetProperty("world", out _))
             {
                 var migrated = new GameSession(catalog, rules, locations);
-                var legacyWorld = ConstructionSaveCodec.Deserialize(catalog, json, migrated.World.SiteWidth);
+                var legacyWorld = ConstructionSaveCodec.Deserialize(catalog, source.GetRawText(), migrated.World.SiteWidth);
                 migrated.World = legacyWorld;
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
@@ -151,7 +163,7 @@ public sealed partial class GameSession
                 migrated.Notice("Imported construction save. Historical construction times remain command ordinals; simulation starts at Day 1, 07:55.", "Migration");
                 return migrated;
             }
-            Require(document.RootElement.TryGetProperty("schemaVersion", out var schema)
+            Require(source.TryGetProperty("schemaVersion", out var schema)
                 && schema.ValueKind == JsonValueKind.Number && schema.TryGetInt32(out var version)
                 && version is >= 2 and <= 10, "Unsupported session save version.");
             var legacyClock = false;
@@ -162,7 +174,8 @@ public sealed partial class GameSession
             var legacyTransport = false;
             var legacyAccess = false;
             var legacyPlacement = false;
-            if (JsonNode.Parse(json) is JsonObject root && root["world"] is JsonObject worldJson)
+            JsonObject? upgraded = null;
+            if (JsonObject.Create(source) is { } root && root["world"] is JsonObject worldJson)
             {
                 if (root["schemaVersion"]?.GetValue<int>() is >= 2 and <= 8)
                     Require(worldJson["schemaVersion"]?.GetValue<int>() is 1 or 2,
@@ -230,10 +243,11 @@ public sealed partial class GameSession
                     legacyPlacement = true;
                     root["schemaVersion"] = 9;
                 }
-                if (UpgradeRoomAsks(root, worldJson, rules) || legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) json = root.ToJsonString();
+                if (UpgradeRoomAsks(root, worldJson, rules) || legacyClock || legacyFinance || legacyManagement || legacyOwnership || legacyRetail || legacyTransport || legacyAccess || legacyPlacement) upgraded = root;
             }
-            var save = JsonSerializer.Deserialize<SessionSnapshot>(json, SaveOptions) ?? throw new SaveValidationException("Empty session save.");
-            Require(!document.RootElement.TryGetProperty("companies", out _) || save.Companies != null, "Missing company directory.");
+            var save = (upgraded == null ? source.Deserialize<SessionSnapshot>(SaveOptions) : upgraded.Deserialize<SessionSnapshot>(SaveOptions))
+                ?? throw new SaveValidationException("Empty session save.");
+            Require(!source.TryGetProperty("companies", out _) || save.Companies != null, "Missing company directory.");
             Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             Require(save.World != null, "Missing construction snapshot.");

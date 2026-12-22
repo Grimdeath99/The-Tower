@@ -28,7 +28,6 @@ public sealed record LoadedSave(GameSession Game, string TowerId, int Speed, str
 /// <summary>Versioned, checksummed UTF-8 envelope around the game's own versioned session.</summary>
 internal sealed class PortableSave(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations)
 {
-    internal const int Limit = 64 * 1024 * 1024;
     private const int Version = 1;
     private const string Content = "vertical-district";
     private static readonly JsonSerializerOptions Compact = new(SimulationRules.JsonOptions) { WriteIndented = false };
@@ -87,7 +86,7 @@ internal sealed class PortableSave(ContentCatalog catalog, SimulationRules rules
         if (schema <= 0 || !world.TryGetProperty("schemaVersion", out var version) ||
             version.GetInt32() != schema || !world.TryGetProperty("world", out _))
             throw new SaveValidationException("Missing session data or incompatible world schema version.");
-        return GameSession.Deserialize(catalog, rules, locations, world.GetRawText());
+        return GameSession.FromSaveElement(catalog, rules, locations, world);
     }
 
     internal (SaveEntry Entry, byte[] Bytes) Encode(SessionSnapshot snapshot, string id, string name, SaveKind kind,
@@ -125,8 +124,24 @@ internal sealed class PortableSave(ContentCatalog catalog, SimulationRules rules
             writer.WriteRawValue(payload, skipInputValidation: true);
             writer.WriteEndObject();
         }
-        if (buffer.Length > Limit) throw new SaveValidationException("This save exceeds the 64 MiB limit.");
         return buffer.ToArray();
+    }
+
+    // Hash the original UTF-8 slice. Re-encoding GetRawText would allocate both
+    // a string and another byte array as large as the entire saved world.
+    private static string PayloadHash(ReadOnlySpan<byte> bytes)
+    {
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = 66 });
+        reader.Read(); // Already validated as an object by Decode.
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            bool payload = reader.ValueTextEquals("payload"u8);
+            reader.Read();
+            int start = (int)reader.TokenStartIndex;
+            reader.Skip();
+            if (payload) return Hash(bytes[start..(int)reader.BytesConsumed]);
+        }
+        throw new JsonException("Missing save payload.");
     }
 
     internal (SaveEntry Entry, LoadedSave Session) Decode(byte[] bytes, string? expectedId = null)
@@ -135,11 +150,11 @@ internal sealed class PortableSave(ContentCatalog catalog, SimulationRules rules
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 2 ||
             !root.TryGetProperty("payload", out var payload) || !root.TryGetProperty("sha256", out var hash) ||
-            hash.GetString() != Hash(Utf8.GetBytes(payload.GetRawText())))
+            hash.GetString() != PayloadHash(bytes))
             throw new SaveValidationException("The save is damaged or incomplete. Its checksum does not match.");
         if (payload.EnumerateObject().Count() != 2 || !payload.TryGetProperty("header", out var header) ||
             !payload.TryGetProperty("world", out var world)) throw new JsonException();
-        StrictJson.Validate(header.GetRawText());
+        StrictJson.RequireUniqueNames(header);
         var h = header.Deserialize<Header>(Compact) ?? throw new JsonException();
         CheckHeader(h);
         if (expectedId != null && h.Id != expectedId)

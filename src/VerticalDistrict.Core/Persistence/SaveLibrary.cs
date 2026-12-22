@@ -89,28 +89,26 @@ public sealed class SaveLibrary(string directory, string legacyDirectory, Conten
     {
         var path = Slot(id);
         var hasBackup = File.Exists(path + ".prev");
-        byte[]? previous = null;
         string? revision = null, previousRevision = null;
         if (hasBackup)
         {
-            try { previous = SaveFiles.Read(path + ".prev", out previousRevision); }
+            try { previousRevision = SaveFiles.Revision(path + ".prev"); }
             catch (Exception ex) when (Expected(ex)) { /* Recovery reports the precise read error. */ }
         }
         try
         {
-            var bytes = SaveFiles.Read(path, out revision);
             // Hash the actual bytes, so same-length damage with an unchanged timestamp
             // is detected without replaying every validated tower on each search.
-            if (!_validated.TryGetValue(id, out var entry) || entry.Revision != revision)
-                _validated[id] = entry = _codec.Decode(bytes, id).Entry;
+            if (!_validated.TryGetValue(id, out var entry) || entry.Revision != SaveFiles.Revision(path))
+                _validated[id] = entry = _codec.Decode(SaveFiles.Read(path, out revision), id).Entry;
             return entry with { HasBackup = hasBackup, BackupRevision = previousRevision };
         }
         catch (Exception ex) when (Expected(ex))
         {
             SaveEntry? description = null;
-            if (previous != null)
+            if (previousRevision != null)
             {
-                try { description = _codec.Decode(previous, id).Entry; }
+                try { description = _codec.Decode(SaveFiles.Read(path + ".prev", out previousRevision), id).Entry; }
                 catch (Exception error) when (Expected(error)) { /* Neither generation can supply a name. */ }
             }
             description ??= new(id, "Unavailable save", SaveKind.Manual, "", "", "", "", default, hasBackup);
@@ -270,6 +268,7 @@ public sealed class SaveLibrary(string directory, string legacyDirectory, Conten
         FileNotFoundException => "The save file is missing.",
         DirectoryNotFoundException => "The save folder is unavailable. Check the drive and path.",
         UnauthorizedAccessException => "Permission denied. Check access to the save folder and file.",
+        OutOfMemoryException => "Not enough memory to process this save. Close other apps and try again.",
         IOException => "File operation failed. Check free disk space, folder access and whether the file is in use.",
         KeyNotFoundException => "The save refers to missing game content.",
         SaveValidationException e when !e.Message.Contains("JSON") && e.Message.Length <= 180 => e.Message,

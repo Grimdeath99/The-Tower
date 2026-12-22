@@ -279,7 +279,7 @@ internal static class StrictJson
         RequireUniqueNames(document.RootElement);
     }
 
-    private static void RequireUniqueNames(JsonElement element)
+    internal static void RequireUniqueNames(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {

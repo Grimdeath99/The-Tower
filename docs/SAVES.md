@@ -8,6 +8,8 @@ See [Keep several checkpoints](FEATURES.md#keep-several-checkpoints) for control
 
 ## Files and compatibility
 
+The game accepts saves larger than 64 MiB. There is no fixed game size cap. Large saves still need enough memory for the JSON data and the restored tower, plus disk space for the new file and any previous generation.
+
 The C# adapter in `vd_saves/` uses the game's existing session snapshots. The separate module described in the brief was unavailable. The game's own `.vdsave` format has been tested with this build. Compatibility with an external codec is unverified.
 
 - Each `user://vd_saves/<id>.vdsave` has a stable file ID. Renaming changes its display name while preserving its timestamp and backup. Confirmed deletion removes both the primary and its `.prev` file.
@@ -16,6 +18,10 @@ The C# adapter in `vd_saves/` uses the game's existing session snapshots. The se
 - The simulation captures a detached checkpoint between ticks. A serialized worker handles encoding, validation and file access. A replacement is written to a temporary sibling and verified before publication.
 
 ## Verification
+
+The large-save regression wrote, discovered, loaded, exported and reimported a 67,269,590-byte checkpoint. All 1,024 ledger entries matched after reload and import. The solution built cleanly, all 139 persistence and 94 simulation tests passed, and the Godot title and save browser checks passed.
+
+### Original save browser verification
 
 The full solution built with zero warnings and zero errors. All 659 cases across the seven Release suites passed. The separate Tokyo progression run also passed. Tests used isolated save directories.
 

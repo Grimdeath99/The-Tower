@@ -20,6 +20,7 @@ internal sealed class SaveLibraryCases(ContentCatalog catalog, SimulationRules r
         ("Delete verifies both generations including corrupt and orphaned files", () => Run(Delete)),
         ("Damaged and missing primaries expose read-only recovery, never implicit fallback", () => Run(Recovery)),
         ("Export never replaces a path and import forks into a new manual save", () => Run(Exchange)),
+        ("Portable saves larger than 64 MiB round-trip with the complete ledger", () => Run(LargeSave)),
         ("Import rejects corruption, missing content, unsupported versions and invalid worlds", () => Run(InvalidImport)),
         ("Historical JSON migrates once without touching original generations", () => Run(Migration)),
         ("Unavailable save storage reports failure without modifying unrelated files", () => Run(Unavailable))
@@ -257,6 +258,32 @@ internal sealed class SaveLibraryCases(ContentCatalog catalog, SimulationRules r
             File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(PathFor(root, quick))), "Independent imported copy.");
     }
 
+    private void LargeSave(string root, SaveLibrary library, GameSession game, string tower)
+    {
+        // Fill the actual checksummed world, without appending padding to the file.
+        const int entries = 1024;
+        var memo = new string('A', 64 * 1024);
+        long balance = game.World.CashMinor;
+        for (int i = 0; i < entries; ++i)
+            Check(game.World.ApplyOperatingTransaction(1, game.Tick, "Test.Archive", null, memo).Success,
+                "Could not create large ledger.");
+
+        var slot = library.NewManual(game.CaptureSnapshot(), tower, 2, "Long history");
+        long size = new FileInfo(PathFor(root, slot)).Length;
+        Check(size > 64L * 1024 * 1024, "Fixture did not cross the old size limit.");
+        var restarted = Open(root);
+        var restored = restarted.Load(restarted.Discover().Entries.Single());
+        Check(restored.TowerId == tower && restored.Speed == 2 && restored.Game.World.CashMinor == balance + entries
+            && restored.Game.World.Ledger.SequenceEqual(game.World.Ledger), "Large checkpoint was truncated or altered.");
+        var copy = Path.Combine(root, "Export.vdsave");
+        restarted.Export(slot, copy);
+        var imported = restarted.Import(copy);
+        Check(imported.Id != slot.Id && imported.TowerId != tower && new FileInfo(copy).Length == size &&
+            restarted.Load(imported).Game.World.Ledger.SequenceEqual(game.World.Ledger),
+            "Large portable copy was truncated or did not receive an independent slot.");
+        Console.WriteLine($"Large checkpoint round-trip: {size} bytes, {entries} ledger entries.");
+    }
+
     private void InvalidImport(string root, SaveLibrary library, GameSession game, string tower)
     {
         var save = library.NewManual(game.CaptureSnapshot(), tower, 1, "Manual");
@@ -282,8 +309,6 @@ internal sealed class SaveLibraryCases(ContentCatalog catalog, SimulationRules r
         Forge(p => p["world"]!["world"]!["cashMinor"] = 123, null);
         Forge(p => p["world"]!["tick"] = -1, "clock");
         Forge(p => p["header"]!["id"] = "../invalid", "header");
-        using (var stream = File.Create(path)) stream.SetLength(64L * 1024 * 1024 + 1);
-        Reject(() => library.Import(path), "64 MiB");
         Check(library.Discover().Entries.Count == 1 && File.ReadAllText(PathFor(root, save)) == original,
             "Rejected imports changed a slot.");
     }

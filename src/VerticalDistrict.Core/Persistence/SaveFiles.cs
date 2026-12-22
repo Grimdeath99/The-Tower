@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace VerticalDistrict.Core.Persistence;
 
-/// <summary>Bounded reads and flushed, same-volume publication of exact encoded bytes.</summary>
+/// <summary>Verified reads and flushed, same-volume publication of exact encoded bytes.</summary>
 internal static class SaveFiles
 {
     internal static byte[] Read(string path) => Read(path, out _, inspect: false);
@@ -12,11 +12,13 @@ internal static class SaveFiles
         revision = null;
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var size = stream.Length;
-        if (size > PortableSave.Limit)
+        // The JSON codec takes a contiguous byte array. Only the runtime's
+        // addressable array length constrains the file, with no game size cap.
+        if (size > Array.MaxLength)
         {
             // Even a broken file must be identifiable before the player may delete it.
             if (inspect) revision = Convert.ToHexString(SHA256.HashData(stream));
-            throw new SaveValidationException("This save exceeds the 64 MiB limit.");
+            throw new SaveValidationException("This file is too large for the runtime to read into memory.");
         }
         var bytes = new byte[size];
         stream.ReadExactly(bytes);
@@ -25,14 +27,16 @@ internal static class SaveFiles
         return bytes;
     }
 
+    internal static string Revision(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
     private static void RequireRevision(string path, string? expected)
     {
         string? revision;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            revision = Convert.ToHexString(SHA256.HashData(stream));
-        }
+        try { revision = Revision(path); }
         catch (FileNotFoundException) { revision = null; }
         if (revision != expected) throw new SaveValidationException("The selected save changed. Refresh and retry.");
     }
@@ -42,6 +46,22 @@ internal static class SaveFiles
         if (entry.HasBackup != (entry.BackupRevision != null))
             throw new SaveValidationException("Unable to verify the backup. Check folder access and refresh.");
         RequireRevision(target + ".prev", entry.BackupRevision);
+    }
+
+    // Keep byte-for-byte verification without allocating a second save-sized array.
+    private static bool Matches(string path, ReadOnlySpan<byte> expected)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length != expected.Length) return false;
+        Span<byte> buffer = stackalloc byte[16 * 1024];
+        while (!expected.IsEmpty)
+        {
+            var chunk = buffer[..Math.Min(buffer.Length, expected.Length)];
+            stream.ReadExactly(chunk);
+            if (!chunk.SequenceEqual(expected[..chunk.Length])) return false;
+            expected = expected[chunk.Length..];
+        }
+        return stream.ReadByte() == -1;
     }
 
     internal static void Publish(string target, byte[] bytes, string? expectedRevision, bool rotateBackup = true)
@@ -55,7 +75,7 @@ internal static class SaveFiles
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
             }
-            if (!Read(temporary).AsSpan().SequenceEqual(bytes))
+            if (!Matches(temporary, bytes))
                 throw new IOException("Temporary save verification failed.");
             if (expectedRevision == null)
             {
