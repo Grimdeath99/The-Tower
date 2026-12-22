@@ -155,7 +155,7 @@ public sealed partial class TransportSystem
                 state.DestinationX, state.Activity, state.PatienceTicks)
             {
                 StepFree = state.StepFree,
-                State = state.State, Route = state.Route.ToArray(), LegIndex = state.LegIndex,
+                State = state.State, Route = [.. state.Route], LegIndex = state.LegIndex,
                 RemainingTicks = state.RemainingTicks, LegDuration = state.LegDuration,
                 WaitSinceTick = state.WaitSinceTick, TotalWaitTicks = state.TotalWaitTicks, RouteVersion = state.RouteVersion,
                 AssignedCarId = state.AssignedCarId, CompletedRides = state.CompletedRides,

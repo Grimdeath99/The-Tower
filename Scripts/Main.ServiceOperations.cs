@@ -124,7 +124,7 @@ public partial class Main
             {
                 if (Session.ServiceFor(id) is not { } current || current.OpenHour != r.OpenHour || current.CloseHour != r.CloseHour)
                 { RefreshManage(); return; }
-                ApplyOperation(Session.SetServiceHours(id, start, end));
+                ApplyOperation(EditSession().SetServiceHours(id, start, end));
                 RefreshManage();
             }, $"Set daily hours to {start:00}:00–{end:00}:00.");
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -139,7 +139,7 @@ public partial class Main
         var intake = Row(6);
         var pause = ManageButton("service-pause", r.Paused ? "Resume requests" : "Pause requests", () =>
         {
-            ApplyOperation(Session.PauseService(id, !r.Paused));
+            ApplyOperation(EditSession().PauseService(id, !r.Paused));
             RefreshManage();
         }, "Pause new requests while existing work finishes.", r.Paused);
         pause.Icon = HudIcon(r.Paused ? "play" : "pause", 16, r.Paused ? Green : Blue);
@@ -186,7 +186,7 @@ public partial class Main
         {
             var request = ManageButton("request-" + kind, kind.ToString(), () =>
             {
-                ApplyOperation(Session.RequestServiceJob(roomId, kind));
+                ApplyOperation(EditSession().RequestServiceJob(roomId, kind));
                 RefreshManage();
             }, $"Request {kind.ToString().ToLowerInvariant()} for this room.");
             request.SizeFlagsHorizontal = SizeFlags.ExpandFill;

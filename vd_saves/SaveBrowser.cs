@@ -15,7 +15,7 @@ internal partial class SaveBrowser : Window
     private Action<LoadedSave>? _loaded;
     private Action<SaveEntry>? _saved;
     private Control? _dialogFocus;
-    private Func<bool>? _poll;
+    private Action? _poll;
     private bool _reading;
     private bool Saving => _saved != null;
     private bool Busy => _poll != null;
@@ -24,7 +24,7 @@ internal partial class SaveBrowser : Window
 
     internal void Open(Action cancel, Action<LoadedSave> loaded, string searchKey,
         Action<SaveEntry>? saved = null, string defaultName = "", Action<SaveListing>? listed = null,
-        Action? startNew = null, string? error = null)
+        Action? startNew = null, string? error = null, bool recovered = false)
     {
         if (Visible) return;
         _cancel = cancel;
@@ -48,13 +48,14 @@ internal partial class SaveBrowser : Window
         PopupCentered();
         if (Saving) { _name.GrabFocus(); _name.SelectAll(); }
         else _search.GrabFocus();
-        Refresh(null, error);
+        Refresh(null, error, recovered ? "Previous version opened. Choose New save to keep a separate copy." : null);
     }
 
     private void Finish(Action next)
     {
         _poll = null;
-        _previews.Clear();
+        ClearRows();
+        _listing = null;
         _confirmed = _startNew = _cancel = null;
         _listed = null;
         _loaded = null;
@@ -80,25 +81,27 @@ internal partial class SaveBrowser : Window
         _reading = reading;
         _poll = () =>
         {
-            if (!task.IsCompleted) return false;
+            if (!task.IsCompleted) return;
             _poll = null;
             _reading = false;
             UpdateActions();
             if (task.IsCompletedSuccessfully) success(task.Result);
             else Message(SaveLibrary.Explain(task.Exception?.GetBaseException() ?? new OperationCanceledException()), true);
-            return true;
         };
         UpdateActions();
         Message(message);
     }
 
-    public override void _Process(double delta) => _poll?.Invoke();
+    public override void _Process(double delta)
+    {
+        _poll?.Invoke();
+        if (_previewLayoutChanged && Visible) UpdatePreviews();
+    }
 
     private void Refresh(string? id, string? error = null, string? success = null)
     {
         Run("Checking saved towers…", () => _saves.Discover(), listing =>
         {
-            _previews.Clear();
             _listing = listing;
             _listed?.Invoke(listing);
             Render(id);
@@ -111,11 +114,17 @@ internal partial class SaveBrowser : Window
         }, reading: success == null);
     }
 
-    private void Render(string? selectedId)
+    private void ClearRows()
     {
         foreach (var child in _rows.GetChildren()) { _rows.RemoveChild(child); child.QueueFree(); }
         _buttons.Clear();
+        _previews.Clear();
         _selected = null;
+    }
+
+    private void Render(string? selectedId)
+    {
+        ClearRows();
         _scroll.ScrollVertical = 0;
         var query = _search.Text.Trim();
         var entries = _listing?.Entries ?? [];
@@ -130,6 +139,7 @@ internal partial class SaveBrowser : Window
         }
         _count.Text = _listing == null ? "" : _buttons.Count == 1 ? "1 file" : $"{_buttons.Count} files";
         _setup.Visible = !ActiveTower && _listing != null && _listing.Continue == null;
+        _primary.Visible = !_setup.Visible;
         if (_buttons.Count == 0 && _listing != null)
         {
             var text = entries.Count > 0 ? "No files match your search." :

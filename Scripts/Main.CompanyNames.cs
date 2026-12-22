@@ -229,7 +229,7 @@ public partial class Main
         void SaveRegion()
         {
             if (Session != game) return;
-            var result = game.SetCompanySite(Region());
+            var result = EditSession().SetCompanySite(Region());
             if (result.Success) ShowSuggestions();
             Feedback(result.Message,!result.Success);
         }
@@ -279,7 +279,7 @@ public partial class Main
                 apply.Disabled = true;
                 return;
             }
-            var result = game.RenameCompany(target.RoomId,target.CompanyId,draft.Text);
+            var result = EditSession().RenameCompany(target.RoomId,target.CompanyId,draft.Text);
             if (!result.Success) { Feedback(result.Message,true); return; }
             dialog.Hide();
             ApplyOperation(result);

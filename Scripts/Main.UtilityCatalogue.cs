@@ -165,7 +165,7 @@ public partial class Main
     {
         var before = SimulationPaused ? Session.Serialize() : null;
         long? source = MovingUtility;
-        var result = source is long id ? Session.MoveUtility(id, x, floor) : Session.BuildRoom(ActiveDefinition, x, floor);
+        var result = source is long id ? EditSession().MoveUtility(id, x, floor) : EditSession().BuildRoom(ActiveDefinition, x, floor);
         if (result.Success)
         {
             if (source.HasValue) SetTool("select");

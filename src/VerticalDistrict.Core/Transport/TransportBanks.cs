@@ -92,7 +92,7 @@ public sealed partial class TransportSystem
         foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId != null))
         {
             journey.AssignedCarId = null;
-            journey.Route[journey.LegIndex] = journey.CurrentLeg! with { CarId = 0 };
+            journey.Route = journey.Route.SetItem(journey.LegIndex, journey.CurrentLeg! with { CarId = 0 });
         }
     }
 
@@ -121,21 +121,27 @@ public sealed partial class TransportSystem
             var leg = journey.CurrentLeg!;
             var car = available.Where(candidate => ServesHall(candidate, leg.FromX, leg.FromFloor, leg.ToFloor))
                 .OrderBy(candidate => PickupEstimate(bank, candidate, journey)).ThenBy(candidate => candidate.Id).First();
-            var route = journey.Route.ToList();
-            route[journey.LegIndex] = leg with { FromX = car.X, ToX = car.X, CarId = car.Id };
-            if (car.X != leg.ToX)
-                route.Insert(journey.LegIndex + 1, new(RouteKind.Walk, leg.ToFloor, car.X, leg.ToFloor, leg.ToX));
-            if (car.X != leg.FromX)
-                route.Insert(journey.LegIndex, new(RouteKind.Walk, leg.FromFloor, leg.FromX, leg.FromFloor, car.X));
-            journey.Route = route.ToArray(); journey.AssignedCarId = car.Id;
-            BeginLeg(journey);
+            CommitHallCall(journey, car);
         }
     }
 
-    private long PickupEstimate(Bank bank, Car car, Journey journey)
+    private void CommitHallCall(Journey journey, Car car)
+    {
+        var leg = journey.CurrentLeg!;
+        var route = journey.Route.ToList();
+        route[journey.LegIndex] = leg with { FromX = car.X, ToX = car.X, CarId = car.Id };
+        if (car.X != leg.ToX)
+            route.Insert(journey.LegIndex + 1, new(RouteKind.Walk, leg.ToFloor, car.X, leg.ToFloor, leg.ToX));
+        if (car.X != leg.FromX)
+            route.Insert(journey.LegIndex, new(RouteKind.Walk, leg.FromFloor, leg.FromX, leg.FromFloor, car.X));
+        journey.Route = [.. route]; journey.AssignedCarId = car.Id;
+        BeginLeg(journey);
+    }
+
+    private long PickupEstimate(Bank bank, Car car, Journey journey, int? reserved = null)
     {
         var definition = bank.Definition;
-        var committed = AssignedOrWaiting(definition.Id).Count(j => j.AssignedCarId == car.Id) + car.Passengers.Count;
+        var committed = (reserved ?? AssignedOrWaiting(definition.Id).Count(j => j.AssignedCarId == car.Id)) + car.Passengers.Count;
         var cycles = committed / definition.Capacity;
         var floor = car.State == CarState.Traveling ? car.TargetFloor : car.Floor;
         var estimate = (long)car.Timer + Math.Abs(floor - journey.Floor) * definition.TravelTicksPerFloor

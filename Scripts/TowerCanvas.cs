@@ -14,7 +14,7 @@ public partial class TowerCanvas : Control
     private Vector2 _hover;
     private bool _hovering;
     private bool _viewInitialized;
-    private GameSession? _overlaySession;
+    private object? _overlaySession;
     private string _cachedOverlay = "";
     private ulong _overlayInterval;
     private int _overlayStructure, _overlayTransport;
@@ -400,11 +400,11 @@ public partial class TowerCanvas : Control
         if (OwnerGame.Overlay is "None" or "Traffic") return;
         var session = OwnerGame.Session; var op = session.OperationFor(room.Id);
         ulong interval = Time.GetTicksMsec() / 300;
-        if (_overlaySession != session || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
+        if (_overlaySession != session.RuntimeIdentity || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
             || _meterGroup != OwnerGame.UtilityOverlay
             || _overlayStructure != session.World.TopologyVersion || _overlayTransport != session.Transport.TopologyVersion)
         {
-            _overlaySession = session; _cachedOverlay = OwnerGame.Overlay; _overlayInterval = interval;
+            _overlaySession = session.RuntimeIdentity; _cachedOverlay = OwnerGame.Overlay; _overlayInterval = interval;
             _overlayStructure = session.World.TopologyVersion;
             _overlayTransport = session.Transport.TopologyVersion;
             _overlayValues.Clear();

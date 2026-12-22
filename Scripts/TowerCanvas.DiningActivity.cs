@@ -13,7 +13,7 @@ public partial class TowerCanvas
     {
         var world = OwnerGame.Session.World;
         var entries = world.Ledger;
-        if (_roomSession != OwnerGame.Session || _observedLedger > entries.Count)
+        if (_roomSession != OwnerGame.Session.RuntimeIdentity || _observedLedger > entries.Count)
         {
             _fitting.Clear();
             _observedLedger = entries.Count;

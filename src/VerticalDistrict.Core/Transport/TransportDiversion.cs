@@ -51,7 +51,7 @@ public sealed partial class TransportSystem
         var next = new Journey(personId, floor, x, destinationFloor, destinationX, current.Activity, 1200)
         {
             StepFree = stepFree,
-            Route = retained == null ? onward.ToArray() : [retained, .. onward],
+            Route = retained == null ? [.. onward] : [retained, .. onward],
             RouteVersion = current.LegacyTraversalAdmission ? -1 : _topologyVersion,
             CompletedRides = current.CompletedRides,
             TotalWaitTicks = (int)waited

@@ -65,8 +65,16 @@ public sealed partial class GameSession
     private IEnumerable<(HomeOffer Offer, Applicant Family)> HouseholdMatches(
         string tenure, long intakeTick, long? editedRoom = null, long? proposed = null)
     {
-        var offers = World.Rooms.Select(room => AvailableHome(room, tenure, room.Id == editedRoom ? proposed : null))
-            .OfType<HomeOffer>().OrderBy(o => o.Room.Id).ToList();
+        var homes = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == tenure).ToArray();
+        var eligible = new HomeOffer?[homes.Length];
+        EvaluateDemand(homes.Length, (reader, i) =>
+        {
+            var room = homes[i];
+            eligible[i] = reader.AvailableHome(room, tenure, room.Id == editedRoom ? proposed : null);
+        });
+        // Select households sequentially. MatchHouseholds rechecks the winning
+        // listing against the owner's current occupancy before each contract.
+        var offers = eligible.OfType<HomeOffer>().OrderBy(o => o.Room.Id).ToList();
         long ceiling = HousingBudgetLimit(tenure);
         long time = intakeTick + ClockOriginSeconds;
         int first = (int)((time / 86400 * 5 + time % 3600 / 900 * 3) % HouseholdSizes.Length);

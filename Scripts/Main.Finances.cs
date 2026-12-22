@@ -12,7 +12,7 @@ public partial class Main
     private Label _financeClock = null!;
     private readonly List<long> _financeDays = new();
     private readonly List<long?> _financeRooms = new();
-    private GameSession? _financeSession;
+    private object? _financeSession;
     private int _financeLedgerCount = -1;
     private int _financePendingCount = -1;
     private long _financeDay = -1;
@@ -111,7 +111,7 @@ public partial class Main
         if (_financesDialog == null || !_financesDialog.Visible || _refreshingFinances) return;
         _financeClock.Text = $"{Session.ClockText} · Current cash {FinanceMoney(World.CashMinor)}";
         // Reformat only when financial state or a filter changes, not every rendered frame.
-        if (!force && ReferenceEquals(_financeSession, Session) && _financeLedgerCount == World.Ledger.Count && _financeDay == Session.Day && _financePendingCount == Session.PendingBillingPeriods) return;
+        if (!force && _financeSession == Session.RuntimeIdentity && _financeLedgerCount == World.Ledger.Count && _financeDay == Session.Day && _financePendingCount == Session.PendingBillingPeriods) return;
         _refreshingFinances = true;
         try
         {
@@ -140,7 +140,7 @@ public partial class Main
                 2 => FormatUpcomingBills(chosenRoom),
                 _ => FormatFinancialSummary(summary, history)
             };
-            _financeSession = Session; _financeLedgerCount = World.Ledger.Count; _financeDay = Session.Day; _financePendingCount = Session.PendingBillingPeriods;
+            _financeSession = Session.RuntimeIdentity; _financeLedgerCount = World.Ledger.Count; _financeDay = Session.Day; _financePendingCount = Session.PendingBillingPeriods;
         }
         finally { _refreshingFinances = false; }
     }

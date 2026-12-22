@@ -126,7 +126,7 @@ public partial class Main
                 var shift = ManageButton("leisure-" + key, label, () =>
                 {
                     if (Session.LeisureFor(id) is not { } live) return;
-                    var result = Session.SetLeisureOffset(id, Math.Clamp(live.ScheduleOffsetMinutes + step, 0, 30));
+                    var result = EditSession().SetLeisureOffset(id, Math.Clamp(live.ScheduleOffsetMinutes + step, 0, 30));
                     ApplyOperation(result);
                     RefreshManage();
                 }, "Shift all start times to spread out groups leaving the floor.");

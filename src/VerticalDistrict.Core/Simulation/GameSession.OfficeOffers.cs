@@ -8,7 +8,7 @@ namespace VerticalDistrict.Core.Simulation;
 /// No views retain a writable reference to a household or booking.</summary>
 public sealed record OfficeOffer
 {
-    internal GameSession Source { get; }
+    internal GameSession Source { get; private init; }
     internal long CapturedTick { get; }
     internal RoomOperation Operation { get; }
     internal TenancyStatus? Tenancy { get; }
@@ -35,6 +35,13 @@ public sealed record OfficeOffer
     public string Period => Model switch { "Hotel" => "night", "Condo" => "sale", _ => "day" };
     public int Chance => Source.RoomProspect(RoomId, AskingMinor).Chance;
     public string Reason => Editable ? Source.RoomProspect(RoomId, AskingMinor).Reason : "Owned condos have no active listing.";
+
+    // Same-tick forks retain the operation and runtime identity. A load or any
+    // intervening clock or terms change must still invalidate the original quote.
+    internal bool Matches(OfficeOffer current) =>
+        Source.RuntimeIdentity == current.Source.RuntimeIdentity &&
+        ReferenceEquals(Operation, current.Operation) &&
+        (Source == current.Source ? Equals(current) : (this with { Source = current.Source }).Equals(current));
 
     internal OfficeOffer(GameSession session, RoomInstance room, BusinessRule rule, RoomOperation op, TenantContract? tenant)
     {
@@ -162,15 +169,15 @@ public sealed partial class GameSession
     {
         if (askMinor < 0) return new(false,"Enter a nonnegative amount.");
         var selected = snapshot.FirstOrDefault(row => row.RoomId == roomId);
-        if (selected == null || selected.Source != this || !selected.Editable)
+        if (selected == null || selected.Source.RuntimeIdentity != RuntimeIdentity || !selected.Editable)
             return new(false,"Select an editable listing in this tower.");
         bool InScope(OfficeOffer row) => row.Editable && row.Category == selected.Category &&
             (allOfType ? row.DefinitionId == selected.DefinitionId : row.RoomId == roomId);
         var preview = snapshot.Where(InScope).Distinct().OrderBy(row => row.RoomId).ToArray();
         var targets = RoomOffers(selected.Category).Where(InScope).OrderBy(row => row.RoomId).ToArray();
         // A same-tick edit and reversal has equal values but a new immutable operation.
-        if (targets.Length == 0 || !preview.SequenceEqual(targets) ||
-            preview.Where((old,i) => !ReferenceEquals(old.Operation,targets[i].Operation)).Any())
+        if (targets.Length == 0 || preview.Length != targets.Length ||
+            preview.Where((old,i) => !old.Matches(targets[i])).Any())
             return new(false,"The matching units or terms changed. Review the refreshed list. No prices changed.");
 
         foreach (var row in targets)

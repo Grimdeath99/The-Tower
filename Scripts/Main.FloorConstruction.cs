@@ -51,7 +51,7 @@ public partial class Main
             StageBlueprint(new("floor", "", first, floor, end, quote.Added));
             return;
         }
-        var result = Session.BuildFloorSpan(floor, first, end);
+        var result = EditSession().BuildFloorSpan(floor, first, end);
         if (!result.Success) { SetStatus(result.Message); return; }
         Refresh();
         PlayCue(660);

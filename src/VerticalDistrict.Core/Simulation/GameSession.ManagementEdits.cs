@@ -13,13 +13,13 @@ public sealed class RoomEditDraft
 
     public long RoomId { get; }
     public RoomEdit Edit { get; }
-    internal GameSession Source { get; }
+    internal object SourceIdentity { get; }
     internal Terms Before { get; }
     internal bool Submitted { get; set; }
 
     internal RoomEditDraft(GameSession source, long roomId, RoomEdit edit, Terms before)
     {
-        Source = source;
+        SourceIdentity = source.RuntimeIdentity;
         RoomId = roomId;
         Edit = edit;
         Before = before;
@@ -74,7 +74,7 @@ public sealed partial class GameSession
     /// <summary>Recheck identity and terms, then dispatch once on the same simulation thread.</summary>
     public CommandResult ApplyRoomEdit(RoomEditDraft draft, long value = 0, string productId = "")
     {
-        if (draft.Source != this || draft.Submitted) return new(false, "This edit has expired. Open a new edit.");
+        if (draft.SourceIdentity != RuntimeIdentity || draft.Submitted) return new(false, "This edit has expired. Open a new edit.");
         draft.Submitted = true;
         long id = draft.RoomId;
         if (OperationFor(id) == null) return new(false, "This room has been removed. No change was made.");

@@ -19,11 +19,13 @@ public partial class Main
         var directory = _saveDirectory == ProjectSettings.GlobalizePath("user://saves")
             ? ProjectSettings.GlobalizePath("user://vd_saves") : Path.Combine(_saveDirectory, "vd_saves");
         var library = new SaveLibrary(directory, _saveDirectory, Catalog, _rules, _locations);
-        _saves = new SaveSession(library, () => (Session, _runner.Speed));
+        _saves = new SaveSession(library, () => (Session, _runner.Speed),
+            DistrictProcessors.Limit >= 3 && !OS.HasFeature("web") && !OS.GetCmdlineUserArgs().Contains("--serial-simulation"));
         _saves.Configure(_preferences.AutosaveMinutes, Preferences.AutosaveSlots);
         _browser = new SaveBrowser
         {
-            Name = "SaveBrowser", Visible = false, Exclusive = true, Transient = true, Borderless = true
+            Name = "SaveBrowser", Visible = false, Transient = true, Exclusive = true,
+            PopupWindow = true, Borderless = true, Unresizable = true
         };
         AddChild(_browser);
         _managementWindows.Add(_browser);
@@ -53,7 +55,7 @@ public partial class Main
         var focus = GetViewport().GuiGetFocusOwner();
         if (_menu.Visible)
         {
-            pauseFocus = _menu.GuiGetHoveredControl() as Button ?? _menu.GuiGetFocusOwner() ?? _menu.GetOkButton();
+            pauseFocus = _menu.GuiGetFocusOwner() ?? _menu.GetOkButton();
             _menu.Hide();
         }
         Canvas.CancelFloorDrag();
@@ -70,7 +72,7 @@ public partial class Main
             else { PlayCue(880); Restore(); }
         }
         _browser.Open(Restore, EnterSavedDistrict, BoundKey("save_search"), saving ? Saved : null,
-            suggested ?? Session.TowerName ?? _locations.Get(Session.LocationId).Name);
+            suggested ?? Session.TowerName ?? _locations.Get(Session.LocationId).Name, recovered: suggested != null);
     }
 
     private void EnterSavedDistrict(LoadedSave checkpoint)
@@ -91,10 +93,13 @@ public partial class Main
         }
     }
 
+    private ulong? _lastQuickFrame;
     private void QuickSave()
     {
+        if (_lastQuickFrame == Engine.GetProcessFrames()) return;
         PollBackgroundSave();
         if (_backgroundSave != null) { SetStatus("A save is still in progress."); return; }
+        _lastQuickFrame = Engine.GetProcessFrames();
         try { _backgroundSave = _saves.Write(SaveKind.Quick); }
         catch (Exception ex) { SaveFailed(ex); }
     }

@@ -64,7 +64,7 @@ public partial class Main
     {
         var preview = PiecePreview(x, floor);
         if (!preview.Check.Success) { SetStatus(preview.Check.Message); return; }
-        var result = _movingPiece is long move ? Session.MovePiece(move, x, floor) : Session.BuildPiece(PieceDefinition, x, floor);
+        var result = _movingPiece is long move ? EditSession().MovePiece(move, x, floor) : EditSession().BuildPiece(PieceDefinition, x, floor);
         if (result.Success)
         {
             _removedRoom = null;
@@ -140,9 +140,9 @@ public partial class Main
             Exclusive = true, MinSize = new(420, 170) };
         _pieceConfirm.Confirmed += () =>
         {
-            if (_removingPiece is not { } pending || pending.Session != Session ||
+            if (_removingPiece is not { } pending || pending.Session.RuntimeIdentity != Session.RuntimeIdentity ||
                 Session.PieceFor(pending.Piece.Id) != pending.Piece) return;
-            var result = Session.RemovePiece(pending.Piece.Id);
+            var result = EditSession().RemovePiece(pending.Piece.Id);
             if (result.Success) { SelectedPieceId = null; _removedRoom = null; SetTool("select"); }
             _removingPiece = null;
             Refresh();
@@ -155,7 +155,7 @@ public partial class Main
 
     private void EditArrow(DecorPiece p, bool left, long? target)
     {
-        var result = Session.ConfigureSign(p.Id, left, target);
+        var result = EditSession().ConfigureSign(p.Id, left, target);
         if (result.Success) _removedRoom = null;
         Refresh();
         SetStatus(result.Message);
@@ -204,7 +204,7 @@ public partial class Main
     {
         if (CanUndoRoom && _removedRoom is { } saved && saved.After == Session.Serialize())
         {
-            Session = GameSession.Deserialize(Catalog, _rules, _locations, saved.Before);
+            ReplaceEditedSession(GameSession.Deserialize(Catalog, _rules, _locations, saved.Before));
             _removedRoom = null;
             ClearEntitySelection();
             SelectedId = saved.Room;
@@ -231,7 +231,7 @@ public partial class Main
     {
         SetTool("select");
         if (RestoreRemovedRoom()) return;
-        var result = Session.UndoPiece();
+        var result = EditSession().UndoPiece();
         SelectedPieceId = null;
         Refresh();
         SetStatus(result.Message);

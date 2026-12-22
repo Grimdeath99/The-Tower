@@ -38,15 +38,15 @@ public partial class TowerCanvas
     private readonly record struct OccupantPost(long RoomId, PersonActivity Activity, int Slot);
     private Dictionary<long, OccupantPost> _posts = [], _previousPosts = [];
     private readonly HashSet<long> _boundRooms = [];
-    private ConstructionWorld? _postWorld;
+    private object? _postWorld;
 
     private void BeginOccupantPass()
     {
         (_previousPosts, _posts) = (_posts, _previousPosts);
         _posts.Clear();
         _boundRooms.Clear();
-        if (_postWorld != OwnerGame.Session.World) _previousPosts.Clear();
-        _postWorld = OwnerGame.Session.World;
+        if (_postWorld != OwnerGame.Session.RuntimeIdentity) _previousPosts.Clear();
+        _postWorld = OwnerGame.Session.RuntimeIdentity;
     }
 
     private void BindOccupants(RoomPresentation view, int count, long? focus)

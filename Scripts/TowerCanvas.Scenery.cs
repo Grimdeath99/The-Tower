@@ -67,7 +67,7 @@ public partial class TowerCanvas
         return _art[name] = pixels.Finish();
     }
 
-    private ConstructionWorld? _frontageWorld;
+    private object? _frontageWorld;
     private int _frontageVersion;
     private BigInteger _frontage;
 
@@ -76,8 +76,8 @@ public partial class TowerCanvas
     private BigInteger GroundFrontage()
     {
         var world = OwnerGame.World;
-        if (_frontageWorld == world && _frontageVersion == world.TopologyVersion) return _frontage;
-        _frontageWorld = world;
+        if (_frontageWorld == OwnerGame.Session.RuntimeIdentity && _frontageVersion == world.TopologyVersion) return _frontage;
+        _frontageWorld = OwnerGame.Session.RuntimeIdentity;
         _frontageVersion = world.TopologyVersion;
         _frontage = world.FloorMask(1);
         foreach (var room in world.Rooms)

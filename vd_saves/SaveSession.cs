@@ -5,12 +5,23 @@ namespace VerticalDistrict.Game;
 
 /// <summary>One queue per game. Only the owner thread reads the live simulation.
 /// A scan or load requested immediately after F5 must see that write finish first.</summary>
-internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, int Speed)> current)
+internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, int Speed)> current, bool threaded = true)
 {
     private Task _tail = Task.CompletedTask;
+    private bool _closed;
     private double _elapsed;
     private int _interval;
     private int _copies;
+    // The writer publishes a new bounded array only after a successful save. Rendering can
+    // read the previous one without taking a lock or waiting for the writer.
+    private volatile (TowerPreview Preview, byte[] Png)[] _recent = [];
+
+    internal byte[]? Thumbnail(TowerPreview preview)
+    {
+        foreach (var item in _recent)
+            if (item.Preview.Equals(preview)) return item.Png;
+        return null;
+    }
 
     internal string TowerId { get; private set; } = Guid.NewGuid().ToString("N");
 
@@ -39,10 +50,27 @@ internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, i
 
     private Task<T> Queue<T>(Func<SaveLibrary, T> work)
     {
+        ObjectDisposedException.ThrowIf(_closed, this);
+        if (!threaded)
+        {
+            try { return Task.FromResult(work(library)); }
+            catch (Exception ex) { return Task.FromException<T>(ex); }
+        }
         var task = _tail.ContinueWith(_ => work(library), CancellationToken.None,
             TaskContinuationOptions.None, TaskScheduler.Default);
         _tail = task;
         return task;
+    }
+
+    // Nothing in the queue awaits a Godot callback. The next scene cannot open
+    // the same directory until the last accepted operation has finished.
+    internal void Shutdown()
+    {
+        _closed = true;
+        try { _tail.GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Godot.GD.PushWarning("Save operation failed. " + SaveLibrary.Explain(ex)); }
+        _recent = [];
     }
 
     internal Task<SaveListing> Discover(CancellationToken token = default) => Queue(lib => lib.Discover(token));
@@ -64,14 +92,22 @@ internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, i
     {
         var (game, speed) = current();
         var checkpoint = game.CaptureSnapshot();
+        var pixels = TowerThumbnail.Capture(TowerPreview.Capture(game));
         var id = TowerId;
         var copies = _copies;
-        return Queue(lib => kind switch
+        return Queue(lib =>
         {
-            SaveKind.Quick => lib.Quick(checkpoint, id, speed),
-            SaveKind.Auto => lib.Auto(checkpoint, id, speed, copies),
-            _ when overwrite != null => lib.Overwrite(overwrite, checkpoint, id, speed),
-            _ => lib.NewManual(checkpoint, id, speed, name)
+            var png = ThumbnailPng.Encode(pixels);
+            var entry = kind switch
+            {
+                SaveKind.Quick => lib.Quick(checkpoint, id, speed),
+                SaveKind.Auto => lib.Auto(checkpoint, id, speed, copies),
+                _ when overwrite != null => lib.Overwrite(overwrite, checkpoint, id, speed),
+                _ => lib.NewManual(checkpoint, id, speed, name)
+            };
+            if (entry.Preview is { } preview)
+                _recent = [(preview, png), .. _recent.Where(p => !p.Preview.Equals(preview)).Take(11)];
+            return entry;
         });
     }
 }

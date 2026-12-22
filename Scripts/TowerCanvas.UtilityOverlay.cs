@@ -8,7 +8,7 @@ public partial class TowerCanvas
 {
     private readonly Dictionary<long, UtilityInfo?> _utilityReadings = [];
     private string _meterGroup = "";
-    private (GameSession Session, int Structure, int Transport, long Minute, int X, int Floor, string Id) _forecastKey;
+    private (object Session, int Structure, int Transport, long Minute, int X, int Floor, string Id) _forecastKey;
     private UtilityForecast? _forecast;
     private ulong _forecastTime;
 
@@ -52,7 +52,7 @@ public partial class TowerCanvas
     private UtilityForecast PlantForecast(int x, int floor)
     {
         var game = OwnerGame.BuildingSession;
-        var key = (game, game.World.TopologyVersion, game.Transport.TopologyVersion,
+        var key = (game.RuntimeIdentity, game.World.TopologyVersion, game.Transport.TopologyVersion,
             game.Tick / 60, x, floor, OwnerGame.ActiveDefinition);
         ulong now = Time.GetTicksMsec();
         if (_forecast == null || _forecastKey != key || now - _forecastTime >= 500)

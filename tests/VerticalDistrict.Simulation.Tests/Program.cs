@@ -800,6 +800,8 @@ CivicCenterCases.Register(cases, catalog, rules, locations);
 TransportActivityCases.Register(cases, catalog, rules, locations);
 SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);
 checkpoints.Register(cases);
+new SimulationLaneCases(catalog, rules, locations).Register(cases);
+SimulationForkCases.Register(cases, catalog, rules, locations);
 var failures = 0;
 var selected = cases.Where(c => args.Length == 0 || c.Name.Contains(args[0], StringComparison.OrdinalIgnoreCase)).ToArray();
 foreach (var (name, test) in selected)

@@ -19,7 +19,8 @@ internal partial class SaveBrowser
     private ConfirmationDialog _confirm = null!, _renameDialog = null!;
     private FileDialog _file = null!;
     private readonly Dictionary<string, Button> _buttons = new();
-    private readonly Dictionary<string, Texture2D> _previews = new();
+    private readonly List<(TextureRect Target, TowerPreview Preview)> _previews = new();
+    private bool _previewLayoutChanged;
 
     private static T Add<T>(Node parent, T child) where T : Node
     {
@@ -74,6 +75,13 @@ internal partial class SaveBrowser
         _saves = saves;
         Theme = theme;
         CloseRequested += Cancel;
+        // Embedded windows can lose keyboard focus after clicking the veil.
+        // Keep navigation and Escape in the frontmost dialog.
+        FocusExited += () => Callable.From(() =>
+        {
+            if (IsInsideTree() && Visible && !_file.Visible && !_confirm.Visible && !_renameDialog.Visible
+                && !HasFocus() && IsEmbedded()) GrabFocus();
+        }).CallDeferred();
         var panel = Add(this, new PanelContainer());
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         panel.AddThemeStyleboxOverride("panel", Surface("0c1a2e", "547491", 30, 24, 2));
@@ -105,6 +113,8 @@ internal partial class SaveBrowser
         });
         _rows = Add(_scroll, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _rows.AddThemeConstantOverride("separation", 7);
+        _rows.SortChildren += () => _previewLayoutChanged = true;
+        _scroll.GetVScrollBar().ValueChanged += _ => _previewLayoutChanged = true;
         _status = Caption(body, "", Muted, 16);
         _status.Name = "SaveStatus";
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -144,9 +154,12 @@ internal partial class SaveBrowser
         _file = Add(this, new FileDialog
         {
             Name = "PortableFile", Exclusive = true, Access = FileDialog.AccessEnum.Filesystem,
-            Filters = ["*.vdsave ; Vertical District"], ModeOverridesTitle = false,
-            OverwriteWarningEnabled = false, DeletingEnabled = false, Theme = theme
+            Filters = ["*.vdsave;Vertical District"], ModeOverridesTitle = false,
+            OverwriteWarningEnabled = false, DeletingEnabled = false, Theme = theme,
+            MinSize = new(740, 520)
         });
+        var documents = OS.GetSystemDir(OS.SystemDir.Documents);
+        if (System.IO.Directory.Exists(documents)) _file.CurrentDir = documents;
         _file.FileSelected += Transfer;
         _file.Canceled += RestoreFocus;
     }
@@ -156,6 +169,20 @@ internal partial class SaveBrowser
         var style = Surface(selected ? "143d55" : "122840", selected ? "71dfff" : "28465f", 17, 10);
         style.BorderWidthLeft = selected ? 5 : 1;
         return style;
+    }
+
+    // Keep textures only for visible rows and a one-row buffer. Large libraries
+    // can still be searched without uploading hundreds of images per keystroke.
+    private void UpdatePreviews()
+    {
+        _previewLayoutChanged = false;
+        var area = _scroll.GetGlobalRect().Grow(100);
+        foreach (var (target, preview) in _previews)
+        {
+            if (area.Intersects(target.GetGlobalRect()))
+                target.Texture ??= TowerThumbnail.Render(preview, _saves.Thumbnail(preview));
+            else target.Texture = null;
+        }
     }
 
     private void AddRow(SaveEntry entry, bool duplicate)
@@ -181,12 +208,7 @@ internal partial class SaveBrowser
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = CanvasItem.TextureFilterEnum.Linear
         });
-        if (entry.Preview != null)
-        {
-            if (!_previews.TryGetValue(entry.Id, out var texture))
-                _previews[entry.Id] = texture = TowerThumbnail.Render(entry.Preview);
-            image.Texture = texture;
-        }
+        if (entry.Preview != null) _previews.Add((image, entry.Preview));
         else Caption(image, "Unavailable", Muted, 15).SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
         var left = Add(line, new VBoxContainer
         {

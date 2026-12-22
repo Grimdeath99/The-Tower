@@ -19,6 +19,9 @@ public partial class Main
         Check(!BlocksWorldInput && _backgroundSave == null && !IsPlanning, "Expected unobstructed gameplay.");
         var original = Preferences;
         var (session, runner, selection) = (Session, _runner, SelectedId);
+        var liveLane = _simulation;
+        var testClock = new FixedStepRunner(_rules);
+        using var testLane = new SimulationLane(testClock, liveLane.Budget);
         var (saves, notice, hud) = (_saves, _lastNoticeTick, _hudTime);
         var (status, visible, seconds) = (_status.Text, _statusPanel.Visible, _statusSeconds);
         void Apply(PlayerPrefs draft)
@@ -35,29 +38,43 @@ public partial class Main
             var folder = Path.Combine(_saveDirectory, "schedule-" + Guid.NewGuid().ToString("N"));
             var library = new SaveLibrary(folder, _saveDirectory, Catalog, _rules, _locations);
             _saves = new SaveSession(library, () => (Session, _runner.Speed));
+            _simulation = testLane;
+            _runner = testClock;
             SelectedId = null;
 
             // Replay one real second at 4x through the production frame callback.
             // Unlimited uses an arbitrary cadence independent of any display refresh rate.
             var start = MorningDistrictScenario.Create(Catalog, _rules, _locations).Serialize();
-            string? expected = null;
+            var reference = GameSession.Deserialize(Catalog, _rules, _locations, start);
+            reference.Advance(4 * _rules.GameSecondsPerRealSecond);
+            string expected = reference.Serialize();
             foreach (int cap in new[] { 30, 60, 120, 144, 0 })
             {
                 Session = GameSession.Deserialize(Catalog, _rules, _locations, start);
-                _runner = new FixedStepRunner(_rules);
+                _simulation.ReplaceWorld();
                 _runner.SetSpeed(4);
                 Apply(original with { FrameLimit = cap, AutosaveEnabled = false });
                 int frames = cap == 0 ? 97 : cap;
                 long end = Session.Tick + 4 * _rules.GameSecondsPerRealSecond;
                 for (int i = 0; i < frames; i++) _Process(1d / frames);
+                // Input is fixed, but no real frame time passes in this synchronous
+                // test. Compare against the serial run at the same committed tick.
+                ulong deadline = Time.GetTicksMsec() + 5000;
+                while (_simulation.Pending)
+                {
+                    if (Time.GetTicksMsec() > deadline) throw new TimeoutException("Settings simulation stalled");
+                    _Process(0);
+                    Thread.Yield();
+                }
                 var outcome = Session.Serialize();
-                expected ??= outcome;
+                Check(_simulation.Failure == null, "Worker failed during timing replay");
                 Check(Session.Tick == end && outcome == expected, $"Rendering limit {cap} changed the simulated district.");
             }
 
             // Cross schedule boundaries using a cheap empty site and real save files.
             Session = new GameSession(Catalog, _rules, _locations);
-            _runner = new FixedStepRunner(_rules);
+            _simulation.ReplaceWorld();
+            _runner.SetSpeed(1);
             var manual = _saves.Write(SaveKind.Manual, "Original").GetAwaiter().GetResult();
             var manualPath = Path.Combine(folder, manual.Id + ".vdsave");
             var manualBytes = File.ReadAllBytes(manualPath);
@@ -105,6 +122,8 @@ public partial class Main
         {
             _backgroundSave = null;
             (Session, _runner, SelectedId) = (session, runner, selection);
+            _simulation = liveLane;
+            if (_saves != saves) _saves.Shutdown();
             _saves = saves;
             Apply(original);
             (_lastNoticeTick, _hudTime) = (notice, hud);

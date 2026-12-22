@@ -4,6 +4,8 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
+On Windows the game uses at most half the logical processors available at launch, rounded down with a minimum of one. To play on one logical processor, launch with `-- --single-core`. Both modes use the same saves. See [CPU limits, simulation and test results](docs/THREADING.md).
+
 Press **U** and select [Operations](docs/UTILITIES.md#operations) for the six crew rooms. The [utilities guide](docs/UTILITIES.md) covers the 30 specialist rooms. Preview water pressure at a 36F hotel, trace an outage and manage backup supplies. [Implementation notes and tests](docs/UTILITY_INTEGRATION.md) explain the simulation and its data sources.
 
 [Sky Lobbies and Skybridges](docs/SKY_TRANSFERS.md) are in **Build → Structure**. Open `Scenes/SkyTransfer.tscn` in Godot or start the extracted Windows game with `VerticalDistrict.exe -- --sky-example` to try the floor 25 interchange in separate save slots.
@@ -120,7 +122,7 @@ Use Godot **4.7.2 stable .NET** and .NET SDK **10.0.301**. Projects target net8.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
 ```
 
-The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites, and checks eleven Godot scenes headlessly. It installs no software. To supply an engine path explicitly:
+The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites and checks gameplay headlessly, including a live save and reload at the default CPU limit and on one processor. It installs no software. To supply an engine path explicitly:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1 -GodotPath 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64.exe'

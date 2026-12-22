@@ -59,11 +59,8 @@ internal partial class TitleTests : Node
     {
         var point = target.GetGlobalTransformWithCanvas() * (target.Size / 2);
         var viewport = GetViewport();
-        for (var window = target.GetWindow(); window != GetWindow(); window = window.GetParent().GetWindow())
-            point += window.Position;
+        if (target.GetWindow() != GetWindow()) point += target.GetWindow().Position;
         viewport.PushInput(new InputEventMouseMotion { Position = point }, true);
-        if (target.GetWindow() != GetWindow() && target.GetViewport().GuiGetHoveredControl() != target)
-            GD.Print($"Click {target.Name}, point {point}, size {target.GetWindow().Size}, pos {target.GetWindow().Position}, hovered {target.GetViewport().GuiGetHoveredControl()?.Name}");
         foreach (bool down in new[] { true, false })
             viewport.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
         await Frames();
@@ -337,6 +334,30 @@ internal partial class TitleTests : Node
         {
             await CheckHome();
             Check(Item("Continue").Disabled, "Fresh installation");
+            if (OS.GetCmdlineUserArgs().Contains("--thread-smoke") || OS.GetCmdlineUserArgs().Contains("--thread-profile"))
+            {
+                await StartTower();
+                if (OS.GetCmdlineUserArgs().Contains("--thread-profile")) await Game.ProfileSimulation();
+                else await ThreadedGame();
+                if (OS.GetCmdlineUserArgs().Contains("--quit-writing")) return;
+                Find<DistrictAudio>("DistrictAudio").StopAll();
+                await ToSignal(GetTree().CreateTimer(.35), SceneTreeTimer.SignalName.Timeout);
+                GetTree().Quit();
+                return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--save-only"))
+            {
+                await StartTower();
+                Press(Key.S, true);
+                await Until(() => Browser.Visible && !Find<Button>("NewSave").Disabled, "first manual save");
+                await Click(Find<Button>("NewSave"));
+                await Until(() => !Browser.Visible, "saved");
+                await CheckSaveBrowser(Game.Session.Serialize());
+                Find<DistrictAudio>("DistrictAudio").StopAll();
+                await ToSignal(GetTree().CreateTimer(.35), SceneTreeTimer.SignalName.Timeout);
+                GetTree().Quit();
+                return;
+            }
             Press(Key.Escape);
             await Frames();
             await Capture("home");

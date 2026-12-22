@@ -129,7 +129,7 @@ public partial class Main
     {
         if (_staffDepot.Selected < 0 || _staffDepot.Selected >= _staffDepotIds.Count) return;
         var id = _staffDepotIds[_staffDepot.Selected];
-        if (Session.OperationFor(id) is { } op) ApplyOperation(Session.SetStaff(id, op.Staff + change));
+        if (Session.OperationFor(id) is { } op) ApplyOperation(EditSession().SetStaff(id, op.Staff + change));
     }
 
     private void RefreshManagementLoop()

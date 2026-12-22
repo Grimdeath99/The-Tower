@@ -53,6 +53,8 @@ public partial class Main
         SetTool("floor");
         OpenAnalytics();
         await Layout();
+        Check(_floorReport?.Tick == Session.Tick && _floorReport.Totals.Ratings == _report.Conditions.Rooms.Length &&
+            _floorError == null, "Missing committed floor totals. " + _floorError);
         Check(ActiveTool == "select" && Overlay == "Traffic" && _analyticsTab == "Overview", "Opening disturbed toolbar state.");
         Fits();
         await CaptureManagementView("analytics-overview");
@@ -92,6 +94,7 @@ public partial class Main
         Check(World.Floors.All(f => _analyticsControls.ContainsKey("row-" + f)), "All floors omitted a level.");
         Pick("sort",0); await Layout();
         await Click("row--3");
+        Check(((Label)_analyticsControls["floor-summary"]).Text.Contains("Gross"), "Floor detail omitted its report.");
         Check(_expandedFloor == -3 && _analyticsScroll.ScrollVertical > 0,  $"Basement expansion or scrolling failed. Selected {_expandedFloor}, scroll {_analyticsScroll.ScrollVertical}, bounds {_analyticsControls["row--3"].GetGlobalRect()}");
         Pick("sort",2); await Layout();
         Check(_expandedFloor == -3 && _analyticsControls.ContainsKey("locate-floor"),"Sort lost selection.");

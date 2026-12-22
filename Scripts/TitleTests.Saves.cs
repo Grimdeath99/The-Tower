@@ -1,5 +1,7 @@
 using Godot;
 using System.IO;
+using VerticalDistrict.Core.Persistence;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -41,6 +43,10 @@ internal partial class TitleTests
         await Frames();
         Check(pause.Visible && pause.GuiGetFocusOwner() == save && Game.Session.Serialize() == held,
             $"Pause focus lost on cancel, pause {pause.Visible}, browser {Browser.Visible}, focus {(pause.GuiGetFocusOwner() as Button)?.Text}, held {Game.Session.Serialize() == held}");
+        await Open(Key.O);
+        Press(Key.Escape);
+        await Frames();
+        Check(pause.Visible && Game.Session.Serialize() == held, "Pause shortcut lost the clock hold");
         Press(Key.Escape);
         await Frames(8);
         Check(Game.Session.Serialize() != held, "Cancel lost running speed");
@@ -61,12 +67,14 @@ internal partial class TitleTests
         await Open(Key.S);
         Check(Rows.Length == 3 && Rows.All(r => r.FindChild("TowerPreview", true, false) is TextureRect { Texture: not null }),
             "Missing saved tower thumbnails");
+        Check(Named("Quick save").FindChild("TowerPreview", true, false) is TextureRect { Texture: { } texture }
+            && texture.GetWidth() == ThumbnailPng.Width, "Quick save PNG was not decoded");
         await Click(Named("Quick save"));
         Check(Command("SavePrimary").Disabled, "Quick save could be manually overwritten");
         Press(Key.F, true);
         var search = Find<LineEdit>("SaveSearch");
         Check(Focus == search, "Search shortcut");
-        search.Text = "Harbor";
+        search.Text = "Manual";
         search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
         await Frames();
         Check(Rows.Length == 2, "Search should include both matching files");
@@ -93,6 +101,10 @@ internal partial class TitleTests
         await Click(Command("RenameSave"));
         var rename = Find<ConfirmationDialog>("RenameDialog");
         Check(rename.Visible, "Rename dialog");
+        Press(Key.Escape);
+        await Frames();
+        Check(!rename.Visible && Browser.Visible, "Escape did not dismiss only the rename dialog");
+        await Click(Command("RenameSave"));
         var renameField = Find<LineEdit>("RenameField");
         renameField.Text = "North pier · Å";
         renameField.EmitSignal(LineEdit.SignalName.TextChanged, renameField.Text);
@@ -127,8 +139,81 @@ internal partial class TitleTests
         await Until(() => Rows.Length == 2 && !Command("SaveRefresh").Disabled, "delete");
         Check(!File.Exists(path) && !File.Exists(path + ".prev") && Game.Session.Serialize() == before,
             "Delete changed play or retained a generation");
+        var picker = Find<FileDialog>("PortableFile");
+        const string filename = "Hawaii.vdsave";
+        async Task Transfer(string id)
+        {
+            await Click(Command(id));
+            Check(picker.Visible, "Missing file picker for " + id);
+            picker.CurrentDir = TestDirectory;
+            await Frames();
+            if (id == "ImportFile")
+            {
+                var list = picker.GetVBox().FindChildren("*", "ItemList", true, false).OfType<ItemList>()
+                    .Single(l => Enumerable.Range(0, l.ItemCount).Any(i => l.GetItemText(i) == filename));
+                int index = Enumerable.Range(0, list.ItemCount).Single(i => list.GetItemText(i) == filename);
+                list.Select(index);
+                list.EmitSignal(ItemList.SignalName.ItemSelected, index);
+            }
+            else picker.CurrentFile = filename;
+            await Frames();
+            Check(!picker.GetOkButton().Disabled, "File picker refused " + picker.CurrentPath);
+            await Click(picker.GetOkButton());
+            await Until(() => !picker.Visible && !Command("SaveRefresh").Disabled, id);
+        }
+        await Click(Named("Harbor Lights"));
+        await Transfer("ExportCopy");
+        Check(File.Exists(Path.Combine(TestDirectory, filename)), "Portable export failed");
+        await Transfer("ExportCopy");
+        Check(Find<Label>("SaveStatus").Text.Contains("different path"), "Export overwrote destination");
+        await Transfer("ImportFile");
+        Check(Rows.Length == 3 && Game.Session.Serialize() == before && !Command("SavePrimary").Disabled,
+            "Import did not leave the active district intact for inspection");
+        await Click(Command("SavePrimary"));
+        await Click(confirm.GetOkButton());
+        await Until(() => !Browser.Visible, "imported tower");
+        Check(Game.Session.Serialize() == initial, "Imported the wrong tower");
+        Press(Key.F5);
+        await Until(() => Directory.GetFiles(Library, "*.vdsave").Length == 4, "imported quick save");
+        await Open(Key.O);
+        await Click(Rows.First());
+        await Click(Find<CheckButton>("ForkTower"));
+        await Click(Command("SavePrimary"));
+        await Click(confirm.GetOkButton());
+        await Until(() => !Browser.Visible, "independent fork");
+        Press(Key.F5);
+        await Until(() => Directory.GetFiles(Library, "*.vdsave").Length == 5, "forked quick save");
+        await Open(Key.O);
+        Check(Rows.Length == 5 && Rows.Count(r => r.TooltipText.StartsWith("Quick save")) == 3,
+            "Imported, forked or original quick save missing");
         Press(Key.Escape);
         await Frames();
-        GD.Print("SAVE_BROWSER_PASS: preview, pause and focus, shortcuts, duplicates, search, overwrite, rename, recovery and delete.");
+        if (OS.GetCmdlineUserArgs().Contains("--save-captures"))
+        {
+            Game.AddPreviewExamples();
+            await Open(Key.O);
+            await Click(Named("Floor 25 connected"));
+            await Capture("tower-previews");
+            Press(Key.Escape);
+            await Frames();
+        }
+        GD.Print("SAVE_BROWSER_PASS: preview, pause and focus, shortcuts, duplicates, search, overwrite, rename, recovery, delete, export, import and fork.");
+    }
+}
+
+public partial class Main
+{
+    internal void AddPreviewExamples()
+    {
+        if (_saveDirectory != TitleTests.TestDirectory) throw new InvalidOperationException("Expected isolated test folder");
+        var library = new SaveLibrary(Path.Combine(_saveDirectory, "vd_saves"), _saveDirectory, Catalog, _rules, _locations);
+        var city = OperatingExampleScenario.Create(Catalog, _rules, _locations, "osaka", sandbox: true, floorCount: 20);
+        city.SetTowerName("Nakanoshima");
+        library.Auto(city.CaptureSnapshot(), Guid.NewGuid().ToString("N"), 2);
+        var id = Guid.NewGuid().ToString("N");
+        var game = SkySite(false);
+        library.NewManual(game.CaptureSnapshot(), id, 0, "Before the skybridge");
+        var slot = library.NewManual(game.CaptureSnapshot(), id, 1, "Floor 25 connected");
+        library.Overwrite(slot, SkySite(true).CaptureSnapshot(), id, 1);
     }
 }

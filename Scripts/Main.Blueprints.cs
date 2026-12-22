@@ -114,7 +114,7 @@ public partial class Main
         var candidate = CloneSession();
         if (!ReplayBlueprint(candidate)) return;
         var cost = World.CashMinor - candidate.World.CashMinor;
-        Session = candidate;
+        ReplaceEditedSession(candidate);
         ClearBlueprint();
         SetTool("select");
         Refresh();

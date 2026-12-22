@@ -37,6 +37,7 @@ public static partial class Program
         RegisterDirectoryCases(Test);
         RegisterManageEditCases(Test);
         RegisterDashboardAnalytics(Test);
+        RegisterFloorReports(Test);
         Test("Routines: failed first move-in releases capacity without charging rent", MissedMoveIn);
         Test("Routines: parking, an in-tower café trip and the original departure fee", ParkingVisit);
         Test("Routines: free restroom capacity, closing, assignment integrity and return route", ServiceBreak);
@@ -59,6 +60,9 @@ public static partial class Program
         RegisterServiceCases(cases);
         RegisterDemolitionBusinessCases(Test);
         RegisterDemolitionSafetyCases(Test);
+        Test("Simulation fork: sky work, access revisions and ledger diverge safely", ForkConstruction);
+        Test("Simulation fork: moving riders, queued calls and observers have one owner", ForkTransport);
+        Test("Simulation fork: parallel rush, stairs and escalators match serial dispatch through an outage", ParallelTransport);
         SatisfactionCases.Register(Test, Catalog, Rules, Locations);
         RegisterNeighborhoodCases(Test);
         Test("Civic Center endurance: ten financed days preserve passengers and once-only billing across midnight saves", CivicTenDays);

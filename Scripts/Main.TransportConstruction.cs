@@ -149,12 +149,12 @@ public partial class Main
         if (!valid.Success) { SetStatus("NOT CHANGED: " + valid.Message); return; }
         var warning = TransportPlacementWarning(draft);
         CommandResult result;
-        if (IsConnectionTool(draft.Tool)) result = Session.Transport.BuildStairRun(draft.MinFloor, draft.X,
+        if (IsConnectionTool(draft.Tool)) result = EditSession().Transport.BuildStairRun(draft.MinFloor, draft.X,
             draft.MaxFloor - draft.MinFloor, FlightCost(draft.Tool), ConnectionDirection(draft.Tool));
-        else if (IsElevatorBuildTool(draft.Tool)) result = Session.Transport.InstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
-        else if (draft.Tool == "extend-elevator") result = Session.Transport.ResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.Catalog.FloorConstructionCostMinor);
-        else if (draft.Tool == "remove-transport" && ConnectionAt(draft.X, draft.MinFloor) is { } connection) result = Session.Transport.RemoveStair(connection.LowerFloor, connection.X);
-        else if (draft.Tool == "remove-transport" && ElevatorAt(draft.X, draft.MinFloor) is { } bank) result = Session.Transport.RemoveBank(bank.Definition.Id);
+        else if (IsElevatorBuildTool(draft.Tool)) result = EditSession().Transport.InstallBank(DraftBank(draft), _rules.ElevatorCostMinor);
+        else if (draft.Tool == "extend-elevator") result = EditSession().Transport.ResizeBank(draft.BankId, draft.MinFloor, draft.MaxFloor, World.Catalog.FloorConstructionCostMinor);
+        else if (draft.Tool == "remove-transport" && ConnectionAt(draft.X, draft.MinFloor) is { } connection) result = EditSession().Transport.RemoveStair(connection.LowerFloor, connection.X);
+        else if (draft.Tool == "remove-transport" && ElevatorAt(draft.X, draft.MinFloor) is { } bank) result = EditSession().Transport.RemoveBank(bank.Definition.Id);
         else result = new(false, "The selected transport was removed before this action.");
         if (result.Success) { Canvas.FinishTransportPlacement(); PlayCue(660); }
         Refresh(); SetStatus((result.Success ? "DONE: " : "NOT CHANGED: ") + result.Message + (warning.Length == 0 ? "" : " " + warning));

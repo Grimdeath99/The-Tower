@@ -26,7 +26,7 @@ public partial class Main
     private void ExtendTrading(long roomId)
     {
         if (SelectedId != roomId) return;
-        ApplyOperation(Session.ExtendShopHours(roomId));
+        ApplyOperation(EditSession().ExtendShopHours(roomId));
         RefreshFacilityLiveState();
         if (Managing) RefreshManage();
     }
@@ -59,7 +59,7 @@ public partial class Main
         _offeringSelect.ItemSelected += _ => Preview();
         _offeringApply = Button("Apply offering & default price", () =>
         {
-            var result = Session.SetProduct(roomId, offerings[_offeringSelect.Selected].Id);
+            var result = EditSession().SetProduct(roomId, offerings[_offeringSelect.Selected].Id);
             if (result.Success) price.Value = Session.OperationFor(roomId)!.PriceMinor / 100d;
             ApplyOperation(result);
         }, "Applies this offering and resets the asking price. Accepted purchases keep their product, price and service duration.");

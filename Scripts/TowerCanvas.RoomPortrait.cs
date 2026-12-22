@@ -33,7 +33,7 @@ public partial class TowerCanvas
             }
         }
 
-        if (_postWorld != OwnerGame.World) BeginOccupantPass();
+        if (_postWorld != OwnerGame.Session.RuntimeIdentity) BeginOccupantPass();
         var origin = new Vector2(room.X * Bay + (room.LobbyHeight.HasValue ? 0 : 2),
             -room.Floor * Story - size.Y - (room.LobbyHeight.HasValue ? 6 : 5));
         DrawPieces(surface, view, origin, true);

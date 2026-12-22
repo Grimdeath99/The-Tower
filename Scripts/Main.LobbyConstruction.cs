@@ -73,7 +73,7 @@ public partial class Main
             StageBlueprint(new("lobby", "lobby", first, floor, end, quote.Added, Height: height));
             return;
         }
-        var result = Session.BuildLobby(floor, first, end, height);
+        var result = EditSession().BuildLobby(floor, first, end, height);
         if (!result.Success) { SetStatus(result.Message); return; }
         ClearEntitySelection();
         SelectedId = result.EntityId;

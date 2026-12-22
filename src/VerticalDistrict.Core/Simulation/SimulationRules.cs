@@ -273,15 +273,27 @@ public sealed class FixedStepRunner(SimulationRules rules)
         if (speed is not (0 or 1 or 2 or 4)) throw new ArgumentOutOfRangeException(nameof(speed));
         Speed = speed;
     }
-    public int Advance(double realSeconds, Action tick)
+    internal void Accrue(double realSeconds)
     {
         if (!double.IsFinite(realSeconds) || realSeconds < 0) throw new ArgumentOutOfRangeException(nameof(realSeconds));
-        if (Speed == 0) { EffectiveSpeed = 0; return 0; }
         _pending += realSeconds * rules.GameSecondsPerRealSecond * Speed;
-        var count = (int)Math.Min(Math.Floor(_pending + 1e-9), rules.MaxStepsPerFrame);
-        for (var i = 0; i < count; i++) { tick(); _pending -= 1; }
-        _pending = Math.Max(0, _pending);
+    }
+
+    internal int Due => Speed == 0 ? 0 : (int)Math.Min(Math.Floor(_pending + 1e-9), rules.MaxStepsPerFrame);
+
+    // Work in flight is still owed until its result is published.
+    internal void Commit(int count, double realSeconds)
+    {
+        _pending = Math.Max(0, _pending - count);
         EffectiveSpeed = realSeconds > 0 ? count / (realSeconds * rules.GameSecondsPerRealSecond) : 0;
+    }
+
+    public int Advance(double realSeconds, Action tick)
+    {
+        Accrue(realSeconds);
+        var count = Due;
+        for (var i = 0; i < count; i++) tick();
+        Commit(count, realSeconds);
         return count;
     }
     public void Reset() { _pending = 0; EffectiveSpeed = 0; }

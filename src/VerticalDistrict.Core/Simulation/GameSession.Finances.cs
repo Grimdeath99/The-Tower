@@ -69,15 +69,25 @@ public sealed partial class GameSession
             .Select(o => new ScheduledBill(o.RoomId!.Value, o.Category, o.AmountMinor, _pendingBilling[0].Day, _pendingBilling[0].DueTick)).ToArray()
         : EstimateBills(_billing.LastSettledDay + 1, _billing.NextDueTick);
 
-    private ScheduledBill[] EstimateBills(long day, long dueTick) => World.Rooms.OrderBy(r => r.Id)
-        .Where(r => _operations.ContainsKey(r.Id) && Rules.For(r.DefinitionId) != null)
-        .SelectMany(r => new[]
+    private ScheduledBill[] EstimateBills(long day, long dueTick)
+    {
+        var rooms = World.Rooms.OrderBy(r => r.Id).ToArray();
+        var estimates = new (long Upkeep, long Wages)[rooms.Length];
+        TowerWorkers.For(rooms.Length, i =>
         {
-            new ScheduledBill(r.Id, "Operations.FacilityUpkeep", -Rules.For(r.DefinitionId)!.UpkeepMinor - PieceUpkeep(r.Id),
-                day, dueTick),
-            new ScheduledBill(r.Id, "Operations.Wages", checked(-Rules.For(r.DefinitionId)!.StaffSalaryMinor * _operations[r.Id].Staff),
-                day, dueTick)
-        }).Where(b => b.AmountMinor != 0).ToArray();
+            var room = rooms[i];
+            if (_operations.TryGetValue(room.Id, out var op) && Rules.For(room.DefinitionId) is { } rule)
+                estimates[i] = (-rule.UpkeepMinor - PieceUpkeep(room.Id), checked(-rule.StaffSalaryMinor * op.Staff));
+        }, minimumBatch: 64);
+        var bills = new List<ScheduledBill>();
+        for (int i = 0; i < rooms.Length; ++i)
+        {
+            var (upkeep, wages) = estimates[i];
+            if (upkeep != 0) bills.Add(new(rooms[i].Id, "Operations.FacilityUpkeep", upkeep, day, dueTick));
+            if (wages != 0) bills.Add(new(rooms[i].Id, "Operations.Wages", wages, day, dueTick));
+        }
+        return bills.ToArray();
+    }
 
     private PendingBillingBatch CaptureBillingBatch(long day, long dueTick)
     {

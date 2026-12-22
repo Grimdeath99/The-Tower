@@ -232,14 +232,14 @@ public partial class Main
             if (submit.Disabled || move && choice.Selected < 0) return;
             submit.Disabled = true;
             var destination = move ? destinations[choice.Selected].Id : room.Id;
-            var quote = move ? game.QuoteOfficeMove(room.Id, destination) : game.QuoteOfficeRenovation(room.Id);
-            if (Session != game || SelectedId != room.Id || game.TenantFor(room.Id)?.Id != contract?.Id ||
+            var quote = move ? Session.QuoteOfficeMove(room.Id, destination) : Session.QuoteOfficeRenovation(room.Id);
+            if (Session.RuntimeIdentity != game.RuntimeIdentity || SelectedId != room.Id || Session.TenantFor(room.Id)?.Id != contract?.Id ||
                 !quote.Success || quote.CostMinor != cost)
             {
                 reason.Text = "The suite or its terms changed. Close this window and review the current offer.";
                 return;
             }
-            var result = move ? game.MoveOffice(room.Id, destination) : game.RenovateOffice(room.Id);
+            var result = move ? EditSession().MoveOffice(room.Id, destination) : EditSession().RenovateOffice(room.Id);
             if (!result.Success) { reason.Text = result.Message; return; }
             dialog.Hide();
             ApplyOperation(result);

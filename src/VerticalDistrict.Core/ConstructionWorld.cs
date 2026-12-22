@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using System.Text.Json.Serialization;
 using VerticalDistrict.Core.Persistence;
@@ -108,7 +109,9 @@ public sealed partial class ConstructionWorld
     public const int MaxFloor = 249;
     private readonly SortedDictionary<int, BigInteger> _floorMasks = new();
     private readonly List<RoomInstance> _rooms = [];
-    private readonly List<LedgerEntry> _ledger = [];
+    // A fork can share the immutable history, regardless of the tower's age.
+    // Appending a charge only touches the builder of the current owner.
+    private readonly ImmutableList<LedgerEntry>.Builder _ledger;
     private long _nextRoomId = 1;
     private long _commandSequence;
     private ConstructionClockSnapshot? _clock;
@@ -137,6 +140,37 @@ public sealed partial class ConstructionWorld
         StartingCashMinor = startingCash;
         CashMinor = startingCash;
         Rank = rank;
+        _ledger = ImmutableList.CreateBuilder<LedgerEntry>();
+        Rooms = _rooms.AsReadOnly();
+        SkyStructures = _sky.AsReadOnly();
+        Ledger = _ledger.AsReadOnly();
+    }
+
+    // Called at a completed tick on the owner's thread. Room, sky and ledger
+    // records are immutable. Never share their editable lists or lazy caches.
+    internal ConstructionWorld ForkForSimulation() => new(this);
+
+    private ConstructionWorld(ConstructionWorld source)
+    {
+        SiteWidth = source.SiteWidth;
+        SiteMask = source.SiteMask;
+        Catalog = source.Catalog;
+        StartingCashMinor = source.StartingCashMinor;
+        CashMinor = source.CashMinor;
+        Rank = source.Rank;
+        TopologyVersion = source.TopologyVersion;
+        _nextRoomId = source._nextRoomId;
+        _commandSequence = source._commandSequence;
+        _clock = source._clock;
+        _floorMasks = new(source._floorMasks);
+        _rooms.AddRange(source._rooms);
+        _ledger = source._ledger.ToImmutable().ToBuilder();
+        _sky.AddRange(source._sky);
+        _skyAccessVersion = source._skyAccessVersion;
+        _skyJobs = source._skyJobs;
+        _skyTopology = source._skyTopology;
+        _skyVoids = new(source._skyVoids);
+        _skyMasks = new(source._skyMasks);
         Rooms = _rooms.AsReadOnly();
         SkyStructures = _sky.AsReadOnly();
         Ledger = _ledger.AsReadOnly();

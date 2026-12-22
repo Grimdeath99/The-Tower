@@ -467,7 +467,7 @@ public partial class Main
             try
             {
                 long id = selected.RoomId;
-                var result = Session.ApplyRoomOffer(snapshot,id,value,bulk);
+                var result = EditSession().ApplyRoomOffer(snapshot,id,value,bulk);
                 snapshot = Session.RoomOffers(tab);
                 Populate(id);
                 Message(result.Message,new Color(result.Success ? Green : Gold));

@@ -10,19 +10,19 @@ public partial class TowerCanvas
     // display the current facts immediately, even when the new session reuses IDs.
     private readonly record struct EntrancePose(RoomVisualState State, long Since, bool Opening, double? MotionStart = null);
     private Dictionary<long, EntrancePose> _entrances = [], _lastEntrances = [];
-    private GameSession? _roomSession;
+    private object? _roomSession;
 
     private void BeginRoomFrame()
     {
         (_lastEntrances, _entrances) = (_entrances, _lastEntrances);
         _entrances.Clear();
-        if (_roomSession != OwnerGame.Session)
+        if (_roomSession != OwnerGame.Session.RuntimeIdentity)
         {
             _lastEntrances.Clear();
             ClearCompanySigns();
         }
         ObserveFurnishing();
-        _roomSession = OwnerGame.Session;
+        _roomSession = OwnerGame.Session.RuntimeIdentity;
     }
 
     private bool RoomMotion => Zoom >= .55f && !OwnerGame.EnvironmentPreferences.ReducedMotion;
@@ -66,7 +66,7 @@ public partial class TowerCanvas
     {
         var state = view.State;
         long now = OwnerGame.Session.Tick;
-        if (animate && RoomMotion && _roomSession == OwnerGame.Session &&
+        if (animate && RoomMotion && _roomSession == OwnerGame.Session.RuntimeIdentity &&
             _lastEntrances.TryGetValue(view.Room.Id, out var previous))
         {
             if (previous.State == state) return previous;
@@ -98,8 +98,8 @@ public partial class TowerCanvas
         bool shut = view.State == RoomVisualState.Closed && view.Inside + view.OutsideQueue == 0;
         var state = shut ? RoomVisualState.Closed : RoomVisualState.Active;
         long id = view.Room.Id, now = OwnerGame.Session.Tick;
-        if (!world && _roomSession == OwnerGame.Session && _entrances.TryGetValue(id, out var current)) return current;
-        if (RoomMotion && _roomSession == OwnerGame.Session && _lastEntrances.TryGetValue(id, out var previous))
+        if (!world && _roomSession == OwnerGame.Session.RuntimeIdentity && _entrances.TryGetValue(id, out var current)) return current;
+        if (RoomMotion && _roomSession == OwnerGame.Session.RuntimeIdentity && _lastEntrances.TryGetValue(id, out var previous))
         {
             if (previous.State == state) return previous;
             if (!OwnerGame.SimulationPaused)

@@ -121,7 +121,7 @@ public partial class Main
         bool remember = SimulationPaused && host != null &&
             (venue || DecorCatalog.IsRoom(host.DefinitionId) || Session.PiecesFor(host.Id).Any());
         var before = remember ? Session.Serialize() : null;
-        var result = Session.DemolishRoom(offer.RoomId, offer);
+        var result = EditSession().DemolishRoom(offer.RoomId, offer);
         if (result.Success)
         {
             _removedRoom = before == null ? null : (Session, Session.Tick, offer.RoomId, before, Session.Serialize(), venue, "removal");

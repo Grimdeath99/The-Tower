@@ -188,7 +188,7 @@ public sealed partial class GameSession
             RemoveService(id);
             ForgetDecorVisits(id);
         }
-        if (previousCount != _operations.Count) _presentations?.Invalidate(network: true);
+        if (previousCount != _operations.Count) InvalidateNetwork();
         SynchronizeSatisfaction();
     }
     public void Step()
@@ -240,8 +240,11 @@ public sealed partial class GameSession
         => PostBatch([new FinancialPosting(roomId, amount, category, description)]);
     private void SetOp(RoomOperation operation)
     {
-        if (Metered && _operations.TryGetValue(operation.RoomId,out var old) && (old.Open!=operation.Open || old.Staff!=operation.Staff || old.Condition!=operation.Condition)) ResetGrid();
-        _presentations?.OperationChanged(operation);
+        var old = OperationFor(operation.RoomId);
+        bool availabilityChanged = old?.Open != operation.Open || old.Staff != operation.Staff;
+        if (Metered && old != null && (availabilityChanged || old.Condition != operation.Condition)) ResetGrid();
+        else if (availabilityChanged && Room(operation.RoomId)?.DefinitionId is "lobby" or "utility-room") InvalidateNetwork();
+        _presentations?.OperationChanged(operation.RoomId, availabilityChanged);
         _operations[operation.RoomId] = operation;
     }
 }

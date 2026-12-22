@@ -217,8 +217,8 @@ public partial class Main
         }
         void Book(long selected)
         {
-            if (moveFrom.HasValue) { ResultRefresh(Session.MoveHotelBooking(moveFrom.Value,selected)); return; }
-            var result = Session.ReserveHotel(selected,(long)arrival.Value,(int)nights.Value,(int)party.Value,
+            if (moveFrom.HasValue) { ResultRefresh(EditSession().MoveHotelBooking(moveFrom.Value,selected)); return; }
+            var result = EditSession().ReserveHotel(selected,(long)arrival.Value,(int)nights.Value,(int)party.Value,
                 separate.ButtonPressed,adapted.ButtonPressed,club.ButtonPressed,breakfast.ButtonPressed);
             if (result.Success) roomId = Session.HotelBookings.Single(b => b.Id == result.EntityId).RoomId;
             ResultRefresh(result);
@@ -303,7 +303,7 @@ public partial class Main
                         arrival.Value = Math.Max(Session.Day,StayStart(stay)); nights.Value = stay.Nights; party.Value = stay.PartySize;
                         Render();
                     }));
-                    line.AddChild(Act("Cancel"+stay.Id," Cancel ",() => ResultRefresh(Session.CancelHotelBooking(stay.Id))));
+                    line.AddChild(Act("Cancel"+stay.Id," Cancel ",() => ResultRefresh(EditSession().CancelHotelBooking(stay.Id))));
                 }
                 record.AddChild(line);
                 record.AddChild(Wrap($"{stay.Status}  ·  {(stay.CheckedInAt > 0 ? "Paid" : "Unpaid")}  ·  {StayExtras(stay)}",14,Muted));

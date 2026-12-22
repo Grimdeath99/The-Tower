@@ -333,7 +333,7 @@ public partial class Main
         if (draft.Edit == RoomEdit.Offering && World.Rooms.FirstOrDefault(r => r.Id == draft.RoomId) is { } room)
             product = _rules.ProductsForFacility(room.DefinitionId).ElementAtOrDefault(_editChoice.Selected)?.Id ?? "";
         CommandResult result = SelectedId == draft.RoomId
-            ? Session.ApplyRoomEdit(draft,value,product)
+            ? EditSession().ApplyRoomEdit(draft,value,product)
             : new(false,"Selection changed. No changes were applied.");
         if (result.Success) _editDialog.Hide();
         else _editMessage.Text = result.Message + " Close this form and review the current room.";

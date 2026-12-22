@@ -6,6 +6,23 @@ namespace VerticalDistrict.Core.Simulation;
 public sealed partial class GameSession
 {
     private PresentationIndex? _presentations;
+    private long _presentationRevision;
+
+    // The worker does not need a presentation index. Remember invalidations
+    // nevertheless, so the owner can reuse the previous view's layout safely.
+    private void InvalidateNetwork()
+    {
+        _presentationRevision++;
+        _presentations?.Invalidate(network: true);
+    }
+
+    internal void InheritPresentation(GameSession previous)
+    {
+        if (previous.RuntimeIdentity != RuntimeIdentity || previous._presentations == null) return;
+        _presentations = previous._presentations.Fork(this);
+        if (previous._presentationRevision != _presentationRevision)
+            _presentations.Invalidate(network: true);
+    }
     private PresentationIndex Presentations
     {
         get
@@ -29,10 +46,12 @@ public sealed partial class GameSession
     // tick, then only visible or inspected rooms need a resolved presentation.
     private sealed class PresentationIndex(GameSession game)
     {
-        private readonly Dictionary<long, RoomInstance> _rooms = [];
-        private readonly Dictionary<(int Floor, int Bay), long> _walkable = [];
-        private readonly HashSet<long> _connected = [], _powered = [];
-        private readonly Dictionary<long, int> _blockedOfficeFloors = [];
+        // These maps are only written while indexing a new topology. A fork can
+        // read the last complete maps without tracing every route on the next draw.
+        private Dictionary<long, RoomInstance> _rooms = [];
+        private Dictionary<(int Floor, int Bay), long> _walkable = [];
+        private HashSet<long> _connected = [], _powered = [];
+        private Dictionary<long, int> _blockedOfficeFloors = [];
         private int _plantSlots;
         private (int Structure, int Network) _topology = (-1, -1);
         private long _tick = -1;
@@ -46,8 +65,15 @@ public sealed partial class GameSession
         private readonly Dictionary<long, long> _atRoom = [];
         private readonly Dictionary<long, List<PersonState>> _inside = [], _waiting = [];
         private readonly Dictionary<long, RoomPresentation> _resolved = [];
-        private readonly Dictionary<long, (long Tick, long Assignment)> _busy = [];
+        private Dictionary<long, (long Tick, long Assignment)> _busy = [];
         private ReadOnlyDictionary<long, RoomPresentation>? _all;
+
+        public PresentationIndex Fork(GameSession owner) => new(owner)
+        {
+            _rooms = _rooms, _walkable = _walkable, _connected = _connected, _powered = _powered,
+            _blockedOfficeFloors = _blockedOfficeFloors, _plantSlots = _plantSlots,
+            _topology = _topology, _busy = new(_busy)
+        };
 
         public RoomPresentation? ForPerson(long id) => _atRoom.TryGetValue(id, out long room) ? Resolve(room) : null;
         public IReadOnlyDictionary<long, RoomPresentation> All =>
@@ -59,12 +85,10 @@ public sealed partial class GameSession
             if (network) _topology = (-1, -1);
         }
 
-        public void OperationChanged(RoomOperation operation)
+        public void OperationChanged(long id, bool availabilityChanged)
         {
-            var old = game.OperationFor(operation.RoomId);
-            bool availabilityChanged = old?.Open != operation.Open || old.Staff != operation.Staff;
-            if (availabilityChanged) _busy.Remove(operation.RoomId);
-            Invalidate(availabilityChanged && _rooms.GetValueOrDefault(operation.RoomId)?.DefinitionId is "lobby" or "utility-room");
+            if (availabilityChanged) _busy.Remove(id);
+            Invalidate();
         }
 
         public void Refresh()
@@ -98,11 +122,11 @@ public sealed partial class GameSession
 
         private void IndexStructure()
         {
-            _rooms.Clear();
-            _walkable.Clear();
-            _connected.Clear();
-            _blockedOfficeFloors.Clear();
-            _powered.Clear();
+            _rooms = [];
+            _walkable = [];
+            _connected = [];
+            _blockedOfficeFloors = [];
+            _powered = [];
             _inside.Clear();
             _waiting.Clear();
             var entrance = game.Entrance;
@@ -207,6 +231,33 @@ public sealed partial class GameSession
         private static IReadOnlyList<PersonState> Freeze(List<PersonState>? people) =>
             people is { Count: > 0 } ? Array.AsReadOnly(people.ToArray()) : Array.Empty<PersonState>();
 
+        private int Capacity(RoomActivityPolicy activity, RoomInstance room, BusinessRule rule) => activity switch
+        {
+            RoomActivityPolicy.Restroom => game.CurrentTuning.RestroomCapacity,
+            RoomActivityPolicy.Circulation when room.DefinitionId == "subway" => rule.Capacity,
+            RoomActivityPolicy.Circulation or RoomActivityPolicy.Plant or RoomActivityPolicy.Dispatch
+                or RoomActivityPolicy.ServiceOnly => 0,
+            _ => rule.Capacity
+        };
+
+        // Read the same admission and queue index as the inspector, without materializing a
+        // RoomPresentation, occupant array and visual state for every off-screen room.
+        public (int X, int Present, int Capacity, int Waiting) Places(long id)
+        {
+            var room = _rooms[id];
+            var activity = RoomVisualProfile.For(room.DefinitionId).Activity;
+            int capacity = activity == RoomActivityPolicy.Parking ? 0 :
+                Capacity(activity, room, game.Rules.For(room.DefinitionId)!);
+            int waiting = _waiting.GetValueOrDefault(id)?.Count ?? 0;
+            int present = 0;
+            if (capacity > 0 && _inside.TryGetValue(id, out var occupants))
+                foreach (var person in occupants)
+                    if (person.Role != "Staff") present++;
+            // These stores include customers in line in their "At store" count.
+            if (room.DefinitionId is "shop" or "electronics") present += waiting;
+            return (room.X, present, capacity, waiting);
+        }
+
         public RoomPresentation Resolve(long id)
         {
             if (_resolved.TryGetValue(id, out var result)) return result;
@@ -235,14 +286,7 @@ public sealed partial class GameSession
                 if (person.Activity == PersonActivity.BeingServed && game.FoodForPerson(person.Id)?.Status == FoodOrderStatus.Serving)
                     serving++;
             }
-            int capacity = profile.Activity switch
-            {
-                RoomActivityPolicy.Restroom => game.CurrentTuning.RestroomCapacity,
-                RoomActivityPolicy.Circulation when room.DefinitionId == "subway" => rule.Capacity,
-                RoomActivityPolicy.Circulation or RoomActivityPolicy.Plant or RoomActivityPolicy.Dispatch
-                    or RoomActivityPolicy.ServiceOnly => 0,
-                _ => rule.Capacity
-            };
+            int capacity = Capacity(profile.Activity, room, rule);
             (int work, int limit) = profile.Activity switch
             {
                 RoomActivityPolicy.Parking => (_parked.GetValueOrDefault(id), capacity),

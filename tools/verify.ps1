@@ -23,11 +23,13 @@ try {
     }
 
     function Invoke-VerticalDistrictSceneCheck {
-        param([string] $Scenario, [string] $LogName)
+        param([string] $Scenario, [string] $LogName, [switch] $SingleCore)
         $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
         $flags = @("--$Scenario-smoke")
+        if ($Scenario -eq 'thread') { $flags += '--title-smoke' }
+        if ($SingleCore) { $flags += '--single-core' }
         if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
@@ -63,6 +65,8 @@ try {
     }
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'thread' -LogName 'thread-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'thread' -LogName 'single-core-smoke.log' -SingleCore
     Invoke-VerticalDistrictSceneCheck -Scenario 'settings' -LogName 'settings-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'analytics' -LogName 'analytics-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'manage' -LogName 'manage-smoke.log'

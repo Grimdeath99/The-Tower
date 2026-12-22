@@ -130,7 +130,7 @@ public partial class Main
             if (id == "hotel-breakfast" && !stay.Breakfast || id == "hotel-lounge" && !stay.Club) continue;
             var button = ManageButton("order-"+id,label,() =>
             {
-                var result = Session.RequestHotelBenefit(stay.PersonId+guest.Selected,id);
+                var result = EditSession().RequestHotelBenefit(stay.PersonId+guest.Selected,id);
                 ApplyOperation(result);
                 RefreshManage();
             });

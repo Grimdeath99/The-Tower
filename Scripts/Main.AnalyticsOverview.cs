@@ -156,6 +156,7 @@ public partial class Main
 
     private void FloorTable()
     {
+        RequestFloorReport();
         var floors = SortedFloors();
         int limit = _allFloors ? floors.Length : Math.Min(floors.Length, _analyticsExpanded ? 7 : 4);
         var head = Row();
@@ -190,7 +191,9 @@ public partial class Main
         }
         if (floors.Length == 0) table.AddChild(Text("No constructed floors match these filters.",15, Muted));
         _analyticsBody.AddChild(table);
-        _analyticsBody.AddChild(Wrap("Wait uses the selected period. Other values are live. A dash means no sample or no comparable inventory.",14,Muted));
+        AddFloorSummary(_analyticsBody,"floor-totals");
+        RefreshFloorLabels();
+        _analyticsBody.AddChild(Wrap("Wait and gross revenue use the selected period. Places count people using room capacity. Occupancy in the table tracks eligible units. A dash means no sample or no comparable inventory.",14,Muted));
     }
 
     private Control FloorCells(FloorPerformance? row)
@@ -235,6 +238,7 @@ public partial class Main
         line.AddChild(AnalyticsAction("scope-floor","Filter", () => FilterAnalytics(_scope with { Floor = floor.Floor })));
         line.AddChild(AnalyticsAction("locate-floor","Locate", () => FocusLevel(floor.Floor)));
         body.AddChild(line);
+        AddFloorSummary(body,"floor-summary");
         body.AddChild(Wrap(floor.Reason + " · " + (floor.Inventory is { Total: > 0 } inventory
             ? $"{inventory.Occupied} of {inventory.Total} eligible units"
             : floor.Model == "Mixed" ? "Mixed inventory. Filter by category for unit counts." : "No eligible units."),15,IssueColor(floor.Severity)));

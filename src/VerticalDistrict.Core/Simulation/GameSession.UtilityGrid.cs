@@ -116,7 +116,7 @@ public sealed partial class GameSession
     private void ResetGrid()
     {
         _grid=null;
-        _presentations?.Invalidate(network:true);
+        InvalidateNetwork();
     }
 
     private string? Offline(RoomInstance room, UtilityDefinition d, UtilityAsset a, RoomOperation op, Branches map)
@@ -150,7 +150,9 @@ public sealed partial class GameSession
             int plants=wing.Count(r=>r.DefinitionId=="utility-room" && OperationFor(r.Id) is {Open:true,Staff:>0,Condition:>=30} && IsAccessible(r.Id));
             double baseUnits=16*share+40*plants;
             var devices=new List<UtilityDevice>();
-            var clients=new List<UtilityDemand>();
+            // Resolve routes, device availability and physical links on the owner.
+            // Demand calculations below only read this tick's completed inputs.
+            var consumers=new List<(RoomInstance Room, RoomOperation Operation, int Width, bool Home, bool Dining, int People, UtilityInventory Store)>();
             foreach (var r in wing.OrderBy(r=>r.Id))
             {
                 var op=OperationFor(r.Id);
@@ -174,30 +176,43 @@ public sealed partial class GameSession
                     continue;
                 }
                 if (op==null) continue;
-                int n=people.GetValueOrDefault(r.Id);
-                bool dining=def.Dining!=null;
-                bool home=def.Operations.Model is "Home" or "Condo" or "Hotel";
-                double peak=home && Hour is >=6 and <=10 ? 2 : 1;
-                double occupied=op.Open ? n+op.Staff : 0;
                 int width=r.LegacyShop || r.LegacyElectronics ? World.RoomWidth(r) : def.Width;
+                consumers.Add((r,op,width,def.Operations.Model is "Home" or "Condo" or "Hotel",def.Dining!=null,
+                    people.GetValueOrDefault(r.Id),InventoryFor(r.Id)));
+            }
+            var clients=new UtilityDemand[consumers.Count];
+            bool morning=Hour is >=6 and <=10;
+            int repairThreshold=Rules.Management.ServiceRepairThreshold;
+            var catalog=World.Catalog;
+            TowerWorkers.For(consumers.Count, i =>
+            {
+                var (r,op,width,home,dining,n,store)=consumers[i];
+                var def=catalog.Get(r.DefinitionId);
+                double peak=home && morning ? 2 : 1;
+                double occupied=op.Open ? n+op.Staff : 0;
                 double power=op.Open ? (width*.38 + .15*occupied) : 0;
                 double water=op.Open ? (home ? .12 : dining ? .18 : .015)*peak+occupied*.012 : 0;
                 double cooling=op.Open ? .16*width+.12*occupied : 0;
                 double sockets=op.Open ? 1+Math.Min(occupied,def.Operations.Capacity) : 0;
-                double leak=op.Condition<Rules.Management.ServiceRepairThreshold && water>0 ? .6 : 0;
-                clients.Add(new(r.Id,r.Floor,InventoryFor(r.Id),power,water,water*.35,water*.70,
+                double leak=op.Condition<repairThreshold && water>0 ? .6 : 0;
+                clients[i]=new(r.Id,r.Floor,store,power,water,water*.35,water*.70,
                     occupied,sun>.15 ? cooling:0,sun<=.15 ? cooling:0,sockets,sockets*.006,
-                    occupied*.022, dining ? occupied*.08 : 0,leak, r.DefinitionId=="lobby"?2:home?1:0));
-            }
-            var input=new UtilityZone(devices.ToArray(),clients.ToArray(),GridOnline && connected,WiredOnline && connected,
+                    occupied*.022, dining ? occupied*.08 : 0,leak, r.DefinitionId=="lobby"?2:home?1:0);
+            }, minimumBatch: 64);
+            var input=new UtilityZone(devices.ToArray(),clients,GridOnline && connected,WiredOnline && connected,
                 AppsOnline,sun,rain,Math.Max(500,World.SiteWidth*18*share),Math.Max(10,World.SiteWidth*.5*share),
                 Power:baseUnits*4,Water:baseUnits*.55,Pressure:connected?24:-11,
                 Air:baseUnits*12,Cooling:baseUnits*5,Heating:baseUnits*5,Fibre:baseUnits*.12,Waste:baseUnits*.65,
                 CriticalPower:cars.Count(c=>map.At(c.Floor,c.X)==zone && c.PassengerCount>0)*4,
                 WaterConnected:connected,DataConnected:connected);
             inputs[zone]=input;
-            output[zone]=UtilitySolver.Solve(input,hours);
         }
+        // A linked pair of wings is already one zone. Never split the same water,
+        // waste or power budget between two independent solvers.
+        var zones=inputs.ToArray();
+        var results=new UtilityResult[zones.Length];
+        TowerWorkers.For(zones.Length, i => results[i]=UtilitySolver.Solve(zones[i].Value,hours), minimumBatch: 1);
+        for (int i=0;i<zones.Length;i++) output.Add(zones[i].Key,results[i]);
         return new(map,inputs,output);
     }
 }

@@ -254,6 +254,8 @@ Change shortcuts in [Settings → Controls & Camera](SETTINGS.md#controls--camer
 
 ### Keep several checkpoints
 
+See the [save browser screenshot and verification notes](SAVES.md).
+
 Choose **Save game**, enter a name of 1–64 visible characters and choose **New save**. For example, save **Before the skybridge**, build the connection and use **New save** again for **Floor 25 connected**. Both files keep their own balance, passengers and construction state. Repeated names have short file IDs.
 
 | Action | What happens |

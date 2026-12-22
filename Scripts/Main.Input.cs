@@ -68,9 +68,6 @@ public partial class Main
             case "speed_1": SwitchSpeed(1); break;
             case "speed_2": SwitchSpeed(2); break;
             case "speed_4": SwitchSpeed(4); break;
-            case "save": OpenSaveGame(); break;
-            case "load": OpenLoadGame(); break;
-            case "quick_save": QuickSave(); break;
             case "hotel":
                 FocusBuildEntry("Hotel", "hotel-room");
                 break;
@@ -82,6 +79,18 @@ public partial class Main
                 SetTool("select");
                 ShowBuildCategory(SidebarCategories.First(c => c.Name.Equals(action, StringComparison.OrdinalIgnoreCase)).Name);
                 break;
+            default: return RunSaveShortcut(action);
+        }
+        return true;
+    }
+
+    private bool RunSaveShortcut(string? action)
+    {
+        switch (action)
+        {
+            case "save": OpenSaveGame(); break;
+            case "load": OpenLoadGame(); break;
+            case "quick_save": QuickSave(); break;
             default: return false;
         }
         return true;

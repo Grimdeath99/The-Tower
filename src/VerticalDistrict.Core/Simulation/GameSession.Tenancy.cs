@@ -105,12 +105,24 @@ public sealed partial class GameSession
                 }
             }
         }
-        foreach (var room in World.Rooms.OrderBy(r => r.Id))
+        if (Hour == 8)
         {
-            var rule = Rules.For(room.DefinitionId); var op = OperationFor(room.Id);
-            if (rule?.Model != "Office" || _offices.ContainsKey(room.Id) || op == null || TenantFor(room.Id) != null
-                || Hour != 8 || OfficeProspect(room.Id, op.PriceMinor).Chance == 0) continue;
-            OfferLease(room, op, rule.Model, rule.Capacity);
+            // New listings follow the prior agreements' reviews and departures.
+            // No staff, IDs, payments or contracts are issued by scoring workers.
+            var offices = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Office"
+                && !_offices.ContainsKey(room.Id) && _operations.ContainsKey(room.Id) && TenantFor(room.Id) == null)
+                .OrderBy(room => room.Id).ToArray();
+            var accepted = new bool[offices.Length];
+            EvaluateDemand(offices.Length, (reader, i) =>
+            {
+                var room = offices[i];
+                accepted[i] = reader.OfficeProspect(room.Id, reader._operations[room.Id].PriceMinor).Chance != 0;
+            });
+            for (int i = 0; i < offices.Length; i++)
+            {
+                var room = offices[i];
+                if (accepted[i]) OfferLease(room, _operations[room.Id], "Office", Rules.For(room.DefinitionId)!.Capacity);
+            }
         }
         if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Home");
     }

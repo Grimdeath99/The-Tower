@@ -10,6 +10,20 @@ public partial class Main
     private SimulationRules _rules = null!;
     private LocationCatalog _locations = null!;
     private FixedStepRunner _runner = null!;
+    private SimulationLane _simulation = null!;
+    private bool _reportedThreadFailure;
+    private double _lastAdvanceMs;
+
+    // Godot delivers commands sequentially. Every edit targets the currently
+    // displayed tick, including drag releases, never a speculative future state.
+    private GameSession EditSession() => _simulation.Command(Session);
+
+    private void ReplaceEditedSession(GameSession edited)
+    {
+        Session = _simulation.Command(edited);
+        _transportPanel.Publish(Session);
+        ResetFloorReports();
+    }
     private string _saveDirectory = "";
     private Label _clockLabel = null!;
     private Button _manageSelection = null!;
@@ -28,6 +42,10 @@ public partial class Main
         _rules = SimulationRules.Load(Godot.FileAccess.GetFileAsString("res://Data/simulation.rules.json"), Catalog);
         _locations = LocationCatalog.Load(Godot.FileAccess.GetFileAsString("res://Data/locations.json"));
         _runner = new FixedStepRunner(_rules);
+        var args = OS.GetCmdlineUserArgs();
+        var budget = DistrictProcessors.Budget;
+        _simulation = new SimulationLane(_runner, args.Contains("--serial-simulation")
+            || args.Contains("--construction-smoke") || OS.HasFeature("web") ? default(WorkerBudget) : budget);
         _saveDirectory = ProjectSettings.GlobalizePath(OS.GetCmdlineUserArgs().Contains("--construction-smoke")
             ? "res://artifacts/smoke-saves/" + Guid.NewGuid().ToString("N")
             : IsSkyExample ? "user://sky-example-saves"
@@ -51,7 +69,7 @@ public partial class Main
     private void BuildManagementDialogs()
     {
         _transportPanel = new TransportPanel(); AddChild(_transportPanel); _managementWindows.Add(_transportPanel);
-        _transportPanel.Changed += message => { SetStatus(message); Refresh(); };
+        _transportPanel.Changed += message => { EditSession(); SetStatus(message); Refresh(); };
         _transportPanel.ConstructionRequested += tool => { SetTool(tool); if (SelectedBankId is { } bank) Canvas.FocusBank(bank); };
         BuildDemolitionDialog();
         BuildManageEdits();
@@ -72,6 +90,11 @@ public partial class Main
         DistrictSetup.Populate(newBody, _locations, ConfirmNewDistrict);
         _menu = Dialog("VERTICAL DISTRICT", new Vector2I(580, 630), out var menu);
         _menu.Name = "PauseMenu";
+        _menu.WindowInput += input =>
+        {
+            if (input is InputEventKey key && RunSaveShortcut(DistrictInput.Match(key, false)))
+                _menu.SetInputAsHandled();
+        };
         _menu.GetOkButton().Text = "Resume";
         menu.AddChild(Heading("District paused", 30));
         menu.AddChild(Button("Civic Center tutorial", () => { _menu.Hide(); RequestCivicCenter(); }));
@@ -124,15 +147,15 @@ public partial class Main
             priceControls.AddChild(Wrap(definition.Leisure != null ? "Ticket price for new reservations" :
                 definition.Shop != null ? "Basket price for new orders" : "Price / contract amount", 14));
             priceControls.AddChild(price);
-            priceControls.AddChild(Button("Apply price", () => ApplyOperation(Session.SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
+            priceControls.AddChild(Button("Apply price", () => ApplyOperation(EditSession().SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));
         }
         var staff = new SpinBox { MinValue = 0, MaxValue = 20, Step = 1, Value = op.Staff };
         staffControls.AddChild(Wrap("Assigned staff (salaries charged daily)", 14)); staffControls.AddChild(staff);
-        staffControls.AddChild(Button("Apply staffing", () => ApplyOperation(Session.SetStaff(id, (int)staff.Value))));
+        staffControls.AddChild(Button("Apply staffing", () => ApplyOperation(EditSession().SetStaff(id, (int)staff.Value))));
         var open = new CheckButton { Text = "Open for business", ButtonPressed = op.Open };
         open.Visible = allowed.Contains(RoomEdit.Open);
         _facilityOpen = open;
-        open.Toggled += value => { var result = Session.SetOpen(id, value); if (!result.Success) open.SetPressedNoSignal(!value); ApplyOperation(result); };
+        open.Toggled += value => { var result = EditSession().SetOpen(id, value); if (!result.Success) open.SetPressedNoSignal(!value); ApplyOperation(result); };
         _facilityBody.AddChild(open);
         _shopExtension = null;
         if (definition.Shop != null)
@@ -145,7 +168,7 @@ public partial class Main
             Button? insulation = null;
             insulation = Button("Fit acoustic insulation · " + Money(GameSession.InsulationCostMinor), () =>
             {
-                var result = Session.InstallInsulation(id);
+                var result = EditSession().InstallInsulation(id);
                 if (result.Success) insulation!.Hide();
                 ApplyOperation(result);
             });
@@ -164,7 +187,7 @@ public partial class Main
             times.Select(report.ScheduleOffsetMinutes / 5);
             times.ItemSelected += index =>
             {
-                var result = Session.SetLeisureOffset(id, (int)index * 5);
+                var result = EditSession().SetLeisureOffset(id, (int)index * 5);
                 if (!result.Success && Session.LeisureFor(id) is { } latest)
                     times.Select(latest.ScheduleOffsetMinutes / 5);
                 ApplyOperation(result);
@@ -175,13 +198,13 @@ public partial class Main
         if (room.DefinitionId == "cinema")
         {
             var films = new OptionButton(); foreach (var name in new[] { "City After Rain · 120 min", "Rooftop Garden · 90 min", "The Night Shift · 60 min" }) films.AddItem(name);
-            films.Select(op.Film); films.ItemSelected += choice => ApplyOperation(Session.SetFilm(id, (int)choice)); _facilityBody.AddChild(films);
+            films.Select(op.Film); films.ItemSelected += choice => ApplyOperation(EditSession().SetFilm(id, (int)choice)); _facilityBody.AddChild(films);
         }
-        if (room.DefinitionId == "event-hall") _facilityBody.AddChild(Button("Schedule event in 1 hour · " + Money(_rules.EventPreparationCostMinor), () => ApplyOperation(Session.ScheduleEvent(id))));
+        if (room.DefinitionId == "event-hall") _facilityBody.AddChild(Button("Schedule event in 1 hour · " + Money(_rules.EventPreparationCostMinor), () => ApplyOperation(EditSession().ScheduleEvent(id))));
         _condoBuyback = null;
         if (definition.Operations.Model == "Condo")
         {
-            _condoBuyback = Button("Repurchase ownership", () => ApplyOperation(Session.BuyBackCondo(id)));
+            _condoBuyback = Button("Repurchase ownership", () => ApplyOperation(EditSession().BuyBackCondo(id)));
             _facilityBody.AddChild(_condoBuyback);
             _facilityBody.MoveChild(_condoBuyback, 0);
         }
@@ -225,6 +248,7 @@ public partial class Main
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
         PollBackgroundSave();
+        if (_initialized) UpdateFloorReports(_simulation.Generation, _simulation.Threaded ? _simulation.Budget.Reports : 0);
         if (!_initialized || SettingsActive || _browser.Visible || _demolitionConfirm.Visible ||
             _stayWindow != null || EditingOffers || _companyNamesDialog?.Visible == true) return;
         if (_smallPreview.Visible)
@@ -239,7 +263,23 @@ public partial class Main
         }
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
         if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_reset.Visible && !_returnPrompt.Visible)
-            _runner.Advance(delta, Session.Step);
+        {
+            // Legacy construction fixtures deliberately substitute their own runner.
+            if (_smokeSession) _runner.Advance(delta, Session.Step);
+            else
+            {
+                long begin = System.Diagnostics.Stopwatch.GetTimestamp();
+                Session = _simulation.Advance(Session, delta);
+                _lastAdvanceMs = System.Diagnostics.Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+                _transportPanel.Publish(Session);
+                if (!_reportedThreadFailure && _simulation.Failure is { } reason)
+                {
+                    _reportedThreadFailure = true;
+                    GD.PushWarning("Continuing with serial simulation. " + reason);
+                    SetStatus("Simulation worker unavailable. Continuing in serial mode.");
+                }
+            }
+        }
         TickAnalytics(delta);
         TickManage(delta);
         _hudTime += delta;

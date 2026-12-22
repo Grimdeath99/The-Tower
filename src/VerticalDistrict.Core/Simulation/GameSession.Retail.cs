@@ -104,13 +104,24 @@ public sealed partial class GameSession
     {
         var origin = terminal ?? Entrance;
         if (origin == null) return null;
-        var choices = rooms.Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!, Op: _operations[room.Id]))
-            .Where(candidate => Ready(candidate.Room, candidate.Op, candidate.Rule) && CanAffordVisit(_nextPersonId, candidate.Room)
-                && ReservedCapacity(candidate.Room.Id) < candidate.Rule.Capacity)
-            .Select(candidate => (candidate.Room, Score: candidate.Rule.Model == "Shop"
-                ? ShoppingScore(candidate.Room, _nextPersonId, terminal == null ? "Customer" : "Tourist", origin.X, origin.Floor)
-                : FoodFit(candidate.Room, _nextPersonId, terminal == null ? "Customer" : "Tourist", origin, 3 * 3600, null),
-                Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))
+        var eligible = rooms.Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!))
+            .Where(candidate => Ready(candidate.Room, _operations[candidate.Room.Id], candidate.Rule)
+                && CanAffordVisit(_nextPersonId, candidate.Room))
+            .Select(candidate => (candidate.Room, candidate.Rule.Model, Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))
+            .Where(candidate => candidate.Free > 0).ToArray();
+        if (eligible.Length == 0) return null;
+        string role = terminal == null ? "Customer" : "Tourist";
+        long personId = _nextPersonId;
+        var scores = new int[eligible.Length];
+        EvaluateDemand(eligible.Length, (reader, i) =>
+        {
+            var (room, model, _) = eligible[i];
+            scores[i] = model == "Shop"
+                ? reader.ShoppingScore(room, personId, role, origin.X, origin.Floor)
+                : reader.FoodFit(room, personId, role, origin, 3 * 3600, null);
+        });
+        // Preserve the original draw order. Only Spawn can reserve and charge.
+        var choices = eligible.Select((candidate, i) => (candidate.Room, Score: scores[i], candidate.Free))
             .Where(candidate => candidate.Score > 0).OrderBy(candidate => candidate.Room.Id).ToArray();
         if (choices.Length == 0 || RandomValue() % 100 >= choices.Max(candidate => candidate.Score)) return null;
         if (choices.Length == 1) return choices[0].Room;

@@ -91,7 +91,7 @@ public partial class Main
         if (SelectedBankId != id || bank?.Landings?.Contains(floor) != true) return;
         var stops = bank.Stops.ToHashSet();
         if (!stops.Add(floor)) stops.Remove(floor);
-        var result = Session.Transport.ConfigureBank(bank with { Stops = stops.Order().ToArray() });
+        var result = EditSession().Transport.ConfigureBank(bank with { Stops = stops.Order().ToArray() });
         Refresh();
         SetStatus(result.Success ? $"Elevator #{id} now {(stops.Contains(floor) ? "serves" : "skips")} {FloorName(floor)}." : result.Message);
     }

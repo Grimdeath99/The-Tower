@@ -13,7 +13,7 @@ public partial class TowerCanvas
     private Vector2 _floorPointer;
     private FloorProposal? _floorPreview;
     private string _floorNote = "";
-    private (GameSession Session, int Structure, int Transport, int Rank, long Cash, long? Entrance) _pricedState;
+    private (object Session, int Structure, int Transport, int Rank, long Cash, long? Entrance) _pricedState;
     internal bool HasFloorDrag => _floorAnchor.HasValue;
 
     private void BeginFloorDrag(Vector2 local)
@@ -123,7 +123,7 @@ public partial class TowerCanvas
         var game = OwnerGame.BuildingSession;
         var world = game.World;
         var entrance = Main.FloorEntrance(game);
-        var state = (game, world.TopologyVersion, game.Transport.TopologyVersion, world.Rank, world.CashMinor, entrance?.Id);
+        var state = (game.RuntimeIdentity, world.TopologyVersion, game.Transport.TopologyVersion, world.Rank, world.CashMinor, entrance?.Id);
         if (_floorPreview == null || _floorPreview.Floor != floor || _floorPreview.First != first
             || _floorPreview.LastExclusive != end || _pricedState != state)
         {

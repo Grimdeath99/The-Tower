@@ -36,8 +36,8 @@ public partial class Main
                 s.IsBridge ? s.End + 1 : s.End, ConstructionWorld.SpanMask(s.X, s.End), Height: s.Height));
             return;
         }
-        var result = s.IsBridge ? Session.BuildSkybridge(s.Floor, anchor.X, release.X)
-            : Session.BuildSkyLobby(s.Floor, s.X, s.End, s.Height, anchor.Room);
+        var result = s.IsBridge ? EditSession().BuildSkybridge(s.Floor, anchor.X, release.X)
+            : EditSession().BuildSkyLobby(s.Floor, s.X, s.End, s.Height, anchor.Room);
         if (!result.Success) { SetStatus(result.Message); return; }
         SelectSky(result.EntityId ?? s.Id);
         PlayCue(660);

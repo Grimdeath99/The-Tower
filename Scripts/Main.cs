@@ -447,8 +447,8 @@ public partial class Main : Control
         if (ActiveTool == "room" && UtilityCatalog.IsRoom(ActiveDefinition)) { PlaceUtility(x, floor); return; }
         var result = ActiveTool switch
         {
-            "room" => Session.BuildRoom(ActiveDefinition, x, floor),
-            "remove-floor" => Session.DemolishFloor(floor),
+            "room" => EditSession().BuildRoom(ActiveDefinition, x, floor),
+            "remove-floor" => EditSession().DemolishFloor(floor),
             _ => valid
         };
         if (result.Success && ActiveTool == "room") { ClearEntitySelection(); SelectedId = result.EntityId; }
@@ -460,7 +460,7 @@ public partial class Main : Control
     {
         if (SelectedConnection is { } connection)
         {
-            var removal = Session.Transport.RemoveStair(connection.Floor, connection.X);
+            var removal = EditSession().Transport.RemoveStair(connection.Floor, connection.X);
             if (removal.Success) SelectedConnection = null;
             Refresh(); SetStatus(removal.Message); return;
         }
@@ -506,6 +506,13 @@ public partial class Main : Control
     public override void _Input(InputEvent @event)
     {
         if (BlocksWorldInput) return;
+        if (@event is InputEventKey { Pressed: true, Echo: false } key && (key.CtrlPressed || key.MetaPressed ||
+            key.Keycode is >= Key.F1 and <= Key.F12) && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit
+            && RunSaveShortcut(DistrictInput.Match(key, false)))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Escape }) return;
         if (_roomFinder.HasFocus())
         {

@@ -108,7 +108,7 @@ public partial class Main
         _skyResize = PropertyButton("Resize lobby", "edit", () => { ShowBuildCategory("Structure"); SetTool("sky-resize"); });
         _skyClose = PropertyButton("Close", "status", () =>
         {
-            if (SelectedSky is { } s) SkyResult(World.SetSkyClosed(s.Id, !s.Closed));
+            if (SelectedSky is { } s) SkyResult(EditSession().World.SetSkyClosed(s.Id, !s.Closed));
         });
         tools.AddChild(_skyClose);
         tools.AddChild(_skyResize);
@@ -124,12 +124,12 @@ public partial class Main
         _skyLink = PropertyButton("Connect utilities", "bolt", () =>
         {
             if (SelectedSky is { IsBridge:true } span)
-                SkyResult(Session.SetUtilityLink(span.Id,!Session.UtilityLink(span.Id)));
+                SkyResult(EditSession().SetUtilityLink(span.Id,!Session.UtilityLink(span.Id)));
         });
         _skyControls.AddChild(_skyLink);
         _skyRemove = PropertyButton("Remove", "trash", () =>
         {
-            if (SelectedSky is { } s) SkyResult(s.PendingRemoval ? Session.CancelSkyRemoval(s.Id) : Session.RequestSkyRemoval(s.Id));
+            if (SelectedSky is { } s) SkyResult(s.PendingRemoval ? EditSession().CancelSkyRemoval(s.Id) : EditSession().RequestSkyRemoval(s.Id));
         }, true);
         _skyControls.AddChild(_skyRemove);
         content.AddChild(_skyControls);
@@ -150,7 +150,7 @@ public partial class Main
     {
         if (IsPlanning) return;
         var target = World.SkyUndoTarget;
-        var result = Session.UndoSky();
+        var result = EditSession().UndoSky();
         if (result.Success) { ClearEntitySelection(); SelectedSkyId = target?.Id; }
         SkyResult(result);
     }

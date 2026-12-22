@@ -109,6 +109,9 @@ public partial class Main
 
     public override void _ExitTree()
     {
+        _simulation?.Dispose();
+        ShutdownFloorReports();
+        _saves?.Shutdown();
         if (_preferences != null) _preferences.Changed -= PreferencesCommitted;
         if (_textScaleTree != null && GodotObject.IsInstanceValid(_textScaleTree))
             _textScaleTree.NodeAdded -= ScaleAddedInterfaceNode;

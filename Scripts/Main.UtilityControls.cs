@@ -124,7 +124,7 @@ public partial class Main
         {
             int level = i;
             var button = ManageButton("utility-priority-" + level, levels[level],
-                () => Change(Session.SetUtilityPriority(id, level)), selected: meter.Priority == level);
+                () => Change(EditSession().SetUtilityPriority(id, level)), selected: meter.Priority == level);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             priorities.AddChild(button);
         }
@@ -137,12 +137,12 @@ public partial class Main
             button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             actions.AddChild(button);
         }
-        ActionButton("switch", op.Open ? "Shut down" : "Reopen", () => Change(Session.SetOpen(id, !op.Open)));
-        ActionButton("repair", "Request repair", () => Change(Session.RequestUtilityRepair(id)));
+        ActionButton("switch", op.Open ? "Shut down" : "Reopen", () => Change(EditSession().SetOpen(id, !op.Open)));
+        ActionButton("repair", "Request repair", () => Change(EditSession().RequestUtilityRepair(id)));
         if (device.Staff > 0) ActionButton("staff", "Set staffing", () => OpenRoomEdit(id, RoomEdit.Staff));
         if (device.Id is "standby-generator" or "spare-parts-store")
             ActionButton("delivery", device.Id == "standby-generator" ? "Order fuel" : "Order kits",
-                () => Change(Session.RequestUtilityDelivery(id)));
+                () => Change(EditSession().RequestUtilityDelivery(id)));
         ActionButton("move", "Relocate", () => BeginUtilityMove(room));
         ActionButton("report", "View network", () => OpenUtilityReport(device.Group, id));
         body.AddChild(actions);

@@ -268,6 +268,8 @@ public partial class Main
 
     private void ResetSessionView()
     {
+        _simulation.ReplaceWorld();
+        ResetFloorReports();
         _financeSession = null;
         _pendingDemolition = null;
         _removingPiece = null;

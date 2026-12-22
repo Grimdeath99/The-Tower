@@ -8,7 +8,7 @@ namespace VerticalDistrict.Game;
 /// <summary>Paint a small architectural cutaway without touching the live camera or scene.</summary>
 internal static class TowerThumbnail
 {
-    private const int Width = 288, Height = 144;
+    private const int Width = ThumbnailPng.Width * 2, Height = ThumbnailPng.Height * 2;
     private static readonly Color Ink = new("101e34"), Steel = new("345572"), Glass = new("86e2ec"),
         Warm = new("ffd687"), White = new("e6ffff");
     private static readonly SceneryCatalog Scenery = SceneryCatalog.Load();
@@ -16,10 +16,21 @@ internal static class TowerThumbnail
 
     // Called on the scene thread. Batch the pixel work in managed memory and
     // upload once, even for towers with hundreds of individually paid slabs.
-    internal static Texture2D Render(TowerPreview preview)
+    internal static byte[] Capture(TowerPreview preview)
     {
-        // Paint covers the entire image. Reuse this scratch buffer across rows
-        // rather than allocating a large array for each save in the browser.
+        Canvas.Paint(preview);
+        return MemoryMarshal.AsBytes(Canvas.Pixels.AsSpan()).ToArray();
+    }
+
+    internal static Texture2D Render(TowerPreview preview, byte[]? png)
+    {
+        if (png != null)
+        {
+            using var cached = new Image();
+            if (cached.LoadPngFromBuffer(png) == Error.Ok) return ImageTexture.CreateFromImage(cached);
+        }
+        // Imported, older and uncached files can regenerate the image from the validated tower.
+        // Paint covers the entire image, so all rows can share one scratch buffer.
         Canvas.Paint(preview);
         using var image = Image.CreateFromData(Width, Height, false, Image.Format.Rgba8,
             MemoryMarshal.AsBytes(Canvas.Pixels.AsSpan()));

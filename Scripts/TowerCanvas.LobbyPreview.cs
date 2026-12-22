@@ -7,14 +7,14 @@ namespace VerticalDistrict.Game;
 public partial class TowerCanvas
 {
     private LobbyProposal? _lobbyQuote;
-    private (GameSession Session, int Structure, int Transport, int Rank, long Cash) _lobbyState;
+    private (object Session, int Structure, int Transport, int Rank, long Cash) _lobbyState;
 
     internal LobbyProposal CurrentLobbyProposal()
     {
         var (first, end, floor, height) = DragSpan();
         var game = OwnerGame.BuildingSession;
         var world = game.World;
-        var state = (game, world.TopologyVersion, game.Transport.TopologyVersion, world.Rank, world.CashMinor);
+        var state = (game.RuntimeIdentity, world.TopologyVersion, game.Transport.TopologyVersion, world.Rank, world.CashMinor);
         if (_lobbyQuote == null || _lobbyQuote.First != first || _lobbyQuote.LastExclusive != end ||
             _lobbyQuote.Floor != floor || _lobbyQuote.Height != height || _lobbyState != state)
         {

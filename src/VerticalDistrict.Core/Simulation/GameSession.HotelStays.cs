@@ -54,8 +54,8 @@ public sealed partial class GameSession
         out string reason, long? frozen = null, long excludedRoom = 0, bool market = false)
     {
         reason = "No suitable guest room";
-        RoomInstance? best = null;
-        decimal high = decimal.MinValue;
+        var candidates = new List<RoomInstance>();
+        long budget = PartyBudget(plan.PartySize);
         foreach (var room in World.Rooms)
         {
             if (room.Id == excludedRoom || requested != 0 && room.Id != requested ||
@@ -67,20 +67,34 @@ public sealed partial class GameSession
             if (problem.Length > 0) { reason = problem; continue; }
             var op = _operations[room.Id];
             long rate = frozen ?? op.PriceMinor;
-            long budget = PartyBudget(plan.PartySize);
             if (rate > budget / nights) { reason = "Above the party budget"; continue; }
-            var demand = AssessDemand(room.Id,rate);
-            long travel = _experiences.GetValueOrDefault(room.Id)?.LastTravelSeconds ?? 0;
+            candidates.Add(room);
+        }
+        if (candidates.Count <= 1) return candidates.FirstOrDefault();
+        var scores = new decimal[candidates.Count];
+        EvaluateDemand(candidates.Count, (reader, i) =>
+        {
+            var room = candidates[i];
+            var op = reader._operations[room.Id];
+            long rate = frozen ?? op.PriceMinor;
+            var demand = reader.AssessDemand(room.Id, rate);
+            long travel = reader._experiences.GetValueOrDefault(room.Id)?.LastTravelSeconds ?? 0;
             // Keep the advertised full stay within budget. Travel history and
             // actual surrounding noise distinguish otherwise comparable rooms.
             decimal score = demand.Score + (op.Condition + op.Cleanliness) / 10m
                 - 40m * rate * nights / Math.Max(1,budget) - Math.Min(30,travel / 30)
-                - Math.Max(0,Rules.For(room.DefinitionId)!.Capacity - plan.PartySize) * 2
-                - AssessNeighborhood(room,"Hotel").Noise.Points;
-            if (HotelDesk(room,plan.StepFree,false) != null) score += 4;
-            if (score > high || score == high && best != null && room.Id < best.Id) { best = room; high = score; }
+                - Math.Max(0,reader.Rules.For(room.DefinitionId)!.Capacity - plan.PartySize) * 2
+                - demand.Neighborhood.Noise.Points;
+            if (reader.HotelDesk(room,plan.StepFree,false) != null) score += 4;
+            scores[i] = score;
+        });
+        int best = 0;
+        for (int i = 1; i < candidates.Count; i++)
+        {
+            if (scores[i] > scores[best] || scores[i] == scores[best] && candidates[i].Id < candidates[best].Id)
+                best = i;
         }
-        return best;
+        return candidates[best];
     }
 
     public CommandResult ReserveHotel(long roomId, long arrivalDay, int nights, int partySize = 1,

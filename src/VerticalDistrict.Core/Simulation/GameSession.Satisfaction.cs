@@ -54,7 +54,7 @@ public sealed partial class GameSession
         var accessible = IsAccessible(roomId);
         var available = op.Open && accessible && HasUtilities(roomId) && op.Staff >= rule.Staff && !op.Dirty;
         var travel = Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, experience.LastTravelSeconds - Rules.Management.TravelComfortSeconds) / 6), 0, 100);
-        var waiting = Transport.Journeys.Where(j => j.State == JourneyState.Waiting
+        var waiting = _demandWaits?.GetValueOrDefault(roomId) ?? Transport.Journeys.Where(j => j.State == JourneyState.Waiting
             && _people.TryGetValue(j.PersonId, out var person) && person.RoomId == roomId && person.Role != "Staff")
             .Select(j => Tick - j.WaitSinceTick).DefaultIfEmpty(0).Max();
         travel = Math.Min(travel, Math.Clamp(100 - (int)Math.Min(100, Math.Max(0, waiting - Rules.Management.TravelComfortSeconds) / 6), 0, 100));
@@ -124,12 +124,57 @@ public sealed partial class GameSession
             _experiences[roomId] = current with { CompletionScore = Math.Clamp(current.CompletionScore + (completed ? 8 : -15), 0, 100) };
     }
 
+    // Only private, short-lived scoring readers have this index. The serial
+    // simulation keeps its direct lookup as the reference implementation.
+    private IReadOnlyDictionary<long, long>? _demandWaits;
+
+    private void EvaluateDemand(int count, Action<GameSession, int> score)
+    {
+        int chunks = Math.Min(TowerWorkers.Count, count / 16);
+        if (chunks < 2)
+        {
+            for (int i = 0; i < count; ++i) score(this, i);
+            return;
+        }
+
+        // All eligible candidates need the same supply reading and queue snapshot.
+        // Finish any lazy measurement here, before freezing the owner for the batch.
+        if (Metered) _ = ReadGrid();
+        var waits = new Dictionary<long, long>();
+        foreach (var journey in Transport.Journeys)
+            if (journey.State == JourneyState.Waiting &&
+                _people.TryGetValue(journey.PersonId, out var person) && person.Role != "Staff")
+                waits[person.RoomId] = Math.Max(waits.GetValueOrDefault(person.RoomId), Tick - journey.WaitSinceTick);
+        var routes = Transport.RouteReaders(chunks);
+        TowerWorkers.For(chunks, chunk =>
+        {
+            // A read-only view lasts only until For joins. The owner performs no
+            // writes meanwhile. Route caches and result slots are private per range.
+            var reader = (GameSession)MemberwiseClone();
+            reader.Transport = routes[chunk];
+            reader._demandWaits = waits;
+            reader._presentations = null;
+            int end = count * (chunk + 1) / chunks;
+            for (int i = count * chunk / chunks; i < end; ++i) score(reader, i);
+        }, minimumBatch: 1);
+    }
+
     private void UpdateSatisfaction()
     {
         SynchronizeSatisfaction();
-        foreach (var id in _experiences.Keys.ToArray())
+        var rooms = _experiences.Keys.ToArray();
+        DemandAssessment[]? estimates = null;
+        if (TowerWorkers.Count > 1 && rooms.Length >= 32)
         {
-            var assessment = DemandFor(id);
+            estimates = new DemandAssessment[rooms.Length];
+            EvaluateDemand(rooms.Length, (reader, i) => estimates[i] = reader.DemandFor(rooms[i]));
+        }
+        // Assessments only depend on their own room's prior experience. Apply
+        // scores and allocate complaint IDs in the original stable room order.
+        for (int index = 0; index < rooms.Length; ++index)
+        {
+            var id = rooms[index];
+            var assessment = estimates?[index] ?? DemandFor(id);
             if ((Tick + ClockOriginSeconds) % 3600 == 0)
             {
                 var current = _experiences[id];

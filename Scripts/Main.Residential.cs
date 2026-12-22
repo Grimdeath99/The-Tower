@@ -197,7 +197,7 @@ public partial class Main
                 reason.Text = "The household or price changed. Close this form and review the current terms.";
                 return;
             }
-            var result = Session.MoveHousehold(lease.RoomId, destination);
+            var result = EditSession().MoveHousehold(lease.RoomId, destination);
             if (!result.Success) { reason.Text = result.Message; return; }
             dialog.Hide();
             ApplyOperation(result);

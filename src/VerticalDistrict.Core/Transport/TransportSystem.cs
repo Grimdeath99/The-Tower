@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 
 namespace VerticalDistrict.Core.Transport;
@@ -6,7 +7,7 @@ internal enum TrafficEvent { Boarded, CompletedRide, Abandoned }
 internal readonly record struct HallWait(long PersonId, int Floor, int BankId, long WaitSinceTick);
 
 /// <summary>
-/// Deterministic single-thread transport. Empty cars answer the oldest hall call; occupied cars
+/// Deterministic transport. Empty cars answer the oldest hall call; occupied cars
 /// serve destinations in their current direction, collecting matching-direction calls en route.
 /// Doors, boarding and alighting occupy real ticks. Route choice includes walking, stair time,
 /// expected elevator door time and a transfer penalty. Rendering has no simulation side effects.
@@ -19,7 +20,9 @@ public sealed partial class TransportSystem
     private readonly List<StairDefinition> _stairs = [];
     private readonly SortedDictionary<long, Journey> _journeys = [];
     private readonly Queue<int> _waitSamples = [];
-    private readonly Dictionary<(int, int, int, int, TransportActivity, bool, bool, bool), RouteLeg[]?> _routes = [];
+    // Both inspection and simulation can discover routes. Each has a separate
+    // builder over the last frozen cache. Cache entries are never edited.
+    private readonly ImmutableDictionary<(int, int, int, int, TransportActivity, bool, bool, bool), RouteLeg[]?>.Builder _routes;
     private int _topologyVersion;
     private int _observedWorldVersion;
     private int _routeWorldVersion;
@@ -85,8 +88,48 @@ public sealed partial class TransportSystem
     {
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _ruleset = (ruleset ?? new TransportRuleset()).DetachedCopy();
+        _routes = ImmutableDictionary.CreateBuilder<(int, int, int, int, TransportActivity, bool, bool, bool), RouteLeg[]?>();
         _observedWorldVersion = world.TopologyVersion;
         _routeWorldVersion = world.TopologyVersion;
+    }
+
+    // The new GameSession binds its own traffic, wear and decor callbacks.
+    // Do not observe a pending topology change early: the next Step must see it.
+    internal TransportSystem ForkForSimulation(ConstructionWorld world) => new(this, world);
+
+    private TransportSystem(TransportSystem source, ConstructionWorld world, bool routesOnly = false)
+    {
+        _world = world;
+        _ruleset = source._ruleset;
+        CurrentTick = source.CurrentTick;
+        _topologyVersion = source._topologyVersion;
+        _observedWorldVersion = source._observedWorldVersion;
+        _routeWorldVersion = source._routeWorldVersion;
+        _abandoned = source._abandoned;
+        _occupiedCarTicks = source._occupiedCarTicks;
+        _availableSeatTicks = source._availableSeatTicks;
+        if (routesOnly)
+        {
+            // Borrowed only during a read phase. No car, bank or stair can
+            // change before all the route readers have returned.
+            _banks = source._banks;
+            _stairs = source._stairs;
+        }
+        else
+        {
+            _waitSamples = new(source._waitSamples);
+            _stairs.AddRange(source._stairs);
+            foreach (var (id, bank) in source._banks) _banks.Add(id, new Bank(bank));
+            foreach (var (id, journey) in source._journeys) _journeys.Add(id, journey.Fork());
+        }
+
+        _routes = source._routes.ToImmutable().ToBuilder();
+        _lobbyWalkways = new(source._lobbyWalkways);
+        _walkwayVersion = source._walkwayVersion;
+        _skyDecks = new(source._skyDecks);
+        _skyPorts = new(source._skyPorts);
+        _skyVersion = source._skyVersion;
+        // Placement preview and demolition access caches are lazy, not tick inputs.
     }
 
     public CommandResult ValidateBank(BankDefinition definition, int? replacingId = null)
@@ -295,43 +338,13 @@ public sealed partial class TransportSystem
         if (tick != checked(CurrentTick + 1)) throw new ArgumentOutOfRangeException(nameof(tick), "Transport requires each logical second exactly once.");
         CurrentTick = tick;
         ObserveWorld();
-        foreach (var journey in _journeys.Values)
-        {
-            if (journey.State == JourneyState.Unreachable && journey.RouteVersion != _topologyVersion) Replan(journey);
-            else if (journey.State == JourneyState.Waiting)
-            {
-                if (journey.RouteVersion != _topologyVersion) Replan(journey);
-                if (journey.State == JourneyState.Waiting && CurrentTick - journey.WaitSinceTick >= journey.PatienceTicks)
-                {
-                    journey.TotalWaitTicks += (int)(CurrentTick - journey.WaitSinceTick);
-                    journey.State = JourneyState.Abandoned;
-                    journey.AssignedCarId = null;
-                    _abandoned++;
-                    TrafficObserved?.Invoke(TrafficEvent.Abandoned, journey.PersonId, journey.Floor, 0);
-                }
-            }
-            else if (journey.State == JourneyState.Walking && --journey.RemainingTicks <= 0)
-            {
-                var leg = journey.CurrentLeg!;
-                journey.Floor = leg.ToFloor;
-                journey.X = leg.ToX;
-                journey.LegIndex++;
-                if (DeckFor(leg) is long deck) _world.RecordSkyCrossing(deck);
-                if (leg.Kind == RouteKind.Stair) journey.LegacyTraversalAdmission = false;
-                if (journey.RouteVersion != _topologyVersion)
-                {
-                    if (leg.Kind == RouteKind.Stair && ContinueClosedStack(journey, leg)) continue;
-                    // At the reached shaft, retain the committed hall request and its age
-                    // before validating it against topology changes made during the walk.
-                    if (journey.AssignedCarId != null && journey.CurrentLeg is { Kind: RouteKind.Elevator }) BeginLeg(journey);
-                    Replan(journey);
-                }
-                else BeginLeg(journey);
-            }
-        }
+        int calls = AdvanceJourneys();
+        var proposals = ScoreIndependentBanks(calls);
+        int index = 0;
         foreach (var bank in _banks.Values)
         {
-            AssignHallCalls(bank);
+            if (proposals == null) AssignHallCalls(bank);
+            else foreach (var (journey, car) in proposals[index++]) CommitHallCall(journey, car);
             foreach (var car in bank.Cars.Values)
             {
                 TickCar(bank, car);
@@ -485,7 +498,7 @@ public sealed partial class TransportSystem
         }
         journey.AssignedCarId = null;
         var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree);
-        journey.Route = route ?? [];
+        journey.Route = route == null ? [] : [.. route];
         journey.LegIndex = 0;
         journey.RouteVersion = _topologyVersion;
         if (route is null)
@@ -747,13 +760,30 @@ public sealed partial class TransportSystem
     private static CommandResult Ok(string message) => new(true, message);
     private static CommandResult Fail(string message) => new(false, message);
 
-    private sealed class Bank(BankDefinition definition)
+    private sealed class Bank
     {
         public LiftMaintenance Maintenance = LiftMaintenance.New;
-        public BankDefinition Definition = definition;
+        public BankDefinition Definition;
         public bool OutOfService;
-        public readonly SortedDictionary<int, Car> Cars = new(ShaftDefinitions(definition).ToDictionary(s => s.Id, s => new Car(s.Id, s.X, definition.Stops.Min())));
+        public readonly SortedDictionary<int, Car> Cars = [];
         public Car Car => Cars[1];
+
+        public Bank(BankDefinition definition)
+        {
+            Definition = definition;
+            int floor = definition.Stops.Min();
+            foreach (var shaft in ShaftDefinitions(definition)) Cars.Add(shaft.Id, new Car(shaft.Id, shaft.X, floor));
+        }
+
+        public Bank(Bank source)
+        {
+            // Definitions are cloned at the public boundary and replaced as a
+            // whole on edits. Stops and landing arrays are never written in place.
+            Definition = source.Definition;
+            OutOfService = source.OutOfService;
+            Maintenance = source.Maintenance;
+            foreach (var (id, car) in source.Cars) Cars.Add(id, new Car(car));
+        }
     }
     private sealed class Car(int id, int x, int floor)
     {
@@ -762,6 +792,18 @@ public sealed partial class TransportSystem
         public CarState State;
         public int Floor = floor, TargetFloor = floor, TravelStartFloor = floor, Direction, Timer, Duration;
         public readonly List<long> Passengers = [];
+
+        public Car(Car source) : this(source.Id, source.X, source.Floor)
+        {
+            OutOfService = source.OutOfService;
+            State = source.State;
+            TargetFloor = source.TargetFloor;
+            TravelStartFloor = source.TravelStartFloor;
+            Direction = source.Direction;
+            Timer = source.Timer;
+            Duration = source.Duration;
+            Passengers.AddRange(source.Passengers);
+        }
     }
     private sealed class Journey(long personId, int floor, int x, int destinationFloor, int destinationX, TransportActivity activity, int patienceTicks)
     {
@@ -776,7 +818,9 @@ public sealed partial class TransportSystem
         public long WaitSinceTick;
         public int? AssignedCarId;
         public int CompletedRides;
-        public RouteLeg[] Route = [];
+        public ImmutableArray<RouteLeg> Route = [];
+        // All remaining fields are values. A changed assignment replaces its route.
+        public Journey Fork() => (Journey)MemberwiseClone();
         public RouteLeg? CurrentLeg => LegIndex < Route.Length ? Route[LegIndex] : null;
     }
 }

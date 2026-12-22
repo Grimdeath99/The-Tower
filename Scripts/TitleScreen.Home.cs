@@ -114,7 +114,7 @@ public partial class TitleScreen
         button.MouseDefaultCursorShape = button.Disabled ? CursorShape.Arrow : CursorShape.PointingHand;
         _summary.Text = save == null
             ? _listing == null ? "Checking saves…" : _listing.Entries.Count > 0 ? "No usable saves" : "No saves yet"
-            :  $"{save.Name}  ·  {save.Location}  ·  {save.SavedUtc:g} UTC";
+            : $"{save.Name}  ·  {save.Location}  ·  {save.SavedUtc:g} UTC";
         DistrictHints.Set(button, save == null ? "" : _summary.Text + "\n" + save.Tower + "  ·  #" + save.Id[..8]);
         _warning.Text = _listing?.Warning ?? "";
         Arrange();

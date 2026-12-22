@@ -42,7 +42,7 @@ public partial class Main
             string action = online ? "Isolate " : "Restore ";
             var button = AnalyticsAction("supply-" + system, action + system.ToLowerInvariant(), () =>
             {
-                var result = Session.SetUtilitySupply(system, !online);
+                var result = EditSession().SetUtilitySupply(system, !online);
                 ApplyOperation(result);
                 RenderAnalytics();
                 Canvas.QueueRedraw();
