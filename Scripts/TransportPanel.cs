@@ -35,6 +35,8 @@ public partial class TransportPanel : AcceptDialog
         _built = true;
     }
 
+    internal void ForgetSession() => _session = null;
+
     public void OpenFor(GameSession session, int selectedBankId = 0, int selectedCarId = 1)
     {
         _session = session;

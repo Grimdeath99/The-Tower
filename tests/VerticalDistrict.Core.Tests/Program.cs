@@ -15,6 +15,7 @@ internal static partial class Program
         ("Catalogue loads unique, usable construction definitions", CatalogDefinitions),
         ("Utilities retain six starter systems and register 24 single-storey upgrades once", UtilityRegistry),
         ("Convenience Stores require eight supported bays on a single level", ConvenienceStore),
+        ("Electronics Stores require twelve supported bays on a single level", ElectronicsStore),
         ("Constructor rejects invalid cash and ranks", ConstructorLimits),
         ("Ground and inclusive -10/249 floor boundaries", FloorBoundaries),
         ("All seven ranks enforce their data-driven floor caps", RankCaps),
@@ -166,6 +167,25 @@ internal static partial class Program
         Succeeds(world.BuildRoom("shop", 8, 1));
         Succeeds(world.BuildFloorSpan(2, 0, 8));
         Succeeds(world.BuildRoom("shop", 0, 2));
+    }
+
+    private static void ElectronicsStore()
+    {
+        var old = AlterCatalog(LegacyStore.BeforeElectronics);
+        Equal(ContentFingerprint.ForLobbyCatalog(old), ContentFingerprint.ForLobbyCatalog(_catalog, beforeElectronicsStore: true),
+            "Previous variable lobby catalogue");
+        Equal(ContentFingerprint.ForSkyCatalog(old), ContentFingerprint.ForSkyCatalog(_catalog, beforeElectronicsStore: true),
+            "Previous skybridge catalogue");
+
+        var world = World(rank: 4);
+        Succeeds(world.BuildFloorSpan(1, 0, 11));
+        RejectedUnchanged(world, () => world.BuildRoom("electronics", 0, 1), "Partial electronics support");
+        Succeeds(world.BuildFloorSpan(1, 11, 24));
+        Succeeds(world.BuildRoom("electronics", 0, 1));
+        RejectedUnchanged(world, () => world.BuildRoom("electronics", 11, 1), "Overlap on last bay");
+        Succeeds(world.BuildRoom("electronics", 12, 1));
+        Succeeds(world.BuildFloorSpan(2, 0, 12));
+        Succeeds(world.BuildRoom("electronics", 0, 2));
     }
 
     private static void ConstructorLimits()

@@ -10,7 +10,7 @@ Press **U** and select [Operations](docs/UTILITIES.md#operations) for the six cr
 
 Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Utility-Operations-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Escalators in offices and lobbies](artifacts/VerticalDistrict-Escalator-Views.gif) · [Animated steps](artifacts/VerticalDistrict-Two-Way-Escalators.gif) · [Escalator sprites and previews](artifacts/VerticalDistrict-Escalator-Sprites-Complete.zip) · [Stair sprites and previews](artifacts/VerticalDistrict-Stair-Sprites.zip) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
-**Continue** reopens the last district you saved or loaded, paused at its saved time. **Load Game** lists manual saves, autosaves and backups. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen and test instructions](docs/TITLE_SCREEN.md)
+**Continue** opens the newest compatible primary save at its saved speed. **Load Game** lets you choose a tower and checkpoint by name, location or preview. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen guide](docs/TITLE_SCREEN.md)
 
 For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
@@ -159,6 +159,8 @@ Choose **New district → Two-bank transfer scenario → Start transfer scenario
 
 The [business slices](docs/RETAIL_OPERATIONS.md) now include completed shop purchases, café menus, durable condominium ownership, returning households, safe buyback, and a facility guide with categories and site filters. The [content catalogue](docs/CONTENT_CATALOGUE.md) separates working models from unfinished cinema, event, advertising and infrastructure workflows. Full catalogue completion remains open.
 
+The [Electronics Store](docs/SHOPS.md#electronics-store) in **Build → Shops** has [20 showroom designs](docs/electronics-stores.png), a 12 × 1 footprint and space for 30 shoppers.
+
 The [Convenience Store](docs/SHOPS.md#convenience-store) in **Build → Shops** fits 18 customers in eight bays on one floor. Move the preview to see [20 different storefronts](docs/convenience-stores.png).
 
 Inspect the café or Convenience Store to preview its offerings, then use **Apply offering & default price**. Accepted customers keep their original product, price and service duration. Purchases charge once when actual service completes; closing cancels unpaid work while customers return physically. The inspector separates retained recent purchase counts from lifetime operating finances. Comparable shops share finite customer demand; café lunch demand changes from 11:00 to 14:00. These are original provisional offerings, with no inventory simulation.
@@ -190,7 +192,8 @@ An upper-floor office earns rent after workers actually arrive. A staffed cafe s
 | Cancel tool | Escape or right click |
 | Pause / resume | Space |
 | Simulation speed | Pause / 1x / 2x / 4x buttons |
-| Save / load menu | F6 / F9 |
+| Save game / Load game | Ctrl+S / Ctrl+O (Cmd on macOS) |
+| Quick save / Search saves | F5 / Ctrl+F (Cmd+F on macOS) |
 | Pan | Middle-button drag or arrow keys |
 | Zoom | Mouse wheel or - / + buttons |
 | Ground / floor navigation | Home / Page Up / Page Down |
@@ -207,7 +210,11 @@ Ground is floor 0. Above-ground floors are 0–249 and basements are -1–-10. R
 
 On the title screen, choose **Settings**. In a tower, click the top-right gear or press **P** to open the pause menu, then choose **Settings**. **Apply** commits all categories and **Cancel** discards later edits. Changes to window geometry require confirmation within 15 seconds. The [Settings guide](docs/SETTINGS.md) covers the four audio levels, keyboard shortcuts, camera, accessibility controls and autosave rotation.
 
-Preferences use `user://settings.cfg`. Manual saves, backups and rotating autosaves live separately under `user://saves`. The Load menu shows the resolved folder. Loading validates the tower and resumes paused. Recovering a backup redirects future manual saves to `recovered.json`.
+Choose **Save game → New save** for every checkpoint you want to keep. Names may repeat. The browser shows a short file ID and a preview drawn from the saved tower layout. **Overwrite** requires confirmation and keeps the previous version. **Recover previous** opens it paused and offers **New save** to keep a separate copy.
+
+Each tower has one quick save and, by default, three autosaves rotating every five minutes of active play. Select **Independent tower** before loading to start a separate history. See the [save guide](docs/FEATURES.md#controls-and-saves) for renaming, deletion and portable copies.
+
+Preferences use `user://settings.cfg`. Checkpoints and backups live in `user://vd_saves/`. The first scan copies supported older saves from `user://saves/` into new manual slots and leaves the originals untouched.
 
 ## Desktop acceptance checklist
 

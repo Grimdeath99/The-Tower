@@ -11,6 +11,12 @@ var catalog = ContentCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "const
 var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "locations.json")));
 var rulesJson = File.ReadAllText(Path.Combine(dataPath, "simulation.rules.json"));
 var rules = SimulationRules.Load(rulesJson, catalog);
+var checkpoints = new SaveContinuationCases(catalog, rules, locations);
+if (args is ["--reopen-bridge", var folder])
+{
+    checkpoints.ReopenBridge(folder);
+    return 0;
+}
 var cases = new List<(string Name, Action Test)>();
 UtilitySolverCases.Register(cases);
 GameSessionUtilityCases.Register(cases, catalog, rules, locations);
@@ -793,6 +799,7 @@ LiftMaintenanceCases.Register(cases, catalog, rules, locations);
 CivicCenterCases.Register(cases, catalog, rules, locations);
 TransportActivityCases.Register(cases, catalog, rules, locations);
 SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);
+checkpoints.Register(cases);
 var failures = 0;
 var selected = cases.Where(c => args.Length == 0 || c.Name.Contains(args[0], StringComparison.OrdinalIgnoreCase)).ToArray();
 foreach (var (name, test) in selected)

@@ -15,10 +15,20 @@ internal static class SettingsStorageTests
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "settings.cfg");
         var defaults = new PlayerPrefs();
+        Check(defaults is { AutosaveEnabled: true, AutosaveMinutes: 5, AutosaveSlots: 3 }, "Default save schedule.");
         Check(defaults is { BackgroundQuality: 2, AmbientAnimation: true, BackgroundParallax: true, DecorativeWeather: true },
             "Expected high quality and all background effects on first launch.");
         var missing = DistrictSettings.Load(path);
         Check(missing.Current == defaults && !File.Exists(path) && missing.LoadWarning == "", "First run wrote a file or lost defaults.");
+
+        var prior = Path.Combine(directory, "v2.cfg");
+        File.WriteAllText(prior, "[meta]\nschema=2\n[save]\nhours=3\n");
+        Check(DistrictSettings.Load(prior).Current == defaults, "Earlier default interval did not upgrade.");
+        File.WriteAllText(prior, "[meta]\nschema=2\n[save]\nhours=9\nenabled=false\nslots=2\n[controls]\nbindings=\"save=F7,None;load=F8,None\"");
+        var custom = DistrictSettings.Load(prior);
+        Check(custom.Current is { AutosaveEnabled: false, AutosaveMinutes: 9, AutosaveSlots: 2 } &&
+            DistrictInput.Get(custom.Current.Bindings, "save", 0) == Key.F7 && DistrictInput.Get(custom.Current.Bindings, "load", 0) == Key.F8,
+            "Lost custom interval, disabled state, copies or explicit shortcuts on upgrade.");
 
         // Legacy hours = 0 meant off, and both kinds of sound shared a single gain.
         const string old = "[save]\nhours=0\n[audio]\nmaster=0.8\nmusic=0.0\nvolume=0.25\n[ui]\ntext_size=17\n[extension]\nother=9\n";
@@ -35,18 +45,21 @@ internal static class SettingsStorageTests
             BackgroundQuality = 0, AmbientAnimation = false, BackgroundParallax = false, DecorativeWeather = false,
             TextSize = 20, HighContrast = true, ReducedMotion = true, TooltipDelay = 1.4,
             PanSpeed = 780, DragSensitivity = .5, ZoomSensitivity = 2.5, EdgeSpeed = 760, EdgeScroll = true,
-            AutosaveEnabled = true, AutosaveHours = 9, AutosaveSlots = 2,
-            Bindings = DistrictInput.Normalize("pause=Y,None;menu=I,None")
+            AutosaveEnabled = true, AutosaveMinutes = 9, AutosaveSlots = 8,
+            Bindings = DistrictInput.Normalize("pause=Y,None;menu=I,None;save=CmdOrCtrl+K,None")
         };
         Check(!string.IsNullOrEmpty(next.Bindings), "Binding fixture has no overrides.");
         Check(migrated.TryCommit(next, out var error), "Apply failed. " + error);
         string first = File.ReadAllText(path);
-        Check(notifications == 1 && first.Contains("other=9") && File.ReadAllText(path + ".bak") == old,
+        Check(notifications == 1 && first.Contains("other=9") && first.Contains("minutes=9") && !first.Contains("hours=")
+            && File.ReadAllText(path + ".bak") == old,
             "First commit lost the previous version, unrelated entries or its notification.");
         var reopened = DistrictSettings.Load(path);
         Check(reopened.LoadWarning == "" && reopened.Current == next, "Restart did not restore the accepted preferences.");
         Check(!migrated.TryCommit(next with { TooltipDelay = double.NaN }, out error) && !string.IsNullOrWhiteSpace(error) &&
             !migrated.TryCommit(next with { FrameLimit = -7 }, out _) &&
+            !migrated.TryCommit(next with { AutosaveMinutes = 61 }, out _) &&
+            !migrated.TryCommit(next with { AutosaveSlots = 0 }, out _) &&
             !migrated.TryCommit(next with { BackgroundQuality = -1 }, out _) &&
             !migrated.TryCommit(next with { BackgroundQuality = 3 }, out _) &&
             !migrated.TryCommit(next with { Bindings = "obsolete_action=C,None" }, out _) &&

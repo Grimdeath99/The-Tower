@@ -7,7 +7,7 @@ namespace VerticalDistrict.Game;
 
 public sealed partial class DistrictSettings
 {
-    private const int Schema = 2;
+    private const int Schema = 3;
     private const int MaxBytes = 256 * 1024;
     private string? _acceptedText;
 
@@ -89,8 +89,12 @@ public sealed partial class DistrictSettings
             // The unversioned menu shared a single level for UI and game cues.
             // A saved interval of zero was the original way to switch autosaves off.
             var effects = Read("audio", "volume", d.Volume);
-            var hours = Read("save", "hours", d.AutosaveHours);
+            // Before v3 a game hour took one minute at normal speed. Retain
+            // custom intervals at that speed and upgrade the old 3-hour default.
+            var hours = version < 3 ? Read("save", "hours", 3) : 3;
             var legacyOff = version == 1 && hours == 0;
+            var minutes = version == 3 ? Read("save", "minutes", d.AutosaveMinutes)
+                : hours is >= 1 and <= 12 and not 3 ? hours : d.AutosaveMinutes;
             prefs = Normalize(d with
             {
                 MasterVolume = Read("audio", "master", d.MasterVolume),
@@ -118,7 +122,7 @@ public sealed partial class DistrictSettings
                 ZoomSensitivity = Read("camera", "zoom_sensitivity", d.ZoomSensitivity),
                 Bindings = Read("controls", "bindings", d.Bindings),
                 AutosaveEnabled = Read("save", "enabled", !legacyOff),
-                AutosaveHours = legacyOff ? d.AutosaveHours : hours,
+                AutosaveMinutes = minutes,
                 AutosaveSlots = Read("save", "slots", d.AutosaveSlots)
             }, out var invalid);
             if (badType || invalid.Length != 0)
@@ -164,7 +168,8 @@ public sealed partial class DistrictSettings
         cfg.SetValue("camera", "zoom_sensitivity", p.ZoomSensitivity);
         cfg.SetValue("controls", "bindings", p.Bindings);
         cfg.SetValue("save", "enabled", p.AutosaveEnabled);
-        cfg.SetValue("save", "hours", p.AutosaveHours);
+        if (cfg.HasSectionKey("save", "hours")) cfg.EraseSectionKey("save", "hours");
+        cfg.SetValue("save", "minutes", p.AutosaveMinutes);
         cfg.SetValue("save", "slots", p.AutosaveSlots);
         return cfg.EncodeToText();
     }

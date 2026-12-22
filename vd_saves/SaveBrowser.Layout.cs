@@ -1,0 +1,215 @@
+using Godot;
+using VerticalDistrict.Core.Persistence;
+using static Godot.Control;
+
+namespace VerticalDistrict.Game;
+
+internal partial class SaveBrowser
+{
+    private static readonly Color Ink = new("edf6ff"), Cyan = new("78dcf8"),
+        Muted = new("aec7dc"), Amber = new("ffc18c");
+    private Label _heading = null!, _status = null!, _count = null!;
+    private LineEdit _name = null!, _search = null!, _renameField = null!;
+    private HBoxContainer _newRow = null!;
+    private VBoxContainer _rows = null!;
+    private ScrollContainer _scroll = null!;
+    private Button _new = null!, _primary = null!, _recover = null!, _export = null!,
+        _import = null!, _close = null!, _refresh = null!, _setup = null!, _rename = null!, _delete = null!;
+    private CheckButton _fork = null!;
+    private ConfirmationDialog _confirm = null!, _renameDialog = null!;
+    private FileDialog _file = null!;
+    private readonly Dictionary<string, Button> _buttons = new();
+    private readonly Dictionary<string, Texture2D> _previews = new();
+
+    private static T Add<T>(Node parent, T child) where T : Node
+    {
+        parent.AddChild(child);
+        return child;
+    }
+
+    private static StyleBoxFlat Surface(string fill, string border, int x, int y, int line = 1)
+    {
+        var box = new StyleBoxFlat
+        {
+            BgColor = new(fill), BorderColor = new(border), ContentMarginLeft = x, ContentMarginRight = x,
+            ContentMarginTop = y, ContentMarginBottom = y, AntiAliasing = false
+        };
+        box.SetBorderWidthAll(line);
+        return box;
+    }
+
+    private static Label Caption(Node parent, string text, Color color, int size)
+    {
+        var label = Add(parent, new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore });
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        return label;
+    }
+
+    private static Button Command(Node parent, string id, string text, Action run, bool accent = false)
+    {
+        var button = Add(parent, new Button
+        {
+            Name = id, Text = text, CustomMinimumSize = new(0, 46),
+            MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All
+        });
+        if (accent)
+        {
+            button.AddThemeStyleboxOverride("normal", Surface("155576", "62c5e8", 22, 8));
+            button.AddThemeStyleboxOverride("hover", Surface("1d698a", "97ebff", 22, 8));
+        }
+        button.AddThemeStyleboxOverride("focus", Surface("00000000", "89eeff", 0, 0, 2));
+        button.Pressed += run;
+        return button;
+    }
+
+    private static LineEdit Field(Node parent, string id, string hint) => Add(parent, new LineEdit
+    {
+        Name = id, PlaceholderText = hint, ClearButtonEnabled = true, CustomMinimumSize = new(0, 46),
+        SizeFlagsHorizontal = SizeFlags.ExpandFill
+    });
+
+    internal void Build(SaveSession saves, Theme theme)
+    {
+        _saves = saves;
+        Theme = theme;
+        CloseRequested += Cancel;
+        var panel = Add(this, new PanelContainer());
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        panel.AddThemeStyleboxOverride("panel", Surface("0c1a2e", "547491", 30, 24, 2));
+        var body = Add(panel, new VBoxContainer());
+        body.AddThemeConstantOverride("separation", 14);
+        var header = Add(body, new HBoxContainer());
+        _heading = Caption(header, "", Ink, 48);
+        _heading.AddThemeFontOverride("font", Main.PixelHeading);
+        _heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _count = Caption(header, "", Cyan, 17);
+        _close = Command(header, "SaveClose", "Back   ·   Esc", Cancel);
+        Add(body, new ColorRect { Color = new("33536e"), CustomMinimumSize = new(0, 2) });
+
+        _newRow = Add(body, new HBoxContainer());
+        _name = Field(_newRow, "SaveName", "Name this checkpoint");
+        _new = Command(_newRow, "NewSave", "New save", () => Save(null), true);
+        _name.TextSubmitted += _ => { if (!_new.Disabled) Save(null); };
+        _name.TextChanged += _ => UpdateActions();
+
+        var tools = Add(body, new HBoxContainer());
+        _search = Field(tools, "SaveSearch", "Search files");
+        _search.TextChanged += _ => Render(_selected?.Id);
+        _refresh = Command(tools, "SaveRefresh", "Refresh", () => Refresh(_selected?.Id));
+        _import = Command(tools, "ImportFile", "Import file", () => ChooseFile(true));
+        _scroll = Add(body, new ScrollContainer
+        {
+            Name = "SaveList", SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        });
+        _rows = Add(_scroll, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _rows.AddThemeConstantOverride("separation", 7);
+        _status = Caption(body, "", Muted, 16);
+        _status.Name = "SaveStatus";
+        _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = new(0, 42);
+
+        var actions = Add(body, new HBoxContainer());
+        _rename = Command(actions, "RenameSave", "Rename", Rename);
+        _delete = Command(actions, "DeleteSave", "Delete", Delete);
+        _delete.AddThemeColorOverride("font_color", Amber);
+        _export = Command(actions, "ExportCopy", "Export copy", () => ChooseFile(false));
+        _recover = Command(actions, "RecoverPrevious", "Recover previous", () => Load(true));
+        Add(actions, new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        _fork = Add(actions, new CheckButton { Text = "Independent tower", Name = "ForkTower",
+            TooltipText = "Start a separate quick save and autosave history for this tower." });
+        _setup = Command(actions, "CreateDistrict", "New Game", () => Finish(_startNew!));
+        _primary = Command(actions, "SavePrimary", "Load game", Primary, true);
+
+        _confirm = Add(this, new ConfirmationDialog
+        {
+            Name = "SaveConfirm", Exclusive = true, MinSize = new(630, 178), CancelButtonText = "Cancel",
+            DialogAutowrap = true, Theme = theme
+        });
+        _confirm.Confirmed += () => { var run = _confirmed; _confirmed = null; run?.Invoke(); };
+        _confirm.Canceled += () => { _confirmed = null; RestoreFocus(); };
+        _renameDialog = Add(this, new ConfirmationDialog
+        {
+            Name = "RenameDialog", Title = "Rename save", OkButtonText = "Rename", Exclusive = true,
+            MinSize = new(570, 160), Theme = theme
+        });
+        var editor = Add(_renameDialog, new VBoxContainer());
+        Caption(editor, "New name  ·  1–64 visible characters", Muted, 17);
+        _renameField = Field(editor, "RenameField", "Save name");
+        _renameField.TextChanged += _ => ValidateRename();
+        _renameDialog.RegisterTextEnter(_renameField);
+        _renameDialog.Canceled += RestoreFocus;
+        _renameDialog.Confirmed += CommitRename;
+        _file = Add(this, new FileDialog
+        {
+            Name = "PortableFile", Exclusive = true, Access = FileDialog.AccessEnum.Filesystem,
+            Filters = ["*.vdsave ; Vertical District"], ModeOverridesTitle = false,
+            OverwriteWarningEnabled = false, DeletingEnabled = false, Theme = theme
+        });
+        _file.FileSelected += Transfer;
+        _file.Canceled += RestoreFocus;
+    }
+
+    private static StyleBoxFlat RowStyle(bool selected)
+    {
+        var style = Surface(selected ? "143d55" : "122840", selected ? "71dfff" : "28465f", 17, 10);
+        style.BorderWidthLeft = selected ? 5 : 1;
+        return style;
+    }
+
+    private void AddRow(SaveEntry entry, bool duplicate)
+    {
+        var button = Add(_rows, new Button
+        {
+            Name = "Slot_" + entry.Id, CustomMinimumSize = new(0, 94), FocusMode = FocusModeEnum.All,
+            MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = entry.Name + "\n" + entry.Id
+        });
+        _buttons.Add(entry.Id, button);
+        button.AddThemeStyleboxOverride("normal", RowStyle(false));
+        button.AddThemeStyleboxOverride("hover", Surface("1a3954", "548bad", 17, 10));
+        button.AddThemeStyleboxOverride("focus", Surface("00000000", "84e5ff", 0, 0, 2));
+        var line = Add(button, new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore });
+        line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        line.OffsetLeft = 12;
+        line.OffsetRight = -18;
+        line.AddThemeConstantOverride("separation", 18);
+        var image = Add(line, new TextureRect
+        {
+            Name = "TowerPreview", MouseFilter = MouseFilterEnum.Ignore,
+            CustomMinimumSize = new(144, 72), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = CanvasItem.TextureFilterEnum.Linear
+        });
+        if (entry.Preview != null)
+        {
+            if (!_previews.TryGetValue(entry.Id, out var texture))
+                _previews[entry.Id] = texture = TowerThumbnail.Render(entry.Preview);
+            image.Texture = texture;
+        }
+        else Caption(image, "Unavailable", Muted, 15).SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        var left = Add(line, new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore,
+            Alignment = BoxContainer.AlignmentMode.Center
+        });
+        left.AddThemeConstantOverride("separation", 3);
+        var title = Caption(left, entry.Name, entry.Usable ? Ink : Amber, 19);
+        title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var details = Caption(left, entry.Usable ? $"{entry.Tower}   ·   {entry.Location}   ·   {entry.Clock}" :
+            entry.Error ?? "Unavailable", entry.Usable ? Muted : Amber, 16);
+        details.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+
+        var right = Add(line, new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore,
+            Alignment = BoxContainer.AlignmentMode.Center });
+        right.AddThemeConstantOverride("separation", 3);
+        string tag = entry.Kind.ToString().ToUpperInvariant();
+        if (duplicate || !entry.Usable) tag += "    #" + entry.Id[..Math.Min(8, entry.Id.Length)];
+        tag += entry.HasBackup ? "    ·    Backup available" : "    ·    No backup";
+        Caption(right, tag, Cyan, 15).HorizontalAlignment = HorizontalAlignment.Right;
+        Caption(right, entry.SavedUtc == default ? "" : $"{entry.SavedUtc:yyyy-MM-dd   HH:mm:ss} UTC",
+            Muted, 15).HorizontalAlignment = HorizontalAlignment.Right;
+        button.FocusEntered += () => Select(entry);
+        button.Pressed += () => Select(entry);
+    }
+}

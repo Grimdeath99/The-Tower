@@ -169,7 +169,7 @@ public partial class SettingsControls
         if (Draft.EdgeScroll)
             RangeRow("EdgeSpeed", "Edge speed", "Camera pixels per second.", 100, 1200, 10, Draft.EdgeSpeed,
                 v => $"{v}", v => Edit(Draft with { EdgeSpeed = (int)v }));
-        Note("Select a shortcut and press a key. Escape cancels. Lobby height keys take priority while building a lobby.");
+        Note($"Select a shortcut and press a key. Save, load, quick save and search also accept {DistrictInput.CommandLabel} combinations. Escape cancels. Lobby height keys take priority while building a lobby.");
         var header = Row("Keyboard shortcuts");
         foreach (var text in new[] { "Primary", "Secondary" })
         {
@@ -230,15 +230,15 @@ public partial class SettingsControls
 
     private void SavingPage()
     {
-        Toggle("AutosaveEnabled", "Autosave", "Save your tower as game time passes.", Draft.AutosaveEnabled,
+        Toggle("AutosaveEnabled", "Autosave", "Save your tower while you play.", Draft.AutosaveEnabled,
             v => { Edit(Draft with { AutosaveEnabled = v }); Rebuild("AutosaveEnabled"); });
         if (Draft.AutosaveEnabled)
         {
-            RangeRow("AutosaveHours", "Interval", "Measured in game hours.", 1, 12, 1, Draft.AutosaveHours,
-                v => $"{v} h", v => Edit(Draft with { AutosaveHours = (int)v }));
-            RangeRow("AutosaveSlots", "Rotating autosaves", "Slots to reuse for future saves.", 1, 3, 1, Draft.AutosaveSlots,
+            RangeRow("AutosaveMinutes", "Interval", "Real minutes of active play at any speed.", 1, 60, 1, Draft.AutosaveMinutes,
+                v => $"{v} min", v => Edit(Draft with { AutosaveMinutes = (int)v }));
+            RangeRow("AutosaveSlots", "Rotating autosaves", "Copies to keep per tower.", 1, 10, 1, Draft.AutosaveSlots,
                 v => $"{v}", v => Edit(Draft with { AutosaveSlots = (int)v }));
         }
-        Note("Paused time does not count. Changing the rotation keeps manual saves and leaves older slots on disk.");
+        Note("The timer stops during pauses, dialogs and loading. Reducing the rotation leaves older files on disk. Manual saves and quick saves stay separate.");
     }
 }

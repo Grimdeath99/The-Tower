@@ -28,16 +28,16 @@ public partial class Main
 
     private bool RunGameplayKey(InputEventKey key)
     {
-        if (key.CtrlPressed || key.MetaPressed || key.AltPressed) return false;
+        bool modified = key.CtrlPressed || key.MetaPressed || key.AltPressed;
         // Escape and F11 are fixed fallback controls outside of the rebindable gameplay map.
-        if (key.Keycode == Key.Escape)
+        if (!modified && key.Keycode == Key.Escape)
         {
             if (ActiveTool != "select") SetTool("select");
             else if (CardCatalogueOpen) ShowSidebarHome(false);
             else OpenPauseMenu();
             return true;
         }
-        if (key.Keycode == Key.F11) { ToggleFullscreen(); return true; }
+        if (!modified && key.Keycode == Key.F11) { ToggleFullscreen(); return true; }
         var action = DistrictInput.Match(key, IsLobbyTool || ActiveTool == "sky-lobby");
         if (ActiveTool == "sky-lobby" && action is "lobby_1" or "lobby_2" or "lobby_3")
         {
@@ -68,8 +68,9 @@ public partial class Main
             case "speed_1": SwitchSpeed(1); break;
             case "speed_2": SwitchSpeed(2); break;
             case "speed_4": SwitchSpeed(4); break;
-            case "save": SaveManual(); break;
-            case "load": OpenSaveMenu(); break;
+            case "save": OpenSaveGame(); break;
+            case "load": OpenLoadGame(); break;
+            case "quick_save": QuickSave(); break;
             case "hotel":
                 FocusBuildEntry("Hotel", "hotel-room");
                 break;

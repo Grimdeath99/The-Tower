@@ -46,6 +46,7 @@ public partial class Main : Control
             InitializeServices();
             CreateTheme();
             ApplyContrast(Preferences.HighContrast);
+            InitializeSaving();
             InitializeSettingsChecks();
             if (!IsSkyExample && IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
             {

@@ -14,7 +14,8 @@ The clock starts at 07:55. Workers enter through the lobby at 08:00, walk to the
 - Open **People** to find off-screen, overlapping or riding people. Search by ID/role and filter waiting, riding, room activity, walking or missing routes. **Locate selected person** centers the camera on that person or their car. Large lists show the first 500 matches; a narrower search reaches other IDs.
 - A person shows stable ID, role, activity, destination, location, wait/patience, accumulated journey wait and any applicable scheduled action. Departure leaves an explicit unavailable-person message instead of inventing a continuing occupant.
 - Select a car/shaft to see served floors, capacity, current state, occupancy, onboard IDs, requested stops, directional floor queues and oldest waits. **Configure selected bank** opens the existing Transport controls for that bank.
-- **Space** pauses; the speed buttons select 1×, 2× or 4×. Inspection and camera movement do not advance authoritative simulation. F6 saves and F9 opens Load; loading resumes paused.
+- **Space** pauses. The speed buttons select 1×, 2× or 4×. Inspection and camera movement leave the simulation unchanged.
+- To compare a car and its queue at the same instant, pause before using **Ctrl+S → New save**. Press **Ctrl+O** and load that checkpoint. The tower returns at its saved speed, including pause. Use **Cmd** on macOS. **F5** makes a quick save.
 
 ## Acceptance and evidence
 

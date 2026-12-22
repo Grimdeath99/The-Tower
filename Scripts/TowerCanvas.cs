@@ -38,6 +38,14 @@ public partial class TowerCanvas : Control
         Resized += () => { if (!_viewInitialized && Size.X > 100 && Size.Y > 100) ResetView(); QueueRedraw(); };
         MouseDefaultCursorShape = CursorShape.Cross;
     }
+    internal void ForgetSession()
+    {
+        _overlaySession = _roomSession = null;
+        _pricedState = default;
+        _lobbyState = default;
+        _forecastKey = default;
+    }
+
     public void ResetView()
     {
         _viewInitialized = Size.X > 100 && Size.Y > 100;

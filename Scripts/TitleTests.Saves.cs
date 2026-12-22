@@ -1,0 +1,134 @@
+using Godot;
+using System.IO;
+
+namespace VerticalDistrict.Game;
+
+internal partial class TitleTests
+{
+    private async Task CheckSaveBrowser(string initial)
+    {
+        var confirm = Find<ConfirmationDialog>("SaveConfirm");
+        Button Command(string id) => Find<Button>(id);
+        Button Named(string name) => Rows.Single(r => r.TooltipText.StartsWith(name + "\n"));
+        async Task Open(Key key)
+        {
+            Press(key, true);
+            await Until(() => Browser.Visible && !Command("SaveRefresh").Disabled, "save browser via " + key);
+        }
+
+        // Cancellation must restore both the active clock and the pause-menu focus.
+        Press(Key.Space);
+        await Frames(5);
+        Press(Key.P);
+        await Frames();
+        var pause = Find<AcceptDialog>("PauseMenu");
+        var save = pause.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "Save game");
+        await Click(save);
+        await Until(() => Browser.Visible && !Command("SaveRefresh").Disabled, "pause save");
+        var held = Game.Session.Serialize();
+        var zoom = Game.Canvas.Zoom;
+        var tool = Game.ActiveTool;
+        Press(Key.X);
+        Press(Key.Key3);
+        Press(Key.Plus);
+        var point = Game.Canvas.GetGlobalTransformWithCanvas() * Game.Canvas.CellCenter(12, 0);
+        foreach (bool down in new[] { true, false })
+            GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
+        await Frames(5);
+        Check(Game.BlocksWorldInput && Game.Session.Serialize() == held && Game.Canvas.Zoom == zoom && Game.ActiveTool == tool,
+            "Browser let tower input or clock through");
+        Press(Key.Escape);
+        await Frames();
+        Check(pause.Visible && pause.GuiGetFocusOwner() == save && Game.Session.Serialize() == held,
+            $"Pause focus lost on cancel, pause {pause.Visible}, browser {Browser.Visible}, focus {(pause.GuiGetFocusOwner() as Button)?.Text}, held {Game.Session.Serialize() == held}");
+        Press(Key.Escape);
+        await Frames(8);
+        Check(Game.Session.Serialize() != held, "Cancel lost running speed");
+        Press(Key.Space);
+        await Frames();
+        var before = Game.Session.Serialize();
+        Check(before != initial, "Expected two different tower states");
+
+        await Open(Key.S);
+        Check(Rows.Length == 1 && Focus?.Name == "SaveName", "Save UI initial focus");
+        var field = Find<LineEdit>("SaveName");
+        field.Text = "Harbor Lights";
+        await Click(Command("NewSave"));
+        await Until(() => !Browser.Visible, "duplicate name save");
+        Check(Directory.GetFiles(Library, "*.vdsave").Length == 2, "Duplicate name overwrote a file");
+        Press(Key.F5);
+        await Until(() => Directory.GetFiles(Library, "*.vdsave").Length == 3, "quick save");
+        await Open(Key.S);
+        Check(Rows.Length == 3 && Rows.All(r => r.FindChild("TowerPreview", true, false) is TextureRect { Texture: not null }),
+            "Missing saved tower thumbnails");
+        await Click(Named("Quick save"));
+        Check(Command("SavePrimary").Disabled, "Quick save could be manually overwritten");
+        Press(Key.F, true);
+        var search = Find<LineEdit>("SaveSearch");
+        Check(Focus == search, "Search shortcut");
+        search.Text = "Harbor";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        await Frames();
+        Check(Rows.Length == 2, "Search should include both matching files");
+        Press(Key.Down);
+        await Frames();
+        var selected = Rows.First();
+        var path = Path.Combine(Library, selected.Name.ToString()[5..] + ".vdsave");
+        var prior = File.ReadAllBytes(path);
+        Check(Focus == selected && !Command("SavePrimary").Disabled, "Keyboard row selection");
+        await Click(Command("SavePrimary"));
+        Check(confirm.Visible && confirm.DialogText.Contains("Harbor Lights"), "Missing overwrite confirmation");
+        Press(Key.Escape);
+        await Frames();
+        Check(Browser.Visible && !confirm.Visible && File.ReadAllBytes(path).SequenceEqual(prior) && !File.Exists(path + ".prev"),
+            "Cancel overwrote a save");
+        await Click(Command("SavePrimary"));
+        await Click(confirm.GetOkButton());
+        await Until(() => !Browser.Visible, "confirmed overwrite");
+        Check(File.ReadAllBytes(path + ".prev").SequenceEqual(prior), "Overwrite lost the previous copy");
+
+        await Open(Key.O);
+        Check(!field.IsVisibleInTree(), "Load showed Save controls");
+        await Click(Rows.Single(r => r.Name == "Slot_" + Path.GetFileNameWithoutExtension(path)));
+        await Click(Command("RenameSave"));
+        var rename = Find<ConfirmationDialog>("RenameDialog");
+        Check(rename.Visible, "Rename dialog");
+        var renameField = Find<LineEdit>("RenameField");
+        renameField.Text = "North pier · Å";
+        renameField.EmitSignal(LineEdit.SignalName.TextChanged, renameField.Text);
+        await Click(rename.GetOkButton());
+        await Until(() => Rows.Any(r => r.TooltipText.StartsWith("North pier")) && !Command("SaveRefresh").Disabled, "rename");
+        var renamed = File.ReadAllBytes(path);
+        Check(File.ReadAllBytes(path + ".prev").SequenceEqual(prior), "Rename changed backup");
+        await Capture("save-browser");
+        await Click(Command("SavePrimary"));
+        Check(confirm.Visible && confirm.DialogText.Contains("North pier"), "Load skipped replacement confirmation");
+        Press(Key.Escape);
+        await Frames();
+        Check(Browser.Visible && Game.Session.Serialize() == before, "Canceled load changed the active tower");
+        await Click(Command("RecoverPrevious"));
+        await Click(confirm.GetOkButton());
+        await Until(() => Browser.Visible && field.IsVisibleInTree() && !Command("NewSave").Disabled, "recovery offer");
+        Check(Game.Session.Serialize() == before && File.ReadAllBytes(path).SequenceEqual(renamed)
+            && File.ReadAllBytes(path + ".prev").SequenceEqual(prior), "Recovery modified files or chose the wrong tower");
+        Press(Key.Escape);
+        await Frames();
+
+        await Open(Key.O);
+        await Click(Named("North pier · Å"));
+        await Click(Command("DeleteSave"));
+        Check(confirm.Visible && confirm.DialogText.Contains("North pier") && confirm.DialogText.Contains("previous"),
+            "Delete confirmation missing file or backup");
+        Press(Key.Escape);
+        await Frames();
+        Check(File.Exists(path) && File.Exists(path + ".prev"), "Canceled delete removed a generation");
+        await Click(Command("DeleteSave"));
+        await Click(confirm.GetOkButton());
+        await Until(() => Rows.Length == 2 && !Command("SaveRefresh").Disabled, "delete");
+        Check(!File.Exists(path) && !File.Exists(path + ".prev") && Game.Session.Serialize() == before,
+            "Delete changed play or retained a generation");
+        Press(Key.Escape);
+        await Frames();
+        GD.Print("SAVE_BROWSER_PASS: preview, pause and focus, shortcuts, duplicates, search, overwrite, rename, recovery and delete.");
+    }
+}

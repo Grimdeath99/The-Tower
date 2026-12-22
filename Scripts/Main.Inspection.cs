@@ -268,6 +268,11 @@ public partial class Main
 
     private void ResetSessionView()
     {
+        _financeSession = null;
+        _pendingDemolition = null;
+        _removingPiece = null;
+        _transportPanel.ForgetSession();
+        Canvas.ForgetSession();
         _utilityReportRoom = MovingUtility = null;
         UtilityOverlay = _preferredUtilityOverlay;
         _removedRoom = null;
@@ -275,7 +280,8 @@ public partial class Main
         _hiddenShafts.Clear();
         _shownBank = null;
         ClearBlueprint();
-        _runner.Reset(); _lastAutosaveBucket = 0; _lastNoticeTick = -1; _manualFileName = "district.json";
+        _runner.Reset(); _lastNoticeTick = -1;
+        _resumeSpeed = 1;
         _runner.SetSpeed(OS.GetCmdlineUserArgs().Contains("--construction-smoke") ? 0 : 1);
         ClearEntitySelection();
         foreach (var window in _managementWindows) window.Hide();

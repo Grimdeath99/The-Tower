@@ -28,11 +28,11 @@ public partial class TowerCanvas
 
     // Reserve the first bay for the angled left wall, door and mat, including
     // the shopper's eight-pixel half-width. The counter is anchored at the right.
-    private const int ConvenienceAisleStart = Bay + 8;
-    internal static int ConvenienceQueueX(int width, int rank)
+    private const int StoreAisleStart = Bay + 8;
+    internal static int StoreQueueX(int width, int rank, int capacity)
     {
         int front = width - 46;
-        return front - rank * (front - ConvenienceAisleStart) / 17;
+        return front - rank * (front - StoreAisleStart) / (capacity - 1);
     }
 
     private readonly record struct OccupantPost(long RoomId, PersonActivity Activity, int Slot);
@@ -154,7 +154,7 @@ public partial class TowerCanvas
             // Stand clear of the service counter. The café till is on the left,
             // the shop till on the right, with the head of the queue facing it.
             bool cafe = room.DefinitionId == "cafe";
-            x = room.DefinitionId == "shop" ? ConvenienceQueueX(width, rank)
+            x = room.DefinitionId is "shop" or "electronics" ? StoreQueueX(width, rank, view.Capacity)
                 : cafe ? 42 + 12 * rank : width - 47 - 12 * rank;
             if (x > width - 8 || x < 8) x = 10 + 12 * (rank % 2);
             inset = 5;
@@ -183,7 +183,7 @@ public partial class TowerCanvas
             var definition = OwnerGame.Catalog.Get(room.DefinitionId);
             if (definition.Service != null) x = ServiceAisle(definition, width, job.Kind);
             else if (job.Kind == ServiceTaskKind.Assistance)
-                x = room.DefinitionId == "shop" ? ConvenienceAisleStart : 10;
+                x = room.DefinitionId is "shop" or "electronics" ? StoreAisleStart : 10;
             else if (job.Kind == ServiceTaskKind.Linen) x = width - 10;
             else if (job.Kind == ServiceTaskKind.Recycling) x = width / 3;
         }
@@ -191,19 +191,26 @@ public partial class TowerCanvas
         {
             var posts = OccupantPosts(room.DefinitionId);
             bool retail = view.Profile.Activity == RoomActivityPolicy.Counter && room.DefinitionId != "cafe";
-            // Two service positions beside the till, followed by aisle anchors
-            // every 14 pixels. No seats or real staff are implied by an empty till.
-            bool convenience = room.DefinitionId == "shop";
-            int count = convenience ? view.Capacity : retail ? 3 + (width - 56) / 14 : posts.Length;
+            // The first two slots are checkout positions. All 30 electronics
+            // customers can be browsing before the first order reaches the till.
+            bool store = room.DefinitionId is "shop" or "electronics";
+            int count = store ? view.Capacity + 2 : retail ? 3 + (width - 56) / 14 : posts.Length;
             if (count == 0) return false;
             if (_boundRooms.Add(room.Id)) BindOccupants(view, count, focus);
             if (!_posts.TryGetValue(person.Id, out var post)) return false;
             int slot = post.Slot;
             if (Zoom < .35f && slot >= 2 && slot % 2 != 0 && focus != person.Id) return false;
-            x = !retail ? posts[slot] : slot switch
+            if (store && slot >= 2)
+            {
+                // Spread early arrivals between display islands before filling
+                // adjacent positions. Eleven is coprime to both capacities.
+                int aisle = (slot - 2) * 11 % view.Capacity;
+                x = StoreQueueX(width, aisle, view.Capacity);
+                inset = 9 + aisle % 2 * 6;
+            }
+            else x = !retail ? posts[slot] : slot switch
             {
                 0 => width - 33, 1 => width - 15,
-                _ when convenience => ConvenienceQueueX(width, slot - 2),
                 _ => width - 48 - (slot - 2) * 14
             };
             // Each column in office.png has its own desk arrangement. Keep the

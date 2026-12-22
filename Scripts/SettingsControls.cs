@@ -82,7 +82,7 @@ public partial class SettingsControls : Control
                 EdgeScroll = d.EdgeScroll, EdgeSpeed = d.EdgeSpeed },
             Section.Interface => Draft with { TextSize = d.TextSize, TooltipDelay = d.TooltipDelay,
                 ReducedMotion = d.ReducedMotion, HighContrast = d.HighContrast },
-            Section.Saving => Draft with { AutosaveHours = d.AutosaveHours, AutosaveEnabled = d.AutosaveEnabled,
+            Section.Saving => Draft with { AutosaveMinutes = d.AutosaveMinutes, AutosaveEnabled = d.AutosaveEnabled,
                 AutosaveSlots = d.AutosaveSlots },
             Section.Backgrounds => Draft with { BackgroundQuality = d.BackgroundQuality, AmbientAnimation = d.AmbientAnimation,
                 BackgroundParallax = d.BackgroundParallax, DecorativeWeather = d.DecorativeWeather },
@@ -242,12 +242,17 @@ public partial class SettingsControls : Control
         {
             GetViewport().SetInputAsHandled();
             if (!e.Pressed || e.Echo || _openingKey != Key.None || _openingMouse) return;
-            if (e.CtrlPressed || e.AltPressed || e.MetaPressed || e.ShiftPressed || !DistrictInput.Supported(key))
+            bool allowCommand = _capture is { } target && DistrictInput.SupportsCommand(target.Id);
+            if (allowCommand && key is Key.Ctrl or Key.Meta) return;
+            bool command = allowCommand && e.IsCommandOrControlPressed() && !(e.CtrlPressed && e.MetaPressed);
+            if (e.AltPressed || e.ShiftPressed || (!command && (e.CtrlPressed || e.MetaPressed)) || !DistrictInput.Supported(key))
             {
-                _dialogBody.Text = "Choose one unmodified letter, number, function or navigation key. Escape cancels.";
+                _dialogBody.Text = allowCommand
+                    ? $"Choose a key on its own or with {DistrictInput.CommandLabel}. Escape cancels."
+                    : "Choose one unmodified letter, number, function or navigation key. Escape cancels.";
                 return;
             }
-            CaptureKey(key);
+            CaptureKey(command ? key | DistrictInput.Command : key);
             return;
         }
         if (!e.Pressed) return;

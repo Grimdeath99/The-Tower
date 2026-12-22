@@ -1771,7 +1771,7 @@
     {
       "id": "electronics",
       "model": "Shop",
-      "capacity": 10,
+      "capacity": 30,
       "priceMinor": 9400,
       "upkeepMinor": 4400,
       "staffSalaryMinor": 6300,

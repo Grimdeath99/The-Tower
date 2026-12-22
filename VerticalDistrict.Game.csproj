@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Scripts/**/*.cs" />
+    <Compile Include="vd_saves/**/*.cs" />
     <ProjectReference Include="src/VerticalDistrict.Core/VerticalDistrict.Core.csproj" />
   </ItemGroup>
 </Project>

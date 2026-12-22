@@ -15,11 +15,14 @@ internal partial class TitleTests : Node
     }
 
     private Main Game => (Main)GetTree().CurrentScene;
-    private Control? Focus => GetViewport().GuiGetFocusOwner();
+    private SaveBrowser Browser => Game.GetNode<SaveBrowser>("SaveBrowser");
+    private Control? Focus => Browser.Visible ? Browser.GuiGetFocusOwner() : GetViewport().GuiGetFocusOwner();
+    private Button[] Rows => Browser.FindChildren("Slot_*", "Button", true, false).OfType<Button>().ToArray();
+    private string Library => Path.Combine(TestDirectory, "vd_saves");
     private TitleScreen Home => Game.GetNode<TitleScreen>("TitleScreen");
     private Button Item(string name) => Home.GetNode<Button>("Home/" + name);
     private T Find<T>(string name) where T : Node => (T)Game.FindChild(name, true, false);
-    private string Manual => Path.Combine(TestDirectory, "district.json");
+    private string Manual => Directory.GetFiles(Library, "*.vdsave").FirstOrDefault() ?? "";
     private static void Check(bool success, string detail)
     {
         if (!success) throw new InvalidOperationException(detail);
@@ -35,23 +38,32 @@ internal partial class TitleTests : Node
         var time = Time.GetTicksMsec();
         while (!ready())
         {
-            if (Time.GetTicksMsec() - time > 8000) throw new TimeoutException("Waiting for " + condition);
+            if (Time.GetTicksMsec() - time > 8000)
+            {
+                string details = GetTree().CurrentScene is Main && Browser.Visible
+                    ? $" · {Find<Label>("SaveStatus").Text} · focus {Focus?.Name} · browser {Browser.Size} · new {Find<Button>("NewSave").GetGlobalRect()}" : "";
+                throw new TimeoutException("Waiting for " + condition + details);
+            }
             await Frames(1);
         }
         await Frames();
     }
 
-    private void Press(Key key)
+    private void Press(Key key, bool command = false)
     {
         foreach (bool down in new[] { true, false })
-            GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }, true);
+            GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down, CtrlPressed = command }, true);
     }
 
     private async Task Click(Control target)
     {
         var point = target.GetGlobalTransformWithCanvas() * (target.Size / 2);
-        var viewport = target.GetViewport();
+        var viewport = GetViewport();
+        for (var window = target.GetWindow(); window != GetWindow(); window = window.GetParent().GetWindow())
+            point += window.Position;
         viewport.PushInput(new InputEventMouseMotion { Position = point }, true);
+        if (target.GetWindow() != GetWindow() && target.GetViewport().GuiGetHoveredControl() != target)
+            GD.Print($"Click {target.Name}, point {point}, size {target.GetWindow().Size}, pos {target.GetWindow().Position}, hovered {target.GetViewport().GuiGetHoveredControl()?.Name}");
         foreach (bool down in new[] { true, false })
             viewport.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
         await Frames();
@@ -63,7 +75,9 @@ internal partial class TitleTests : Node
         await ToSignal(GetTree().CreateTimer(.17), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var image = GetViewport().GetTexture().GetImage();
-        Check(image.SavePng(ProjectSettings.GlobalizePath("res://artifacts/title-" + name + ".png")) == Error.Ok, "Screenshot " + name);
+        var target = OS.GetCmdlineUserArgs().Contains("--save-captures") ? Path.Combine(TestDirectory, name + ".png")
+            : ProjectSettings.GlobalizePath("res://artifacts/title-" + name + ".png");
+        Check(image.SavePng(target) == Error.Ok, "Screenshot " + name);
     }
 
     private async Task CheckHome()
@@ -258,6 +272,9 @@ internal partial class TitleTests : Node
             await Capture("return");
             prompt.GetOkButton().GrabFocus();
             Press(Key.Enter);
+            await Until(() => Browser.Visible && !Find<Button>("NewSave").Disabled, "save and return browser");
+            Check(Focus?.Name == "SaveName" && Find<LineEdit>("SaveName").Text == "Harbor Lights", "Default save name");
+            await Click(Find<Button>("NewSave"));
         }
         else
         {
@@ -290,23 +307,24 @@ internal partial class TitleTests : Node
         Check(!File.Exists(Manual) && Item("Continue").Disabled, "Discarding wrote a save");
     }
 
-    private async Task CheckRecovery(string saved)
+    private async Task CheckRecovery(byte[] saved)
     {
+        var path = Manual;
         foreach (var problem in new[] { "corrupt", "unsupported", "missing" })
         {
             var broken = problem == "corrupt" ? "{" : "{\"schemaVersion\":999}";
-            if (problem == "missing") File.Move(Manual, Manual + ".held");
-            else File.WriteAllText(Manual, broken);
+            if (problem == "missing") File.Move(path, path + ".held");
+            else File.WriteAllText(path, broken);
             Press(Key.Enter);
-            await Until(() => Home.HasNode("Saves") && Focus?.Name == "CreateDistrict", problem + " save failure");
+            await Until(() => Browser.Visible && Focus?.Name == "CreateDistrict", problem + " save failure");
             Check(Game.Session == null && Item("Continue").Disabled && !Item("NewGame").IsVisibleInTree(), "Invalid load changed session");
-            if (problem != "missing") Check(File.ReadAllText(Manual) == broken, "Damaged file replaced");
-            else Check(!File.Exists(Manual), "Missing file re-created");
+            if (problem != "missing") Check(File.ReadAllText(path) == broken, "Damaged file replaced");
+            else Check(!File.Exists(path), "Missing file re-created");
             await Capture(problem);
-            File.WriteAllText(Manual, saved);
+            File.WriteAllBytes(path, saved);
             Press(Key.Escape);
             await Click(Item("LoadGame"));
-            await Until(() => Focus is Button b && b.Text.Contains("Harbor Lights"), "recovered listing");
+            await Until(() => Browser.Visible && Rows.Length == 1 && Rows[0].TooltipText.Contains("Harbor Lights"), "recovered listing");
             Press(Key.Escape);
             Check(!Item("Continue").Disabled, "Continue did not refresh");
             Item("Continue").GrabFocus();
@@ -329,7 +347,9 @@ internal partial class TitleTests : Node
             await StartTower();
             var saved = Game.Session.Serialize();
             await ReturnToTitle(true);
-            Check(File.ReadAllText(Manual) == saved && Find<Label>("ContinueDetails").Text.Contains("Harbor Lights"), "Save and return");
+            var original = Manual;
+            var stored = File.ReadAllBytes(original);
+            Check(Find<Label>("ContinueDetails").Text.Contains("Harbor Lights"), "Save and return");
             Check(!Find<TitleBackdrop>("TitleBackdrop").IsProcessing() && AudioServer.IsBusMute(AudioServer.GetBusIndex("Interface")), "Settings on re-entry");
             await Capture("continue");
             Press(Key.Enter);
@@ -337,13 +357,15 @@ internal partial class TitleTests : Node
             await Until(() => Game.Canvas != null, "Continue");
             Check(Game.Session.Serialize() == saved, "Continue changed the paused session");
             await ReturnToTitle(false);
-            await CheckRecovery(saved);
+            await CheckRecovery(stored);
             await Click(Item("LoadGame"));
-            await Until(() => Focus is Button b && b.Text.Contains("Harbor Lights"), "load selection");
+            await Until(() => Browser.Visible && Rows.Length == 1 && Rows[0].TooltipText.Contains("Harbor Lights"), "load selection");
             await Capture("load");
-            await Click(Focus!);
+            await Click(Rows.Single());
+            await Click(Find<Button>("SavePrimary"));
             await Until(() => Game.Canvas != null, "Load Game");
             Check(Game.Session.Serialize() == saved, "Selected load mismatch");
+            await CheckSaveBrowser(saved);
             await ReturnToTitle(false);
             await Click(Item("Settings"));
             await Click(Setting<Button>("TabInterface"));
@@ -351,7 +373,7 @@ internal partial class TitleTests : Node
             await Click(Setting<Button>("Apply"));
             Press(Key.Escape);
             await Frames(30);
-            Check(Find<TitleBackdrop>("TitleBackdrop").IsProcessing() && File.ReadAllText(Manual) == saved, "Animation isolation");
+            Check(Find<TitleBackdrop>("TitleBackdrop").IsProcessing() && File.ReadAllBytes(original).SequenceEqual(stored), "Animation isolation");
             Item("Quit").GrabFocus();
             GD.Print("TITLE_SMOKE_PASS: fresh launch, keyboard and pointer, layout, cancelled setup, settings, Hawaii, save and return, Continue, corrupt/unsupported/missing, selected load, repeated entry and motion isolation. Activating Quit.");
             Press(Key.Enter);

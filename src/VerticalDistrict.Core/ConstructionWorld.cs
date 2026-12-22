@@ -29,6 +29,10 @@ public sealed record RoomInstance(
     // Shops built before the Convenience Store expansion keep their original four bays.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyShop { get; init; }
+
+    // Older Electronics Stores occupy eight bays, even beside new twelve-bay stores.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyElectronics { get; init; }
 }
 
 /// <summary>
@@ -75,6 +79,8 @@ public sealed record LedgerEntry(
     public bool ExpandedCinema { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ExpandedShop { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedElectronics { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkyChange? Sky { get; init; }
 }
@@ -93,6 +99,7 @@ public sealed partial class ConstructionWorld
     internal const int LegacySubwayWidth = 8;
     internal const int LegacyCinemaWidth = 6, LegacyCinemaHeight = 2;
     internal const int LegacyShopWidth = 4;
+    internal const int LegacyElectronicsWidth = 8;
     public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
     public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
     public int SiteWidth { get; }
@@ -214,6 +221,8 @@ public sealed partial class ConstructionWorld
             transaction = transaction with { ExpandedCinema = true };
         if (definitionId == "shop" && Catalog.Get(definitionId).Width > LegacyShopWidth)
             transaction = transaction with { ExpandedShop = true };
+        if (definitionId == "electronics" && Catalog.Get(definitionId).Width > LegacyElectronicsWidth)
+            transaction = transaction with { ExpandedElectronics = true };
         _rooms.Add(room);
         _nextRoomId = nextRoomId;
         Commit(transaction);

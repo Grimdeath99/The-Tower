@@ -15,6 +15,7 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         ("A 49-facility Hotel save retains the guest, specialist receipt and pending Corner Cafe lunch", HotelCatalogueMigration),
         ("Paid dining orders survive demolition during handoff without losing service or duplicating receipts", PaidKitchenDemolition),
         ("Four-bay shops keep their lots and receipts alongside new eight-bay Convenience Stores", ConvenienceStoreMigration),
+        ("Eight-bay Electronics Stores keep their neighbours and active purchases alongside twelve-bay stores", ElectronicsStoreMigration),
         ("A pre-expansion Corner Shop keeps funded service, past receipts, lease and wallets", CornerShopMigration),
         ("Genuine schema-five paid shop visits and active food retain receipts, clocks, and exact service deadlines", LegacyPaidRetail),
         ("Genuine schema-five traveling shoppers become unpaid frozen orders without prepayment", LegacyTravelingRetail),
@@ -139,6 +140,50 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         Check(!game.ValidateRoom("shop", 252, 0).Success, "Rebuilding in the old four-bay gap should fail.");
         Must(game.DemolishRoom(added.Id));
         Must(game.BuildRoom("shop", 248, 0));
+        Equal(game.Serialize(), Read(game.Serialize()).Serialize());
+    }
+
+    private void ElectronicsStoreMigration()
+    {
+        var saved = Fixture("schema10-before-electronics.json");
+        var old = Node(saved);
+        Equal(old["world"]!["contentFingerprint"]!.GetValue<string>(),
+            ContentFingerprint.ForCatalog(catalog, beforeElectronicsStore: true));
+        var game = Read(saved);
+        var upgraded = Node(game.Serialize());
+        foreach (var room in old["world"]!["rooms"]!.AsArray().OfType<JsonObject>())
+            if ((string?)room["definitionId"] == "electronics") room["legacyElectronics"] = true;
+        old["world"]!["contentFingerprint"] = upgraded["world"]!["contentFingerprint"]!.DeepClone();
+        Check(JsonNode.DeepEquals(old["world"], upgraded["world"]),
+            "Migration altered a lot, cash or the history of the demolished edge store.");
+        var existing = game.World.Rooms.Where(r => r.DefinitionId == "electronics").ToArray();
+        Check(existing.Length == 2 && existing.All(r => r.LegacyElectronics && game.World.RoomWidth(r) == 8
+            && game.PresentationFor(r.Id).Capacity == 30), "Old stores should keep eight bays and gain the new capacity.");
+        var neighbour = game.World.Rooms.Single(r => r.DefinitionId == "shop");
+        Check(!neighbour.LegacyShop && game.World.RoomWidth(neighbour) == 8 && neighbour.X == 14,
+            "The adjacent Convenience Store changed during electronics migration.");
+
+        Check(!game.ValidateRoom("electronics", 237, 0).Success, "New store overlapped the old edge store.");
+        Must(game.BuildRoom("electronics", 236, 0));
+        var added = game.World.Rooms.Single(r => r.X == 236);
+        Check(!added.LegacyElectronics && game.World.RoomWidth(added) == 12 && game.World.Ledger[^1].ExpandedElectronics,
+            "New stores must record the twelve-bay footprint.");
+        var mixed = game.Serialize();
+        game = Read(mixed);
+        Equal(mixed, game.Serialize());
+        Reject(mixed, root => root["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedElectronics"));
+        Reject(mixed, root => root["world"]!["rooms"]!.AsArray().Last()!["legacyElectronics"] = true);
+        Reject(mixed, root => root["world"]!["rooms"]![0]!["legacyElectronics"] = true);
+
+        Must(game.DemolishRoom(existing.Single(r => r.X == 248).Id));
+        Check(!game.ValidateRoom("electronics", 248, 0).Success, "Cannot rebuild a twelve-bay store in eight bays.");
+        Must(game.DemolishRoom(added.Id));
+        Must(game.BuildRoom("electronics", 244, 0));
+        var order = game.RetailOrders.Single();
+        Equal(FoodOrderStatus.Browsing, order.Status);
+        Equal(4761L, order.BrowseUntil);
+        Until(game, () => game.RetailOrders.Single(o => o.Id == order.Id).Status == FoodOrderStatus.Completed, 500);
+        Equal(8600L, game.World.Ledger.Single(e => e.Category == "Sales.Shop" && e.EntityId == order.RoomId).AmountMinor);
         Equal(game.Serialize(), Read(game.Serialize()).Serialize());
     }
 

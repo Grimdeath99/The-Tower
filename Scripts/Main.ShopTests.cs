@@ -165,28 +165,40 @@ public partial class Main
 
         var storeView = Session.PresentationFor(shop.Id);
         Check(storeView.Capacity == 18, "Incorrect customer capacity.");
-        foreach (int width in new[] { 105, 213 })
+        foreach (var (type, bays, places, oldBays) in new[] { ("shop", 8, 18, 4), ("electronics", 12, 30, 8) })
         {
-            var line = Enumerable.Range(0, storeView.Capacity).Select(i => TowerCanvas.ConvenienceQueueX(width, i)).ToArray();
-            Check(line.Distinct().Count() == 18 && line.Min() - 8 >= 27 && line.Max() < width - 40,
-                "The full waiting line must clear the left wall and fit beside the till.");
+            var design = Catalog.Get(type);
+            Check(design.Width == bays && design.Height == 1 && design.Operations.Capacity == places, type + " dimensions");
+            foreach (int width in new[] { oldBays * 27 - 3, bays * 27 - 3 })
+            {
+                if (type == "electronics")
+                    Check(RoomSprites.Get(type, width == 321 ? "roller" : "compact-roller").GetSize()
+                        == new Vector2(width - 24, 39), "Roller width must match the opening.");
+                var line = Enumerable.Range(0, places).Select(i => TowerCanvas.StoreQueueX(width, i, places)).ToArray();
+                Check(line.Distinct().Count() == places && line.Min() - 8 >= 27 && line.Max() < width - 40,
+                    "The full waiting line must clear the left wall and fit beside the till.");
+            }
+            var looks = new HashSet<Texture2D>();
+            for (int i = 0; i < 20; i++)
+            {
+                var placed = shop with { DefinitionId = type, X = i * bays };
+                var art = Canvas.RoomPreview(design, placed.X, 0);
+                Check(looks.Add(art) && art.GetSize() == new Vector2(bays * 27 - 3, 56) &&
+                    art == Canvas.RoomArtwork(storeView with { Room = placed }) &&
+                    art == RoomSprites.Get(type, $"day-{i}") &&
+                    RoomSprites.Get(type, $"closed-{i}").GetSize() == art.GetSize(), type + " storefront " + i);
+                var legacy = placed with { LegacyShop = type == "shop", LegacyElectronics = type == "electronics" };
+                var compact = Canvas.RoomArtwork(storeView with { Room = legacy });
+                Check(compact.GetSize() == new Vector2(oldBays * 27 - 3, 56) &&
+                    compact == RoomSprites.Get(type, $"compact-{i}") &&
+                    RoomSprites.Get(type, $"compact-closed-{i}").GetSize() == compact.GetSize(), "Compact " + type + i);
+                if (type == "electronics")
+                    for (int phase = 1; phase <= 3; phase++)
+                        Check(RoomSprites.Get(type, $"screen-{i}-{phase}").GetSize() == new Vector2(32, 18), "TV screen " + i);
+            }
+            Check(Canvas.RoomPreview(design, 0, 1) == Canvas.RoomPreview(design, bays * 7, 0)
+                && Canvas.RoomPreview(design, bays * 20, 0) == Canvas.RoomPreview(design), type + " rotation.");
         }
-        var looks = new HashSet<Texture2D>();
-        for (int i = 0; i < 20; i++)
-        {
-            var placed = shop with { X = i * 8 };
-            var art = Canvas.RoomPreview(definition, placed.X, 0);
-            Check(looks.Add(art) && art.GetSize() == new Vector2(213, 56) &&
-                art == Canvas.RoomArtwork(storeView with { Room = placed }) &&
-                art == RoomSprites.Get("shop", $"day-{i}") &&
-                RoomSprites.Get("shop", $"closed-{i}").GetSize() == art.GetSize(), "Storefront " + i);
-            var compact = Canvas.RoomArtwork(storeView with { Room = placed with { LegacyShop = true } });
-            Check(compact.GetSize() == new Vector2(105, 56) &&
-                compact == RoomSprites.Get("shop", $"compact-{i}") &&
-                RoomSprites.Get("shop", $"compact-closed-{i}").GetSize() == compact.GetSize(), "Compact store " + i);
-        }
-        Check(Canvas.RoomPreview(definition, 0, 1) == Canvas.RoomPreview(definition, 56, 0)
-            && Canvas.RoomPreview(definition, 160, 0) == Canvas.RoomPreview(definition), "Storefront rotation.");
         GD.Print("CONVENIENCE_STORE_PASS: 8 x 1, 18 customers, 20 open and closed designs at both widths.");
 
         // Branch from the placed shop. Check a real purchase across load, then use the
@@ -255,28 +267,72 @@ public partial class Main
         Check(!PreviewAt(12, 0).Success && before == Session.Serialize(), "Unaffordable shop was built.");
         if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
         {
-            if (OS.GetCmdlineUserArgs().Contains("--management-captures"))
+            // Use real trains to exercise both the instant queue and the electronics browsing floor.
+            foreach (var (type, start, places) in new[] { ("shop", 12 * 60, 18), ("electronics", 9 * 60 + 9, 30) })
             {
-                // Capture a full store using the actual noon train and real customer journeys.
+                bool electronics = type == "electronics";
+                if (!electronics && !OS.GetCmdlineUserArgs().Contains("--management-captures")) continue;
                 Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
-                Session.Advance(12 * 3600 - Session.ClockOriginSeconds);
+                Session.Advance(start * 60 - Session.ClockOriginSeconds);
                 Check(Session.BuildLobby(0, 0, 8, 1).Success, "Transit lobby.");
                 for (int level = -1; level >= -3; level--)
                     Check(Session.BuildFloorSpan(level, 0, 32).Success &&
                         Session.Transport.BuildStair(level, 2, _rules.StairCostMinor).Success, "Station access.");
-                Check(Session.BuildRoom("subway", 6, -3).Success && Session.BuildRoom("shop", 8, 0).Success, "Transit store.");
+                Check(Session.BuildRoom("subway", 6, -3).Success && Session.BuildRoom(type, 8, 0).Success, "Transit store.");
                 var transitStore = RoomAt(8, 0)!;
-                Session.Advance(60);
-                for (int i = 0; i < 500 && Session.Occupancy(transitStore.Id) < 18; i++) Session.Step();
-                Check(Session.Occupancy(transitStore.Id) == 18, "Transit shoppers did not fill the store.");
                 ResetSessionView();
                 SelectedId = transitStore.Id;
                 Refresh();
-                Canvas.ChangeZoom(3f / Canvas.Zoom);
-                Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(12, 0));
+                Canvas.ChangeZoom((electronics ? 2.4f : 3f) / Canvas.Zoom);
+                Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(electronics ? 14 : 12, 0));
+                if (electronics) await Capture("electronics");
+                Session.Advance(60);
+                for (int i = 0; i < 500 && Session.Occupancy(transitStore.Id) < places; i++) Session.Step();
+                Check(Session.Occupancy(transitStore.Id) == places, "Transit shoppers did not fill " + type);
+                Refresh();
                 Canvas.VerifyOccupantAnchors();
-                await Capture("convenience-rush");
-                Check(_propertyMetrics[0].Value.Text == "18 / 18", "Full store capacity display.");
+                if (electronics)
+                {
+                    var showroom = Session.PresentationFor(transitStore.Id);
+                    Check(showroom.VisitorsInside == places && showroom.Workload == 0, "Full browsing floor.");
+                    Canvas.VerifyShowroomPositions(showroom);
+                }
+                await Capture(electronics ? "electronics-rush" : "convenience-rush");
+                Check(_propertyMetrics[0].Value.Text == $"{places} / {places}", "Full store capacity display.");
+                if (electronics)
+                {
+                    for (int i = 0; i < 300 && Session.PresentationFor(transitStore.Id).Workload < 2; i++) Session.Step();
+                    Refresh();
+                    var line = Session.PresentationFor(transitStore.Id);
+                    Check(line.Workload == 2 && line.OutsideQueue > 0, "Electronics checkout and queue.");
+                    Canvas.VerifyOccupantAnchors();
+                    Canvas.VerifyShowroomPositions(line);
+                    await Capture("electronics-checkout");
+                    GD.Print("ELECTRONICS_STORE_PASS: 12 x 1, 30 shoppers, two tills, 20 designs, 4 screen frames and both widths.");
+                }
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--management-captures"))
+            {
+                Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
+                Session.Advance(9 * 3600 - Session.ClockOriginSeconds);
+                Check(Session.BuildLobby(0, 0, 8, 1).Success && Session.BuildRoom("electronics", 8, 0).Success, "Shutter test.");
+                var store = RoomAt(8, 0)!;
+                ResetSessionView();
+                SelectedId = store.Id;
+                Refresh();
+                Canvas.ChangeZoom(2.4f / Canvas.Zoom);
+                Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(14, 0));
+                await Layout();
+                _runner.SetSpeed(1);
+                Check(Session.SetOpen(store.Id, false).Success, "Close electronics.");
+                Refresh();
+                for (int i = 0; i < 24; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Check(Canvas.ElectronicsMoving(store.Id), "The shutters should be partway down.");
+                await Capture("electronics-moving");
+                for (int i = 0; i < 55; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Check(!Canvas.ElectronicsMoving(store.Id), "The shutters should be fully closed.");
+                await Capture("electronics-closed");
+                _runner.SetSpeed(0);
             }
             // Exercise the same construction, selection, editing and demolition
             // callbacks for every card, reusing one clear sandbox footprint.

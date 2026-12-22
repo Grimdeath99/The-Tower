@@ -1,8 +1,16 @@
 # Editing room sprites
 
-The editable room pack contains 653 PNG sheets with 13,768 indexed cells. Some states share artwork, so the frame index has 14,978 names. The browser lists 313 entries including props and overlays.
+The editable room pack contains 653 PNG sheets with 13,909 indexed cells. Some states share artwork, so the frame index has 15,118 names. The browser lists 313 entries including props and overlays.
 
 ![An office, a legacy shop and a café from vacancy or closing through the morning rush](sprite-tower.png)
+
+## Electronics Store
+
+[Browse the 20 showrooms](electronics-stores.png). **Assets/Rooms/Shops/electronics.png** holds four groups of four rows. Each row has five designs, read from left to right. The groups are open, closed, compact open and compact closed. The full interiors measure 321 × 56 pixels. Compact interiors measure 213 × 56 pixels. Keep the remaining width transparent in compact cells.
+
+The first bay includes the angled glass entrance and mat. Display islands and shoppers leave this area clear. The till stays at the right edge. Each open frame contains the first TV image at pixel (25, 17). Three additional 32 × 18 screen frames per design occupy the two rows starting at y = 896. The frame index uses `screen-{design}-{phase}` with designs 0–19 and phases 1–3. Both sizes share the screen frames.
+
+[Compare the 20 logos after closing](electronics-shutters.png). Match the 11 × 7 logo on the overhead sign and till to the 33 × 21 emblem on the ribbed center panel. The four spotlights illuminate the logo above the red CLOSED plaque. At y = 936, `roller` has three 33-pixel shutters on either side of a 99-pixel sign. `compact-roller` has two 27-pixel shutters on either side of an 81-pixel sign. Both are 39 pixels high. Their top left corner sits at (20, 13) in the room. Keep the lower rails aligned across every panel. The animation reveals the sprite from the bottom and fades in the illuminated artwork only after the rails reach the sill.
 
 ## Convenience Store
 

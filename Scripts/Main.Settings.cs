@@ -86,8 +86,8 @@ public partial class Main
 
     private void PreferencesCommitted(PlayerPrefs values)
     {
+        _saves.Configure(_preferences.AutosaveMinutes, values.AutosaveSlots);
         if (!_initialized) return;
-        _lastAutosaveBucket = AutosaveHours == 0 ? 0 : Session.Tick / (AutosaveHours * 3600);
         RefreshBindingHints();
         Refresh();
     }

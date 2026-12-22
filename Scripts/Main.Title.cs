@@ -9,8 +9,8 @@ public partial class Main
 {
     private DistrictSettings _preferences = null!;
     private DistrictAudio _audio = null!;
-    private DistrictSaves _storage = null!;
     private ConfirmationDialog _returnPrompt = null!;
+    private Control? _returnPauseFocus;
 
     private void InitializeServices()
     {
@@ -37,7 +37,6 @@ public partial class Main
         ProjectSettings.SetSetting("gui/timers/tooltip_delay_sec", Preferences.TooltipDelay);
         _preferences.ApplyAudio();
         _interfaceTextSize = _preferences.TextSize;
-        _storage = new DistrictSaves(_saveDirectory, Catalog, _rules, _locations);
         _audio = new DistrictAudio { Name = "DistrictAudio" };
         AddChild(_audio);
         AddChild(new DistrictHints { Name = "DistrictHints" });
@@ -48,7 +47,7 @@ public partial class Main
         var title = new TitleScreen { Name = "TitleScreen" };
         AddChild(title);
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        title.Open(_preferences, _audio, _storage, Catalog, _rules, _locations, (game, path, start) =>
+        title.Open(_preferences, _audio, _saves, _browser, Catalog, _rules, _locations, (game, checkpoint, start) =>
         {
             if (_initialized || !title.IsInsideTree()) return;
             _audio.StopTitleMusic();
@@ -58,7 +57,7 @@ public partial class Main
             Session = game;
             BuildInterface();
             BuildManagementDialogs();
-            if (path != null) EnterSavedDistrict(game, path);
+            if (checkpoint != null) EnterSavedDistrict(checkpoint);
             else EnterNewDistrict(game, start!);
             _initialized = true;
             if (!_preferences.ReducedMotion)
@@ -92,26 +91,13 @@ public partial class Main
 
     private void EnterNewDistrict(GameSession game, DistrictStart start)
     {
+        _saves.BeginTower();
         Session = game;
         ResetSessionView();
         if (game.IsCivicCenter) _runner.SetSpeed(0);
         if (start.Scenario is DistrictScenario.Morning or DistrictScenario.Inhabited) SelectOpeningOffice();
         Refresh();
         SetStatus(start.Description);
-    }
-
-    private void EnterSavedDistrict(GameSession game, string path)
-    {
-        Session = game;
-        ResetSessionView();
-        _runner.SetSpeed(0);
-        _lastAutosaveBucket = AutosaveHours == 0 ? 0 : Session.Tick / (AutosaveHours * 3600);
-        if (path.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path) == "recovered.json")
-            _manualFileName = "recovered.json";
-        Refresh();
-        var remembered = DistrictSaves.Remember(path);
-        SetStatus($"Loaded {Session.TowerName ?? Path.GetFileName(path)}. Paused at {Session.ClockText}."
-            + (remembered ? "" : " Could not update Continue."));
     }
 
     private void BuildTitleReturn(VBoxContainer menu)
@@ -126,9 +112,10 @@ public partial class Main
         };
         _returnPrompt.AddButton("Leave without saving", true, "discard");
         _returnPrompt.CustomAction += action => { if (action == "discard") ReturnToTitle(); };
-        _returnPrompt.Confirmed += () =>
+        _returnPrompt.Confirmed += () => OpenSaveBrowser(true, ReturnToTitle, pauseFocus: _returnPauseFocus);
+        _returnPrompt.Canceled += () =>
         {
-            if (SaveTo(Path.Combine(_saveDirectory, _manualFileName))) ReturnToTitle();
+            if (_returnPauseFocus != null) RestorePauseMenu(_returnPauseFocus);
         };
         AddChild(_returnPrompt);
         _managementWindows.Add(_returnPrompt);
@@ -136,6 +123,7 @@ public partial class Main
 
     private void PromptForTitle()
     {
+        _returnPauseFocus = _menu.Visible ? _menu.GuiGetFocusOwner() ?? _menu.GetOkButton() : null;
         _menu.Hide();
         _returnPrompt.PopupCentered();
         _returnPrompt.GetCancelButton().GrabFocus();

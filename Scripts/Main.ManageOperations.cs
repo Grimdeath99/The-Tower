@@ -233,8 +233,8 @@ public partial class Main
         Link("reports","Daily reports",OpenReports);
         Link("plan","Blueprint",OpenSidebarBlueprint);
         PropertyLine(body);
-        Link("save","Save district",SaveManual);
-        Link("load","Load district",OpenSaveMenu);
+        Link("save","Save game",OpenSaveGame);
+        Link("load","Load game",OpenLoadGame);
         Link("new","New district",OpenNewGame);
         Link("civic","Play Civic Center tutorial",RequestCivicCenter);
         Link("pause","Pause menu",OpenPauseMenu);

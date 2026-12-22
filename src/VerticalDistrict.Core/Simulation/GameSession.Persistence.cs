@@ -68,8 +68,10 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(Outing) && p.Name == "decor")
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
-                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "expandedShop" or "companyId" or "sky")
-                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema" or "legacyShop")
+                        or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "expandedShop"
+                        or "expandedElectronics" or "companyId" or "sky")
+                    && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema"
+                        or "legacyShop" or "legacyElectronics")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };

@@ -6,6 +6,12 @@ namespace VerticalDistrict.Game;
 /// Godot's ui_* actions and the Escape fallback are never rebound.</summary>
 internal static class DistrictInput
 {
+    // Keep an OS-independent shortcut in settings. InputMap translates it to
+    // Command on macOS and Control on Windows/Linux when the map is installed.
+    internal const Key Command = (Key)KeyModifierMask.MaskCmdOrCtrl;
+    internal static string CommandLabel => OS.HasFeature("macos") ? "Cmd" : "Ctrl";
+    internal static bool SupportsCommand(string id) => id is "save" or "load" or "quick_save" or "save_search";
+
     internal enum Scope { Always, OutsideLobby, Lobby }
     internal sealed record Binding(string Id, string Label, Key Primary, Key Secondary = Key.None,
         Scope Context = Scope.Always)
@@ -48,22 +54,28 @@ internal static class DistrictInput
         new("leisure", "Open Leisure", Key.B),
         new("services", "Open Services", Key.G),
         new("decor", "Open Decor", Key.O),
-        new("save", "Save district", Key.F6),
-        new("load", "Open saves", Key.F9)
+        new("save", "Save game", Command | Key.S),
+        new("load", "Load game", Command | Key.O),
+        new("quick_save", "Quick save", Key.F5),
+        new("save_search", "Search saves", Command | Key.F)
     ];
 
     private static readonly Dictionary<string, Binding> ById = Actions.ToDictionary(a => a.Id);
 
     // '=' and '+' are alternative layouts for the same key on many keyboards.
-    private static Key Canonical(Key key) => key == Key.Equal ? Key.Plus : key;
-    internal static bool Supported(Key key) => key is >= Key.A and <= Key.Z or >= Key.Key0 and <= Key.Key9
+    private static Key Canonical(Key key) => (key & ~Command) == Key.Equal ? (key & Command) | Key.Plus : key;
+    internal static bool Supported(Key key) => (key & ~Command) is >= Key.A and <= Key.Z or >= Key.Key0 and <= Key.Key9
         or >= Key.F1 and <= Key.F10 or Key.F12 or >= Key.KpMultiply and <= Key.Kp9
         or >= Key.Home and <= Key.Pagedown or Key.Space or Key.Backspace or Key.Insert or Key.Delete
         or Key.Plus or Key.Equal or Key.Minus or Key.Comma or Key.Period or Key.Slash or Key.Semicolon
         or Key.Apostrophe or Key.Bracketleft or Key.Bracketright or Key.Backslash;
 
+    private static bool Supported(string id, Key key) =>
+        Supported(key) && ((key & Command) == 0 || SupportsCommand(id));
+
     internal static string Label(Key key) => key switch
     {
+        _ when (key & Command) != 0 => CommandLabel + "+" + Label(key & ~Command),
         Key.None => "—", Key.Equal or Key.Plus => "+", Key.Minus => "−",
         Key.Pageup => "PgUp", Key.Pagedown => "PgDn", Key.Backspace => "Backspace",
         Key.KpAdd => "Num +", Key.KpSubtract => "Num −", Key.KpMultiply => "Num *",
@@ -89,7 +101,7 @@ internal static class DistrictInput
                 var values = parts[1].Split(',');
                 if (values.Length != 2 || !known.Add(action.Id)) continue;
                 for (int i = 0; i < values.Length; i++)
-                    if (Enum.TryParse<Key>(values[i], out var key) && Supported(key) && Free(map, action, Canonical(key)))
+                    if (TryReadKey(values[i], out var key) && Supported(action.Id, key) && Free(map, action, Canonical(key)))
                         map[action.Id][i] = Canonical(key);
             }
         }
@@ -126,9 +138,21 @@ internal static class DistrictInput
         }
     }
 
+    private const string CommandPrefix = "CmdOrCtrl+";
+    private static bool TryReadKey(string saved, out Key key)
+    {
+        var modified = saved.StartsWith(CommandPrefix, StringComparison.Ordinal);
+        if (!Enum.TryParse(modified ? saved[CommandPrefix.Length..] : saved, out key) || !Supported(key)) return false;
+        if (modified) key |= Command;
+        return true;
+    }
+
+    private static string WriteKey(Key key) =>
+        (key & Command) == 0 ? key.ToString() : CommandPrefix + (key & ~Command);
+
     private static string Write(Dictionary<string, Key[]> map) => string.Join(";", Actions
         .Where(a => map[a.Id][0] != a.Primary || map[a.Id][1] != a.Secondary)
-        .Select(a => $"{a.Id}={map[a.Id][0]},{map[a.Id][1]}"));
+        .Select(a => $"{a.Id}={WriteKey(map[a.Id][0])},{WriteKey(map[a.Id][1])}"));
 
     internal static string Normalize(string saved) => Write(Read(saved));
     internal static Key Get(string bindings, string id, int slot) => Read(bindings)[id][slot];
@@ -144,7 +168,7 @@ internal static class DistrictInput
     internal static string Assign(string bindings, string id, int slot, Key key)
     {
         var map = Read(bindings);
-        if (!Supported(key) || !ById.TryGetValue(id, out var action) || slot is not (0 or 1))
+        if (!Supported(id, key) || !ById.TryGetValue(id, out var action) || slot is not (0 or 1))
             return Write(map);
         key = Canonical(key);
         var slots = map[id];
@@ -157,7 +181,7 @@ internal static class DistrictInput
             if (other.Id == id || !action.Overlaps(other)) continue;
             var displaced = Array.IndexOf(map[other.Id], key);
             if (displaced < 0) continue;
-            map[other.Id][displaced] = prior != Key.None && Free(map, other, prior) ? prior : Key.None;
+            map[other.Id][displaced] = Supported(other.Id, prior) && Free(map, other, prior) ? prior : Key.None;
         }
         Repair(map);
         return Write(map);
@@ -185,8 +209,13 @@ internal static class DistrictInput
             foreach (var key in map[action.Id])
             {
                 if (key == Key.None) continue;
-                InputMap.ActionAddEvent(action.Name, new InputEventKey { Keycode = key });
-                if (key == Key.Plus) InputMap.ActionAddEvent(action.Name, new InputEventKey { Keycode = Key.Equal });
+                var code = key & ~Command;
+                void AddKey(Key value) => InputMap.ActionAddEvent(action.Name, new InputEventKey
+                {
+                    Keycode = value, CommandOrControlAutoremap = (key & Command) != 0
+                });
+                AddKey(code);
+                if (code == Key.Plus) AddKey(Key.Equal);
             }
         }
     }
@@ -197,11 +226,14 @@ internal static class DistrictInput
 
     internal static string? Match(InputEventKey key, bool lobby)
     {
-        if (!key.Pressed || key.Echo || key.CtrlPressed || key.MetaPressed || key.AltPressed) return null;
+        if (!key.Pressed || key.Echo || key.AltPressed) return null;
+        // A modified S, O or F must never trigger pan, Decor or floor construction.
+        // Preserve Shift on the existing gameplay map (e.g. Shift+= for zoom).
+        var modified = key.CtrlPressed || key.MetaPressed;
         foreach (var item in Actions)
         {
             if (item.Context == Scope.Lobby && !lobby || item.Context == Scope.OutsideLobby && lobby) continue;
-            if (key.IsActionPressed(item.Name)) return item.Id;
+            if (key.IsActionPressed(item.Name, exactMatch: modified || SupportsCommand(item.Id))) return item.Id;
         }
         return null;
     }

@@ -4,6 +4,22 @@ Open **Build → Shops**. Search by name or merchandise, pick a group, or use **
 
 ![A shopper browsing the Bookshop, with the construction group and inspector visible](shops-books.png)
 
+## Electronics Store
+
+Choose **Build → Shops → Technology & Specialist → Electronics Store** at rank 4. A new showroom costs **$56,000**, spans **12 bays on one floor** and admits **30 shoppers**. It needs two staff members and normally opens from 09:00 to 22:00.
+
+![An open electronics showroom with a glass entrance, TV display, demonstration tables and checkout](shops-electronics.png)
+
+The entrance is in the left wall. The TV beside it plays a short pixel-art loop. Customers browse for 195 game seconds, then queue at the checkout on the right. **At store** counts everyone who has arrived. The inspector separates people browsing, paying and waiting in line. The capacity reservation under **Manage** also counts people on the way.
+
+[See a full showroom](shops-electronics-rush.png) or [watch the line form at checkout](shops-electronics-checkout.png). Staff process one purchase each at a time. A busy shop can fill all 30 places before the first shopper reaches the till.
+
+Move the preview by 12 bays to see the next of [20 showroom designs](electronics-stores.png). Changing floors also changes the design. Each brand has its own pixel logo above the shop, at the checkout and on the closed shutters. Display islands, devices and screen art also vary. Pricing and product rules are the same in all designs. Pausing the game freezes the screen. Reduced motion keeps the still image.
+
+Once the last shopper leaves, the [shutters roll down together](shops-electronics-moving.png). Four spotlights illuminate the store logo on the [ribbed center panel](shops-electronics-closed.png) when the rails reach the floor. The red CLOSED sign sits just below it. [Compare all 20 illuminated logos](electronics-shutters.png). Reduced motion skips the transition.
+
+Stores in older saves keep their eight bays and use compact versions of the artwork. They also receive the full 30 places. Existing orders keep their accepted prices.
+
 ## Convenience Store
 
 Build an **8 × 1** store for **$17,000** at rank 1. Each store has space for **18 shoppers**. In the inspector, **At store** counts everyone at checkout or in line. The inspector shows each group separately. Under **Manage**, reserved capacity includes people still walking to the store. A staffed checkout serves one shopper at a time.
@@ -101,7 +117,7 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 
 | Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
-| Electronics Store `electronics` | 4 | 8 | $56,000 | 2 / 10 | 9–22 | Premium $94 | 56% | 195 / 170 | technology 60h | $170 |
+| Electronics Store `electronics` | 4 | 12 | $56,000 | 2 / 30 | 9–22 | Premium $94 | 56% | 195 / 170 | technology 60h | $170 |
 | Mobile Accessories Shop `mobile-accessories` | 2 | 4 | $20,000 | 1 / 6 | 8–22 | Value $22 | 39% | 40 / 63 | technology 20h | $67 |
 | Video Game Store `video-games` | 3 | 6 | $35,000 | 1 / 8 | 10–23 | Standard $52 | 49% | 165 / 125 | recreation 42h | $87 |
 | Sporting Goods Store `sporting-goods` | 3 | 8 | $38,000 | 1 / 9 | 9–21 | Standard $62 | 47% | 185 / 143 | recreation 54h | $89 |

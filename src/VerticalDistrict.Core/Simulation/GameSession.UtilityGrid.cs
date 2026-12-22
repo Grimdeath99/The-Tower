@@ -179,7 +179,7 @@ public sealed partial class GameSession
                 bool home=def.Operations.Model is "Home" or "Condo" or "Hotel";
                 double peak=home && Hour is >=6 and <=10 ? 2 : 1;
                 double occupied=op.Open ? n+op.Staff : 0;
-                int width=r.LegacyShop ? World.RoomWidth(r) : def.Width;
+                int width=r.LegacyShop || r.LegacyElectronics ? World.RoomWidth(r) : def.Width;
                 double power=op.Open ? (width*.38 + .15*occupied) : 0;
                 double water=op.Open ? (home ? .12 : dining ? .18 : .015)*peak+occupied*.012 : 0;
                 double cooling=op.Open ? .16*width+.12*occupied : 0;

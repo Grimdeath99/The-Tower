@@ -24,6 +24,23 @@ public partial class Main
         {
             _runner.SetSpeed(0);
             _preferences = DistrictSettings.Load(null);
+            static string? Match(Key key, bool command = false, bool shift = false)
+            {
+                using var ev = new InputEventKey { Keycode = key, Pressed = true, ShiftPressed = shift,
+                    CommandOrControlAutoremap = command };
+                return DistrictInput.Match(ev, false);
+            }
+            DistrictInput.Apply("");
+            Check(Match(Key.S, true) == "save" && Match(Key.O, true) == "load" &&
+                Match(Key.F, true) == "save_search" && Match(Key.F5) == "quick_save", "default save shortcuts");
+            Check(Match(Key.S) == "move_down" && Match(Key.O) == "decor" && Match(Key.F) == "floor" &&
+                Match(Key.S, true, true) == null && Match(Key.F5, true) == null, "modifier isolation");
+            var rebound = DistrictInput.Assign("", "save", 0, DistrictInput.Command | Key.O);
+            Check(DistrictInput.Normalize(rebound) == rebound && DistrictInput.Get(rebound, "load", 0) ==
+                (DistrictInput.Command | Key.S), "modifier swap failed");
+            DistrictInput.Apply(rebound);
+            Check(Match(Key.O, true) == "save" && Match(Key.S, true) == "load" && Match(Key.O) == "decor",
+                "rebound modified save shortcut");
             var custom = DistrictInput.Assign("", "floor", 0, Key.Q);
             Check(DistrictInput.Conflict(custom, "lobby", 0, Key.Q) == "Build floor", "conflict label");
             custom = DistrictInput.Assign(custom, "lobby", 0, Key.Q);

@@ -1,5 +1,4 @@
 using Godot;
-using VerticalDistrict.Core.Persistence;
 
 namespace VerticalDistrict.Game;
 
@@ -149,64 +148,26 @@ public partial class TitleScreen
 
     private void ShowSaves()
     {
-        OpenPage(Page.Saves, "Load Game");
-        Paragraph("Looking for saved districts…", Soft);
-        _back.GrabFocus();
-        Discover();
-    }
-
-    private static string SlotLabel(DistrictSave save)
-    {
-        bool backup = save.FileName.EndsWith(".bak", StringComparison.OrdinalIgnoreCase);
-        var name = backup ? save.FileName[..^4] : save.FileName;
-        var label = name switch
+        RemovePage();
+        _page = Page.Saves;
+        _home.Hide();
+        _shade.Hide();
+        var key = DistrictInput.Label(DistrictInput.Get(_settings.Current.Bindings, "save_search", 0));
+        _browser.Open(Back, loaded =>
         {
-            "district.json" => "Manual save",
-            "recovered.json" => "Recovered save",
-            _ => "Autosave " + System.IO.Path.GetFileNameWithoutExtension(name).Split('-').Last()
-        };
-        return backup ? label + " backup" : label;
-    }
-
-    private void PopulateSaves()
-    {
-        if (_listing == null || _page != Page.Saves) return;
-        foreach (var node in _body.GetChildren()) { _body.RemoveChild(node); node.QueueFree(); }
-        if ((_error ?? _listing.Warning) is { } problem) Paragraph(problem, Warm);
-        Button? first = null;
-        if (_listing.Continue == null)
+            _leaving = true;
+            _enter(loaded.Game, loaded, null);
+        }, key, listed: result =>
         {
-            Paragraph(_listing.Entries.Count == 0 ? "No saved districts yet. Start a tower to create your first save."
-                : "No compatible saves were found. Your files have been kept.", Soft);
-            first = new Button { Name = "CreateDistrict", Text = "New Game", CustomMinimumSize = new(0, 55) };
-            first.Pressed += () => { _error = null; _returnIndex = 1; _audio.PlayAccept(); ShowSetup(); };
-            _body.AddChild(first);
-        }
-        foreach (var save in _listing.Entries)
+            _scan = null;
+            _listing = result;
+            UpdateContinue();
+        }, startNew: () =>
         {
-            var name = save.TowerName == null ? save.Location : save.TowerName + "  ·  " + save.Location;
-            var button = new Button
-            {
-                Text = save.Usable ? $"{name}\n{save.Clock}   ·   Rank {save.Rank}\n{SlotLabel(save)}   ·   {save.SavedAt:g}"
-                    : $"{SlotLabel(save)}   ·   {save.SavedAt:g}\n{save.Error}",
-                Alignment = HorizontalAlignment.Left, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Disabled = !save.Usable, FocusMode = save.Usable ? FocusModeEnum.All : FocusModeEnum.None,
-                CustomMinimumSize = new(0, 104)
-            };
-            DistrictHints.Set(button, save.FileName);
-            button.AddThemeColorOverride("font_disabled_color", Warm);
-            button.Pressed += () =>
-            {
-                if (_page != Page.Saves || !save.Usable) return;
-                _audio.PlayAccept();
-                Begin(save, null);
-            };
-            _body.AddChild(button);
-            if (save.Usable) first ??= button;
-        }
-        if (_listing.Entries.Any(e => e.Usable && e.FileName.EndsWith(".bak")))
-            Paragraph("Opening a backup sends future manual saves to recovered.json.", Soft);
-        FocusForm(first ?? _back);
+            _error = null;
+            _returnIndex = 1;
+            ShowSetup();
+        }, error: _error);
     }
 
     private void ShowLoading(string text)

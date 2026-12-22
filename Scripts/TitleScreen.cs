@@ -13,17 +13,18 @@ public partial class TitleScreen : Control
     private Page _page;
     private DistrictSettings _settings = null!;
     private DistrictAudio _audio = null!;
-    private DistrictSaves _saves = null!;
+    private SaveSession _saves = null!;
+    private SaveBrowser _browser = null!;
     private LocationCatalog _locations = null!;
     private Func<DistrictStart, GameSession> _create = null!;
-    private Action<GameSession, string?, DistrictStart?> _enter = null!;
+    private Action<GameSession, LoadedSave?, DistrictStart?> _enter = null!;
     private TitleBackdrop _backdrop = null!;
     private TextureRect _shade = null!;
     private readonly CancellationTokenSource _lifetime = new();
-    private Task<SaveDiscovery>? _scan;
-    private Task<GameSession>? _pending;
-    private SaveDiscovery? _listing;
-    private DistrictSave? _selected;
+    private Task<SaveListing>? _scan;
+    private Task<(GameSession Game, LoadedSave? Save)>? _pending;
+    private SaveListing? _listing;
+    private SaveEntry? _selected;
     private DistrictStart? _start;
     private string? _error;
     private bool _leaving, _hasNavigated, _quitting;
@@ -32,12 +33,13 @@ public partial class TitleScreen : Control
     private Tween? _fade;
     private static readonly Color Mint = new("70d8d0"), White = new("f1f4f7"), Soft = new("b8cadd"), Warm = new("f2c582");
 
-    internal void Open(DistrictSettings settings, DistrictAudio audio, DistrictSaves saves, ContentCatalog catalog,
-        SimulationRules rules, LocationCatalog locations, Action<GameSession, string?, DistrictStart?> enter)
+    internal void Open(DistrictSettings settings, DistrictAudio audio, SaveSession saves, SaveBrowser browser, ContentCatalog catalog,
+        SimulationRules rules, LocationCatalog locations, Action<GameSession, LoadedSave?, DistrictStart?> enter)
     {
         _settings = settings;
         _audio = audio;
         _saves = saves;
+        _browser = browser;
         _locations = locations;
         _create = choice => choice.Create(catalog, rules, locations);
         _enter = enter;
@@ -68,9 +70,7 @@ public partial class TitleScreen : Control
         if (_scan != null) return;
         _listing = null;
         UpdateContinue();
-        var token = _lifetime.Token;
-        var saves = _saves;
-        _scan = Task.Run(() => saves.Discover(token), token);
+        _scan = _saves.Discover(_lifetime.Token);
     }
 
     public override void _Process(double delta)
@@ -90,7 +90,6 @@ public partial class TitleScreen : Control
             UpdateContinue();
             if (_page == Page.Home && !_hasNavigated && _listing.Continue != null)
                 _buttons[0].GrabFocus();
-            if (_page == Page.Saves) PopulateSaves();
         }
         if (_pending == null) return;
         _elapsed += delta;
@@ -104,7 +103,7 @@ public partial class TitleScreen : Control
             var reason = task.Exception?.GetBaseException() ?? new OperationCanceledException();
             if (_selected != null)
             {
-                _error = "Could not load this save. " + DistrictSaves.Explain(reason);
+                _error = "Could not load this save. " + SaveLibrary.Explain(reason);
                 ShowSaves();
             }
             else
@@ -115,10 +114,10 @@ public partial class TitleScreen : Control
             return;
         }
         _leaving = true;
-        _enter(task.Result, _selected?.Path, _start);
+        _enter(task.Result.Game, task.Result.Save, _start);
     }
 
-    private void Begin(DistrictSave? selected, DistrictStart? start)
+    private void Begin(SaveEntry? selected, DistrictStart? start)
     {
         if (_pending != null || _leaving || (selected == null && start == null)) return;
         _error = null;
@@ -126,9 +125,15 @@ public partial class TitleScreen : Control
         _selected = selected;
         _start = start;
         ShowLoading(selected == null ? "Preparing your district" : "Validating and loading save");
-        var saves = _saves;
         var create = _create;
-        _pending = Task.Run(() => selected != null ? saves.Load(selected) : create(start!), _lifetime.Token);
+        _pending = selected != null ? Load(_saves.Load(selected))
+            : Task.Run(() => (create(start!), (LoadedSave?)null), _lifetime.Token);
+
+        static async Task<(GameSession, LoadedSave?)> Load(Task<LoadedSave> task)
+        {
+            var loaded = await task.ConfigureAwait(false);
+            return (loaded.Game, loaded);
+        }
     }
 
     private void Activate(int index)
@@ -180,7 +185,7 @@ public partial class TitleScreen : Control
 
     public override void _Input(InputEvent input)
     {
-        if (_page == Page.Settings) return;
+        if (_page is Page.Settings or Page.Saves) return;
         if (_leaving || _page == Page.Loading)
         {
             GetViewport().SetInputAsHandled();
@@ -209,6 +214,14 @@ public partial class TitleScreen : Control
             }
         }
         if (input.IsEcho()) return;
+        if (_page == Page.Home && input is InputEventKey key && DistrictInput.Match(key, false) == "load")
+        {
+            GetViewport().SetInputAsHandled();
+            var origin = Array.FindIndex(_buttons, b => b.HasFocus());
+            Activate(2);
+            if (origin >= 0) _returnIndex = origin;
+            return;
+        }
         if (_page == Page.Home && input is InputEventKey { Keycode: Key.F11 } && DistrictDisplay.Available)
         {
             GetViewport().SetInputAsHandled();

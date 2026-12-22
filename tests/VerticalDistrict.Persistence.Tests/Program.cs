@@ -44,6 +44,7 @@ internal static class Program
             ("Corrupt old save cannot replace the last good backup", CorruptOldFile),
             ("Storage failure preserves the prior save and backup", StorageFailure),
             ("Three autosave slots rotate without changing other slots", AutosaveSlots),
+            .. new SaveLibraryCases(_catalog, _rules, _locations).Cases(),
             ("Tower names round-trip and remain optional on pre-title saves", TowerNames),
             ("Continue resolves known slots by last play, then timestamp, without touching saves", DiscoverDistricts),
             ("Broken, missing and unsupported preferred saves preserve all recovery choices", DiscoverRecovery),

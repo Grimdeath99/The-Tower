@@ -1,9 +1,7 @@
 using Godot;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
-using VerticalDistrict.Core.Persistence;
 using VerticalDistrict.Core.Simulation;
-using System.IO;
 
 namespace VerticalDistrict.Game;
 
@@ -12,17 +10,16 @@ public partial class Main
     private SimulationRules _rules = null!;
     private LocationCatalog _locations = null!;
     private FixedStepRunner _runner = null!;
-    private string _saveDirectory = "", _manualFileName = "district.json";
+    private string _saveDirectory = "";
     private Label _clockLabel = null!;
     private Button _manageSelection = null!;
-    private AcceptDialog _newGame = null!, _saves = null!, _facility = null!, _reportsDialog = null!, _menu = null!;
+    private AcceptDialog _newGame = null!, _facility = null!, _reportsDialog = null!, _menu = null!;
     private TransportPanel _transportPanel = null!;
-    private VBoxContainer _facilityBody = null!, _saveBody = null!;
+    private VBoxContainer _facilityBody = null!;
     private RichTextLabel _reportText = null!;
     private readonly List<Window> _managementWindows = new();
     private double _hudTime;
-    private long _lastAutosaveBucket, _lastNoticeTick = -1;
-    private int AutosaveHours => _preferences.AutosaveHours;
+    private long _lastNoticeTick = -1;
     private bool AnyManagementDialogVisible => _managementWindows.Any(w => w.Visible);
     public string Overlay { get; private set; } = "None";
 
@@ -65,7 +62,6 @@ public partial class Main
         BuildLeisurePreview();
         BuildSmallDecorPreview();
         _facility = Dialog("Facility operations", new Vector2I(650, 650), out _facilityBody);
-        _saves = Dialog("Saved districts", new Vector2I(620, 540), out _saveBody);
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
         _reportText = new RichTextLabel { CustomMinimumSize = new Vector2(0, 580), FitContent = true, BbcodeEnabled = false, MouseFilter = MouseFilterEnum.Stop };
         reports.AddChild(Button("Open detailed finances", () => { _reportsDialog.Hide(); OpenFinances(); }));
@@ -80,13 +76,13 @@ public partial class Main
         menu.AddChild(Heading("District paused", 30));
         menu.AddChild(Button("Civic Center tutorial", () => { _menu.Hide(); RequestCivicCenter(); }));
         menu.AddChild(Button("New district", () => { _menu.Hide(); OpenNewGame(); }));
-        menu.AddChild(Button("Save current district", SaveManual));
-        menu.AddChild(Button("Load district", () => { _menu.Hide(); OpenSaveMenu(); }));
+        menu.AddChild(Button("Save game", OpenSaveGame));
+        menu.AddChild(Button("Load game", OpenLoadGame));
         _pauseSettings = Button("Settings", () => OpenSettings(SettingsOrigin.Pause));
         _pauseSettings.Name = "PauseSettings";
         menu.AddChild(_pauseSettings);
         BuildTitleReturn(menu);
-        menu.AddChild(Button("Save and quit", () => { if (SaveTo(Path.Combine(_saveDirectory, _manualFileName), cue: false)) GetTree().Quit(); }, "Saves first. If saving fails, the game stays open."));
+        menu.AddChild(Button("Save and quit", () => OpenSaveBrowser(true, () => GetTree().Quit()), "Saves first. If saving fails, the game stays open."));
         foreach (var item in menu.GetChildren().OfType<Button>()) item.FocusMode = FocusModeEnum.All;
         InitializeInterfaceTextScaling();
         RefreshBindingHints();
@@ -224,52 +220,12 @@ public partial class Main
         lines.AddRange(World.Ledger.TakeLast(20).Reverse().Select(l => $"{(World.UsesSimulationTimestamp(l) ? l.TimestampTicks + "s" : "command #" + l.TimestampTicks)} [{l.Category}] {Money(l.AmountMinor)} — {Session.CompanyDescription(l)}"));
         _reportText.Text = string.Join("\n\n", lines);
     }
-    private bool _saving;
-    private bool SaveTo(string path, bool cue = true)
-    {
-        if (_saving) return false;
-        _saving = true;
-        try
-        {
-            Directory.CreateDirectory(_saveDirectory);
-            var json = Session.Serialize();
-            SaveFileStore.Save(path, json, value => { GameSession.Deserialize(Catalog, _rules, _locations, value); return true; });
-            var remembered = DistrictSaves.Remember(path);
-            SetStatus("Saved " + Path.GetFileName(path) + (remembered ? "." : ". Could not update Continue."));
-            if (cue) PlayCue(880);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
-        { SetStatus("SAVE FAILED; previous files preserved: " + ex.Message); return false; }
-        finally { _saving = false; }
-    }
-    private void SaveManual() => SaveTo(Path.Combine(_saveDirectory, _manualFileName));
-    private void LoadFrom(string path)
-    {
-        try
-        {
-            EnterSavedDistrict(_storage.Load(path), path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        { SetStatus("Load failed. " + DistrictSaves.Explain(ex)); }
-    }
-    private void OpenSaveMenu()
-    {
-        Clear(_saveBody);
-        _saveBody.AddChild(Wrap("Loading replaces the current district only after validation. Save current changes first. Backup recovery writes future manual saves to recovered.json.", 14, Muted));
-        _saveBody.AddChild(Button("Save current district", SaveManual));
-        foreach (var name in new[] { "district.json", "district.json.bak", "recovered.json", "district.autosave-1.json", "district.autosave-2.json", "district.autosave-3.json" })
-        {
-            var path = Path.Combine(_saveDirectory, name); var exists = System.IO.File.Exists(path);
-            var button = Button(name + (exists ? "  ·  " + System.IO.File.GetLastWriteTime(path).ToString("g") : "  ·  empty"), () => LoadFrom(path)); button.Disabled = !exists; _saveBody.AddChild(button);
-        }
-        _saveBody.AddChild(Wrap("Storage: " + _saveDirectory, 12, Muted)); _saves.PopupCentered();
-    }
     public override void _Process(double delta)
     {
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
-        if (!_initialized || SettingsActive || _demolitionConfirm.Visible ||
+        PollBackgroundSave();
+        if (!_initialized || SettingsActive || _browser.Visible || _demolitionConfirm.Visible ||
             _stayWindow != null || EditingOffers || _companyNamesDialog?.Visible == true) return;
         if (_smallPreview.Visible)
         {
@@ -282,7 +238,7 @@ public partial class Main
             return;
         }
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
-        if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_saves.Visible && !_reset.Visible && !_returnPrompt.Visible)
+        if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_reset.Visible && !_returnPrompt.Visible)
             _runner.Advance(delta, Session.Step);
         TickAnalytics(delta);
         TickManage(delta);
@@ -294,18 +250,13 @@ public partial class Main
             { _lastNoticeTick = notice.Tick; if (notice.Kind is "Warning" or "Promotion" or "Victory") { SetStatus(notice.Text); PlayCue(notice.Kind == "Warning" ? 240 : 960); } }
         }
         Canvas.QueueRedraw();
-        if (!OS.GetCmdlineUserArgs().Contains("--construction-smoke")) SaveIfDue();
+        // Keep the selected portrait in step with the shutter between HUD updates.
+        if (_propertyView?.Room.DefinitionId == "electronics" && !SimulationPaused && Canvas.ElectronicsMoving(_propertyView.Room.Id))
+            _propertyPhoto.QueueRedraw();
+        if (!_smokeSession && _runner.Speed > 0 && _draftWorld == null && !BlocksWorldInput)
+            AdvanceAutosaves(delta);
     }
 
-    private bool SaveIfDue()
-    {
-        if (AutosaveHours == 0 || _saving || _runner.Speed == 0 || _draftWorld != null ||
-            SettingsActive || _demolitionConfirm.Visible || _menu.Visible || _newGame.Visible || _saves.Visible || _reset.Visible || _returnPrompt.Visible) return false;
-        long bucket = Session.Tick / (AutosaveHours * 3600);
-        if (bucket <= _lastAutosaveBucket) return false;
-        _lastAutosaveBucket = bucket;
-        return SaveTo(Path.Combine(_saveDirectory, $"district.autosave-{bucket % Preferences.AutosaveSlots + 1}.json"));
-    }
     private void PlayCue(int frequency)
     {
         if (!OS.GetCmdlineUserArgs().Contains("--construction-smoke")) _audio.PlayCue(frequency);

@@ -1359,7 +1359,7 @@
                            "id": "electronics",
                            "name": "Electronics Store",
                            "category": "Shopping",
-                           "width": 8,
+                           "width": 12,
                            "height": 1,
                            "costMinor": 5600000,
                            "minimumRank": 4,
@@ -1381,7 +1381,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 4400,
-                               "capacity": 10,
+                               "capacity": 30,
                                "staffRequired": 2,
                                "utilities": ["Power", "Water"],
                                "openingHours": "9:00-22:00",
@@ -1392,7 +1392,7 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "20 original pixel-art electronics showrooms."
                            }
                        },
                        {

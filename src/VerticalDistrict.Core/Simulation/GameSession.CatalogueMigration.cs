@@ -22,6 +22,9 @@ public sealed partial class GameSession
             for (int i = rows.Count - 1; i >= 0; i--)
                 if (additions.Contains(rows[i]!["id"]!.GetValue<string>())) rows.RemoveAt(i);
         }
+        if (revision <= CatalogueRevision.BeforeElectronicsStore && prior["businesses"]!.AsArray()
+            .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "electronics") is { } electronics)
+            electronics["capacity"] = ContentFingerprint.PreviousElectronicsCapacity;
         if (revision <= CatalogueRevision.BeforeConvenienceStore && prior["businesses"]!.AsArray()
             .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "shop") is { } shop)
             shop["capacity"] = ContentFingerprint.PreviousShopCapacity;

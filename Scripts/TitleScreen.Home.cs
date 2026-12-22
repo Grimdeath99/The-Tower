@@ -114,11 +114,9 @@ public partial class TitleScreen
         button.MouseDefaultCursorShape = button.Disabled ? CursorShape.Arrow : CursorShape.PointingHand;
         _summary.Text = save == null
             ? _listing == null ? "Checking saves…" : _listing.Entries.Count > 0 ? "No usable saves" : "No saves yet"
-            : (save.TowerName == null ? "" : save.TowerName + "  ·  ") + $"{save.Location}  ·  {save.SavedAt:g}";
-        DistrictHints.Set(button, save == null ? "" : _summary.Text + "\n" + save.FileName);
-        _warning.Text = _listing?.Warning == null ? "" : save != null
-            ? "Last save unavailable. Continue uses the latest valid save."
-            : "Last save unavailable. Open Load Game for details.";
+            :  $"{save.Name}  ·  {save.Location}  ·  {save.SavedUtc:g} UTC";
+        DistrictHints.Set(button, save == null ? "" : _summary.Text + "\n" + save.Tower + "  ·  #" + save.Id[..8]);
+        _warning.Text = _listing?.Warning ?? "";
         Arrange();
     }
 
@@ -159,8 +157,8 @@ public partial class TitleScreen
                     if (_listing?.Continue is { } record)
                     {
                         // Only the name may elide. Always leave room for the location and timestamp.
-                        var suffix = $"{record.Location}  ·  {record.SavedAt:g}";
-                        string tower = record.TowerName ?? "";
+                        var suffix = $"{record.Location}  ·  {record.SavedUtc:g} UTC";
+                        string tower = record.Name;
                         var font = _summary.GetThemeFont("font");
                         var runes = tower.EnumerateRunes().ToArray();
                         for (int n = runes.Length; n >= 0; n--)

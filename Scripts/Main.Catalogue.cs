@@ -84,8 +84,8 @@ public partial class Main
         return picker;
     }
 
-    private static string ShopRole(FacilityDefinition d) => d.Id == "shop"
-        ? "18 shoppers · 20 storefronts. Move the preview to change the design." : d.Description;
+    private static string ShopRole(FacilityDefinition d) => d.Id is "shop" or "electronics"
+        ? $"{d.Operations.Capacity} shoppers · 20 storefronts. Move the preview to change the design." : d.Description;
 
     private static string SearchTerms(string text) => text.Replace("’", "").Replace("'", "").Replace('-', ' ')
         .Replace("é", "e", StringComparison.OrdinalIgnoreCase).Replace("ê", "e", StringComparison.OrdinalIgnoreCase);
@@ -189,7 +189,7 @@ public partial class Main
         card.AddThemeStyleboxOverride("focus", focus);
 
         bool home = IsHousing(d), hotel = IsHotel(d);
-        bool fullImage = _sidebarCategory == "Utilities" || hotel || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office" or "shop";
+        bool fullImage = _sidebarCategory == "Utilities" || hotel || d.Dining != null || d.Leisure != null || d.Service != null || d.Office != null || d.Id is "subway" or "office" or "shop" or "electronics";
         var body = Column(home || IsOffice(d) || d.Leisure != null || d.Service != null || d.Id == "subway" ? 2 : 4);
         body.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(body);

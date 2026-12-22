@@ -70,7 +70,7 @@ public partial class Main
             if (RestartProfile != Guid.Empty)
             {
                 Check(TitleMenu != null && !_initialized && _preferences.LoadWarning == ""
-                    && Preferences is { TextSize: 20, HighContrast: true, AutosaveHours: 5, AutosaveSlots: 2, MusicVolume: .23,
+                    && Preferences is { TextSize: 20, HighContrast: true, AutosaveMinutes: 7, AutosaveSlots: 2, MusicVolume: .23,
                         BackgroundQuality: 1, AmbientAnimation: false, BackgroundParallax: false, DecorativeWeather: false }
                     && Math.Abs(AudioServer.GetBusVolumeLinear(AudioServer.GetBusIndex("Music")) - .23) < .001
                     && Engine.MaxFps == Preferences.FrameLimit
@@ -316,23 +316,30 @@ public partial class Main
             await Hit("TabControls");
             var scroll = Field<ScrollContainer>("Options");
             KeyPress(Key.Right);
-            for (int i = 0; i < 70 && GetViewport().GuiGetFocusOwner()?.Name != "Key_load_1"; i++) KeyPress(Key.Tab);
+            for (int i = 0; i < 2 * DistrictInput.Actions.Length + 8 && GetViewport().GuiGetFocusOwner()?.Name != "Key_save_search_1"; i++) KeyPress(Key.Tab);
             await Frames();
-            Check(GetViewport().GuiGetFocusOwner()?.Name == "Key_load_1" && scroll.ScrollVertical > 0
-                && scroll.GetGlobalRect().Encloses(Field<Button>("Key_load_1").GetGlobalRect())
+            Check(GetViewport().GuiGetFocusOwner()?.Name == "Key_save_search_1" && scroll.ScrollVertical > 0
+                && scroll.GetGlobalRect().Encloses(Field<Button>("Key_save_search_1").GetGlobalRect())
                 && GetViewportRect().Encloses(Field<HBoxContainer>("ActionBar").GetGlobalRect()), "Scrolled keyboard focus or bar clipped");
             await Capture("keyboard");
             KeyPress(Key.Tab);
             Check(GetViewport().GuiGetFocusOwner() == Field<Button>("ResetCategory"), "Keyboard path to fixed actions");
+            Field<Button>("Key_load_1").GrabFocus();
+            KeyPress(Key.Enter);
+            foreach (bool down in new[] { true, false })
+                GetViewport().PushInput(new InputEventKey { Keycode = Key.K, Pressed = down, CommandOrControlAutoremap = true }, true);
+            Check(!_settingsScreen!.Listening &&
+                DistrictInput.Get(_settingsScreen.Draft.Bindings, "load", 1) == (DistrictInput.Command | Key.K),
+                "Could not capture a modified Load shortcut");
             Field<Button>("Key_pause_1").GrabFocus();
             KeyPress(Key.Enter);
             KeyPress(Key.Y);
             Check(_settingsScreen!.Dirty && DistrictInput.Get(_settingsScreen.Draft.Bindings, "pause", 1) == Key.Y, "Alternate binding");
             await Hit("TabSaving");
-            Field<HSlider>("AutosaveHours").Value = 5;
+            Field<HSlider>("AutosaveMinutes").Value = 7;
             Field<HSlider>("AutosaveSlots").Value = 2;
             await Hit("Apply");
-            Check(Preferences.AutosaveHours == 5 && Preferences.AutosaveSlots == 2, "Saving controls");
+            Check(Preferences.AutosaveMinutes == 7 && Preferences.AutosaveSlots == 2, "Saving controls");
             if (DistrictDisplay.Available)
             {
                 await Hit("TabDisplay");

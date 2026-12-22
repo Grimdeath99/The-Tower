@@ -30,7 +30,7 @@ public sealed record PlayerPrefs
     public int EdgeSpeed { get; init; } = 460;
     public string Bindings { get; init; } = "";
     public bool AutosaveEnabled { get; init; } = true;
-    public int AutosaveHours { get; init; } = 3;
+    public int AutosaveMinutes { get; init; } = 5;
     public int AutosaveSlots { get; init; } = 3;
 }
 
@@ -43,7 +43,7 @@ public sealed partial class DistrictSettings
     public event Action<PlayerPrefs>? Changed;
     public int TextSize => Current.TextSize;
     public bool ReducedMotion => Current.ReducedMotion;
-    public int AutosaveHours => Current.AutosaveEnabled ? Current.AutosaveHours : 0;
+    public int AutosaveMinutes => Current.AutosaveEnabled ? Current.AutosaveMinutes : 0;
     public double Volume => Current.Volume;
     public double MusicVolume => Current.MusicVolume;
     public bool Fullscreen => Current.Fullscreen;
@@ -93,8 +93,8 @@ public sealed partial class DistrictSettings
             PanSpeed = Speed(p.PanSpeed), EdgeSpeed = Speed(p.EdgeSpeed),
             DragSensitivity = Sensitivity(p.DragSensitivity), ZoomSensitivity = Sensitivity(p.ZoomSensitivity),
             Bindings = bindings,
-            AutosaveHours = Use(p.AutosaveHours is >= 1 and <= 12, p.AutosaveHours, d.AutosaveHours, "Autosave interval must be 1 to 12 game hours."),
-            AutosaveSlots = Use(p.AutosaveSlots is >= 1 and <= 3, p.AutosaveSlots, d.AutosaveSlots, "Keep between 1 and 3 autosaves.")
+            AutosaveMinutes = Use(p.AutosaveMinutes is >= 1 and <= 60, p.AutosaveMinutes, d.AutosaveMinutes, "Autosave interval must be 1 to 60 minutes."),
+            AutosaveSlots = Use(p.AutosaveSlots is >= 1 and <= 10, p.AutosaveSlots, d.AutosaveSlots, "Keep between 1 and 10 autosaves per tower.")
         };
         if (issue.Length == 0 && p.Bindings != bindings)
             issue = "Check the selected key bindings for invalid or conflicting shortcuts.";

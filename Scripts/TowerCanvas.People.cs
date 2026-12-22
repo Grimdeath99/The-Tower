@@ -457,7 +457,7 @@ public partial class TowerCanvas
         {
             // A full line shares one wait marker so the badges cannot cover the storefront.
             if (person.Activity == PersonActivity.WaitingForService &&
-                OwnerGame.Session.RoomForPerson(person.Id) is { Room.DefinitionId: "shop", OutsideQueue: > 1 } store &&
+                OwnerGame.Session.RoomForPerson(person.Id) is { Room.DefinitionId: "shop" or "electronics", OutsideQueue: > 1 } store &&
                 store.WaitingOutside[0].Id != person.Id) return;
             Rect(x, y, 11, 7, "182638");
             for (int i = 0; i < 3; i++) Rect(x + 1 + i * 3, y + 2, 2, 2, "ffcc79");

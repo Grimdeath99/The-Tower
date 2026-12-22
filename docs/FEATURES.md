@@ -28,8 +28,8 @@ The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to mov
 
 - **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. For the [24 × 3 Subway Concourse](SUBWAY.md), start on a connected transit plot. Choose **Start Game** to enter construction or **Back** to cancel.
 - **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → District → New district** reopens the same choices during play.
-- **Manage → District → Return to title** asks whether to save. **Save and return** writes the committed tower. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
-- **Continue** opens the last slot you successfully saved or loaded. The menu shows its tower name when available, location and local save time. If that slot is unavailable, the menu warns you and offers the newest usable save. **Load Game** lets you choose a manual save, rotating autosave or backup. Selecting a backup redirects later manual saves to `recovered.json`. Both loading paths pause the clock.
+- **Manage → District → Return to title** asks whether to save. **Save and return** opens the save menu and returns to the title after a successful write. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
+- **Continue** opens the newest compatible primary save at its saved speed, including pause. It stays disabled when none is available. **Load Game** lets you [browse checkpoints and recover backups](#controls-and-saves).
 - **[Settings](SETTINGS.md)** lets you preview audio, text size and title motion. **Apply** saves every category and keeps the screen open. **Cancel** discards edits since the last Apply. **Reset Category** changes only the draft. **Quit** exits the game. Escape at the title stays on the menu.
 
 All 13 locations have original pixel-art skylines and furnished interiors. Illustrated patrons appear in the room artwork. The moving passenger sprites have individual simulated journeys. Click a moving passenger to inspect them, or select a traveler in **Manage → District → People and journeys** to find them inside a room or car. Clouds, daylight, city lights and local traffic follow the simulation clock. **Settings → Backgrounds** controls visual detail, motion, parallax and weather. [Compare all 13 locations at four times of day](BACKGROUNDS.md).
@@ -135,6 +135,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | [Add a public room](DECOR.md) | Open **Build → Decor → Rooms** or press **O**. Choose from 42 rooms, including [18 small rooms](DECOR.md#small-rooms) for gaps one or two bays wide. Visitors take short breaks when their schedules allow. |
 | [Furnish a lobby](DECOR.md) | Choose **Decor → Pieces** to place one of 48 designs in a lobby or the original Double-height Atrium. Choose **Inspect** to select a piece, change layers, move it or preview the refund. |
 | Build a shop | Choose **Build → Shops → Convenience Store**. The store opens at rank 1 and costs $17,000 for eight bays on one level. It admits 18 shoppers and has [20 storefront designs](convenience-stores.png). Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
+| Open an [Electronics Store](SHOPS.md#electronics-store) | At rank 4 choose **Build → Shops → Electronics Store**. Allow 12 bays on one level and $56,000. The store holds 30 shoppers. Shift the preview by 12 bays to cycle through [20 designs](electronics-stores.png). |
 | Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
 | Find an unlock or cost | Open **Manage → District → Facility guide**, or expand **Catalogue filters** inside a build category. The guide shows dimensions, staff, price, upkeep, opening hours and site requirements. |
@@ -243,13 +244,33 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 | Home | Return the camera to its street view. |
 | F11 or the fullscreen button | Preview a display change in a standalone game. Choose Keep within 15 seconds or the window returns to its previous state. |
 | F, V, X | Select Floor, inspect or demolish a single room. Escape or right click cancels the active tool. |
-| F6, F9 | Save the district or open the load menu. |
+| Ctrl+S, Ctrl+O | Open Save game or Load game. Use Cmd in place of Ctrl on macOS. |
+| F5 | Update the active tower's quick save. |
+| Ctrl+F, Up/Down, Esc | Focus search, browse files or close the frontmost dialog. |
 | Top-right gear or P | Open the pause menu to save, load or change settings. **Resume** returns to the tower at the previous speed. |
 | Pause menu → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Closing Settings returns to the pause menu. |
 
-These are default keys. [Settings and keyboard reference](SETTINGS.md) lists all 30 rebindable actions, their defaults and the controls that stay fixed.
+Change shortcuts in [Settings → Controls & Camera](SETTINGS.md#controls--camera).
 
-The load menu displays the save folder. Manual saves retain a previous version. Autosave defaults to three slots every three in-game hours. You can disable it, set a 1–12 game-hour interval or rotate through 1–3 slots. Loading restores the tower, people, active journeys, contracts and financial state, then pauses the clock.
+### Keep several checkpoints
+
+Choose **Save game**, enter a name of 1–64 visible characters and choose **New save**. For example, save **Before the skybridge**, build the connection and use **New save** again for **Floor 25 connected**. Both files keep their own balance, passengers and construction state. Repeated names have short file IDs.
+
+| Action | What happens |
+|---|---|
+| Load game | Search by name, tower, city or ID. Compare the preview drawn from the saved layout, in-game clock, UTC save time and backup status. Confirm before replacing an active tower. |
+| Overwrite | Confirm the selected manual save. Its previous version becomes the backup. |
+| Recover previous | Open the backup paused, even if the primary file is damaged or missing. Choose **New save** to keep a separate copy. Recovery leaves both versions untouched. |
+| Rename | Change the save's display name. |
+| Delete | Check the name and ID before confirming. **Deletion permanently removes the file and its previous version.** |
+| Export copy | Choose an unused path for a portable `.vdsave` file. |
+| Import file | Open a portable file from **Load game**. A valid import appears as a new manual save for an independent tower. Inspect it before loading. |
+
+Manual checkpoints from the same tower share one quick save and an autosave rotation. Select **Independent tower** before loading to play a copy with its own quick save and autosaves. Starting a new game also creates a separate history.
+
+By default, the game rotates through three autosaves every five real minutes of active play. Pauses, modal menus and loading stop the countdown. In **Settings → Saving & General**, turn autosave off or choose an interval of 1–60 minutes and 1–10 copies per tower.
+
+Files live under `user://vd_saves/`. The first scan imports supported older saves from `user://saves/` into new manual slots and leaves the originals untouched.
 
 ## Art and type credits
 

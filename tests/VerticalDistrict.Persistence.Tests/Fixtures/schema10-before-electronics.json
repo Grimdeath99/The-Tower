@@ -1,0 +1,479 @@
+{
+  "schemaVersion": 10,
+  "rulesFingerprint": "DA853598A538EC6CBEC12BF31C8F5EDB511267CCD2254FB7B26CFC76CA35E23B",
+  "geographyFingerprint": "9C50B6B3D6AE9986ECD5440F714D7E7D12FE2044B47E23A5B9DA093D00AE600C",
+  "world": {
+    "schemaVersion": 2,
+    "contentFingerprint": "9D8EB225CEC2D215137A6060E69910BD55B504CBD30A5CFFE876E50551C9B8F4",
+    "startingCashMinor": 2500000000,
+    "cashMinor": 2483100000,
+    "rank": 7,
+    "nextRoomId": 6,
+    "commandSequence": 6,
+    "topologyVersion": 6,
+    "floors": [
+      0
+    ],
+    "rooms": [
+      {
+        "id": 1,
+        "definitionId": "lobby",
+        "x": 0,
+        "floor": 0
+      },
+      {
+        "id": 2,
+        "definitionId": "electronics",
+        "x": 6,
+        "floor": 0
+      },
+      {
+        "id": 3,
+        "definitionId": "shop",
+        "x": 14,
+        "floor": 0
+      },
+      {
+        "id": 5,
+        "definitionId": "electronics",
+        "x": 248,
+        "floor": 0
+      }
+    ],
+    "ledger": [
+      {
+        "sequence": 1,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 1,
+        "floor": 0,
+        "amountMinor": -1200000,
+        "balanceAfterMinor": 2498800000,
+        "description": "Built Entrance Lobby #1."
+      },
+      {
+        "sequence": 2,
+        "timestampTicks": 0,
+        "category": "Construction.Room",
+        "entityId": 2,
+        "floor": 0,
+        "amountMinor": -5600000,
+        "balanceAfterMinor": 2493200000,
+        "description": "Built Electronics Store #2."
+      },
+      {
+        "sequence": 3,
+        "timestampTicks": 4566,
+        "category": "Construction.Room",
+        "entityId": 3,
+        "floor": 0,
+        "amountMinor": -1700000,
+        "balanceAfterMinor": 2491500000,
+        "description": "Built Convenience Store #3.",
+        "expandedShop": true
+      },
+      {
+        "sequence": 4,
+        "timestampTicks": 4566,
+        "category": "Construction.Room",
+        "entityId": 4,
+        "floor": 0,
+        "amountMinor": -5600000,
+        "balanceAfterMinor": 2485900000,
+        "description": "Built Electronics Store #4."
+      },
+      {
+        "sequence": 5,
+        "timestampTicks": 4566,
+        "category": "Demolition.Room",
+        "entityId": 4,
+        "floor": 0,
+        "amountMinor": 2800000,
+        "balanceAfterMinor": 2488700000,
+        "description": "Demolished Electronics Store #4."
+      },
+      {
+        "sequence": 6,
+        "timestampTicks": 4566,
+        "category": "Construction.Room",
+        "entityId": 5,
+        "floor": 0,
+        "amountMinor": -5600000,
+        "balanceAfterMinor": 2483100000,
+        "description": "Built Electronics Store #5."
+      }
+    ],
+    "clock": {
+      "currentTick": 4566,
+      "firstSimulationSequence": 1
+    },
+    "siteWidth": 256
+  },
+  "transport": {
+    "schemaVersion": 4,
+    "currentTick": 4566,
+    "topologyVersion": 1,
+    "observedWorldTopologyVersion": 2,
+    "banks": [],
+    "stairs": [],
+    "journeys": [
+      {
+        "personId": 1,
+        "state": "Arrived",
+        "floor": 0,
+        "x": 6,
+        "destinationFloor": 0,
+        "destinationX": 6,
+        "service": false,
+        "patienceTicks": 600,
+        "route": [
+          {
+            "kind": "Walk",
+            "fromFloor": 0,
+            "fromX": 0,
+            "toFloor": 0,
+            "toX": 6,
+            "bankId": 0,
+            "carId": 0
+          }
+        ],
+        "legIndex": 1,
+        "remainingTicks": 0,
+        "legDuration": 6,
+        "waitSinceTick": 0,
+        "totalWaitTicks": 0,
+        "routeVersion": 1,
+        "assignedCarId": null,
+        "completedRides": 0,
+        "activity": "Public",
+        "legacyTraversalAdmission": false
+      }
+    ],
+    "waitSamples": [],
+    "abandonedTrips": 0,
+    "occupiedCarTicks": 0,
+    "availableSeatTicks": 0
+  },
+  "locationId": "tokyo",
+  "siteId": "central",
+  "sandbox": true,
+  "tick": 4566,
+  "nextPersonId": 2,
+  "randomState": 597324252,
+  "reputation": 85,
+  "completedTrips": 1,
+  "peakPopulation": 1,
+  "todayRevenue": 0,
+  "todayExpenses": 0,
+  "todayArrivals": 1,
+  "todayDepartures": 0,
+  "todayAbandoned": 0,
+  "operations": [
+    {
+      "roomId": 1,
+      "priceMinor": 0,
+      "open": true,
+      "staff": 0,
+      "cleanliness": 98,
+      "condition": 98,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 2,
+      "priceMinor": 8600,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 96,
+      "condition": 98,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": 4560,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 3,
+      "priceMinor": 4500,
+      "open": true,
+      "staff": 1,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    },
+    {
+      "roomId": 5,
+      "priceMinor": 9400,
+      "open": true,
+      "staff": 2,
+      "cleanliness": 100,
+      "condition": 100,
+      "dirty": false,
+      "reservationPersonId": null,
+      "contractActive": false,
+      "lastRentDay": -1,
+      "lastArrivalTick": -86400,
+      "condoSold": false,
+      "condoSaleMinor": 0,
+      "film": 0,
+      "nextEventTick": 0,
+      "eventPrepared": false,
+      "grossRevenueMinor": 0,
+      "costsMinor": 0
+    }
+  ],
+  "people": [
+    {
+      "id": 1,
+      "roomId": 2,
+      "role": "Customer",
+      "activity": "Visiting",
+      "actionAt": 4761,
+      "createdAt": 4560,
+      "satisfaction": 85,
+      "serviceTargetId": null
+    }
+  ],
+  "reports": [],
+  "notices": [
+    {
+      "tick": 0,
+      "text": "Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.",
+      "kind": "Tutorial"
+    }
+  ],
+  "finance": {
+    "billing": {
+      "lastSettledDay": 0,
+      "lastSettledTick": 0,
+      "nextDueTick": 57900
+    },
+    "currentPeriodFirstSequence": 1,
+    "periods": [],
+    "legacyThroughSequence": 0,
+    "pendingBatches": []
+  },
+  "management": {
+    "businesses": {
+      "nextTenantId": 1,
+      "nextFoodOrderId": 2,
+      "nextBookingId": 1,
+      "tenants": [],
+      "foodOrders": [
+        {
+          "id": 1,
+          "roomId": 2,
+          "personId": 1,
+          "createdAt": 4560,
+          "agreedPriceMinor": 8600,
+          "status": "Browsing",
+          "queuedAt": 0,
+          "serviceStartedAt": 0,
+          "completesAt": 0,
+          "patienceUntil": 5160,
+          "finishedAt": 0,
+          "productId": "electronics",
+          "agreedServiceSeconds": 170,
+          "browseUntil": 4761
+        }
+      ],
+      "hotelBookings": []
+    },
+    "services": {
+      "nextTaskId": 1,
+      "tasks": []
+    },
+    "satisfaction": {
+      "nextComplaintId": 1,
+      "experiences": [
+        {
+          "roomId": 1,
+          "satisfaction": 85,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 2,
+          "satisfaction": 85,
+          "lastTravelSeconds": 6,
+          "completionScore": 100
+        },
+        {
+          "roomId": 3,
+          "satisfaction": 85,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        },
+        {
+          "roomId": 5,
+          "satisfaction": 85,
+          "lastTravelSeconds": 0,
+          "completionScore": 100
+        }
+      ],
+      "complaints": [],
+      "history": [
+        {
+          "tick": 300,
+          "score": 80
+        },
+        {
+          "tick": 3900,
+          "score": 85
+        }
+      ]
+    },
+    "ownership": {
+      "nextOwnershipId": 1,
+      "legacyThroughOwnershipId": 0,
+      "contracts": []
+    },
+    "retail": {
+      "selections": [],
+      "demand": [
+        {
+          "model": "Food",
+          "lastAttemptTick": 0,
+          "nextAttemptTick": 0,
+          "attempts": 0
+        },
+        {
+          "model": "Shop",
+          "lastAttemptTick": 4560,
+          "nextAttemptTick": 5460,
+          "attempts": 6
+        }
+      ],
+      "legacyThroughOrderId": 0
+    }
+  },
+  "population": {
+    "wallets": {
+      "tuning": {
+        "visitorBudgetMinor": 12000,
+        "guestBudgetMinor": 120000,
+        "workerAllowanceMinor": 3000,
+        "residentAllowanceMinor": 7500,
+        "householdRentLimitMinor": 85000,
+        "companyRentLimitMinor": 130000,
+        "purchaseLimitMinor": 3300000,
+        "goodsPercent": 40,
+        "ingredientsPercent": 30,
+        "workerLunchHour": 12,
+        "residentShopHour": 19,
+        "guestMealHour": 8,
+        "restroomHour": 15,
+        "restroomSeconds": 120,
+        "restroomCapacity": 2,
+        "errandWindowMinutes": 45
+      },
+      "accounts": [
+        {
+          "personId": 1,
+          "issuedDay": 1,
+          "issuedMinor": 12000,
+          "balanceMinor": 12000,
+          "admissionQuoteMinor": null,
+          "receipts": []
+        }
+      ]
+    },
+    "outings": [],
+    "counters": {
+      "candidates": 6,
+      "admitted": 1,
+      "reached": 1,
+      "served": 0,
+      "payments": 0,
+      "departures": 0,
+      "blocked": 0,
+      "lastBlock": ""
+    }
+  },
+  "companies": {
+    "version": 1,
+    "seed": 2407,
+    "site": "tokyo",
+    "records": []
+  },
+  "analytics": {
+    "version": 1,
+    "traffic": {
+      "fromTick": 0,
+      "buckets": []
+    },
+    "conditions": {
+      "sinceTick": 0,
+      "hours": [
+        {
+          "index": 8,
+          "groups": [
+            {
+              "floor": 0,
+              "model": "Public",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            },
+            {
+              "floor": 0,
+              "model": "Shop",
+              "count": 1,
+              "scoreSum": 80,
+              "supplied": 1
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "groups": [
+            {
+              "floor": 0,
+              "model": "Public",
+              "count": 1,
+              "scoreSum": 85,
+              "supplied": 1
+            },
+            {
+              "floor": 0,
+              "model": "Shop",
+              "count": 1,
+              "scoreSum": 85,
+              "supplied": 1
+            }
+          ]
+        }
+      ],
+      "days": [],
+      "clocks": []
+    }
+  }
+}

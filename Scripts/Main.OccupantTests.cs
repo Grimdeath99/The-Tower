@@ -6,6 +6,15 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
+    internal void VerifyShowroomPositions(RoomPresentation view)
+    {
+        var ids = view.Occupants.Concat(view.WaitingOutside).Select(p => p.Id).ToHashSet();
+        var positions = PersonVisuals().Where(v => ids.Contains(v.Person.Id)).Select(v => v.Position).ToArray();
+        if (positions.Distinct().Count() != ids.Count ||
+            positions.Any(p => p.X - 8 < view.Room.X * Bay + 2 + Bay))
+            throw new InvalidOperationException("Missing, overlapping or doorway-blocking electronics shoppers.");
+    }
+
     // Exercise the same projection used for both drawing and hit testing.
     internal void VerifyOccupantAnchors()
     {

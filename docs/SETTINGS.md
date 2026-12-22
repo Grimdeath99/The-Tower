@@ -37,7 +37,7 @@ Choose **Play sound** to hear a short construction cue through Effects and Maste
 
 ## Controls & Camera
 
-Select a primary or secondary binding, release the opening key or mouse button and press one unmodified key. The conflict dialog names any displaced actions and shows their new keys. Choose **Replace** to accept the change or **Cancel** to leave them unchanged. **Apply** updates the gameplay actions in [Godot's InputMap](https://docs.godotengine.org/en/4.7/classes/class_inputmap.html). Esc, Tab, Enter and F11 remain reserved. Mouse gestures stay fixed. Gamepad bindings and modifier combinations are unavailable.
+Select a primary or secondary binding, release the opening key or mouse button and press a key. Save game, Load game, Quick save and Search saves also accept **Ctrl** combinations. Use **Cmd** on macOS. The conflict dialog names any displaced actions and shows their new keys. Choose **Replace** to accept the change or **Cancel** to leave them unchanged. **Apply** updates the gameplay actions in [Godot's InputMap](https://docs.godotengine.org/en/4.7/classes/class_inputmap.html). Esc, Tab, Enter and F11 remain reserved. Mouse gestures stay fixed.
 
 | Action | Default |
 |---|---|
@@ -50,7 +50,8 @@ Select a primary or secondary binding, release the opening key or mouse button a
 | Floor / Lobby / Demolish | F / L / X |
 | Rooms / [Restaurants & Cafés](DINING.md) / Residential / Hotel | R / N / H / J |
 | Transport / Utilities / Leisure / Services / [Decor](DECOR.md) | T / U / B / G / O |
-| Save / open saves | F6 / F9 |
+| Save game / Load game | Ctrl+S / Ctrl+O |
+| Quick save / Search saves | F5 / Ctrl+F |
 
 Keyboard pan and edge scrolling each start at **460** camera pixels per second, adjustable from **100 to 1200**. Edge scrolling starts **off**. Enable it to reveal **Edge speed**, then hover within 14 canvas pixels of the visible tower view's edge. The sidebars themselves do not scroll the camera. Middle-button drag and zoom sensitivity each start at **100%** and range from **25% to 300%**. Zoom sensitivity affects the wheel and keys. Home still resets the view.
 
@@ -80,16 +81,16 @@ See the [location gallery and background guide](BACKGROUNDS.md) for examples. Pr
 
 ## Saving & General
 
-Autosave starts **on**, every **3 in-game hours** (range **1–12**) with **3 rotating slots** (range **1–3**). Intervals count from the tower's starting time. A new district starting at 07:55 reaches its first three-hour boundary at 10:55. A Civic Center start at 06:00 reaches it at 09:00. Time spent on the title screen or paused cannot advance the clock. The game skips autosaving during blueprint planning and while another save is in progress.
+Autosave starts **on**, every **5 real minutes of active play** (range **1–60**) with **3 rotating copies per tower** (range **1–10**). Running the simulation at 4× still counts one real minute for each minute you play. Pausing, opening a modal menu or loading a tower stops the timer.
 
-Applying a new interval schedules future saves without writing a tower immediately. Reducing the slot count changes which `district.autosave-N.json` files the game reuses. Older slots can remain visible. Manual and recovery saves stay separate. Loading a tower leaves your settings intact.
+Applying a new interval schedules future saves without writing a tower immediately. Reducing the copy count limits which slots the game reuses. Older copies can remain visible. Manual saves, quick saves and other towers keep their own files. Loading a tower leaves your settings intact.
 
 ## Files and recovery
 
-Preferences live in `user://settings.cfg`, separate from `user://saves/`. On a standard Windows installation, open `%APPDATA%\Godot\app_userdata\Vertical District\`. See [Godot's user data locations](https://docs.godotengine.org/en/4.7/tutorials/io/data_paths.html#accessing-persistent-user-data-user).
+Preferences live in `user://settings.cfg`, separate from `user://vd_saves/`. On a standard Windows installation, open `%APPDATA%\Godot\app_userdata\Vertical District\`. See [Godot's user data locations](https://docs.godotengine.org/en/4.7/tutorials/io/data_paths.html#accessing-persistent-user-data-user).
 
-- **Format.** Version 2 uses a UTF-8 [ConfigFile](https://docs.godotengine.org/en/4.7/classes/class_configfile.html) with `schema=2` under `[meta]`. Sections cover `display`, `audio`, `camera`, `controls`, `ui` and `save`. Monitor −1 means automatic, width and height 0 mean automatic size, and FPS 0 means unlimited. Bindings store overrides only.
-- **Upgrade.** Unversioned files count as version 1. The old effects level also initializes Interface, and an old interval of zero means autosaving is off with a three-hour interval available. Missing fields take defaults. The next successful Apply writes version 2 and preserves unrelated supported scalar entries.
+- **Format.** Version 3 uses a UTF-8 [ConfigFile](https://docs.godotengine.org/en/4.7/classes/class_configfile.html) with `schema=3` under `[meta]`. Sections cover `display`, `audio`, `camera`, `controls`, `ui`, `background` and `save`. Monitor −1 means automatic, width and height 0 mean automatic size, and FPS 0 means unlimited. Bindings store overrides only.
+- **Upgrade.** Unversioned files count as version 1. The old effects level also initializes Interface, and a version 1 interval of zero keeps autosaving off. The old three-hour default becomes five minutes. Other valid custom intervals keep their duration at normal speed, where one game hour took one real minute. The next successful Apply writes `minutes` under `[save]` and keeps unrelated supported scalar entries.
 - **Repair.** Invalid fields fall back individually. Unknown shortcuts are dropped and missing bindings repaired. A missing monitor or unusable window size selects a safe window. For malformed files, unknown versions or files over 256 KiB, the loader tries `settings.cfg.bak`, then defaults. Open Settings to review any recovery warning.
 - **Write protection.** The game flushes a temporary file before replacing the primary. It keeps the previous valid version in `settings.cfg.bak` and can move a damaged or changed primary to `settings.cfg.invalid` without overwriting a good backup. A failed write leaves the draft available. Check free space and write access before retrying.
 
@@ -112,7 +113,7 @@ Use a disposable player profile and a throwaway tower for these checks, especial
 | I · Restart | Apply a nondefault binding, muted Music and a larger text size. Restart, check startup audio, then load an older tower. All three choices should persist. |
 | J · File recovery | Try a fresh profile, a version 1 file with `[save]` and `hours=0`, then a malformed file with and without a backup. Expect defaults, disabled autosave, backup recovery and defaults respectively. In a separate empty test profile, create a directory named `settings.cfg` to force a failed write. Apply must report an error and retain the draft. |
 | K · Frame limit | Load the same tower twice. Use 30 and 120 FPS with identical speed and no player actions. Compare money, occupancy and schedules at the same simulation tick. |
-| L · Autosave | Create a manual save. Apply one game hour and two slots. Cross three hour boundaries, pause, then disable autosave. Check one write per live boundary, two rotating slots, no writes while stopped or disabled and an unchanged manual save. |
+| L · Autosave | Create a manual save. Apply one minute and two copies. Play for three minutes, switching between 1× and 4×. Pause, then disable autosave. Check for one write per active minute, two rotating copies, no writes while stopped or disabled and an unchanged manual save. |
 | M · Layout | At 960 × 540 and the largest UI size, use Tab, Shift+Tab, arrows and Enter to reach the last binding, action bar and display confirmation. Repeat at ultrawide aspect. Check focus, scrolling, contrast and tooltip delay. |
 | N · Repeat | Open, preview and cancel ten times from both routes. Confirm one title track, no lingering cue, no duplicate responses to one key and no tower input through the panel. |
 
