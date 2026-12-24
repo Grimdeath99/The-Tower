@@ -134,33 +134,43 @@ internal partial class TitleTests : Node
         Check(AudioServer.IsBusMute(AudioServer.GetBusIndex("Interface")), "Interface mute");
 
         await Click(Setting<Button>("TabInterface"));
-        Setting<HSlider>("TextSize").Value = 20;
+        var audioDraft = Settings.Draft;
+        Check(Game.InterfaceOpen && Setting<CheckButton>("InterfaceAuto").ButtonPressed, "Interface page missing Auto");
+        Setting<HSlider>("TextScale").Value = 150;
+        await Frames(5);
+        Check(Game.UiTextFactor == 1.5f && Settings.Draft == audioDraft, "Text preview changed settings draft");
+        Check(Game.SizingDirty && Game.AppliedSizing.Text == 100, "Text preview committed early");
         Setting<CheckButton>("ReducedMotion").GrabFocus();
         Press(Key.Enter);
         await Frames();
         Check(!Find<TitleBackdrop>("TitleBackdrop").IsProcessing() && Settings.Dirty, "Reduced motion preview");
         await Capture("settings");
         await Click(Setting<Button>("Apply"));
-        Check(!Settings.Dirty && Setting<Button>("Apply").Disabled, "Apply did not commit or closed settings");
+        Check(!Settings.Dirty && Setting<Button>("Apply").Disabled && Game.AppliedSizing.Text == 150,
+            "Apply did not commit the whole draft or closed settings");
         Press(Key.Escape);
         await Frames();
         Check(Focus == Item("Settings"), "Settings focus restoration");
         await Capture("large-text");
         var persisted = DistrictSettings.Load(Path.Combine(TestDirectory, "settings.cfg")).Current;
-        Check(persisted.ReducedMotion && persisted.TextSize == 20 && persisted.Volume == 0
+        Check(persisted.ReducedMotion && persisted.Volume == 0
             && persisted.InterfaceVolume == 0 && Math.Abs(persisted.MusicVolume - gain) < .001, "Saved preferences");
 
-        foreach (var size in new[] { 14, 15 })
-        {
-            Press(Key.Enter);
-            await Frames();
-            await Click(Setting<Button>("TabInterface"));
-            Setting<HSlider>("TextSize").Value = size;
-            await Click(Setting<Button>("Apply"));
-            await Click(Setting<Button>("Cancel"));
-            Check(Focus == Item("Settings") && Game.Preferences.TextSize == size, "Applied size on Cancel");
-            if (size == 14) await Capture("small-text");
-        }
+        Press(Key.F6);
+        await Frames();
+        Check(Game.InterfaceOpen, "F6 did not open Interface on Home");
+        Find<HSlider>("TextScale").Value = 100;
+        await Frames(5);
+        Press(Key.Escape);
+        await Frames(5);
+        Check(Game.UiTextFactor == 1.5f && Focus == Item("Settings"), "Cancel did not restore title typography");
+        Press(Key.F6);
+        await Frames();
+        Find<HSlider>("TextScale").Value = 100;
+        await Frames(4);
+        await Click(Setting<Button>("Apply"));
+        await Frames(5);
+        Check(Game.UiTextFactor == 1 && Focus == Item("Settings"), "Title size reset");
     }
 
     private async Task CheckSetup()

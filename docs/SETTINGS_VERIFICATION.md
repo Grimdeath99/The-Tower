@@ -1,5 +1,39 @@
 # Settings delivery and verification
 
+## Interface sizing · 24 December 2026
+
+[Current Interface page](interface-controls.png) · [Compact tower](interface-small.png) · [Size controls](INTERFACE.md)
+
+The existing C# host owns the profile and keyboard shortcuts. The game still enters through `Scenes/Title.tscn` and uses `Scenes/Main.tscn` for the tower. The title menu, pause menu and F6 all use `Scenes/Settings.tscn`. Its Interface category has the sliders directly on the page. The CPU link selects this category after the player applies any pending CPU changes.
+
+`Scripts/Main.Interface.cs` fits UI controls to the logical viewport. The world and UI occupy separate branches. Build, Manage, Analytics and the inspector use the fitted layout. Embedded dialogs and the save browser handle their own sizes. The existing `Scenes/SkyTransfer.tscn` example uses the same host. The separate GDScript packages, their test scripts and the optional standalone board referenced in the brief were absent. The checks below use the game's own scenes.
+
+Run the following from the project root using the Godot .NET executable on PATH. The GPU run writes captures under `artifacts/`.
+
+```powershell
+dotnet build VerticalDistrict.Game.csproj -c Debug
+godot --headless --path . -- --construction-smoke --interface-smoke
+godot --headless --path . -- --title-smoke
+godot --headless --path . -- --settings-smoke
+godot --headless --path . -- --title-smoke --cpu-smoke
+godot --path . -- --construction-smoke --interface-smoke --interface-captures
+```
+
+Use the profile ID printed by the Settings test in a separate launch with `-- --settings-restart=<id>`. The new process loaded 130% text alongside the expected keyboard, audio, contrast and autosave preferences.
+
+| Check | Result |
+|---|---|
+| Input and profile | Auto, slider release, Tab in both directions, arrow keys, Apply, Cancel, F6, shortcuts, invalid values and retry after a failed write passed. |
+| Layout | On a GeForce RTX 4060 Laptop GPU, the game rendered 960 × 540, 1920 × 1080 with standard and maximum text, 3440 × 1440 and 3840 × 2160 windows. The 16∶9 windows kept a 1672 × 940 logical base. With 250% requested and 150% text, the fitted scale was 167.9%. |
+| Reports and saves | A draft save name retained focus through resize. The selected prestige rank and report tab persisted. Manage restored the list position and focused tenant. All Analytics tabs opened. |
+| Construction | The integrated check dragged across bays 6–10 at three zoom and size combinations. Each built the same five bays for $781.25. An additional 18 trials across three zooms and six size combinations built bays 10–13 for $625 each. |
+| Live scaling and tower changes | An isolated run switched to three fresh towers with 125% menus and 120% text. Ctrl + plus and Ctrl + minus during each held five-bay drag left the anchor fixed. Each release charged $781.25. |
+| Long labels | The full negative balance remained legible. A long tenant name wrapped within the scrollable inspector. |
+
+These checks used English, the available language. Resolution checks used game windows on one GPU. They do not measure display changes between physical monitors with different DPI settings.
+
+## Earlier verification
+
 12 December 2026 · Godot 4.7.2 .NET · C# · Windows x64 · GL Compatibility
 
 [Player guide and A–N manual checks](SETTINGS.md#manual-verification) · [Display](settings-display.png) · [Audio](settings-audio.png) · [Confirmation](settings-confirm.png)

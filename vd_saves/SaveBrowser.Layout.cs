@@ -21,6 +21,39 @@ internal partial class SaveBrowser
     private readonly Dictionary<string, Button> _buttons = new();
     private readonly List<(TextureRect Target, TowerPreview Preview)> _previews = new();
     private bool _previewLayoutChanged;
+    private VBoxContainer _body = null!;
+    private StyleBoxFlat _padding = null!;
+    private bool _compact;
+    private float _typeFactor = 1;
+
+    internal void FitControls(Vector2 size, float text)
+    {
+        _typeFactor = text;
+        _compact = size.X < 1020 * text || size.Y < 650;
+        _body.AddThemeConstantOverride("separation", _compact ? 6 : 14);
+        _padding.ContentMarginLeft = _padding.ContentMarginRight = _compact ? 14 : 30;
+        _padding.ContentMarginTop = _padding.ContentMarginBottom = _compact ? 10 : 24;
+        _close.Text = _compact ? "Back" : "Back   ·   Esc";
+        _search.PlaceholderText = _compact ? "Search saves…" : "Search files by name, tower, city or ID";
+        _recover.Text = _compact ? "Recover" : "Recover previous";
+        _recover.TooltipText = "Recover the previous version of this save";
+        _status.CustomMinimumSize = new(0, _compact ? 24 : 42);
+        foreach (var row in _buttons.Values) FitSlot(row);
+        _previewLayoutChanged = true;
+    }
+
+    private void FitSlot(Button row)
+    {
+        var line = row.GetChild<HBoxContainer>(0);
+        line.AddThemeConstantOverride("separation", _compact ? 8 : 18);
+        line.GetChild<TextureRect>(0).CustomMinimumSize = _compact ? new(100,50) : new(144,72);
+        row.CustomMinimumSize = new(0, Math.Max(94, (_compact ? 88 : 74) * _typeFactor));
+        var meta = line.GetChild<VBoxContainer>(2);
+        meta.CustomMinimumSize = _compact ? new(192 * _typeFactor, 0) : Vector2.Zero;
+        foreach (var label in meta.GetChildren().OfType<Label>())
+            label.AutowrapMode = _compact ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+    }
+
 
     private static T Add<T>(Node parent, T child) where T : Node
     {
@@ -41,9 +74,10 @@ internal partial class SaveBrowser
 
     private static Label Caption(Node parent, string text, Color color, int size)
     {
-        var label = Add(parent, new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore });
+        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
         label.AddThemeFontSizeOverride("font_size", size);
         label.AddThemeColorOverride("font_color", color);
+        parent.AddChild(label);
         return label;
     }
 
@@ -84,8 +118,11 @@ internal partial class SaveBrowser
         }).CallDeferred();
         var panel = Add(this, new PanelContainer());
         panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        panel.AddThemeStyleboxOverride("panel", Surface("0c1a2e", "547491", 30, 24, 2));
-        var body = Add(panel, new VBoxContainer());
+        panel.AddThemeStyleboxOverride("panel", _padding = Surface("0c1a2e", "547491", 30, 24, 2));
+        var page = Add(panel, new ScrollContainer { Name = "SavePage", FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled });
+        var body = _body = Add(page, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill });
         body.AddThemeConstantOverride("separation", 14);
         var header = Add(body, new HBoxContainer());
         _heading = Caption(header, "", Ink, 48);
@@ -108,7 +145,7 @@ internal partial class SaveBrowser
         _import = Command(tools, "ImportFile", "Import file", () => ChooseFile(true));
         _scroll = Add(body, new ScrollContainer
         {
-            Name = "SaveList", SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
+            Name = "SaveList", CustomMinimumSize = new(0, 130), SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         });
         _rows = Add(_scroll, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -120,7 +157,7 @@ internal partial class SaveBrowser
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = new(0, 42);
 
-        var actions = Add(body, new HBoxContainer());
+        var actions = Add(body, new HFlowContainer());
         _rename = Command(actions, "RenameSave", "Rename", Rename);
         _delete = Command(actions, "DeleteSave", "Delete", Delete);
         _delete.AddThemeColorOverride("font_color", Amber);
@@ -231,6 +268,7 @@ internal partial class SaveBrowser
         Caption(right, tag, Cyan, 15).HorizontalAlignment = HorizontalAlignment.Right;
         Caption(right, entry.SavedUtc == default ? "" : $"{entry.SavedUtc:yyyy-MM-dd   HH:mm:ss} UTC",
             Muted, 15).HorizontalAlignment = HorizontalAlignment.Right;
+        FitSlot(button);
         button.FocusEntered += () => Select(entry);
         button.Pressed += () => Select(entry);
     }

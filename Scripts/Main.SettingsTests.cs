@@ -70,7 +70,7 @@ public partial class Main
             if (RestartProfile != Guid.Empty)
             {
                 Check(TitleMenu != null && !_initialized && _preferences.LoadWarning == ""
-                    && Preferences is { TextSize: 20, HighContrast: true, AutosaveMinutes: 7, AutosaveSlots: 2, MusicVolume: .23,
+                    && Mathf.IsEqualApprox(UiTextFactor, 1.3f) && Preferences is { HighContrast: true, AutosaveMinutes: 7, AutosaveSlots: 2, MusicVolume: .23,
                         BackgroundQuality: 1, AmbientAnimation: false, BackgroundParallax: false, DecorativeWeather: false }
                     && Math.Abs(AudioServer.GetBusVolumeLinear(AudioServer.GetBusIndex("Music")) - .23) < .001
                     && Engine.MaxFps == (Preferences.FrameLimit == 30 ? 30 : 60)
@@ -105,8 +105,18 @@ public partial class Main
             await Choose("CpuMaxWorkers", 1);
             Check(_settingsScreen.Draft.Cpu.MaxWorkers == 0 && Preferences.Cpu.MaxWorkers == -1 &&
                 Field<Label>("CpuPreview").Text.Contains("Single core") && !_initialized, "CPU draft changed the title session");
+            await Hit("InterfaceButton");
+            Check(!InterfaceOpen && _settingsScreen.PerformanceOpen && _settingsScreen.Draft.Cpu.MaxWorkers == 0 &&
+                Field<Label>("Status").Text.Contains("Apply"), "Pending CPU edits were lost or silently committed");
             await Hit("ResetCategory");
             Check(!_settingsScreen.Dirty && _settingsScreen.Draft.Cpu == Preferences.Cpu, "CPU reset changed other settings");
+            KeyPress(Key.F6);
+            await Frames();
+            Check(InterfaceOpen && !_settingsScreen.PerformanceOpen, "CPU page did not yield to Interface");
+            KeyPress(Key.Escape);
+            await Frames();
+            Check(!InterfaceOpen && !SettingsActive && Preferences.Cpu.MaxWorkers == -1, "CPU sizing cancel");
+            await Click(entry);
             await Hit("TabDisplay");
             KeyPress(Key.Down);
             KeyPress(Key.Right);
@@ -178,14 +188,24 @@ public partial class Main
             await Hit("TabControls");
             await Hit("ResetCategory");
             await Hit("TabInterface");
-            Field<HSlider>("TextSize").Value = 20;
+            var controlsDraft = _settingsScreen!.Draft;
+            Check(Field<CheckButton>("InterfaceAuto").ButtonPressed && !Field<HSlider>("MenuScale").Editable,
+                "Interface should contain the size controls with Auto enabled");
+            Field<HSlider>("TextScale").Value = 130;
+            await Frames(5);
+            Check(InterfaceOpen && Mathf.IsEqualApprox(UiTextFactor, 1.3f) && _settingsScreen.Draft == controlsDraft,
+                "Sizing preview lost other settings edits");
+            Check(SizingDirty && AppliedSizing.Text == 100, "Preview saved before Apply");
             Field<HSlider>("TooltipDelay").Value = .1;
             Field<CheckButton>("HighContrast").ButtonPressed = true;
-            Check(Preferences.TextSize == 15 && _settingsScreen!.Draft.TextSize == 20, "Scale committed without Apply");
+            Check(InterfaceOpen && Preferences != _settingsScreen.Draft && Mathf.IsEqualApprox(UiTextFactor, 1.3f), "Combined size and preference draft");
             await Hit("Apply");
-            Check(Preferences.TextSize == 20 && Preferences.Bindings == "" && Preferences.HighContrast, "Scale & controls Apply");
+            Check(!SizingDirty && AppliedSizing.Text == 130 && Mathf.IsEqualApprox(UiTextFactor, 1.3f)
+                && Preferences.Bindings == "" && Preferences.HighContrast, "Scale & controls Apply");
             await Capture("interface");
             var hintTarget = Field<HSlider>("TooltipDelay");
+            Field<ScrollContainer>("Options").EnsureControlVisible(hintTarget);
+            await Frames(4);
             var tip = GetNode<Label>("DistrictHints/DistrictTip");
             var hoverStart = Time.GetTicksMsec();
             // The desktop can deliver another pointer position between injected frames.
@@ -356,7 +376,7 @@ public partial class Main
                 await Choose("WindowMode", 1);
                 await Hit("Apply");
                 Check(_display.Pending, "Missing teardown trial");
-                CloseSettings(SettingsOrigin.Pause);
+                CloseSettings(SettingsOrigin.Pause, false, null);
                 await Frames(5);
                 Check(!_display.Pending && GetWindow().Size == new Vector2I(960,540) && !DistrictSettings.Load(config).Current.Fullscreen,
                     "Closing trial must restore committed geometry");

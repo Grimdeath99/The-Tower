@@ -185,7 +185,7 @@ public partial class Main
         selected.BorderWidthLeft = 4;
         card.AddThemeStyleboxOverride("pressed", selected);
         card.AddThemeStyleboxOverride("hover_pressed", selected);
-        var focus = Box("14263c", "9bdcff");
+        var focus = Box("14263c", "ffca74");
         focus.DrawCenter = false;
         card.AddThemeStyleboxOverride("focus", focus);
 

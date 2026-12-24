@@ -11,7 +11,7 @@ public partial class Main
     private string _manageMode = "Rooms", _lastDirectory = "Rooms";
     private DirectoryQuery _directoryQuery = new();
     private DirectoryReport _directoryReport = new([],0,new Dictionary<string,int>(),[]);
-    private readonly Dictionary<string,(DirectoryQuery Query,int Scroll)> _directoryState = new();
+    private readonly Dictionary<string,(DirectoryQuery Query,float FirstRow)> _directoryState = new();
     private LineEdit _manageSearch = null!;
     private Label _directoryHeading = null!, _directoryTotal = null!, _directoryHint = null!, _directoryEmpty = null!;
     private Label _directoryStateHeading = null!;
@@ -24,7 +24,8 @@ public partial class Main
     private ScrollContainer _directoryScroll = null!;
     private Control _directoryCanvas = null!;
     private readonly Dictionary<string,(DirectoryRow Entry, Button Control, bool Selected)> _directoryVisible = new();
-    private int _listLayoutVersion, _directoryRestore = -1;
+    private int _listLayoutVersion;
+    private float _directoryRestore = -1;
     private bool _officeDirectory;
     private int DirectoryStride => ScaledTextSize(_officeDirectory ? 77 : 46);
 
@@ -76,6 +77,12 @@ public partial class Main
             FilterDirectory(DefaultDirectoryQuery(_manageMode));
         },"Clear search, filters and sorting"));
         DistrictHints.Set(_manageSearch,"Find a name, room address, floor, category or facility. Use # plus the room ID for an exact match.");
+        _filterDisclosure = ManageButton("filters","Filters", () =>
+        {
+            _directoryOptions = !_directoryOptions;
+            FitDirectoryControls();
+        }, "Show or hide filters and sorting");
+        search.AddChild(_filterDisclosure);
         parent.AddChild(search);
         OptionButton Picker(string key, string help, Action<int> changed)
         {
@@ -109,7 +116,7 @@ public partial class Main
         head.AddChild(Text("Room",14,Muted)); head.AddChild(Glyph("layers",17,Blue));
         _directoryStateHeading = Text("State",14,Muted);
         head.AddChild(Text("Name / type",14,Muted)); head.AddChild(Space()); head.AddChild(_directoryStateHeading);
-        parent.AddChild(Surface(head,"122943",7,3));
+        parent.AddChild(_directoryLabels = Surface(head,"122943",7,3));
         _directoryScroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -128,6 +135,7 @@ public partial class Main
         _manageGo = ManageButton("go-detail","Selected room  ›",() =>
         {
             _manageShowingDetail = true; _manageInspector = false; RefreshManage();
+            _manageBack.GrabFocus();
         });
         parent.AddChild(_manageGo);
     }
@@ -138,6 +146,7 @@ public partial class Main
 
     private void ResetDirectoryState()
     {
+        _directoryOptions = false;
         _directoryState.Clear(); _directoryQuery = new();
         _manageMode = _lastDirectory = "Rooms"; _directoryRestore = 0;
         _manageSearch.Clear(); _directoryScroll.ScrollVertical = 0;
@@ -148,7 +157,7 @@ public partial class Main
     private void ChooseDirectory(string mode)
     {
         if (_manageMode == mode) return;
-        _directoryState[_manageMode] = (_directoryQuery, _directoryScroll.ScrollVertical);
+        _directoryState[_manageMode] = (_directoryQuery, (float)_directoryScroll.ScrollVertical / DirectoryStride);
         _manageMode = mode;
         if (mode is "Rooms" or "Tenants") _lastDirectory = mode;
         (_directoryQuery,_directoryRestore) = _directoryState.GetValueOrDefault(mode,(DefaultDirectoryQuery(mode),0));
@@ -190,8 +199,7 @@ public partial class Main
     {
         var data = Session.ManagementDirectory(_directoryQuery,DirectoryTenantName);
         _directoryReport = data;
-        _offerEntry.Visible = _manageMode == "Tenants";
-        _officeDirectory = _offerEntry.Visible && World.Rooms.Any(r => IsOffice(Catalog.Get(r.DefinitionId)));
+        _officeDirectory = _manageMode == "Tenants" && World.Rooms.Any(r => IsOffice(Catalog.Get(r.DefinitionId)));
         _directoryStateHeading.Text = _officeDirectory ? "Floors / state" : "State";
         var match = data.Rows.FirstOrDefault(r => r.RoomId == _manageRoom);
         // A selected vacant suite keeps its room ID when a new employer signs.
@@ -241,10 +249,11 @@ public partial class Main
             "Health" => "Room condition and service needs.",
             _ => "One row per room.   !  Needs attention"
         };
+        _rowStrideBeforeResize = DirectoryStride;
         _directoryCanvas.CustomMinimumSize = new(0,data.Rows.Length * DirectoryStride);
         if (_directoryRestore >= 0)
         {
-            int scroll = _directoryRestore; _directoryRestore = -1;
+            int scroll = Mathf.RoundToInt(_directoryRestore * DirectoryStride); _directoryRestore = -1;
             _directoryScroll.ScrollVertical = scroll;
             if (scroll != 0) Callable.From(() => { if (Managing) _directoryScroll.ScrollVertical = scroll; }).CallDeferred();
         }
@@ -330,7 +339,7 @@ public partial class Main
             b.AcceptEvent();
             int y = i * DirectoryStride;
             _directoryScroll.ScrollVertical = (int)Math.Clamp(_directoryScroll.ScrollVertical,
-                Math.Max(0, y + DirectoryStride - _directoryScroll.Size.Y),y);
+                Math.Clamp(y + DirectoryStride - _directoryScroll.Size.Y, 0, y), y);
             RecycleDirectoryRows();
             if (_directoryVisible.TryGetValue(_directoryReport.Rows[i].Key,out var next)) next.Control.GrabFocus();
         };

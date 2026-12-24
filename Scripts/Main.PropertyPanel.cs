@@ -29,7 +29,9 @@ public partial class Main
     private TextureRect _propertyEmblem = null!;
     private Control _propertyPhoto = null!;
     private VBoxContainer _propertySummary = null!, _propertyRoom = null!, _propertyDefault = null!;
-    private HBoxContainer _propertyTabStrip = null!, _propertyOtherActions = null!;
+    private GridContainer _propertyTabStrip = null!, _propertyActions = null!;
+    private BoxContainer _propertyOtherActions = null!;
+    private readonly List<BoxContainer> _propertyMetricRows = [];
     private Button _propertyService = null!, _propertyPrice = null!, _propertySale = null!, _propertyEvict = null!,
         _propertyPeople = null!, _propertyLedger = null!, _propertyCompany = null!;
     private Control _propertyTenantRow = null!;
@@ -85,6 +87,8 @@ public partial class Main
         b.AddThemeStyleboxOverride("hover", PropertyStyle(danger ? "5d3643" : "234365", danger ? "c46a77" : "7495b8", 4, 8, 3));
         b.AddThemeConstantOverride("h_separation", 7);
         b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        b.FocusMode = FocusModeEnum.All;
         return b;
     }
 
@@ -99,7 +103,8 @@ public partial class Main
         header.AddChild(badge);
         _propertyName = PropertyLabel("Office", 32, PropertyInk, true);
         _propertyName.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _propertyName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _propertyName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _propertyName.AddThemeConstantOverride("line_spacing", 0);
         header.AddChild(_propertyName);
         _propertyAddress = PropertyLabel("", 16, PropertyMuted);
         header.AddChild(_propertyAddress);
@@ -134,11 +139,12 @@ public partial class Main
         nameStack.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _propertyTenant = PropertyLabel("", 27, PropertyInk, true);
         _propertyIndustry = PropertyLabel("", 15, PropertyMuted);
-        _propertyTenant.TextOverrunBehavior = _propertyIndustry.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _propertyTenant.AutowrapMode = _propertyIndustry.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         nameStack.AddChild(_propertyTenant);
         nameStack.AddChild(_propertyIndustry);
         identity.AddChild(nameStack);
         _manageSelection = PropertyButton("Manage", "edit", ManageInspectedRoom);
+        _manageSelection.AutowrapMode = TextServer.AutowrapMode.Off;
         _manageSelection.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _manageSelection.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(_manageSelection);
@@ -152,14 +158,16 @@ public partial class Main
         content.AddChild(_propertyCompany);
         BuildElevatorControls(content);
 
-        _propertyTabStrip = new HBoxContainer();
-        _propertyTabStrip.AddThemeConstantOverride("separation", 1);
+        _propertyTabStrip = new GridContainer { Columns = 4 };
+        _propertyTabStrip.AddThemeConstantOverride("h_separation", 1);
+        _propertyTabStrip.AddThemeConstantOverride("v_separation", 1);
         string[] tabNames = ["Overview", "Tenants", "Finances", "Details"];
         for (var i = 0; i < tabNames.Length; i++)
         {
             var tab = i;
             var button = Button(tabNames[i], () => ShowPropertyTab(tab));
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.FocusMode = FocusModeEnum.All;
             button.CustomMinimumSize = new Vector2(0, 38);
             button.AddThemeFontSizeOverride("font_size", 14);
             _propertyTabs[i] = button;
@@ -190,7 +198,7 @@ public partial class Main
         _inspector = Wrap("", 15, PropertyInk);
         content.AddChild(_inspector);
         BuildSkyInspector(content);
-        _propertyOtherActions = new HBoxContainer();
+        _propertyOtherActions = new BoxContainer();
         _locateSelection = PropertyButton("Locate selection", "lift", LocateSelection);
         _demolishSelection = PropertyButton("Demolish room", "trash", DemolishSelection, true);
         _propertyOtherActions.AddChild(_locateSelection);
@@ -198,7 +206,7 @@ public partial class Main
         content.AddChild(_propertyOtherActions);
 
         _propertyRoom.AddChild(PropertyLabel("Actions", 23, PropertyInk, true));
-        var actions = new GridContainer { Columns = 2 };
+        var actions = _propertyActions = new GridContainer { Columns = 2 };
         actions.AddThemeConstantOverride("h_separation", 7);
         actions.AddThemeConstantOverride("v_separation", 6);
         _propertyPeople = PropertyButton("View tenants", "people", () => ShowPropertyTab(1));
@@ -228,28 +236,54 @@ public partial class Main
 
     private void AddPropertyMetric(string icon)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 48) };
+        var row = new BoxContainer { CustomMinimumSize = new Vector2(0, 48) };
+        _propertyMetricRows.Add(row);
         row.AddThemeConstantOverride("separation", 9);
+        var caption = Row(9);
+        caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(caption);
+        var reading = Row(9);
+        row.AddChild(reading);
         var metricIcon = PropertyIcon(icon, 24);
-        row.AddChild(metricIcon);
+        caption.AddChild(metricIcon);
         var name = PropertyLabel("", 15, PropertyInk);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        row.AddChild(name);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        caption.AddChild(name);
         var value = PropertyLabel("", 19, PropertyInk, true);
         if (icon == "status") value.MouseFilter = MouseFilterEnum.Pass;
-        row.AddChild(value);
+        reading.AddChild(value);
         var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(92, 8),
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
         bar.AddThemeStyleboxOverride("background", PropertyStyle("2a3c4b", "2a3c4b", 2));
         bar.AddThemeStyleboxOverride("fill", PropertyStyle(icon == "wrench" ? "74b7e7" : "94d887",
             icon == "wrench" ? "74b7e7" : "94d887", 2));
-        row.AddChild(bar);
+        reading.AddChild(bar);
         var note = PropertyLabel("", 14, PropertyMuted);
-        row.AddChild(note);
+        reading.AddChild(note);
         _propertyMetrics.Add(new(name, value, bar, note, metricIcon));
         _propertySummary.AddChild(row);
         PropertyLine(_propertySummary);
+    }
+
+    private void FitPropertyText()
+    {
+        if (_propertyActions == null) return;
+        bool stack = UiTextFactor > 1.10f;
+        _propertyTabStrip.Columns = stack ? 2 : 4;
+        _propertyActions.Columns = stack ? 1 : 2;
+        _propertyOtherActions.Vertical = stack;
+        foreach (var row in _propertyMetricRows)
+        {
+            row.Vertical = stack;
+            row.AddThemeConstantOverride("separation", stack ? 3 : 9);
+        }
+        foreach (var metric in _propertyMetrics)
+        {
+            metric.Bar.CustomMinimumSize = new(stack ? 62 : 92, 8);
+            metric.Value.AutowrapMode = stack ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+            metric.Value.SizeFlagsHorizontal = stack ? SizeFlags.ExpandFill : SizeFlags.Fill;
+        }
     }
 
     private void SetPropertyMetric(int index, string title, string value, int bar = -1, string note = "", Color? color = null)
@@ -303,9 +337,6 @@ public partial class Main
         _propertyTenantRow.Visible = room != null || SelectedBankId.HasValue;
         bool workplace = room != null && IsOffice(Catalog.Get(room.DefinitionId));
         _propertyCompany.Visible = workplace;
-        _propertyTenant.AutowrapMode = workplace ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
-        _propertyTenant.TextOverrunBehavior = workplace ? TextServer.OverrunBehavior.NoTrimming :
-            TextServer.OverrunBehavior.TrimEllipsis;
         _propertyDefault.Visible = !inspecting;
         _tutorialEntry.Visible = !Session.IsCivicCenter;
         _inspector.Visible = room == null || _propertyTab == 3;

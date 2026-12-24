@@ -15,6 +15,17 @@ public partial class Main
     internal bool SettingsActive => _settingsScreen != null;
     private TitleScreen? TitleMenu => GetNodeOrNull<TitleScreen>("TitleScreen");
 
+    private bool CanOpenTitleInterface => !SettingsActive && TitleMenu?.AllowInterface == true &&
+        !_managementWindows.Any(w => w.Visible);
+
+    // Independent full-screen roots. The backdrop keeps the original unscaled viewport.
+    private void FitTitleAndSettings()
+    {
+        if (UiSize.X < 1 || UiSize.Y < 1) return;
+        TitleMenu?.FitInterface(UiSize, UiScale, UiTextFactor);
+        _settingsScreen?.FitInterface(UiSize, UiScale, UiTextFactor);
+    }
+
     internal void OpenPauseMenu()
     {
         if (!_initialized || BlocksWorldInput) return;
@@ -25,22 +36,29 @@ public partial class Main
         _menu.GetOkButton().GrabFocus();
     }
 
-    internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false, bool performance = false)
+    internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false, bool performance = false, bool sizing = false)
     {
         if (SettingsActive) return;
+        var priorFocus = origin == SettingsOrigin.Pause ? _menu.GuiGetFocusOwner() : GetViewport().GuiGetFocusOwner();
         if (origin != SettingsOrigin.Title)
         {
             if (!_initialized || _reset.Visible || _managementWindows.Any(w => w != _menu && w.Visible)) return;
-            ReleaseSearchFocus();
-            Canvas.CancelFloorDrag();
-            Canvas.CancelTransportDraft();
+            if (!sizing)
+            {
+                ReleaseSearchFocus();
+                Canvas.CancelFloorDrag();
+                Canvas.CancelTransportDraft();
+            }
             _menu.Hide();
         }
         var screen = GD.Load<PackedScene>("res://Scenes/Settings.tscn").Instantiate<SettingsControls>();
         _settingsScreen = screen;
         AddChild(screen);
+        screen.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
         screen.Open(origin, _preferences, _display, _audio, ApplyRuntime,
-            PreviewMotion, () => CloseSettings(origin), toggleScreen, performance, () => (_cpu.Status, _workers.Metrics));
+            PreviewMotion, () => CloseSettings(origin, sizing, priorFocus), toggleScreen, performance, () => (_cpu.Status, _workers.Metrics));
+        if (sizing) screen.OpenSizing(true);
+        FitTitleAndSettings();
         ConfigureCpu();
     }
 
@@ -51,13 +69,13 @@ public partial class Main
         if (_initialized && IsInstanceValid(Canvas)) Canvas.QueueRedraw();
     }
 
-    private void CloseSettings(SettingsOrigin origin)
+    private void CloseSettings(SettingsOrigin origin, bool sizing, Control? priorFocus)
     {
         if (_settingsScreen == null) return;
         _settingsScreen.Hide();
         _settingsScreen.QueueFree();
         _settingsScreen = null;
-        if (origin == SettingsOrigin.Title) TitleMenu?.CloseSettings();
+        if (origin == SettingsOrigin.Title && !sizing) TitleMenu?.CloseSettings();
         else if (origin == SettingsOrigin.Manage)
         {
             RefreshManage();
@@ -69,6 +87,7 @@ public partial class Main
             _menu.PopupCentered();
             _pauseSettings.GrabFocus();
         }
+        if (sizing && IsInstanceValid(priorFocus) && priorFocus!.IsVisibleInTree()) priorFocus.GrabFocus();
         ConfigureCpu();
     }
 
@@ -80,8 +99,6 @@ public partial class Main
         DistrictInput.Apply(values.Bindings);
         ProjectSettings.SetSetting("gui/timers/tooltip_delay_sec", values.TooltipDelay);
         ApplyContrast(values.HighContrast);
-        if (_initialized && _interfaceTextSize != values.TextSize)
-            ApplyInterfaceTextSize(values.TextSize);
         TitleMenu?.UpdateSettings(values);
         if (_initialized && IsInstanceValid(Canvas)) Canvas.QueueRedraw();
     }

@@ -51,6 +51,13 @@ public partial class Main
         Check(SettingsActive && _settingsScreen!.PerformanceOpen && BlocksWorldInput && _settingsScreen.Draft.Cpu == new CpuSettings(),
             "F8 should open the performance tab with the default preferences and block gameplay.");
         var state = Session.Serialize();
+        await Hit("InterfaceButton");
+        Check(InterfaceOpen && SettingsActive && !_settingsScreen!.PerformanceOpen && Session.Serialize() == state,
+            "Standalone CPU must switch directly to the Interface page.");
+        await KeyPress(Key.F6);
+        Check(!InterfaceOpen && !SettingsActive && _runner.Speed == speed, "F6 did not restore gameplay after the CPU shortcut.");
+        await KeyPress(Key.F8);
+        state = Session.Serialize();
         var lastActivity = _cpu.Status.Activity;
         await ToSignal(GetTree().CreateTimer(1.1), SceneTreeTimer.SignalName.Timeout);
         Check(Session.Serialize() == state && _runner.Speed == speed && _cpu.Status.Activity == lastActivity,

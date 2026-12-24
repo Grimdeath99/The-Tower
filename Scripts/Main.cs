@@ -48,6 +48,7 @@ public partial class Main : Control
             InitializeCpu();
             CreateTheme();
             ApplyContrast(Preferences.HighContrast);
+            InitializeInterfaceProfile();
             InitializeSaving();
             InitializeSettingsChecks();
             if (!IsSkyExample && IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
@@ -179,26 +180,38 @@ public partial class Main : Control
 
     private void BuildInterface()
     {
+        // The camera is mounted on its own fixed stage. UI layout has no authority
+        // over the tower origin, zoom, drafts or point-to-bay conversion.
+        var world = new Control { Name = "WorldStage", MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(world);
+        world.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        world.OffsetTop = TowerCanvas.WorldTop;
+        world.OffsetBottom = -TowerCanvas.WorldBottom;
+        _uiRoot = new Control { Name = "GameInterface", MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_uiRoot);
+        _uiRoot.Scale = Vector2.One * UiScale;
+        _uiRoot.Size = UiSize;
         var page = Column(0);
-        AddChild(page);
+        page.MouseFilter = MouseFilterEnum.Ignore;
+        _uiRoot.AddChild(page);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         page.AddChild(BuildMasthead());
-        var stage = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
+        var stage = _uiStage = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         page.AddChild(stage);
         Canvas = new TowerCanvas { Name = "TowerCanvas", OwnerGame = this, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
-        Canvas.CreateScenery(stage);
-        stage.AddChild(Canvas);
+        Canvas.CreateScenery(world);
+        world.AddChild(Canvas);
         Canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var sidebar = BuildSidebar();
+        var sidebar = _uiSidebar = BuildSidebar();
         stage.AddChild(sidebar);
         sidebar.SetAnchorsPreset(LayoutPreset.LeftWide);
         sidebar.OffsetTop = 15; sidebar.OffsetBottom = -5; sidebar.OffsetRight = 218;
-        var property = BuildPropertyPanel();
+        var property = _uiProperty = BuildPropertyPanel();
         stage.AddChild(property);
         property.SetAnchorsPreset(LayoutPreset.RightWide);
         property.OffsetLeft = -420; property.OffsetRight = -10;
         property.OffsetTop = 25; property.OffsetBottom = -50;
-        var floating = Column(4);
+        var floating = _uiFloating = Column(4);
         floating.MouseFilter = MouseFilterEnum.Ignore;
         floating.GrowVertical = GrowDirection.Begin;
         stage.AddChild(floating);
@@ -389,6 +402,7 @@ public partial class Main : Control
             "demolish" => "Point at a room and click once to remove it. The floor stays. Escape cancels.",
             "remove-floor" => "Click an empty outer level to remove all its floor sections. No salvage. Escape cancels.",
             _ => $"Select a room, person or elevator to inspect it. People lists riders and off-screen workers. {BoundKey("pause")} pauses time." });
+        RefreshPlacementHud();
         Canvas.QueueRedraw();
     }
     private void StartSite(bool example) => StartDistrict(new(example ? DistrictScenario.Compact : DistrictScenario.Empty));
@@ -477,6 +491,7 @@ public partial class Main : Control
     public static string FloorName(int floor) => floor == 0 ? "G" : floor < 0 ? "B" + -floor : floor.ToString("00");
     private void Refresh()
     {
+        RefreshPlacementHud();
         RefreshCatalogueUnlocks();
         RefreshDecorTools();
         _leisureUndo.Visible = SimulationPaused && !IsPlanning && CanUndoRoom && _removedRoom is { Venue: true };
@@ -507,6 +522,11 @@ public partial class Main : Control
     }
     public override void _Input(InputEvent @event)
     {
+        if (@event is InputEventKey { Pressed: true, Echo: false } sizing && HandleInterfaceKey(sizing))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (BlocksWorldInput) return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.F1 and <= Key.F12 } shortcut &&
             DistrictInput.Match(shortcut, false) == "prestige")
@@ -552,6 +572,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--interface-smoke"))
+            {
+                await VerifyInterface();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--prestige-smoke"))
             {
                 await VerifyPrestige();

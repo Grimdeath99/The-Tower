@@ -16,7 +16,7 @@ In a tower, press **P** and choose **Settings → Backgrounds**. Changes preview
 | Ambient animation | Switch off to freeze drifting clouds and ripples and remove moving traffic, birds, sign pulses, rain streaks and swaying leaves. |
 | Background parallax | Switch off to keep distant scenery centered as you pan sideways. The shoreline still follows the ground. |
 | Decorative weather | Switch off to hold cloud coverage steady throughout the day. |
-| Interface & Accessibility → Reduced motion | Overrides ambient movement and parallax. Sunlight, dusk, sky colours and city lights continue to show game time. |
+| Interface → Reduced motion | Overrides ambient movement and parallax. Sunlight, dusk, sky colours and city lights continue to show game time. |
 
 All three background switches start on. **Visible water or transport in the scenery grants no building rights.** Functional docks and boat arrivals still require an eligible Hawaii waterfront site. Subway access follows the existing network and plot rules. Decorative boats, buses and taxis have no passengers, income or routing cost.
 

@@ -104,7 +104,9 @@ public partial class Main
         var room = World.Rooms.First(r => r.Floor == -3);
         await Click("inspect-level-" + room.Id);
         Check(!AnalyticsOpen && SelectedId == room.Id, "Room inspection failed.");
-        ResetAnalytics(); Canvas.ResetView(); ApplyInterfaceTextSize(20);
+        ResetAnalytics(); Canvas.ResetView();
+        var originalSizing = _previewSizing;
+        PreviewSizing(new(100,130));
         OpenAnalytics(); await Layout();
         Fits();
         await CaptureManagementView("analytics-large");
@@ -123,11 +125,11 @@ public partial class Main
         {
             SwitchAnalytics(tab); await Layout(); Fits();
         }
-        ApplyInterfaceTextSize(14);
+        PreviewSizing(new(75,100));
         SwitchAnalytics("Overview"); await Layout(); Fits();
         KeyPress(Key.Escape); await Layout();
         Check(!AnalyticsOpen && _analyticsProperty.Visible, "Escape did not restore inspector.");
-        ApplyInterfaceTextSize(15);
+        PreviewSizing(originalSizing);
         Check(Session.Serialize() == saved,"Read-only UI changed paused gameplay.");
         Session.Transport.SetBankOutOfService(1,true);
         Session.Advance(120); Refresh();

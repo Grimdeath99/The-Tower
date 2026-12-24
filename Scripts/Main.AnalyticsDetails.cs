@@ -50,7 +50,7 @@ public partial class Main
 
     private void Stats(params (string Name,string Value)[] items)
     {
-        var grid = new GridContainer { Columns = 2 };
+        var grid = new GridContainer { Columns = CompactReport ? 1 : 2 };
         grid.AddThemeConstantOverride("h_separation",6); grid.AddThemeConstantOverride("v_separation",6);
         foreach (var item in items)
         {

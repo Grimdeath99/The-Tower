@@ -152,6 +152,16 @@ public partial class Main
         FocusPrestigeCard();
     }
 
+    private BoxContainer? _rankLayout;
+    private GridContainer? _rankGrid;
+
+    private void FitPrestigeContent(float width)
+    {
+        if (_rankLayout == null || _rankGrid == null) return;
+        _rankLayout.Vertical = width < 960 * UiTextFactor;
+        _rankGrid.Columns = _rankLayout.Vertical && width >= Math.Max(620, 550 * UiTextFactor) ? 2 : 1;
+    }
+
     private void RenderPrestige(PrestigeReport report, bool promoted, CommandResult? command = null)
     {
         Clear(_prestigePage);
@@ -159,16 +169,17 @@ public partial class Main
         _prestigeTabs.Clear();
         _prestige.GetOkButton().Text = _prestigeFromPause ? "Back to pause menu" : report.Ended ? "Inspect district" : "Continue";
         var rank = report.Ranks[report.Rank - 1];
-        var header = Row(14);
+        var header = new HFlowContainer();
+        header.AddThemeConstantOverride("h_separation", 14);
         var title = Column(2);
         title.AddChild(Text(report.Sandbox ? "SANDBOX   /   EARNED RANK" : $"CAREER   /   {report.Difficulty.ToUpperInvariant()}", 14, Accent));
         title.AddChild(Heading($"{report.Rank}   {rank.Name}", 30));
         header.AddChild(Glyph(report.Rank == 7 ? "star" : "district", 46, report.Rank == 7 ? "ffc667" : "8ecbff"));
         header.AddChild(title);
-        header.AddChild(Space());
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         void Fact(string label, string value, Color color)
         {
-            Separator(header, 42);
+
             var pair = Column(3);
             pair.AddChild(Text(label, 14, Muted));
             pair.AddChild(Text(value, 17, color));
@@ -212,10 +223,13 @@ public partial class Main
             _prestigePage.AddChild(Wrap(message, 16, result.Success ? PrestigeGreen : PrestigeAmber));
         }
 
-        var content = Row(14);
+        var content = _rankLayout = new BoxContainer();
+        content.AddThemeConstantOverride("separation", 14);
         _prestigePage.AddChild(content);
         var rail = Column(6);
         rail.AddChild(Text("RANKS   /   PERMANENT PERMITS", 14, Muted));
+        _rankGrid = new GridContainer();
+        rail.AddChild(_rankGrid);
         foreach (var card in report.Ranks)
         {
             bool earned = card.Rank <= report.Rank;
@@ -233,13 +247,14 @@ public partial class Main
             button.AddThemeConstantOverride("h_separation", 10);
             button.CustomMinimumSize = new Vector2(260, 56);
             _rankCards.Add(button);
-            rail.AddChild(button);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _rankGrid.AddChild(button);
         }
         content.AddChild(rail);
         var detail = Column(9);
         detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         content.AddChild(detail);
-        var tabs = Row(4);
+        var tabs = new HFlowContainer();
         detail.AddChild(tabs);
         foreach (var label in new[] { "Objective", "International", "Hotel", "History", "Rewards" })
         {
@@ -255,6 +270,7 @@ public partial class Main
             tabs.AddChild(tab);
         }
         detail.AddChild(_prestigeDetails = Column(9));
+        FitPrestigeContent(Math.Min(1160, UiSize.X));
         RefreshPrestigeDetails(report);
         _prestigePage.AddChild(Wrap($"Clock held   ·   Whole site   ·   Service standing   /   {report.Standing}   ·   {_prestigeKey} or Esc to close", 14, Muted));
     }

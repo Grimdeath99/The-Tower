@@ -87,7 +87,7 @@ public partial class Main
     {
         if (_editCards)
         {
-            var choices = new GridContainer { Columns = 3 };
+            var choices = new GridContainer { Columns = CompactReport ? 2 : 3 };
             choices.AddThemeConstantOverride("h_separation",5);
             foreach (var card in OverviewCards())
             {
@@ -104,14 +104,14 @@ public partial class Main
             _analyticsBody.AddChild(Text("Choose visible cards for this play session",15,Accent));
             _analyticsBody.AddChild(choices);
         }
-        var grid = new GridContainer { Columns = 3 };
+        var grid = new GridContainer { Columns = CompactReport ? 1 : 3 };
         grid.AddThemeConstantOverride("h_separation",7); grid.AddThemeConstantOverride("v_separation",7);
         foreach (var card in OverviewCards().Where(c => !_hiddenCards.Contains(c.Icon)))
         {
             var tone = new Color(card.Color);
             var button = AnalyticsAction("metric-" + card.Icon, "", () => SwitchAnalytics(card.Destination), card.Hint);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            button.CustomMinimumSize = new(0, ScaledTextSize(106));
+            button.CustomMinimumSize = new(0, ScaledTextSize(CompactReport ? 92 : 106));
             var style = Box("0f233a","254562",2);
             style.BgColor = style.BgColor.Lerp(tone,.035f);
             style.BorderColor = style.BorderColor.Lerp(tone,.23f);
@@ -124,14 +124,16 @@ public partial class Main
             if (card.Points != null && card.Points.Count(p => p.Value.HasValue) >= 2)
                 value.AddChild(new AnalyticsChart().Configure(card.Points,"",card.Color,_interfaceTextSize,true));
             stack.AddChild(value);
-            stack.AddChild(Text(card.When,14,Ink));
+            BoxContainer caption = CompactReport ? Row(12) : Column(0);
+            caption.AddChild(Text(card.When,14,Ink));
             var noteColor = Muted;
             if (card.Icon == "dollar" && _report.Finance.PreviousProfitMinor is long prior)
                 noteColor = _report.Finance.OperatingProfitMinor.CompareTo(prior) switch
                     { 1 => new Color(Green), -1 => new Color("ffac98"), _ => Muted };
             if (card.Icon == "bolt" && _report.Conditions.Demand > _report.Conditions.Served)
                 noteColor = IssueColor(2);
-            stack.AddChild(Text(card.Note,14,noteColor));
+            caption.AddChild(Text(card.Note,14,noteColor));
+            stack.AddChild(caption);
             ButtonContent(button,stack,10,7);
             grid.AddChild(button);
         }
@@ -183,7 +185,7 @@ public partial class Main
                 _expandedFloor = open ? null : floor.Floor;
                 RenderAnalytics();
             }, "Floor " + FloorName(floor.Floor) + " · " + floor.Reason + ". Select to inspect rooms.",open);
-            button.CustomMinimumSize = new(0,ScaledTextSize(31));
+            button.CustomMinimumSize = new(0,ScaledTextSize(CompactReport ? 57 : 31));
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             ButtonContent(button,FloorCells(floor),6,1);
             table.AddChild(button);
@@ -200,6 +202,7 @@ public partial class Main
     {
         bool header = row == null;
         var cells = Row(5);
+        var measures = CompactReport ? Row(5) : cells;
         void Cell(string title, string? content, float width, Color color, double? fraction = null, bool numeric = false)
         {
             var stack = Column(1);
@@ -217,16 +220,25 @@ public partial class Main
                 bar.AddThemeStyleboxOverride("fill",new StyleBoxFlat { BgColor = color });
                 stack.AddChild(bar);
             }
-            cells.AddChild(stack);
+            (numeric ? measures : cells).AddChild(stack);
         }
         Cell("Floor",row == null ? null : (_expandedFloor == row.Floor ? "− " : "+ ") + FloorName(row.Floor),55,Accent);
         Cell("Use",UseName(row?.Model),85,Ink);
         Cell("Occupancy",Score(row?.Inventory?.Percent,"%"),104,new(Blue),row?.Inventory?.Percent,true);
         Cell("Avg wait",Score(row?.AverageWait," s"),84,new(Peach),null,true);
         Cell("Satisfaction",Score(row?.Satisfaction," /100"),108,new(Aqua),row?.Satisfaction,true);
-        Cell("Status",row == null ? null : row.Severity == 0 ? "No issues" : "! " + row.Reason,145,IssueColor(row?.Severity ?? 0));
-        if (header) return Surface(cells,"112942",5,3);
-        return cells;
+        Cell("Status",row == null ? null : row.Severity == 0 ? "No issues" : row.Severity == 2 ? "! Critical" : "! Warning",
+            145,IssueColor(row?.Severity ?? 0));
+        Control content = cells;
+        if (CompactReport)
+        {
+            var stacked = Column(1);
+            stacked.AddChild(cells);
+            stacked.AddChild(measures);
+            content = stacked;
+        }
+        if (header) return Surface(content,"112942",5,3);
+        return content;
     }
 
     private void ExpandedFloor(VBoxContainer table, FloorPerformance floor)
@@ -256,7 +268,9 @@ public partial class Main
         var mask = World.FloorMask(floor);
         if (mask.IsZero) return;
         int x = World.Rooms.FirstOrDefault(r => r.Floor == floor)?.X ?? ConstructionWorld.FirstBay(mask);
-        float center = (_analyticsSidebar.Position.X + _analyticsSidebar.Size.X + _analyticsPanel.Position.X) / 2;
+        if (NarrowReports) CloseAnalytics();
+        float center = NarrowReports ? Canvas.Size.X * .5f
+            : (_analyticsSidebar.Position.X + _analyticsSidebar.Size.X + _analyticsPanel.Position.X) * UiScale / 2;
         Canvas.Pan(new Vector2(center,Canvas.Size.Y * .5f) - Canvas.CellCenter(x,floor));
     }
 
@@ -272,12 +286,14 @@ public partial class Main
         header.AddChild(Heading("Alerts & insights",23));
         header.AddChild(Text(issues.Length + " active",15,issues.Length > 0 ? new Color("ffad90") : Muted));
         header.AddChild(Space());
-        header.AddChild(AnalyticsPicker("alert-severity",["All levels","Critical","Warning"],_alertSeverity,
+        var controls = CompactReport ? Row(8) : header;
+        controls.AddChild(AnalyticsPicker("alert-severity",["All levels","Critical","Warning"],_alertSeverity,
             i => { _alertSeverity = i; RenderAnalytics(anchor:"alerts"); }, "Filter active issues by severity"));
-        header.AddChild(AnalyticsPicker("alert-topic",["All topics","Traffic","Satisfaction","Utilities"],_alertTopic,
+        controls.AddChild(AnalyticsPicker("alert-topic",["All topics","Traffic","Satisfaction","Utilities"],_alertTopic,
             i => { _alertTopic = i; RenderAnalytics(anchor:"alerts"); }, "Filter active issues by topic"));
         _analyticsControls["alerts"] = header;
         _analyticsBody.AddChild(header);
+        if (CompactReport) _analyticsBody.AddChild(controls);
         if (Session.NextRoomRenewal() is { } next)
         {
             var renewal = AnalyticsAction("renewal", OfferNotice(next), () => OpenPricing(next.RoomId));

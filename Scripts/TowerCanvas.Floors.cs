@@ -60,7 +60,8 @@ public partial class TowerCanvas
         bool Blocks(Control? panel) => panel != null && panel.IsVisibleInTree()
             && new Rect2(Vector2.Zero, panel.Size).HasPoint(panel.GetGlobalTransformWithCanvas().AffineInverse() * global);
         return !Blocks(_buildSidebar) && !Blocks(_propertySidebar) && !Blocks(OwnerGame.FinderPanel)
-            && (_floatingStatus == null || !_floatingStatus.GetChildren().OfType<Control>().Any(Blocks));
+            && (_floatingStatus == null || !_floatingStatus.GetChildren().OfType<Control>()
+                .Any(panel => panel.MouseFilter != MouseFilterEnum.Ignore && Blocks(panel)));
     }
 
     private bool HandleFloorInput(InputEvent input)
@@ -167,6 +168,9 @@ public partial class TowerCanvas
     private void DrawFloorFeedback()
     {
         var quote = CurrentFloorProposal();
+        if (OwnerGame.HudPlacement(
+            $"Floor {Main.FloorName(quote.Floor)} · bays {quote.First + 1}–{quote.LastExclusive} · {quote.NewCount} new",
+            quote.Check, !IsWorldPoint(FloorPoint) ? "Release here to cancel." : quote.Check.Success ? _floorNote : quote.Check.Message)) return;
         var panel = ConstructionHintArea(72);
         // Keep the entire gesture visible while excavating near the bottom of the viewport.
         float y = CellCenter(0, quote.Floor).Y;

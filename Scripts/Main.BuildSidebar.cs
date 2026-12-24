@@ -163,7 +163,7 @@ public partial class Main
         // Fit the category rows at the design size. Let longer or scaled captions
         // grow inside SidebarScroll, above the fixed demolition button.
         body.MinimumSizeChanged += () => row.CustomMinimumSize =
-            new Vector2(0, Math.Max(rowHeight, body.GetCombinedMinimumSize().Y + 4));
+            new Vector2(0, Math.Max(rowHeight, body.GetCombinedMinimumSize().Y + (UiTextFactor > 1 ? 14 : 4)));
         _sidebarChoices.Add(category, (row, line, icon, tile));
     }
 
@@ -206,7 +206,7 @@ public partial class Main
         _categoryBack = Button("‹   All building tools", () => ShowSidebarHome(false));
         _categoryBack.Name = "BackToCategories";
         _categoryBack.FocusMode = FocusModeEnum.All;
-        _categoryBack.ClipText = true;
+        _categoryBack.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _sidebarPalette.AddChild(_categoryBack);
         _sidebarPaletteTitle = Heading("Rooms", 23);
         _sidebarPaletteTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;

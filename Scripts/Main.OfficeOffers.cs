@@ -23,6 +23,7 @@ public partial class Main
     private string OfferNotice(OfficeOffer row) => (row.IsLeased ? "Renewal due" : "Next listing") +
         $"  ·  {OfferTime(row.DueTick)}  ·  {(row.IsLeased ? row.Occupant : row.Name)}   ›";
     private Window? _offerWindow;
+    private Action? _fitPricing;
     private Button _offerEntry = null!, _offerSingle = null!, _offerAll = null!;
     private LineEdit _offerDraft = null!;
     private ScrollContainer _offerSchedule = null!;
@@ -88,6 +89,9 @@ public partial class Main
             b.AddThemeStyleboxOverride("normal", primary ? Box("195583","6ccaff") : Box("122c47","406382"));
             b.AddThemeStyleboxOverride("hover",Box("21547e","79daff"));
             b.AddThemeStyleboxOverride("pressed",Box("16456d","8ee8ff"));
+            var focusStyle = SidebarStyle("00000000","ffc667",1);
+            focusStyle.SetBorderWidthAll(2);
+            b.AddThemeStyleboxOverride("focus",focusStyle);
             return b;
         }
 
@@ -104,8 +108,12 @@ public partial class Main
         win.AddChild(frame);
         frame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var top = Row(12);
-        top.AddChild(Glyph("dollar",30,Blue));
-        top.AddChild(Heading("Room pricing",36));
+        var pricingIcon = Glyph("dollar",30,Blue);
+        var pricingTitle = Heading("Room pricing",36);
+        var switchPane = Action("PriceBack","‹ Units",null);
+        top.AddChild(switchPane);
+        top.AddChild(pricingIcon);
+        top.AddChild(pricingTitle);
         top.AddChild(Space());
         foreach (var group in PriceTabs)
         {
@@ -115,8 +123,10 @@ public partial class Main
             top.AddChild(tabButton);
         }
         top.AddChild(Space());
-        top.AddChild(Glyph("pause",16,Blue));
-        top.AddChild(Text("Clock paused",15,Muted));
+        var pausedIcon = Glyph("pause",16,Blue);
+        var pausedLabel = Text("Clock paused",15,Muted);
+        top.AddChild(pausedIcon);
+        top.AddChild(pausedLabel);
         var close = Action("Close","  Close   Esc  ",win.Hide);
         top.AddChild(close);
         root.AddChild(top);
@@ -153,6 +163,7 @@ public partial class Main
             Name = "Schedule", FollowFocus = true, SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
+        EnableReportScrolling(list);
         var items = Column(4);
         items.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         list.AddChild(items);
@@ -163,7 +174,16 @@ public partial class Main
         columns.AddChild(rail);
 
         var detail = Column(9);
-        var sheet = Surface(detail,"0e233a",16,13);
+        var terms = new ScrollContainer
+        {
+            Name = "PriceTerms", FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill
+        };
+        detail.SizeFlagsHorizontal = detail.SizeFlagsVertical = SizeFlags.ExpandFill;
+        EnableReportScrolling(terms);
+        terms.AddChild(detail);
+        var sheet = Surface(terms,"0e233a",16,13);
         sheet.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         columns.AddChild(sheet);
         var blank = Column(12);
@@ -176,14 +196,14 @@ public partial class Main
         blank.AddChild(emptyHint);
         sheet.AddChild(blank);
         var company = Heading("",31);
-        company.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        company.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         var identity = Row();
         company.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         identity.AddChild(company);
         var status = Text("",15,new Color(Green));
         identity.AddChild(Surface(status,"0c323f",10,5));
         detail.AddChild(identity);
-        var location = Fit("",16,Accent);
+        var location = Wrap("",16,Accent);
         detail.AddChild(location);
         var preview = new TextureRect
         {
@@ -193,13 +213,14 @@ public partial class Main
             SizeFlagsVertical = SizeFlags.ExpandFill
         };
         detail.AddChild(preview);
-        var rents = Row(6);
+        var rents = new GridContainer { Columns = 3 };
+        rents.AddThemeConstantOverride("h_separation",6);
         (Label Caption,Label Amount) Rent()
         {
             var cell = Column(3);
             var caption = Text("",14,Muted);
             cell.AddChild(caption);
-            var amount = Fit("",18,Ink);
+            var amount = Wrap("",18,Ink);
             cell.AddChild(amount);
             var border = Surface(cell,"091a2c",10,8);
             border.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -210,7 +231,7 @@ public partial class Main
         var basis = Rent();
         var asking = Rent();
         detail.AddChild(rents);
-        var title = Row();
+        var title = new BoxContainer();
         var fieldTitle = Heading("",25);
         title.AddChild(fieldTitle);
         title.AddChild(Space());
@@ -236,7 +257,7 @@ public partial class Main
         }
         detail.AddChild(controls);
         var outcome = Column(5);
-        var line = Row();
+        var line = new BoxContainer();
         var chance = _offerChance = Text("",17,Ink);
         line.AddChild(chance);
         line.AddChild(Space());
@@ -255,26 +276,74 @@ public partial class Main
         detail.AddChild(scope);
         var hidden = _hiddenPrices = Wrap("",15,new Color(Gold));
         detail.AddChild(hidden);
+        var policy = Wrap("",15,Muted);
+        detail.AddChild(policy);
         var feedback = _offerFeedback = Wrap("",15,Muted);
         feedback.CustomMinimumSize = new(0,40);
         detail.AddChild(feedback);
-        var buttons = Row(8);
+        var buttons = new BoxContainer();
+        buttons.AddThemeConstantOverride("separation",8);
         var one = _offerSingle = Action("ApplyOne","Apply to this office",null, true);
         var all = _offerAll = Action("ApplyType","Apply to all of this type (0)",null);
         foreach (var b in new[] {one,all})
         {
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.CustomMinimumSize = new(0,46);
+            b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             buttons.AddChild(b);
         }
         detail.AddChild(buttons);
         var bottom = Row();
         bottom.AddChild(Glyph("dollar",16,Blue));
-        var note = Fit("",15,Muted);
+        var note = Wrap("",15,Muted);
+        note.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         bottom.AddChild(note);
 
         bottom.AddChild(Text("Enter   Apply one",15,Accent));
         root.AddChild(bottom);
+
+        // Only presentation changes here. Never rebuild a quote, the schedule,
+        // or the active LineEdit when the window changes displays.
+        bool editing = true;
+        void FitPricing()
+        {
+            if (!win.Visible) return;
+            Vector2 space = win.GetVisibleRect().Size;
+            bool narrow = space.X < 1100 * UiTextFactor;
+            if (narrow && rail.Visible && sheet.Visible && win.GuiGetFocusOwner() is { } current)
+                editing = !rail.IsAncestorOf(current);
+            bool details = editing && selected != null;
+            bool shortWindow = space.Y < 620 * UiTextFactor;
+            pricingIcon.Visible = pricingTitle.Visible = !narrow;
+            pausedIcon.Visible = pausedLabel.Visible = !narrow && UiTextFactor <= 1.05f;
+            foreach (var b in tabs.Values) b.CustomMinimumSize = new(narrow ? 0 : 144,42);
+            switchPane.Visible = narrow && selected != null;
+            switchPane.Text = details ? "‹ Units" : "Details ›";
+            close.Text = narrow ? "Close" : "  Close   Esc  ";
+            rail.Visible = !narrow || !details;
+            sheet.Visible = !narrow || details;
+            bottom.Visible = !shortWindow;
+            policy.Visible = shortWindow;
+            guide.Visible = !shortWindow;
+            title.Vertical = line.Vertical = buttons.Vertical = UiTextFactor > 1.2f && space.X < 960;
+            rents.Columns = signed.Amount.Text.Length > 15 || asking.Amount.Text.Length > 15 ? 1 : 3;
+            foreach (var row in rows.Values) row.CustomMinimumSize = new(0, ScaledTextSize(78));
+            if (win.GuiGetFocusOwner() is { } focusTarget)
+            {
+                if (terms.IsAncestorOf(focusTarget)) terms.EnsureControlVisible(focusTarget);
+                if (list.IsAncestorOf(focusTarget)) list.EnsureControlVisible(focusTarget);
+            }
+        }
+        win.SizeChanged += FitPricing;
+        _fitPricing = FitPricing;
+        switchPane.Pressed += () =>
+        {
+            editing = !editing;
+            FitPricing();
+            if (!editing) search.GrabFocus();
+            else if (draft.Editable) draft.GrabFocus();
+            else switchPane.GrabFocus();
+        };
 
         void Message(string value, Color color)
         {
@@ -335,7 +404,8 @@ public partial class Main
             _offerSelected = offer?.RoomId ?? 0;
             bool editable = offer?.Editable == true;
             draft.Editable = editable;
-            detail.Visible = offer != null;
+            if (focusAmount) editing = offer != null;
+            terms.Visible = offer != null;
             blank.Visible = offer == null;
             title.Visible = controls.Visible = buttons.Visible = editable;
             if (offer == null)
@@ -347,6 +417,7 @@ public partial class Main
                 preview.Texture = null;
                 matches = 0;
                 Quote();
+                FitPricing();
                 if (focusAmount) search.GrabFocus();
                 return;
             }
@@ -365,7 +436,6 @@ public partial class Main
             signed.Amount.Text = offer.SignedMinor is long rate ? ExactMoney(rate) : "—";
             basis.Amount.Text = ExactMoney(offer.BaseMinor);
             asking.Amount.Text = editable ? ExactMoney(offer.AskingMinor) : "Off market";
-            asking.Amount.AddThemeFontSizeOverride("font_size",asking.Amount.Text.Length > 16 ? 12 : 18);
             fieldTitle.Text = offer.Model switch { "Hotel" => "Nightly rate", "Condo" => "Sale price", _ => "Daily rent" };
             units.Text = $"USD  /  whole {offer.Unit}";
             draft.AccessibilityName = fieldTitle.Text + " in dollars";
@@ -380,10 +450,12 @@ public partial class Main
             hidden.Text = $"{missing} of {matches} matches hidden by search will also be updated.";
             all.Text = $"Apply to all of this type ({matches})";
             Quote();
+            FitPricing();
             if (focusAmount)
             {
                 if (editable) { draft.GrabFocus(); draft.SelectAll(); }
-                else active.GrabFocus();
+                else if (active.IsVisibleInTree()) active.GrabFocus();
+                else switchPane.GrabFocus();
             }
             Callable.From(() =>
             {
@@ -408,7 +480,7 @@ public partial class Main
             var visible = matchesSearch.ToArray();
             scheduleTitle.Text = tab switch { "Hotel" => "Guest rooms", "Residential" => "Homes", _ => "Office suites" };
             count.Text = $"{visible.Length} of {snapshot.Count} units";
-            note.Text = tab switch
+            note.Text = policy.Text = tab switch
             {
                 "Hotel" => "New bookings only. Confirmed reservations and checked-in guests keep their nightly rate.",
                 "Residential" => "New leases, accepted renewals and future sales only. Signed terms and agreed sale prices stay fixed.",
@@ -421,7 +493,7 @@ public partial class Main
                 var row = Action("Suite"+o.RoomId,"",() => Choose(o));
                 rows[o.RoomId] = row;
                 row.RemoveThemeStyleboxOverride("normal");
-                row.CustomMinimumSize = new(0,78);
+                row.CustomMinimumSize = new(0,ScaledTextSize(78));
                 var content = Column(1);
                 var nameLine = Row(5);
                 nameLine.AddChild(Glyph(o.Model == "Office" ? "office" : "dollar",17,o.Editable ? Blue : Gold));
@@ -471,6 +543,12 @@ public partial class Main
                 snapshot = Session.RoomOffers(tab);
                 Populate(id);
                 Message(result.Message,new Color(result.Success ? Green : Gold));
+                if ((bulk || !result.Success) && feedback.IsVisibleInTree())
+                {
+                    feedback.FocusMode = FocusModeEnum.Click;
+                    feedback.GrabFocus();
+                    terms.EnsureControlVisible(feedback);
+                }
                 if (!result.Success) return;
                 ApplyOperation(result);
                 if (Managing) RefreshManage();
@@ -498,6 +576,7 @@ public partial class Main
             veil.QueueFree();
             _managementWindows.Remove(win);
             _offerWindow = null;
+            _fitPricing = null;
             win.QueueFree();
             Callable.From(() =>
             {
@@ -508,5 +587,6 @@ public partial class Main
         };
         win.PopupCentered();
         Populate(requested);
+        Callable.From(() => { if (IsInstanceValid(win)) FitPricing(); }).CallDeferred();
     }
 }

@@ -30,7 +30,8 @@ The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to mov
 - **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → District → New district** reopens the same choices during play.
 - **Manage → District → Return to title** asks whether to save. **Save and return** opens the save menu and returns to the title after a successful write. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
 - **Continue** opens the newest compatible primary save at its saved speed, including pause. It stays disabled when none is available. **Load Game** lets you [browse checkpoints and recover backups](#controls-and-saves).
-- **[Settings](SETTINGS.md)** lets you preview audio, text size and title motion. **Apply** saves every category and keeps the screen open. **Cancel** discards edits since the last Apply. **Reset Category** changes only the draft. **Quit** exits the game. Escape at the title stays on the menu.
+- **[Settings → Interface](INTERFACE.md)** has separate sliders for menu scale and text size. **F6** opens this page directly.
+- **[Settings](SETTINGS.md)** lets you preview audio, text size and title motion. **Apply** saves pending edits. When you use F6 to open Interface, Apply returns to the previous screen. **Cancel** discards edits since the last Apply. **Reset Category** changes only the draft. **Quit** exits the game. Escape at the title stays on the menu.
 
 All 13 locations have original pixel-art skylines and furnished interiors. Illustrated patrons appear in the room artwork. The moving passenger sprites have individual simulated journeys. Click a moving passenger to inspect them, or select a traveler in **Manage → District → People and journeys** to find them inside a room or car. Clouds, daylight, city lights and local traffic follow the simulation clock. **Settings → Backgrounds** controls visual detail, motion, parallax and weather. [Compare all 13 locations at four times of day](BACKGROUNDS.md).
 
@@ -248,6 +249,8 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 | F5 | Update the active tower's quick save. |
 | Ctrl+F, Up/Down, Esc | Focus search, browse files or close the frontmost dialog. |
 | Top-right gear or P | Open the pause menu to save, load or change settings. **Resume** returns to the tower at the previous speed. |
+| F6 | Open [Settings → Interface](INTERFACE.md) or cancel the preview. |
+| Ctrl + plus / minus / 0 | Increase or decrease menu scale, or turn Auto back on. Text size stays the same. |
 | Pause menu → Settings | Change display, four audio levels, key bindings, camera, scale, tooltip delay, motion, contrast and autosaves. Closing Settings returns to the pause menu. |
 
 Change shortcuts in [Settings → Controls & Camera](SETTINGS.md#controls--camera).

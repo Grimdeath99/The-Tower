@@ -66,7 +66,9 @@ internal static class DistrictInput
 
     // '=' and '+' are alternative layouts for the same key on many keyboards.
     private static Key Canonical(Key key) => (key & ~Command) == Key.Equal ? (key & Command) | Key.Plus : key;
-    internal static bool Supported(Key key) => (key & ~Command) is >= Key.A and <= Key.Z or >= Key.Key0 and <= Key.Key9
+    internal static bool IsSizingKey(Key key) => key == Key.F6 || ((key & Command) != 0 &&
+        (key & ~Command) is Key.Equal or Key.Plus or Key.Minus or Key.KpAdd or Key.KpSubtract or Key.Key0 or Key.Kp0);
+    internal static bool Supported(Key key) => !IsSizingKey(key) && (key & ~Command) is >= Key.A and <= Key.Z or >= Key.Key0 and <= Key.Key9
         or >= Key.F1 and <= Key.F10 or Key.F12 or >= Key.KpMultiply and <= Key.Kp9
         or >= Key.Home and <= Key.Pagedown or Key.Space or Key.Backspace or Key.Insert or Key.Delete
         or Key.Plus or Key.Equal or Key.Minus or Key.Comma or Key.Period or Key.Slash or Key.Semicolon

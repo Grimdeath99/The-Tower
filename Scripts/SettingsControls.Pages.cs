@@ -7,13 +7,41 @@ public partial class SettingsControls
     private HBoxContainer Row(string title, string detail = "")
     {
         if (_page.GetChildCount() != 0) Line(_page);
-        var row = Stack(Panel(_page, Colors.Transparent, 6, PerformanceOpen ? 4 : 12), new HBoxContainer(), 16);
+        var row = Stack(Panel(_page, Colors.Transparent, 6, PerformanceOpen ? 4 : 12), new BoxContainer(), 16);
+        _optionRows.Add(row);
         row.CustomMinimumSize = new(0, ScaleText(detail.Length == 0 ? 50 : PerformanceOpen ? 57 : 64));
         var words = Stack(row, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter }, 3);
         TextLine(words, title, 23, Ink, wrap: true);
         if (detail.Length > 0) TextLine(words, detail, 17, Soft, wrap: true);
-        return row;
+        return Stack(row, new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }, 12);
+    }
+
+    private void FitPage(bool compact)
+    {
+        UpdateSizingControls();
+        foreach (var row in _optionRows)
+        {
+            row.Vertical = compact;
+            row.AddThemeConstantOverride("separation", compact ? 6 : 16);
+        }
+        foreach (var control in _fields)
+        {
+            if (control is OptionButton menu)
+            {
+                menu.CustomMinimumSize = new(ScaleText(319), 49);
+                var popup = menu.GetPopup();
+                popup.ContentScaleFactor = Scale.X;
+                popup.AddThemeFontSizeOverride("font_size", ScaleText(20));
+                var max = (Vector2I)(GetViewportRect().Size * .85f);
+                if (menu == _reserve) max.Y = Math.Min(max.Y, (int)(360 * Scale.X));
+                popup.MaxSize = max;
+            }
+            else if (control is HSlider slider)
+                slider.CustomMinimumSize = new(ScaleText(244), 39);
+            else if (control.Name.ToString().StartsWith("Key_", StringComparison.Ordinal))
+                control.CustomMinimumSize = new(ScaleText(175), 47);
+        }
     }
 
     private void Note(string text)
@@ -62,6 +90,19 @@ public partial class SettingsControls
         return ImageTexture.CreateFromImage(bitmap);
     }
 
+    private static void StyleSliderThumb(HSlider slider)
+    {
+        using var thumb = Image.CreateEmpty(18, 24, false, Image.Format.Rgba8);
+        thumb.Fill(Ink);
+        thumb.FillRect(new Rect2I(7, 5, 4, 14), new Color("326076"));
+        var icon = ImageTexture.CreateFromImage(thumb);
+        slider.AddThemeIconOverride("grabber", icon);
+        slider.AddThemeIconOverride("grabber_highlight", icon);
+        thumb.Fill(new Color("7a92a8"));
+        thumb.FillRect(new Rect2I(7, 5, 4, 14), new Color("284258"));
+        slider.AddThemeIconOverride("grabber_disabled", ImageTexture.CreateFromImage(thumb));
+    }
+
     private HSlider RangeRow(string id, string title, string detail, double min, double max, double step,
         double current, Func<double,string> format, Action<double> change)
     {
@@ -73,12 +114,7 @@ public partial class SettingsControls
         slider.AddThemeStyleboxOverride("slider", Fill(new("38536b"), default, 0, 3, 4));
         slider.AddThemeStyleboxOverride("grabber_area", Fill(Mint, default, 0, 3, 4));
         slider.AddThemeStyleboxOverride("grabber_area_highlight", Fill(new("a0fff0"), default, 0, 3, 4));
-        using var thumb = Image.CreateEmpty(18, 24, false, Image.Format.Rgba8);
-        thumb.Fill(Ink);
-        thumb.FillRect(new Rect2I(7, 5, 4, 14), new Color("326076"));
-        var icon = ImageTexture.CreateFromImage(thumb);
-        slider.AddThemeIconOverride("grabber", icon);
-        slider.AddThemeIconOverride("grabber_highlight", icon);
+        StyleSliderThumb(slider);
         var value = TextLine(row, format(current), 21, Mint);
         value.CustomMinimumSize = new(ScaleText(87), 0);
         value.HorizontalAlignment = HorizontalAlignment.Right;
@@ -198,13 +234,7 @@ public partial class SettingsControls
 
     private void InterfacePage()
     {
-        Label sample = null!;
-        void PreviewText() => sample.AddThemeFontSizeOverride("font_size", (int)Math.Round(22 * Draft.TextSize / 15d));
-        RangeRow("TextSize", "UI scale", "Preview the text size below.", 14, 20, 1, Draft.TextSize, v => Percent(v / 15d),
-            v => { Edit(Draft with { TextSize = (int)v }); PreviewText(); });
-        sample = TextLine(Panel(_page, new("15354a"), 18, 12), "Sample    •    Sky lounge, floor 12", 22, Ink, wrap: true);
-        sample.Name = "ScalePreview";
-        PreviewText();
+        SizingControls();
         var delay = RangeRow("TooltipDelay", "Tooltip delay", "Hover over the slider after Apply.", .1, 2, .1,
             Draft.TooltipDelay, v => $"{v:0.0} s", v => Edit(Draft with { TooltipDelay = v }));
         DistrictHints.Set(delay, "Tooltips use your applied delay.");

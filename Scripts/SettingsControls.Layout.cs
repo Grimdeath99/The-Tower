@@ -4,7 +4,7 @@ namespace VerticalDistrict.Game;
 
 public partial class SettingsControls
 {
-    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface & Accessibility", "Saving & General", "Backgrounds", "CPU & performance"];
+    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface", "Saving & General", "Backgrounds", "CPU & performance"];
     private static readonly Color Mint = new("77e1d1"), Ink = new("f3f8ff"), Amber = new("ffce88");
     private readonly Button[] _tabs = new Button[Titles.Length];
     private readonly Dictionary<(string Id, int Slot), Button> _keys = new();
@@ -19,7 +19,44 @@ public partial class SettingsControls
     private bool Contrast => _store.Current.HighContrast;
     private Color Soft => Contrast ? Ink : new("b2c9dd");
     private Color Rule => Contrast ? new("81a8c0") : new("2a425c");
-    private int ScaleText(int n) => (int)Math.Round(n * _store.Current.TextSize / 15d);
+    private float _type = 1;
+    private static readonly string[] ShortTitles = ["Display", "Audio", "Keys", "Interface", "Saving", "City", "CPU"];
+    private readonly List<BoxContainer> _optionRows = [];
+    private readonly Texture2D[] _symbols = new Texture2D[Titles.Length];
+    private Button _interfaceButton = null!;
+    private Control _shortcuts = null!, _originInfo = null!, _headerIcon = null!, _dialogBox = null!;
+    private Label _title = null!;
+    private ScrollContainer _navScroll = null!;
+    private int ScaleText(int n) => Mathf.RoundToInt(n * _type);
+
+    private void TypeSize(Control control, int size)
+    {
+        control.SetMeta("settings_type_size", size);
+        control.AddThemeFontSizeOverride("font_size", ScaleText(size));
+    }
+
+    internal void FitInterface(Vector2 extent, float scale, float type)
+    {
+        if (_panel == null) return;
+        bool retype = !Mathf.IsEqualApprox(type, _type);
+        _type = type;
+        Scale = Vector2.One * scale;
+        Size = extent;
+        if (retype)
+            foreach (var control in FindChildren("*", "Control", true, false).OfType<Control>())
+                if (control.HasMeta("settings_type_size"))
+                    control.AddThemeFontSizeOverride("font_size", ScaleText(control.GetMeta("settings_type_size").AsInt32()));
+        Arrange();
+        // A category change can replace the focused row before containers finish sorting.
+        Callable.From(RevealCurrentField).CallDeferred();
+    }
+
+    private void RevealCurrentField()
+    {
+        if (_closing || !IsInsideTree() || GetViewport().GuiGetFocusOwner() is not Control focus) return;
+        if (_scroll.IsAncestorOf(focus)) _scroll.EnsureControlVisible(focus);
+        if (_navScroll.IsAncestorOf(focus)) _navScroll.EnsureControlVisible(focus);
+    }
 
     private static T Add<T>(Node parent, T child) where T : Node
     {
@@ -57,20 +94,20 @@ public partial class SettingsControls
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
         if (heading) label.AddThemeFontOverride("font", Main.PixelHeading);
-        label.AddThemeFontSizeOverride("font_size", ScaleText(size));
+        TypeSize(label, size);
         label.AddThemeColorOverride("font_color", tint);
         return label;
     }
 
     private void FocusRing(Control c) => c.AddThemeStyleboxOverride("focus",
-        Fill(Colors.Transparent, Contrast ? new("ffdc6b") : new("a5f9ef"), 3));
+        Fill(Colors.Transparent, Amber, 3));
 
     private void Skin(Button b, bool primary = false)
     {
         b.CustomMinimumSize = new(0, ScaleText(46));
         b.FocusMode = FocusModeEnum.All;
         b.MouseDefaultCursorShape = CursorShape.PointingHand;
-        b.AddThemeFontSizeOverride("font_size", ScaleText(21));
+        TypeSize(b, 21);
         b.AddThemeStyleboxOverride("normal", Fill(primary ? Mint : new("142b44"), primary ? Mint : Contrast ? Ink : new("466581"), 1, 16, 6));
         b.AddThemeStyleboxOverride("hover", Fill(primary ? new("b6f9ee") : new("224862"), Mint, 1, 16, 6));
         b.AddThemeStyleboxOverride("pressed", Fill(new("1d5360"), Mint, 2, 16, 6));
@@ -121,49 +158,63 @@ public partial class SettingsControls
 
     private void MakePanel()
     {
+        _menuScale = null!;
         var dark = new Color(Contrast ? "020918" : "0d1e33");
         _panel = Panel(this, dark, 2, 2, true);
         _panel.Name = "SettingsPanel";
         var root = Stack(_panel, new VBoxContainer());
-        var header = Stack(Panel(root, new("122942"), 30, 13), new HBoxContainer(), 19);
-        Add(header, new TextureRect { Texture = Symbol(-1), Modulate = Mint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        TextLine(header, "SETTINGS", 56, Ink, true).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var header = Stack(Panel(root, new("122942"), 18, 8), new HBoxContainer(), 16);
+        _headerIcon = Add(header, new TextureRect { Texture = Symbol(-1), Modulate = Mint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _title = TextLine(header, "SETTINGS", 56, Ink, true);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _dirty = TextLine(header, "Unapplied changes", 21, Amber);
         _dirty.Name = "Changes";
-        Line(header, true);
-        TextLine(header, _origin == SettingsOrigin.Title ? "Title menu" : "Tower paused", 21, Soft);
+        _originInfo = TextLine(header, _origin == SettingsOrigin.Title ? "Title menu" : "Tower paused", 21, Soft);
+        _interfaceButton = ActionButton(header, "InterfaceButton", "Interface  ·  F6", () => OpenSizing());
+        _interfaceButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        DistrictHints.Set(_interfaceButton, "Adjust menu scale and text size");
         Line(root);
         var middle = Stack(root, new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill });
-        var nav = Stack(Panel(middle, new(Contrast ? "020a14" : "0a192b"), 14, 21), new VBoxContainer(), 7);
+        var rail = Panel(middle, new(Contrast ? "020a14" : "0a192b"), 8, 8);
+        _navScroll = Add(rail, new ScrollContainer { Name = "SettingsNavigation", FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled });
+        var nav = Stack(_navScroll, new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill }, 5);
         for (int i = 0; i < _tabs.Length; ++i)
         {
             var section = (Section)i;
             var tab = _tabs[i] = ActionButton(nav, "Tab" + section, Titles[i], () => Select(section));
-            tab.Icon = Symbol(i);
+            _symbols[i] ??= Symbol(i);
+            tab.Icon = _symbols[i];
+            DistrictHints.Set(tab, Titles[i]);
             tab.Alignment = HorizontalAlignment.Left;
             tab.CustomMinimumSize = new(ScaleText(344), ScaleText(54));
             tab.AddThemeConstantOverride("h_separation", 14);
-            tab.AddThemeFontSizeOverride("font_size", ScaleText(20));
+            TypeSize(tab, 20);
         }
         Add(nav, new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-        var shortcuts = Stack(Panel(nav, Colors.Transparent, 16, 8), new VBoxContainer(), 6);
+        _shortcuts = Panel(nav, Colors.Transparent, 16, 8);
+        var shortcuts = Stack(_shortcuts, new VBoxContainer(), 6);
         TextLine(shortcuts, "TAB   Move focus", 17, Soft);
         TextLine(shortcuts, "ESC   Cancel", 17, Soft);
         Line(middle, true);
-        var body = Panel(middle, dark, 30, 18);
+        var body = Panel(middle, dark, 15, 9);
         body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var area = Stack(body, new VBoxContainer(), 9);
-        _heading = TextLine(area, "", 42, Ink, true);
+        _heading = TextLine(area, "", 42, Ink, true, true);
         Line(area);
         _scroll = Add(area, new ScrollContainer { Name = "Options", FollowFocus = true,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill });
         _page = Stack(_scroll, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         Line(root);
-        var bar = Stack(Panel(root, new("0b192c"), 26, 19), new HBoxContainer { Name = "ActionBar" }, 16);
-        _reset = ActionButton(bar, "ResetCategory", "Reset Category", ResetCategory);
-        _message = TextLine(bar, "", 17, Mint, wrap: true);
+        var footer = Stack(Panel(root, new("0b192c"), 16, 9), new VBoxContainer(), 4);
+        _message = TextLine(footer, "", 17, Mint, wrap: true);
         _message.Name = "Status";
         _message.HorizontalAlignment = HorizontalAlignment.Center;
+        _message.Visible = false;
+        var bar = Stack(footer, new HBoxContainer { Name = "ActionBar" }, 16);
+        _reset = ActionButton(bar, "ResetCategory", "Reset Category", ResetCategory);
+        Add(bar, new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _cancel = ActionButton(bar, "Cancel", "Cancel", Cancel);
         _apply = ActionButton(bar, "Apply", "Apply", Apply, true);
         _cancel.CustomMinimumSize = _apply.CustomMinimumSize = new(ScaleText(144), ScaleText(52));
@@ -173,27 +224,59 @@ public partial class SettingsControls
 
     private void Arrange()
     {
-        if (_panel == null) return;
-        var scale = Math.Max(0, _store.Current.TextSize - 15);
-        _panel.Size = new Vector2(1300 + scale * 49, 766 + scale * 20).Min(Size - new Vector2(56, 48));
+        if (_panel == null || Size.X < 1 || Size.Y < 1) return;
+        bool compact = Size.X < ScaleText(1080) || Size.Y < ScaleText(560);
+        bool shortPanel = Size.Y < ScaleText(610);
+        _originInfo.Visible = _headerIcon.Visible = !compact;
+        _interfaceButton.Visible = PerformanceOpen;
+        _dirty.Text = compact ? "Edited" : "Unapplied changes";
+        TypeSize(_title, compact ? 38 : 56);
+        _shortcuts.Visible = !compact;
+        _reset.Text = compact ? "Reset" : "Reset Category";
+        _navScroll.CustomMinimumSize = new(ScaleText(compact ? 144 : 344), 0);
+        for (int i = 0; i < _tabs.Length; ++i)
+        {
+            var tab = _tabs[i];
+            tab.Text = compact ? ShortTitles[i] : Titles[i];
+            tab.Icon = compact ? null : _symbols[i];
+            tab.CustomMinimumSize = new(0, compact ? 38 : 54);
+            tab.Alignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        }
+        _heading.Visible = !shortPanel;
+        _dialogBox.CustomMinimumSize = new(Math.Min(ScaleText(570), Size.X - 100), 0);
+        FitPage(compact);
+        var margin = compact ? new Vector2(12, 12) : new Vector2(56, 48);
+        _panel.Size = new Vector2(1300 + (_type - 1) * 780, 766 + (_type - 1) * 360).Min(Size - margin);
         _panel.Position = ((Size - _panel.Size) / 2).Round();
     }
 
     private void Message(string text, bool error = false)
     {
+        _message.Visible = text.Length > 0;
         _message.Text = error && text != "" ? "!  " + text : text;
         _message.AddThemeColorOverride("font_color", error ? Amber : Mint);
     }
 
     private void UpdateActions()
     {
-        _apply.Disabled = !Dirty;
+        _apply.Disabled = !Dirty && !(_sizingShortcut && InterfaceActive);
         _dirty.Visible = Dirty;
     }
 
     private void Select(Section category)
     {
-        if (_category != category) _audio.PlayFocus();
+        if (category == Section.Interface && Draft.Cpu != _store.Current.Cpu)
+        {
+            Message("Apply your CPU changes before opening Interface.", true);
+            _apply.GrabFocus();
+            return;
+        }
+        if (category != _category)
+        {
+            PreviewDraftSize();
+            _audio.PlayFocus();
+        }
+        if (category == Section.Interface && _openedFromCpu) _sizingShortcut = true;
         _category = category;
         Populate();
         _tabs[(int)category].GrabFocus();
@@ -218,6 +301,8 @@ public partial class SettingsControls
         }
         _fields.Clear();
         _keys.Clear();
+        _optionRows.Clear();
+        _movingSlider = false;
         foreach (Node child in _page.GetChildren())
         {
             _page.RemoveChild(child);
@@ -234,6 +319,7 @@ public partial class SettingsControls
             case Section.Backgrounds: BackgroundsPage(); break;
             case Section.Performance: PerformancePage(); break;
         }
+        Arrange();
         UpdateActions();
     }
 
@@ -244,7 +330,7 @@ public partial class SettingsControls
         var center = Add(_veil, new CenterContainer());
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var box = Stack(Panel(center, new("10253c"), 34, 30, true), new VBoxContainer(), 19);
-        box.CustomMinimumSize = new(ScaleText(570), 0);
+        _dialogBox = box;
         _dialogHeading = TextLine(box, "", 42, Ink, true);
         _dialogBody = TextLine(box, "", 22, Soft, wrap: true);
         var buttons = Stack(box, new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }, 16);
@@ -281,6 +367,11 @@ public partial class SettingsControls
 
     private bool HandleNavigation(InputEventKey e, Key key)
     {
+        if (key is Key.Pageup or Key.Pagedown && _overlay == Overlay.None)
+        {
+            _scroll.ScrollVertical += (key == Key.Pagedown ? 1 : -1) * (int)(_scroll.Size.Y * .85f);
+            return true;
+        }
         if (key is not (Key.Up or Key.Down or Key.Tab or Key.Left or Key.Right)) return false;
         var current = GetViewport().GuiGetFocusOwner();
         bool horizontal = key is Key.Left or Key.Right;
@@ -300,6 +391,7 @@ public partial class SettingsControls
         var order = new List<Control>(_tabs);
         order.AddRange(_fields.Where(c => c.IsVisibleInTree()));
         order.AddRange([_reset, _cancel, _apply]);
+        if (_interfaceButton.Visible) order.Add(_interfaceButton);
         order.RemoveAll(c => c is BaseButton { Disabled: true } or HSlider { Editable: false });
         var index = order.IndexOf(current!);
         int step = key is Key.Up or Key.Left || (key == Key.Tab && e.ShiftPressed) ? -1 : 1;

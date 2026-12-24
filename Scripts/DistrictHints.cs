@@ -55,15 +55,18 @@ public partial class DistrictHints : CanvasLayer
         // a demolition under a stationary pointer cannot leave a stale label.
         var message = item is TowerCanvas canvas ? main.RoomHint(canvas.GetLocalMousePosition()) : item.GetMeta(HintKey).AsString();
         if (message.Length == 0) { _hint.Hide(); return; }
-        if (_hint.Visible && _hint.Text == message) return;
+        float factor = view == GetViewport() ? main.UiScale : 1;
+        int fontSize = Mathf.RoundToInt(main.UiTextFactor * 15);
+        if (_hint.Visible && _hint.Text == message && _hint.Scale.X == factor && _hint.GetThemeFontSize("font_size") == fontSize) return;
+        _hint.Scale = Vector2.One * factor;
         _hint.Theme = main.Theme;
-        _hint.AddThemeFontSizeOverride("font_size", main.Preferences.TextSize);
+        _hint.AddThemeFontSizeOverride("font_size", fontSize);
         _hint.Text = message;
         var size = view.GetVisibleRect().Size;
-        float width = Math.Min(Math.Min(520, size.X - 24), 42 + main.Theme.DefaultFont.GetStringSize(message, fontSize: main.Preferences.TextSize).X);
+        float width = Math.Min(Math.Min(520, (size.X - 24) / factor), 42 + main.Theme.DefaultFont.GetStringSize(message, fontSize: fontSize).X);
         _hint.Size = new(width, 0);
-        _hint.Position = new(Math.Clamp(pointer.X + 12, 4, Math.Max(4,size.X - width - 8)),
-            pointer.Y + _hint.Size.Y + 32 > size.Y ? Math.Max(4,pointer.Y - _hint.Size.Y - 12) : pointer.Y + 24);
+        _hint.Position = new(Math.Clamp(pointer.X + 12, 4, Math.Max(4,size.X - width * factor - 8)),
+            pointer.Y + _hint.Size.Y * factor + 32 > size.Y ? Math.Max(4,pointer.Y - _hint.Size.Y * factor - 12) : pointer.Y + 24);
         _hint.Show();
     }
 }

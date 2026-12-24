@@ -26,12 +26,12 @@ try {
         param([string] $Scenario, [string] $LogName, [switch] $SingleCore)
         $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
-        $timeout = if ($Scenario -eq 'construction') { 120 } else { 60 }
+        $timeout = if ($Scenario -in @('construction','interface')) { 180 } else { 60 }
         Write-Host "Running the Godot $Scenario scene smoke test ($timeout-second limit)..."
         $flags = @("--$Scenario-smoke")
         if ($Scenario -in @('thread','cpu')) { $flags += '--title-smoke' }
         if ($SingleCore) { $flags += '--single-core' }
-        if ($Scenario -in @('prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('interface','prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -65,6 +65,7 @@ try {
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'interface' -LogName 'interface-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'prestige' -LogName 'prestige-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'cpu' -LogName 'cpu-smoke.log'

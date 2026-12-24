@@ -35,7 +35,6 @@ public partial class Main
         DistrictInput.Apply(Preferences.Bindings);
         ProjectSettings.SetSetting("gui/timers/tooltip_delay_sec", Preferences.TooltipDelay);
         _preferences.ApplyAudio();
-        _interfaceTextSize = _preferences.TextSize;
         _audio = new DistrictAudio { Name = "DistrictAudio" };
         AddChild(_audio);
         AddChild(new DistrictHints { Name = "DistrictHints" });
@@ -45,14 +44,13 @@ public partial class Main
     {
         var title = new TitleScreen { Name = "TitleScreen" };
         AddChild(title);
-        title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        title.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
         title.Open(_preferences, _audio, _saves, _browser, Catalog, _rules, _locations, _workers, (game, checkpoint, start) =>
         {
             if (_initialized || !title.IsInsideTree()) return;
             _audio.StopTitleMusic();
             RemoveChild(title);
             title.QueueFree();
-            _interfaceTextSize = _preferences.TextSize;
             Session = game;
             BuildInterface();
             BuildManagementDialogs();
@@ -65,6 +63,7 @@ public partial class Main
                 CreateTween().TweenProperty(this, "modulate", Colors.White, .16);
             }
         });
+        FitTitleAndSettings();
         if (OS.GetCmdlineUserArgs().Contains("--title-smoke")) TitleTests.Attach(GetTree());
     }
 

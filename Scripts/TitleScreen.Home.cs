@@ -8,7 +8,37 @@ public partial class TitleScreen
     private Label _tagline = null!, _version = null!, _summary = null!, _warning = null!;
     private readonly Button[] _buttons = new Button[6];
     private readonly string[] _captions = ["Continue", "New Game", "Load Game", "Settings", "Credits", "Quit"];
-    private int TextSize(int size) => (int)Math.Round(size * _settings.TextSize / 15d);
+    private float _textFactor = 1;
+
+    private int TextSize(int size) => Mathf.RoundToInt(size * _textFactor);
+
+    internal void FitInterface(Vector2 extent, float scale, float type)
+    {
+        if (_home == null) return;
+        _textFactor = type;
+        Scale = Vector2.One * scale;
+        Size = extent;
+        _backdrop.Scale = Vector2.One / scale;
+        _backdrop.Size = GetViewportRect().Size;
+        Arrange();
+        if (_pageView != null && _page == Page.Setup)
+        {
+            foreach (var picker in _body.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>())
+                ScalePicker(picker);
+            if (GetViewport().GuiGetFocusOwner() is Control field && _body.IsAncestorOf(field))
+                _body.GetParent<ScrollContainer>().CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, field);
+        }
+    }
+
+    private void ScalePicker(OptionButton picker)
+    {
+        picker.FitToLongestItem = false;
+        picker.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var popup = picker.GetPopup();
+        popup.ContentScaleFactor = Scale.X;
+        popup.AddThemeFontSizeOverride("font_size", TextSize(21));
+        popup.MaxSize = (Vector2I)(GetViewportRect().Size * .85f);
+    }
 
     private static Label Caption(string text, Color color, int size)
     {
@@ -78,7 +108,7 @@ public partial class TitleScreen
 
     private static StyleBoxFlat MenuStyle(string fill, bool active = false) => new()
     {
-        BgColor = new(fill), BorderColor = Mint, BorderWidthLeft = active ? 5 : 0,
+        BgColor = new(fill), BorderColor = Warm, BorderWidthLeft = active ? 5 : 0,
         ContentMarginLeft = 24, ContentMarginRight = 42, ContentMarginTop = 0, ContentMarginBottom = 0
     };
 
@@ -123,23 +153,41 @@ public partial class TitleScreen
     private void Arrange()
     {
         if (_home == null) return;
-        float left = Mathf.Round(Size.X * .077f);
-        float top = Mathf.Round((Size.Y - 940) / 2) + 92;
-        float width = Math.Max(488, TextSize(425));
-        _brand.Position = new(left - 6, top);
+        if (Size.X < 1 || Size.Y < 1) return;
+        bool shortMenu = Size.Y < 850 + (_textFactor - 1) * 144;
+        bool narrow = Size.X < TextSize(1160);
+        float left = Mathf.Round(Size.X * (narrow ? .05f : .077f));
+        float width = Math.Min(Size.X - left * 2 - 24, Math.Max(488, TextSize(425)));
+        float detailHeight = _buttons[0].Disabled ? 0 : TextSize(32);
+        float stride = shortMenu ? TextSize(37) + 8 : 69;
+        float warningHeight = _warning.Text.Length == 0 ? 0 : TextSize(27);
+        float space = Size.Y - stride * _buttons.Length - detailHeight - warningHeight - 22;
+        float brandScale = shortMenu ? Math.Clamp((space - 12) / 192, .29f, .85f) : 1;
+        float top = shortMenu ? Mathf.Max(8, Mathf.Round((space - brandScale * 192) / 2)) : Mathf.Round((Size.Y - 940) / 2) + 92;
+        _brand.Scale = Vector2.One * brandScale;
+        _brand.Position = new(left - 6 * brandScale, top);
         _brand.Size = new(494, 185);
         _brand.QueueRedraw();
         _tagline.AddThemeFontSizeOverride("font_size", TextSize(23));
         _tagline.Position = new(left, top + 201);
+        _tagline.Visible = !shortMenu;
+        _version.Visible = !shortMenu;
+        _version.AddThemeFontSizeOverride("font_size", TextSize(17));
+        if (_page == Page.Home)
+        {
+            _shade.Visible = narrow;
+            _shade.Size = new(Math.Min(Size.X, left + width + 142), Size.Y);
+        }
         _summary.AddThemeFontSizeOverride("font_size", TextSize(17));
         _warning.AddThemeFontSizeOverride("font_size", TextSize(17));
-        float y = top + 281;
+        float y = top + (shortMenu ? Mathf.Round(brandScale * 192) + 8 : 281);
+        float rowHeight = stride - (shortMenu ? 3 : 8);
         for (int i = 0; i < _buttons.Length; i++)
         {
             var button = _buttons[i];
             button.AddThemeFontSizeOverride("font_size", TextSize(27));
             button.Position = new(left, y);
-            button.Size = new(width, 61);
+            button.Size = new(width, rowHeight);
             if (i == 0)
             {
                 if (button.Disabled)
@@ -147,13 +195,14 @@ public partial class TitleScreen
                     _summary.AddThemeColorOverride("font_color", new Color("95a9c2"));
                     float indent = 228 + (TextSize(27) - 27) * 5;
                     _summary.Position = new(left + indent, y + 1);
-                    _summary.Size = new(width - indent, 61);
+                    _summary.Size = new(width - indent, rowHeight);
                     _summary.VerticalAlignment = VerticalAlignment.Center;
                 }
                 else
                 {
                     _summary.AddThemeColorOverride("font_color", Soft);
-                    _summary.Position = new(left + 3, y + 64);
+                    _summary.Position = new(left + 3, y + rowHeight + 1);
+                    float summaryWidth = Math.Min(Size.X - left - 12, width + 56);
                     if (_listing?.Continue is { } record)
                     {
                         // Only the name may elide. Always leave room for the location and timestamp.
@@ -164,23 +213,41 @@ public partial class TitleScreen
                         for (int n = runes.Length; n >= 0; n--)
                         {
                             _summary.Text = tower.Length > 0 ? tower + "  ·  " + suffix : suffix;
-                            if (font.GetStringSize(_summary.Text, fontSize: TextSize(17)).X <= width + 56) break;
+                            if (font.GetStringSize(_summary.Text, fontSize: TextSize(17)).X <= summaryWidth) break;
                             tower = n <= 1 ? "" : string.Concat(runes.Take(n - 1)) + "…";
                         }
                     }
-                    _summary.Size = new(width + 56, TextSize(26));
+                    _summary.Size = new(summaryWidth, TextSize(26));
                     y += TextSize(32);
                 }
             }
-            y += 69;
+            y += stride;
         }
         _version.Position = new(left, Size.Y - 48);
         _warning.Position = new(left, y);
-        _warning.Size = new(width + 46, 0);
+        _warning.Size = new(Math.Min(Size.X - left - 12, width + 46), 0);
+        _warning.MaxLinesVisible = shortMenu ? 1 : 2;
+        _warning.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        DistrictHints.Set(_buttons[2], _warning.Text);
         if (_pageView != null)
         {
-            _pageView.Position = new(left, Mathf.Round((Size.Y - 826) / 2));
-            _pageView.Size = new(Math.Clamp(TextSize(495), 566, 598), 826);
+            var available = Size - new Vector2(left * 2, shortMenu ? 28 : 64);
+            float h = Math.Min(available.Y, 826);
+            _pageView.Position = new(left, Mathf.Round((Size.Y - h) / 2));
+            _pageView.Size = new(Math.Min(Math.Max(TextSize(530), 566), available.X), h);
+            _pageView.AddThemeConstantOverride("separation", shortMenu ? 8 : 20);
+            if (_page == Page.Loading)
+            {
+                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", TextSize(28));
+                _progress.AddThemeFontSizeOverride("font_size", TextSize(46));
+            }
+            else
+            {
+                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", TextSize(shortMenu ? 48 : 74));
+                _formTheme.DefaultFontSize = TextSize(21);
+                foreach (string type in new[] { "Label", "Button", "OptionButton", "LineEdit", "CheckButton" })
+                    _formTheme.SetFontSize("font_size", type, TextSize(21));
+            }
             _shade.Size = new(left + _pageView.Size.X + 94, Size.Y);
         }
     }

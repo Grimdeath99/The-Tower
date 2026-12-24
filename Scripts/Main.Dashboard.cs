@@ -18,18 +18,6 @@ public partial class Main
     private Label _brandTitle = null!;
     private VBoxContainer _speedDetails = null!;
 
-    // Preserve the full logical viewport for the cutaway when text grows.
-    private void FitHudText()
-    {
-        if (_topBar == null || _bottomBar == null) return;
-        bool compact = _interfaceTextSize > 16;
-        _topBar.AddThemeConstantOverride("separation",compact ? 5 : 14);
-        _bottomBar.AddThemeConstantOverride("separation",compact ? 5 : 13);
-        _brandTitle.Text = compact ? "VERTICAL DISTRICT" : "V E R T I C A L   D I S T R I C T";
-        RefreshPrestigeHud();
-        _speedDetails.Visible = _interfaceTextSize <= 18;
-        _roomFinder.CustomMinimumSize = new Vector2(compact ? 164 : 242,48);
-    }
     private LineEdit _roomFinder = null!;
     private VBoxContainer _matches = null!;
     private Control _finderPanel = null!, _statusPanel = null!, _toolPanel = null!;
@@ -122,6 +110,7 @@ public partial class Main
         _prestigeHud = IconAction("district", () => OpenPrestige(), "Tower prestige", 43, "86c6ff");
         _prestigeHud.Name = "PrestigeButton";
         _prestigeHud.Flat = true;
+        _prestigeHud.AddThemeColorOverride("font_color", Accent);
         _prestigeHud.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
         row.AddChild(_prestigeHud);
         var brand = Column(0);
@@ -154,14 +143,14 @@ public partial class Main
         time.AddChild(_clockLabel);
         Divide();
         row.AddChild(Glyph("cash",34,"7cefa7"));
-        var finance = Numbers();
+        var finance = _hudFinance = Numbers();
         _funds = Heading("",25);
         _operatingValue = Text("",15,new Color("78e6a3"));
         finance.AddChild(_funds);
         finance.AddChild(_operatingValue);
         Divide();
         row.AddChild(Glyph("people",36,"93c4ff"));
-        var people = Numbers();
+        var people = _hudPeople = Numbers();
         people.AddChild(Text("INSIDE / REGISTERED",14));
         _populationValue = Heading("",25);
         _populationValue.MouseFilter = MouseFilterEnum.Pass;
@@ -169,7 +158,7 @@ public partial class Main
         people.AddChild(_populationValue);
         Divide();
         row.AddChild(Glyph("smile",36,"72d9ed"));
-        var rating = Numbers();
+        var rating = _hudRating = Numbers();
         rating.AddChild(Text("TOWER RATING",14));
         var stars = Row(3);
         _satisfactionValue = Heading("",25);
@@ -182,6 +171,14 @@ public partial class Main
         }
         rating.AddChild(stars);
         Divide();
+        foreach (var child in row.GetChildren().OfType<Control>())
+            if (child != _prestigeHud && child != time && child != finance) _hudSecondary.Add(child);
+        _hudStats = Button("Stats", OpenHudStats, "District details · population, tower rating and operating result");
+        _hudStats.Name = "DistrictDetails";
+        _hudStats.FocusMode = FocusModeEnum.All;
+        _hudStats.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _hudStats.Visible = false;
+        row.AddChild(_hudStats);
         _alerts = Button("ALERTS", OpenAlerts);
         DistrictHints.Set(_alerts, "All active alerts across the tower · open Analytics to investigate.");
         _alerts.Icon = HudIcon("bell",24,"ffa293");
@@ -190,11 +187,13 @@ public partial class Main
         _alerts.AddThemeStyleboxOverride("normal", Box("2a2029","834849",2));
         _alerts.AddThemeColorOverride("font_color",new Color("ffac98"));
         _alerts.AddThemeConstantOverride("h_separation",12);
+        _alerts.FocusMode = _prestigeHud.FocusMode = FocusModeEnum.All;
         row.AddChild(_alerts);
         Separator(row);
         _pauseMenuButton = IconAction("settings", OpenPauseMenu, "Pause menu", 29, "9aafc9");
         _pauseMenuButton.Name = "PauseMenuButton";
         _pauseMenuButton.Flat = true;
+        _pauseMenuButton.FocusMode = FocusModeEnum.All;
         row.AddChild(_pauseMenuButton);
         var shell = Surface(row,"0c192b",15,6);
         shell.CustomMinimumSize = new Vector2(0,66);
@@ -217,6 +216,7 @@ public partial class Main
             b.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
             b.CustomMinimumSize = new Vector2(48,46);
             speeds.AddChild(b);
+            b.FocusMode = FocusModeEnum.All;
             _speedControls.Add(speed,b);
         }
         Separator(speeds,36);
@@ -232,6 +232,9 @@ public partial class Main
         speeds.AddChild(picker);
         bar.AddChild(Surface(speeds,"0e1e30",3,2));
         bar.AddChild(Space());
+        _hudViewPicker = new OptionButton { Name = "CompactViews", AccessibilityName = "Tower view",
+            FitToLongestItem = false, ClipText = true, FocusMode = FocusModeEnum.All,
+            CustomMinimumSize = new Vector2(156, 46), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         var modes = Row(2);
         modes.AddChild(Text(" View ",15));
         foreach (var (label, mode, icon) in new[] {
@@ -245,13 +248,24 @@ public partial class Main
             button.AddThemeFontSizeOverride("font_size",14);
             button.AddThemeStyleboxOverride("normal", Box("0d1b2b","122338",1));
             _views.Add(mode, button);
+            _hudViewPicker.AddItem(label == "All" ? "All views" : label);
             modes.AddChild(button);
         }
-        bar.AddChild(Surface(modes,"0d1b2b",5,4));
+        bar.AddChild(_hudViews = Surface(modes,"0d1b2b",5,4));
+        _hudViewPicker.ItemSelected += index => SelectView(_views.Keys.ElementAt((int)index));
+        _hudViewPicker.Visible = false;
+        bar.AddChild(_hudViewPicker);
         bar.AddChild(Space());
-        if (DistrictDisplay.Available) bar.AddChild(IconAction("expand", ToggleFullscreen, "Preview fullscreen  ·  F11"));
+        if (DistrictDisplay.Available) bar.AddChild(_hudFullscreen = IconAction("expand", ToggleFullscreen, "Preview fullscreen  ·  F11"));
         BuildBlueprintControls(bar, floating);
         bar.AddChild(IconAction("chart", ToggleAnalytics, "Analytics · tower performance and active alerts",25,"7bc6ff"));
+        _hudInspector = IconAction("cube", ToggleHudInspector, "Room inspector · show or hide selection", 24, "8bd7ff");
+        _hudInspector.Name = "ToggleInspector";
+        _hudInspector.AccessibilityName = "Room inspector";
+        _hudInspector.ToggleMode = true;
+        _hudInspector.FocusMode = FocusModeEnum.All;
+        _hudInspector.Visible = false;
+        bar.AddChild(_hudInspector);
         _roomFinder = new LineEdit { Name = "FindRoom", PlaceholderText = "Search rooms, tenants…",
             CustomMinimumSize = new Vector2(242,48), SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsStretchRatio = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter, ClearButtonEnabled = true,
@@ -262,7 +276,12 @@ public partial class Main
         _roomFinder.FocusExited += () => Callable.From(() => { if (!_roomFinder.HasFocus()) _finderPanel.Hide(); }).CallDeferred();
         bar.AddChild(_roomFinder);
         _matches = Column(2);
-        _finderPanel = Surface(_matches,"101e32",7,7);
+        _matches.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _finderResults = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            FollowFocus = true, VerticalScrollMode = ScrollContainer.ScrollMode.Auto };
+        _finderResults.AddChild(_matches);
+        _matches.MinimumSizeChanged += FitFinderResults;
+        _finderPanel = Surface(_finderResults,"101e32",7,7);
         _finderPanel.Visible = false;
         SelectView("None");
         var shell = Surface(bar,"091625",14,9);
@@ -293,6 +312,7 @@ public partial class Main
     {
         Overlay = view;
         foreach (var (mode, b) in _views) b.SetPressedNoSignal(mode == view);
+        _hudViewPicker.Select(Array.IndexOf(_views.Keys.ToArray(), view));
         Canvas.QueueRedraw();
     }
 
@@ -450,6 +470,7 @@ public partial class Main
         var alertCount = AnalyticsOpen && _report != null && _scope.Floor == null && _scope.Model == null
             ? _report.Conditions.Alerts.Length : Session.AnalyticsAlerts.Count;
         _alerts.Text = alertCount == 1 ? "1 ALERT" : alertCount + " ALERTS";
+        UpdateHudFigures(date, alertCount);
         var speed = _draftWorld == null && !PrestigeOpen && !Session.CareerEnded ? _runner.Speed : 0;
         _speedPicker.Select(speed == 4 ? 3 : speed);
         DistrictHints.Set(_speedPicker, _draftWorld != null ? "Planning holds the clock." :

@@ -94,7 +94,9 @@ public partial class Main
         {
             if (input is not InputEventKey key) return;
             var action = DistrictInput.Match(key, false);
-            if (action == "performance") OpenSettings(SettingsOrigin.Pause, performance: true);
+            if (key is { Keycode: Key.F6, Pressed: true, Echo: false, CtrlPressed: false, MetaPressed: false, AltPressed: false })
+                OpenInterfaceMenu();
+            else if (action == "performance") OpenSettings(SettingsOrigin.Pause, performance: true);
             else if (action == "prestige") OpenPrestige();
             else if (!RunSaveShortcut(action)) return;
             _menu.SetInputAsHandled();

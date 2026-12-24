@@ -16,7 +16,7 @@ public partial class SettingsControls : Control
     private Action<PlayerPrefs> _runtime = null!;
     private Action<bool> _motion = null!;
     private Action _close = null!;
-    private bool _closing;
+    private bool _closing, _openedFromCpu;
     private ulong _verifyAfter;
     private Control? _dialogOrigin;
     private (string Id, string Name, int Slot)? _capture;
@@ -26,13 +26,14 @@ public partial class SettingsControls : Control
     private int _seconds;
     internal PlayerPrefs Draft { get; private set; } = null!;
     internal PlayerPrefs? EnvironmentPreview { get; private set; }
-    internal bool Dirty => Draft != _store.Current;
+    internal bool Dirty => Draft != _store.Current || Game.SizingDirty;
     internal bool Listening => _overlay == Overlay.Listening;
 
     internal void Open(SettingsOrigin origin, DistrictSettings store, DistrictDisplay display, DistrictAudio audio,
         Action<PlayerPrefs> runtime, Action<bool> motion, Action close, bool toggleScreen, bool performance,
         Func<(CpuStatus Status, WorkerMetrics Pool)> readCpu)
     {
+        _openedFromCpu = performance;
         _readCpu = readCpu;
         _store = store;
         _display = display;
@@ -84,7 +85,7 @@ public partial class SettingsControls : Control
             Section.Controls => Draft with { Bindings = d.Bindings, PanSpeed = d.PanSpeed,
                 DragSensitivity = d.DragSensitivity, ZoomSensitivity = d.ZoomSensitivity,
                 EdgeScroll = d.EdgeScroll, EdgeSpeed = d.EdgeSpeed },
-            Section.Interface => Draft with { TextSize = d.TextSize, TooltipDelay = d.TooltipDelay,
+            Section.Interface => Draft with { TooltipDelay = d.TooltipDelay,
                 ReducedMotion = d.ReducedMotion, HighContrast = d.HighContrast },
             Section.Saving => Draft with { AutosaveMinutes = d.AutosaveMinutes, AutosaveEnabled = d.AutosaveEnabled,
                 AutosaveSlots = d.AutosaveSlots },
@@ -92,6 +93,7 @@ public partial class SettingsControls : Control
                 BackgroundParallax = d.BackgroundParallax, DecorativeWeather = d.DecorativeWeather },
             _ => Draft
         };
+        if (InterfaceActive) Game.PreviewSizing(InterfaceChoice.Default);
         Edit(next, true);
         Populate();
         _reset.GrabFocus();
@@ -99,7 +101,13 @@ public partial class SettingsControls : Control
 
     private void Apply()
     {
-        if (!Dirty || _overlay != Overlay.None) return;
+        if (_overlay != Overlay.None) return;
+        PreviewDraftSize();
+        if (!Dirty)
+        {
+            if (_sizingShortcut && InterfaceActive) Cancel();
+            return;
+        }
         if (!DistrictSettings.TryValidate(Draft, out var error)) { Failed(error); return; }
         if (!DistrictDisplay.Risky(_store.Current, Draft)) { Commit(); return; }
         if (!_display.BeginTrial(Draft, out error)) { Failed(error); return; }
@@ -113,17 +121,41 @@ public partial class SettingsControls : Control
     private void Commit()
     {
         if (_display.Pending && !_display.VerifyTrial(out var failure)) { Revert(failure); return; }
-        try
+        var previousSize = Game.AppliedSizing;
+        // A size-only edit doesn't need to touch settings.cfg or the CPU profile.
+        if (!Game.SaveSizing())
         {
-            if (!_display.ApplyTiming(Draft, out var error)) { Failed(error); return; }
-            _runtime(Draft);
-            if (!_store.TryCommit(Draft, out error)) { Failed(error); return; }
-            _display.Accept();
+            Failed("Could not save vd_interface.cfg. Check that the profile is writable, then retry Apply or Cancel.");
+            return;
         }
-        catch (Exception ex) { Failed("Could not apply preferences. " + ex.Message); return; }
+        if (Draft != _store.Current)
+        {
+            try
+            {
+                if (!_display.ApplyTiming(Draft, out var error)) { RestoreAfterFailure(error); return; }
+                _runtime(Draft);
+                if (!_store.TryCommit(Draft, out error)) { RestoreAfterFailure(error); return; }
+                _display.Accept();
+            }
+            catch (Exception ex) { RestoreAfterFailure("Could not apply preferences. " + ex.Message); return; }
+        }
+
+        void RestoreAfterFailure(string error)
+        {
+            // Leave both drafts available for retry if the general preferences write failed.
+            var pending = Game.CurrentSizing;
+            if (previousSize != pending)
+            {
+                Game.PreviewSizing(previousSize);
+                if (!Game.SaveSizing()) error += " Could not restore vd_interface.cfg.";
+                Game.PreviewSizing(pending);
+            }
+            Failed(error);
+        }
         Dismiss();
         Draft = _store.Current;
         EnvironmentPreview = null;
+        if (_sizingShortcut && InterfaceActive) { Cancel(); return; }
         StyleScreen();
         Populate();
         _tabs[(int)_category].GrabFocus();
@@ -165,6 +197,7 @@ public partial class SettingsControls : Control
     {
         if (_closing) return;
         _closing = true;
+        Game.CancelSizing();
         StopPreviews();
         SetProcessInput(false);
         _close();
@@ -250,6 +283,11 @@ public partial class SettingsControls : Control
             bool allowCommand = _capture is { } target && DistrictInput.SupportsCommand(target.Id);
             if (allowCommand && key is Key.Ctrl or Key.Meta) return;
             bool command = allowCommand && e.IsCommandOrControlPressed() && !(e.CtrlPressed && e.MetaPressed);
+            if (DistrictInput.IsSizingKey(command ? key | DistrictInput.Command : key))
+            {
+                _dialogBody.Text = "That key controls interface size. Choose another key or press Escape.";
+                return;
+            }
             if (e.AltPressed || e.ShiftPressed || (!command && (e.CtrlPressed || e.MetaPressed)) || !DistrictInput.Supported(key))
             {
                 _dialogBody.Text = allowCommand
@@ -261,6 +299,20 @@ public partial class SettingsControls : Control
             return;
         }
         if (!e.Pressed) return;
+        if (_overlay == Overlay.None && GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit) && !e.Echo && key == Key.F6 && !e.CtrlPressed && !e.MetaPressed && !e.AltPressed && !e.ShiftPressed)
+        {
+            GetViewport().SetInputAsHandled();
+            if (InterfaceActive) Cancel();
+            else OpenSizing();
+            return;
+        }
+        if (InterfaceActive && _overlay == Overlay.None && !e.Echo && (e.CtrlPressed || e.MetaPressed) &&
+            key is Key.Enter or Key.KpEnter)
+        {
+            GetViewport().SetInputAsHandled();
+            Apply();
+            return;
+        }
         if (_overlay == Overlay.None && _origin == SettingsOrigin.Gameplay && PerformanceOpen &&
             DistrictInput.Match(e, false) == "performance")
         {

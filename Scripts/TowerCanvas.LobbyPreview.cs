@@ -61,6 +61,12 @@ public partial class TowerCanvas
     private void DrawLobbyFeedback()
     {
         var q = CurrentLobbyProposal();
+        bool closed = q.Check.EntityId is long id && OwnerGame.BuildingSession.OperationFor(id)?.Open == false;
+        if (OwnerGame.HudPlacement(
+            $"Lobby · {q.Width} × {q.Height} · G · bays {q.First + 1}–{q.LastExclusive}", q.Check,
+            !IsWorldPoint(FloorPoint) ? "Release here to cancel." : !q.Check.Success ? q.Check.Message :
+            closed ? "Warning · This lobby will stay closed." : q.NoChange ? "Already built. No charge." :
+            $"{q.NewCount} new bays · includes ceiling support.")) return;
         var panel = ConstructionHintArea(76);
         if (GridCorner(0, 0).Y > panel.Position.Y - 4)
             panel.Position = new Vector2(panel.Position.X, 12);
@@ -78,7 +84,6 @@ public partial class TowerCanvas
         bool offPlot = q.First < 0 || q.LastExclusive > OwnerGame.World.SiteWidth;
         DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 175, 28),
             offPlot ? "—" : Main.ExactMoney(q.Check.CostMinor), HorizontalAlignment.Right, 156, 27, color);
-        bool closed = q.Check.EntityId is long id && OwnerGame.BuildingSession.OperationFor(id)?.Open == false;
         string help = !inWorld ? "Release here to cancel." : !q.Check.Success ? q.Check.Message :
             closed ? "Access warning. This lobby is closed. Extending it will keep it closed." :
             q.NoChange ? "These bays are already part of the lobby. No charge." :

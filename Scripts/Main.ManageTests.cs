@@ -175,6 +175,11 @@ public partial class Main
             _directoryVisible[_directoryReport.Rows[^1].Key].Control.HasFocus(),"End did not reach the last virtual row.");
         KeyPress(Key.Up); await Layout();
         Check(_directoryVisible[_directoryReport.Rows[^2].Key].Control.HasFocus(),"Up lost the keyboard cursor.");
+        var beforeReflow = _previewSizing;
+        PreviewSizing(new(250,150)); await Layout();
+        Check(_manageDirectory.Visible && _directoryVisible[_directoryReport.Rows[^2].Key].Control.HasFocus(),
+            "Resizing the virtual directory lost the focused row.");
+        PreviewSizing(beforeReflow); await Layout();
         KeyPress(Key.Home); await Layout();
         Check(_directoryScroll.ScrollVertical == 0,"Home did not return to the first row.");
         await Choose(office.Id);
@@ -193,7 +198,8 @@ public partial class Main
         }
         await Choose(office.Id);
         var originalSize = window.Size;
-        ApplyInterfaceTextSize(20);
+        var originalSizing = _previewSizing;
+        PreviewSizing(new(125,130));
         foreach (var size in new Vector2I[] { new(960,540),new(1280,720),new(1920,1080),new(2560,1080) })
         {
             window.Size = size;
@@ -210,7 +216,7 @@ public partial class Main
                 Check(_manageRoom == office.Id && _manageDetails.Visible,"Narrow selection lost.");
             }
         }
-        ApplyInterfaceTextSize(15);
+        PreviewSizing(originalSizing);
         window.Size = originalSize;
         Session = new GameSession(Catalog,_rules,_locations,sandbox:true);
         Session.World.BuildFloor(1);
@@ -286,5 +292,87 @@ public partial class Main
         Check(World.CashMinor == cash - purchase && Session.OwnershipFor(owned)?.Status == CondoOwnershipStatus.Evacuating,
             "Buyback did not settle once.");
         GD.Print("MANAGE_SMOKE_PASS: directory, navigation, room selection, financial scope, service and validated edits.");
+    }
+
+    private async Task VerifyAdaptiveReports()
+    {
+        static void Check(bool success, string message)
+        {
+            if (!success) throw new InvalidOperationException("Report scaling: " + message);
+        }
+        async Task Layout()
+        {
+            for (int i = 0; i < 6; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        async Task ScaleTo(int menu, int text)
+        {
+            PreviewSizing(new(menu,text));
+            await Layout();
+        }
+        void Fits(Control panel)
+        {
+            Rect2 bounds = panel.GetGlobalRect();
+            Check(panel.IsVisibleInTree() && bounds.Position.X >= -1 && bounds.Position.Y >= -1 &&
+                bounds.End.X <= GetViewportRect().End.X + 2 && bounds.End.Y <= GetViewportRect().End.Y + 2,
+                $"{panel.Name} extends beyond the logical viewport · {bounds}");
+        }
+
+        int oldSpeed = _runner.Speed;
+        _runner.SetSpeed(0);
+        var previous = _previewSizing;
+        var viewport = GetViewportRect().Size;
+        var snapshot = Session.Serialize();
+        var camera = Canvas.CellCenter(3,3);
+        var office = World.Rooms.First(r => r.DefinitionId == "office");
+        ShowSidebarHome(true);
+        await ScaleTo(250,150);
+        ChangeDirectory("Rooms");
+        _manageSearch.Text = "#" + office.Id;
+        _manageSearch.EmitSignal(LineEdit.SignalName.TextChanged,_manageSearch.Text);
+        await Layout();
+        Fits(_manageDirectory);
+        Check(_manageDrawer && !_manageDetails.Visible && _directoryScroll.Size.Y >= DirectoryStride,
+            $"Narrow directory cannot show a full row. Rows take {DirectoryStride} of {_directoryScroll.Size.Y}.");
+        SelectDirectoryRow(_directoryReport.Rows.Single());
+        await Layout();
+        Fits(_manageDetails);
+        Check(_manageBack.Visible && !_manageDirectory.Visible && _manageRoom == office.Id, "One-pane navigation.");
+        BackFromManage();
+        await Layout();
+        Check(_manageSearch.Text == "#" + office.Id && _directoryReport.Rows.Single().RoomId == office.Id,
+            "Back lost filter or selected room.");
+        OpenPricing(office.Id);
+        await Layout();
+        _offerDraft.Text = "812.35";
+        _offerDraft.EmitSignal(LineEdit.SignalName.TextChanged,_offerDraft.Text);
+        await ScaleTo(100,100);
+        await ScaleTo(250,150);
+        Check(EditingOffers && _offerDraft.Text == "812.35" && _offerSelected == office.Id &&
+            _offerDraft.IsVisibleInTree() && _offerWindow!.GetChild<Control>(0).Size.X <= _offerWindow.GetVisibleRect().Size.X + 1,
+            "Resize lost or obscured a renewal draft.");
+        _offerWindow!.Hide();
+        await Layout();
+        FilterDirectory(DefaultDirectoryQuery(_manageMode));
+        _manageSearch.Clear();
+        OpenAnalytics();
+        foreach (var tab in AnalyticsTabs)
+        {
+            SwitchAnalytics(tab);
+            await Layout();
+            Fits(_analyticsPanel);
+            Check(_analyticsScroll.Size.Y > 85 && _analyticsPanel.GetGlobalRect().Encloses(_analyticsControls["close"].GetGlobalRect()),
+                "Compact " + tab + " controls.");
+        }
+        SwitchAnalytics("Overview");
+        await ScaleTo(250,100);
+        Fits(_analyticsPanel);
+        CloseAnalytics();
+        ShowSidebarHome(false);
+        PreviewSizing(previous);
+        await Layout();
+        Check(Session.Serialize() == snapshot, "Scaling altered the simulation.");
+        Check(viewport != GetViewportRect().Size || Canvas.CellCenter(3,3) == camera, "Scaling altered the camera.");
+        _runner.SetSpeed(oldSpeed);
+        GD.Print("ADAPTIVE_REPORTS_PASS: compact directory, Back, draft, all analytics tabs and unchanged tower.");
     }
 }

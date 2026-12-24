@@ -53,6 +53,7 @@ public partial class Main
             SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
             MouseForcePassScrollEvents = false
         };
+        EnableReportScrolling(_analyticsScroll);
         _analyticsBody = Column(8);
         _analyticsBody.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _analyticsScroll.AddChild(_analyticsBody);
@@ -91,6 +92,7 @@ public partial class Main
         _finderPanel.Hide();
         _analyticsProperty.Hide();
         _analyticsPanel.Show();
+        if (Managing) LayoutManage(); else FitAdaptiveHud();
         Canvas.SetHudBounds(_analyticsSidebar, _analyticsPanel, _analyticsFloat);
         if (alerts)
         {
@@ -114,14 +116,14 @@ public partial class Main
         Clear(_analyticsBody); Clear(_analyticsHeader);
         _report = null!;
         _analyticsFinanceRoom = null;
-        if (Managing) ResumeManageAfterReport();
+        if (Managing) ResumeManageAfterReport(); else FitAdaptiveHud();
     }
 
     private int AnalyticsStamp()
     {
         var stamp = new HashCode();
         stamp.Add(Session.Tick); stamp.Add(World.TopologyVersion); stamp.Add(Session.Transport.TopologyVersion);
-        stamp.Add(World.Ledger.Count); stamp.Add(_interfaceTextSize); stamp.Add((int)Canvas.Size.X); stamp.Add(Overlay);
+        stamp.Add(World.Ledger.Count); stamp.Add(_interfaceTextSize); stamp.Add(UiSize); stamp.Add(Overlay);
         if (_runner.Speed == 0 || _draftWorld != null)
             foreach (var operation in Session.Operations) stamp.Add(operation);
         return stamp.ToHashCode();
@@ -182,6 +184,7 @@ public partial class Main
     {
         if (!AnalyticsOpen) return;
         int revision = ++_analyticsRevision, scroll = position ?? _analyticsScroll.ScrollVertical;
+        int horizontal = position.HasValue ? 0 : _analyticsScroll.ScrollHorizontal;
         var focus = GetViewport().GuiGetFocusOwner();
         var key = focus == null ? null : _analyticsControls.FirstOrDefault(e => e.Value == focus).Key;
         var chartIndex = (focus as AnalyticsChart)?.CursorIndex;
@@ -190,8 +193,9 @@ public partial class Main
         _analyticsElapsed = 0; _analyticsStamp = AnalyticsStamp();
         _report = Session.ReadAnalytics(_scope,_analyticsTab == "Finance" ? _analyticsFinanceRoom : null);
         RefreshOperationsHud();
-        float width = Math.Min(Canvas.Size.X - 20, _analyticsExpanded || Canvas.Size.X < 1250
-            ? 1030 : 606 + Math.Max(0, _interfaceTextSize - 15) * 40);
+        float available = UiSize.X - 20 - (_analyticsSidebar.Visible ? _analyticsSidebar.OffsetRight : 0);
+        float width = Math.Min(available, _analyticsExpanded || NarrowReports
+            ? 1030 : 606 + Math.Max(0, _interfaceTextSize - 15) * 43);
         _analyticsPanel.OffsetLeft = -(width + 8);
         AnalyticsHeader();
         if (_analyticsTab == "Overview") AnalyticsOverview();
@@ -208,8 +212,11 @@ public partial class Main
         Callable.From(() =>
         {
             if (!AnalyticsOpen || revision != _analyticsRevision) return;
+            _analyticsScroll.ScrollHorizontal = horizontal;
             _analyticsScroll.ScrollVertical = anchor != null && _analyticsControls.TryGetValue(anchor, out var target)
-                ? (int)(target.GlobalPosition.Y - _analyticsBody.GlobalPosition.Y) : scroll;
+                ? Mathf.RoundToInt((target.GlobalPosition.Y - _analyticsBody.GlobalPosition.Y) / UiScale) : scroll;
+            if (anchor == null && GetViewport().GuiGetFocusOwner() is { } current && _analyticsBody.IsAncestorOf(current))
+                _analyticsScroll.EnsureControlVisible(current);
         }).CallDeferred();
     }
 
@@ -227,7 +234,7 @@ public partial class Main
             button.AddThemeColorOverride("font_color", Accent);
         }
         button.AddThemeStyleboxOverride("normal", style);
-        var focus = Box("00000000","94e4ff",2);
+        var focus = Box("00000000","ffc667",2);
         focus.BorderWidthTop = focus.BorderWidthLeft = focus.BorderWidthRight = 2;
         focus.BorderWidthBottom = selected ? 4 : 2;
         button.AddThemeStyleboxOverride("focus",focus);
@@ -237,7 +244,8 @@ public partial class Main
 
     private OptionButton AnalyticsPicker(string key, string[] items, int selected, Action<int> action, string hint)
     {
-        var picker = new OptionButton { FocusMode = FocusModeEnum.All, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var picker = new OptionButton { FocusMode = FocusModeEnum.All, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         foreach (var item in items) picker.AddItem(item);
         picker.Select(Math.Max(0, selected));
         picker.ItemSelected += i => action((int)i);
@@ -251,9 +259,10 @@ public partial class Main
         var title = Row(9);
         title.AddChild(Glyph("chart", 27, "60e0ff"));
         title.AddChild(Heading("Analytics", 30));
-        title.AddChild(Text(ScopeName, 15, Accent));
+        if (CompactReport) _analyticsBody.AddChild(Wrap(ScopeName, 15, Accent));
+        else title.AddChild(Text(ScopeName, 15, Accent));
         title.AddChild(Space());
-        if (ScopeName.Length < 14 || _analyticsExpanded)
+        if (!CompactReport && (ScopeName.Length < 14 || _analyticsExpanded))
             title.AddChild(Text($"D{Session.Day}   {Session.Hour:00}:{Session.Minute:00}", 15, Muted));
         if (_analyticsTab == "Overview")
             title.AddChild(AnalyticsAction("cards",_editCards ? "Done" : "Cards",() =>
@@ -261,12 +270,13 @@ public partial class Main
                 _editCards = !_editCards;
                 RenderAnalytics(0);
             }, "Choose summary cards for this play session",_editCards));
-        title.AddChild(AnalyticsAction("expand", _analyticsExpanded ? "Dock" : "Expand",
+        if (!NarrowReports) title.AddChild(AnalyticsAction("expand", _analyticsExpanded ? "Dock" : "Expand",
             () => { _analyticsExpanded = !_analyticsExpanded; RenderAnalytics(); }, "Toggle expanded view"));
         title.AddChild(AnalyticsAction("close", Managing ? "‹ Manage" : " × ", CloseAnalytics, "Close Analytics  ·  Esc"));
         _analyticsHeader.AddChild(title);
         if (_analyticsTab is not ("Dining" or "Services" or "Offices" or "Hotel")) AnalyticsFilters();
-        var tabs = Row(2);
+        Container tabs = CompactReport || _interfaceTextSize >= 21
+            ? new GridContainer { Columns = 5 } : Row(2);
         foreach (var tab in AnalyticsTabs)
         {
             var button = AnalyticsAction("tab-" + tab, tab, () => SwitchAnalytics(tab), selected: _analyticsTab == tab);
@@ -292,6 +302,6 @@ public partial class Main
         var models = _rules.Businesses.Select(r => r.Model).Distinct().OrderBy(UseName).Cast<string?>().Prepend(null).ToArray();
         filters.AddChild(AnalyticsPicker("model", models.Select(m => m == null ? "All categories" : UseName(m)).ToArray(),
             Array.IndexOf(models,_scope.Model), i => FilterAnalytics(_scope with { Model = models[i] }), "Facility category · journey purpose for traffic"));
-        _analyticsHeader.AddChild(filters);
+        (CompactReport ? _analyticsBody : _analyticsHeader).AddChild(filters);
     }
 }

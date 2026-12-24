@@ -27,6 +27,7 @@ public partial class TitleScreen : Control
     private SaveListing? _listing;
     private SaveEntry? _selected;
     private DistrictStart? _start;
+    internal bool AllowInterface => !_leaving && _page is Page.Home or Page.Credits or Page.Setup;
     private string? _error;
     private bool _leaving, _hasNavigated, _quitting;
     private double _elapsed;
@@ -48,6 +49,7 @@ public partial class TitleScreen : Control
         _backdrop = GD.Load<PackedScene>("res://Scenes/TitleBackdrop.tscn").Instantiate<TitleBackdrop>();
         _backdrop.ReducedMotion = settings.ReducedMotion;
         AddChild(_backdrop);
+        _backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
         _shade = new TextureRect
         {
             Visible = false, MouseFilter = MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -90,7 +92,7 @@ public partial class TitleScreen : Control
             _scan = null;
             _listing = scan.IsCompletedSuccessfully ? scan.Result : new([], null, "Could not read the saves folder.");
             UpdateContinue();
-            if (_page == Page.Home && !_hasNavigated && _listing.Continue != null)
+            if (_page == Page.Home && !_hasNavigated && _listing.Continue != null && !GetParent<Main>().SettingsActive)
                 _buttons[0].GrabFocus();
         }
         if (_pending == null) return;
@@ -191,7 +193,7 @@ public partial class TitleScreen : Control
 
     public override void _Input(InputEvent input)
     {
-        if (_page is Page.Settings or Page.Saves) return;
+        if (_page is Page.Settings or Page.Saves || GetParent<Main>().SettingsActive) return;
         if (_leaving || _page == Page.Loading)
         {
             GetViewport().SetInputAsHandled();

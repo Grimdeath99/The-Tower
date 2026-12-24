@@ -93,7 +93,7 @@ public partial class AnalyticsChart : Control
         float Y(double value) => bottom - (float)((value - low) / (high - low)) * (bottom - top);
         if (!_small)
         {
-            if (HasFocus()) DrawRect(new Rect2(Vector2.Zero,Size), _color, false, 1);
+            if (HasFocus()) DrawRect(new Rect2(Vector2.Zero,Size), new Color("ffc667"), false, 2);
             foreach (double value in new[] { low, high, low < 0 && high > 0 ? 0 : (low + high) / 2 })
             {
                 DrawLine(new(Left,Y(value)), new(Left+Width,Y(value)), new Color(value == 0 ? "6583a0" : "294563"));
@@ -102,8 +102,13 @@ public partial class AnalyticsChart : Control
             LabelAt(Left,bottom+_fontSize+5,_points[0].Label,Width/2,Muted);
             LabelAt(Left+Width/2,bottom+_fontSize+5,_points[^1].Label,Width/2,Muted,HorizontalAlignment.Right);
             DrawLine(new(X(_selected),top), new(X(_selected),bottom), new Color(_color,.52f));
-            LabelAt(8,Size.Y-7,Readout(_selected),Size.X-160,Ink);
-            LabelAt(Size.X - 154,Size.Y-7,"←   Explore   →",146,Muted,HorizontalAlignment.Right);
+            var readout = Readout(_selected);
+            var prompt = "←   Explore   →";
+            float Measure(string text) => font.GetStringSize(text, HorizontalAlignment.Left, -1, _fontSize).X;
+            if (Measure(readout) + Measure(prompt) + 32 > Size.X) prompt = "← →";
+            float promptWidth = Measure(prompt) + 8;
+            LabelAt(8,Size.Y-7,readout,Size.X-promptWidth-16,Ink);
+            LabelAt(Size.X-promptWidth-8,Size.Y-7,prompt,promptWidth,Muted,HorizontalAlignment.Right);
         }
         Vector2? prior = null;
         for (int i=0; i<_points.Count; i++)

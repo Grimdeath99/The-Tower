@@ -22,13 +22,18 @@ public partial class TowerCanvas : Control
     private Control? _buildSidebar, _propertySidebar, _floatingStatus;
     private const int Bay = 27, Story = 64;
     private float _streetHeight = .80f;
+    // Leave room under the bars at 75%, while retaining the original 66/76
+    // composition at every scale. The backdrop and picking share this origin.
+    internal const int WorldTop = 49, WorldBottom = 56;
+    private float FrameHeight => Math.Max(1, Size.Y - (66 - WorldTop) - (76 - WorldBottom));
+    private float StreetY => 66 - WorldTop + FrameHeight * _streetHeight;
     // Keep the original opening shot at normal scale. The full site is reachable by
     // scrolling or zooming out, independently of the size of the first built wing.
     private float HomeX => Size.X * .492f - ConstructionWorld.LegacyWidth * Bay * Zoom / 2;
-    private float RailLeft => _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X : 0;
-    private float RailRight => _propertySidebar is { Visible: true } ? _propertySidebar.GetRect().Position.X : Size.X;
+    private float RailLeft => _buildSidebar is { Visible: true } ? _buildSidebar.GetGlobalRect().End.X : 0;
+    private float RailRight => _propertySidebar is { Visible: true } ? _propertySidebar.GetGlobalRect().Position.X : Size.X;
     private Vector2 Origin => new(Mathf.Round(HomeX + _pan.X),
-        Mathf.Round(Size.Y * _streetHeight + _pan.Y));
+        Mathf.Round(StreetY + _pan.Y));
     private int _visibleFirst, _visibleEnd;
     private bool VisibleSpan(float left, float right) => left < _visibleEnd * Bay && right > _visibleFirst * Bay;
     private static Color C(string value) => new(value);
@@ -56,12 +61,12 @@ public partial class TowerCanvas : Control
         // The home view frames a street-level section. Taller towers remain navigable by pan and zoom.
         // A remote first development gets the same framing on reload as the original starting plot.
         float center = Size.X * .492f;
-        float right = Size.X + (_propertySidebar?.OffsetLeft ?? -420);
-        float left = _buildSidebar?.OffsetRight ?? 218;
+        float right = Size.X - 420;
+        const float left = 218;
         float fitWidth = 2 * Math.Min(center - left - 12, right - center - 12) / (ConstructionWorld.LegacyWidth * Bay);
-        float fitHeight = (Size.Y - 15) / (Story * (above + below) + 34);
+        float fitHeight = (FrameHeight - 15) / (Story * (above + below) + 34);
         Zoom = Math.Clamp(Math.Min(fitWidth, fitHeight), .35f, 1.15f);
-        _streetHeight = below == 0 ? .8f : Math.Min(.82f, (Size.Y - 6 - below * Story * Zoom) / Size.Y);
+        _streetHeight = below == 0 ? .8f : Math.Min(.82f, (FrameHeight - 6 - below * Story * Zoom) / FrameHeight);
         var street = OwnerGame.World.Rooms.Where(room => room.Floor == 0).Select(room => room.X).DefaultIfEmpty().Min();
         if (street >= ConstructionWorld.LegacyWidth)
             _pan.X = -Math.Min(street, OwnerGame.World.SiteWidth - ConstructionWorld.LegacyWidth) * Bay * Zoom;
@@ -74,8 +79,8 @@ public partial class TowerCanvas : Control
         Zoom = Mathf.Clamp(previous * factor, Mathf.Clamp(fit, .1f, .35f), 2.4f);
         // The bay under the cursor (or the center for keyboard zoom) stays put even
         // when it is thousands of pixels away from the original entrance.
-        var pivot = focus ?? new Vector2((RailLeft + RailRight) * .5f, Size.Y * _streetHeight);
-        var offset = new Vector2(Size.X * .492f, Size.Y * _streetHeight) - pivot;
+        var pivot = focus ?? new Vector2((RailLeft + RailRight) * .5f, StreetY);
+        var offset = new Vector2(Size.X * .492f, StreetY) - pivot;
         _pan = (_pan + offset) * (Zoom / previous) - offset;
         Pan(Vector2.Zero);
     }
@@ -168,6 +173,7 @@ public partial class TowerCanvas : Control
     public override void _Draw()
     {
         if (OwnerGame?.Session == null) return;
+        if ((!_hovering && !HasFloorDrag) || OwnerGame.ActiveTool == "select") OwnerGame.ClearHudPlacement();
         SynchronizeScenery();
         DrawSetTransform(Origin, 0, new Vector2(Zoom, Zoom));
         var left = -Origin.X / Zoom;
@@ -226,7 +232,7 @@ public partial class TowerCanvas : Control
         else if (OwnerGame.ActiveTool == "floor") DrawFloorPreview();
         else DrawPreview();
         DrawSetTransform(Vector2.Zero);
-        if (OwnerGame.ManageListVisible && _buildSidebar != null) DrawManageFloors(_buildSidebar.GetRect().End.X);
+        if (OwnerGame.ManageListVisible && _buildSidebar != null) DrawManageFloors(_buildSidebar.GetGlobalRect().End.X);
         if (Zoom < .35f && OwnerGame.ActiveTool == "select") DrawBayRuler();
         if ((_hovering || HasFloorDrag) && OwnerGame.ActiveTool != "select")
         {
@@ -236,6 +242,7 @@ public partial class TowerCanvas : Control
             if (DrawTransportFeedback()) return;
             var cell = Cell(_hover);
             var result = OwnerGame.PreviewAt(cell.X, cell.Floor);
+            if (OwnerGame.HudPlacement($"Floor {Main.FloorName(cell.Floor)} · Bay {cell.X+1}", result)) return;
             if (OwnerGame.ActiveTool == "room" && UtilityCatalog.IsRoom(OwnerGame.ActiveDefinition))
             {
                 DrawUtilityFeedback(cell.X, cell.Floor, result);
@@ -307,11 +314,11 @@ public partial class TowerCanvas : Control
 
     private Rect2 ConstructionHintArea(float height)
     {
-        float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetRect().End.X + 12 : 12;
-        float right = _propertySidebar is { Visible: true } ? _propertySidebar.GetRect().Position.X - 12 : Size.X - 12;
+        float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetGlobalRect().End.X + 12 : 12;
+        float right = _propertySidebar is { Visible: true } ? _propertySidebar.GetGlobalRect().Position.X - 12 : Size.X - 12;
         float bottom = Size.Y - 12;
         if (_floatingStatus is { Visible: true } && _floatingStatus.GetChildren().OfType<Control>().Any(c => c.Visible))
-            bottom = Math.Min(bottom, _floatingStatus.Position.Y - 8);
+            bottom = Math.Min(bottom, _floatingStatus.GetGlobalRect().Position.Y - GlobalPosition.Y - 8);
         return new Rect2(left, Math.Max(2, bottom - height), Math.Max(40, right - left), height);
     }
 

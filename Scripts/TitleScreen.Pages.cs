@@ -29,7 +29,7 @@ public partial class TitleScreen
         _formTheme.DefaultFontSize = TextSize(21);
         var focus = new StyleBoxFlat
         {
-            BgColor = new("183b4e"), BorderColor = Mint, BorderWidthLeft = 4,
+            BgColor = new("183b4e"), BorderColor = Warm, BorderWidthLeft = 4,
             ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 7, ContentMarginBottom = 7
         };
         foreach (var type in new[] { "Button", "OptionButton", "CheckButton", "LineEdit" })
@@ -76,6 +76,7 @@ public partial class TitleScreen
         {
             if (node is Control { FocusMode: FocusModeEnum.All } control && control != initial)
                 control.FocusEntered += _audio.PlayFocus;
+            if (node is OptionButton picker) ScalePicker(picker);
             if (node is BaseButton { Disabled: false } button) button.MouseDefaultCursorShape = CursorShape.PointingHand;
             foreach (var child in node.GetChildren()) Connect(child);
         }
@@ -178,7 +179,9 @@ public partial class TitleScreen
         _shade.Show();
         _pageView = new VBoxContainer { Name = "Loading", Alignment = BoxContainer.AlignmentMode.Center };
         AddChild(_pageView);
-        _pageView.AddChild(Caption(text, White, TextSize(28)));
+        var status = Caption(text, White, TextSize(28));
+        status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _pageView.AddChild(status);
         _progress = Caption("···", Mint, 46);
         _pageView.AddChild(_progress);
         Arrange();

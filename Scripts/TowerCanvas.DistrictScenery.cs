@@ -131,7 +131,7 @@ public partial class TowerCanvas
         float scale = Math.Clamp(2 * Mathf.Sqrt(Zoom / .82f),1.4f,2.4f);
         // Keep tall antennas and bridge towers inside the normal street view. A tighter
         // zoom can crop the skyline, and panning up still moves it out of the frame.
-        float fit = Size.Y * .755f / p.FramingHeight;
+        float fit = FrameHeight * .755f / p.FramingHeight;
         scale = Math.Min(scale,fit * Mathf.Max(1,Mathf.Sqrt(Zoom / 1.15f)));
         float focus = Mathf.Clamp(Size.X * .28f / scale - 235,-18,88);
         // Center the full Golden Gate crossing between its two anchorages.

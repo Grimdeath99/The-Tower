@@ -1,15 +1,15 @@
 # Vertical District settings
 
-On the title screen, choose **Settings**. In a tower, click the top-right gear or press **P** to open the pause menu, then choose **Settings**. Both routes use the same preferences. Opening Settings from the title leaves your tower unloaded. Closing Settings in a tower returns to the pause menu. The clock stays paused until you choose **Resume**, which restores your previous speed, including a manual pause.
+On the title screen, choose **Settings**. In a tower, click the top-right gear or press **P** to open the pause menu, then choose **Settings**. Both routes use the same preferences. Opening Settings from the title leaves your tower unloaded. If you entered through the pause menu, closing Settings returns there. The clock stays paused until you choose **Resume**, which restores your previous speed, including a manual pause.
 
-[Pause menu](pause-menu.png) · [Display settings](settings-display.png) · [Audio preview](settings-audio.png) · [Display confirmation at 960 × 540](settings-confirm.png)
+[Interface settings](interface-controls.png) · [Pause menu](pause-menu.png) · [Display settings](settings-display.png) · [Audio preview](settings-audio.png) · [Display confirmation at 960 × 540](settings-confirm.png)
 
 ## Editing and saving
 
 Use **Up/Down** on the category list to switch pages. Press **Right** to enter a page, **Tab** or **Shift+Tab** to move focus and **Enter** to activate a control. Use **Left/Right** to adjust a focused slider. Long pages scroll with focus.
 
 - Switch categories without losing edits. **Unapplied changes** means at least one value differs from your last successful Apply. Audio, title motion and background options preview immediately. Check the text sample before changing the interface size.
-- **Apply** saves all categories together and keeps Settings open. It stays disabled until something changes. If a change fails, read the message and correct or retry the draft. The game restores the previously applied runtime values.
+- **Apply** saves pending categories together. When you enter Settings normally, it stays open and Apply is disabled until something changes. If you opened Interface directly with **F6**, Apply returns to your previous screen. If a change fails, read the message and correct or retry the draft. A size preview stays available for retry until you cancel.
 - **Reset Category** puts just the selected category's defaults into the draft. Use **Apply** to keep them.
 - **Cancel** closes Settings, restores previews and discards edits made since the last successful Apply. **Esc** first cancels key capture, dismisses a conflict or reverts a display trial. Press it again to leave Settings. Focus returns to the original Settings button.
 
@@ -37,7 +37,7 @@ Choose **Play sound** to hear a short construction cue through Effects and Maste
 
 ## Controls & Camera
 
-Select a primary or secondary binding, release the opening key or mouse button and press a key. Save game, Load game, Quick save and Search saves also accept **Ctrl** combinations. Use **Cmd** on macOS. The conflict dialog names any displaced actions and shows their new keys. Choose **Replace** to accept the change or **Cancel** to leave them unchanged. **Apply** updates the gameplay actions in [Godot's InputMap](https://docs.godotengine.org/en/4.7/classes/class_inputmap.html). Esc, Tab, Enter and F11 remain reserved. Mouse gestures stay fixed.
+Select a primary or secondary binding, release the opening key or mouse button and press a key. Save game, Load game, Quick save and Search saves also accept **Ctrl** combinations. Use **Cmd** on macOS. The conflict dialog names any displaced actions and shows their new keys. Choose **Replace** to accept the change or **Cancel** to leave them unchanged. **Apply** updates the gameplay actions in [Godot's InputMap](https://docs.godotengine.org/en/4.7/classes/class_inputmap.html). Esc, Tab, Enter, F6, F11 and the menu scale shortcuts are reserved. Mouse gestures stay fixed.
 
 | Action | Default |
 |---|---|
@@ -52,14 +52,19 @@ Select a primary or secondary binding, release the opening key or mouse button a
 | Transport / Utilities / Leisure / Services / [Decor](DECOR.md) | T / U / B / G / O |
 | Save game / Load game | Ctrl+S / Ctrl+O |
 | Quick save / Search saves | F5 / Ctrl+F |
+| Interface | F6 |
+| Larger menus / smaller menus / Auto | Ctrl + plus / Ctrl + minus / Ctrl + 0 |
 
 Keyboard pan and edge scrolling each start at **460** camera pixels per second, adjustable from **100 to 1200**. Edge scrolling starts **off**. Enable it to reveal **Edge speed**, then hover within 14 canvas pixels of the visible tower view's edge. The sidebars themselves do not scroll the camera. Middle-button drag and zoom sensitivity each start at **100%** and range from **25% to 300%**. Zoom sensitivity affects the wheel and keys. Home still resets the view.
 
-## Interface & Accessibility
+## Interface
+
+Press **F6** to open this page directly. [See the size controls and shortcuts](INTERFACE.md). The Sky Lobby sample previews your text size. Auto and the fitted percentage use the space available to the game.
 
 | Setting | Default and range | Where to check |
 |---|---|---|
-| UI scale | 100%, range 93%–133% (base text size 15, range 14–20) | Check the sample, then Apply to resize interface text and supported dialogs. Tower zoom stays independent. |
+| Menu scale | Auto, or 75%–250% | Turn Auto off to adjust the whole interface. The camera stays in place. |
+| Text size | 100%–150% in 10% steps | Increase the type without changing your menu preference. |
 | Tooltip delay | 0.5 seconds, range 0.1–2 | After Apply, hold the pointer still over the delay slider or speed picker. |
 | Reduced motion | Off | Stops title motion, background motion and parallax, and skips menu transitions. Daylight still follows the clock. Elevators and people keep their simulation timing. |
 | Enhanced contrast | Off | Look for brighter type, stronger outlines and changed focus styles on supported menu and gameplay controls. |
@@ -68,7 +73,7 @@ The interface is in English. A language selector requires additional complete tr
 
 ## Backgrounds
 
-Open this page in a tower to preview the current location. **Cancel** restores the applied view. **Reset Category** restores High and all three switches in the draft. Reduced motion is a separate preference under **Interface & Accessibility**.
+Open this page in a tower to preview the current location. **Cancel** restores the applied view. **Reset Category** restores High and all three switches in the draft. Reduced motion is a separate preference under **Interface**.
 
 | Option | Default | Effect |
 |---|---|---|
@@ -87,7 +92,7 @@ Applying a new interval schedules future saves without writing a tower immediate
 
 ## Files and recovery
 
-Preferences live in `user://settings.cfg`, separate from `user://vd_saves/`. On a standard Windows installation, open `%APPDATA%\Godot\app_userdata\Vertical District\`. See [Godot's user data locations](https://docs.godotengine.org/en/4.7/tutorials/io/data_paths.html#accessing-persistent-user-data-user).
+Menu and text preferences live in `user://vd_interface.cfg`. The other settings live in `user://settings.cfg`. Both are separate from `user://vd_saves/`. On a standard Windows installation, open `%APPDATA%\Godot\app_userdata\Vertical District\`. See [Godot's user data locations](https://docs.godotengine.org/en/4.7/tutorials/io/data_paths.html#accessing-persistent-user-data-user).
 
 - **Format.** Version 3 uses a UTF-8 [ConfigFile](https://docs.godotengine.org/en/4.7/classes/class_configfile.html) with `schema=3` under `[meta]`. Sections cover `display`, `audio`, `camera`, `controls`, `ui`, `background` and `save`. Monitor −1 means automatic, width and height 0 mean automatic size, and FPS 0 means unlimited. Bindings store overrides only.
 - **Upgrade.** Unversioned files count as version 1. The old effects level also initializes Interface, and a version 1 interval of zero keeps autosaving off. The old three-hour default becomes five minutes. Other valid custom intervals keep their duration at normal speed, where one game hour took one real minute. The next successful Apply writes `minutes` under `[save]` and keeps unrelated supported scalar entries.

@@ -144,6 +144,7 @@ public partial class TowerCanvas
         else if (check.Success && Main.IsConnectionTool(draft.Tool))
             hint = OwnerGame.Session.Rules.Transport.PlacementFor(Main.DraftFamily(draft.Tool)).MinimumTransitGapBays > 0
                 ? "Click the lower landing. Shaded side bays show transport spacing." : "Click the lower landing.";
+        if (OwnerGame.HudPlacement(title, check, warning.Length > 0 ? $"Warning · {warning}" : hint)) return true;
         DrawRect(panel, C("0c1b2f")); DrawRect(panel, C("426283"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), color);
         var label = panel.Position + new Vector2(17, 28);

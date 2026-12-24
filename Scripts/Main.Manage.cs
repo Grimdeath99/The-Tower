@@ -42,7 +42,7 @@ public partial class Main
         style.ContentMarginTop = style.ContentMarginBottom = 4;
         if (selected) { style.BorderWidthBottom = 3; b.AddThemeColorOverride("font_color",Accent); }
         b.AddThemeStyleboxOverride("normal",style);
-        var focus = SidebarStyle("00000000","8ddfff",1);
+        var focus = SidebarStyle("00000000","ffc667",1);
         focus.SetBorderWidthAll(2);
         b.AddThemeStyleboxOverride("focus",focus);
         if (key.Length > 0) _manageControls[key] = b;
@@ -112,6 +112,7 @@ public partial class Main
             SizeFlagsVertical = SizeFlags.ExpandFill, MouseForcePassScrollEvents = false
         };
         _manageDetailScroll.Name = "ManageDetailScroll";
+        EnableReportScrolling(_manageDetailScroll);
         detail.AddChild(_manageDetailScroll);
         _manageBody = Column(8); _manageBody.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _manageDetailScroll.AddChild(_manageBody);
@@ -186,11 +187,12 @@ public partial class Main
         Canvas.SetHudBounds(_analyticsSidebar,_analyticsProperty,_analyticsFloat);
         Canvas.QueueRedraw();
         ClearManageContent(_manageBody);
+        FitAdaptiveHud();
     }
 
     private void StyleManageRail(bool compact)
     {
-        var width = compact ? 82 : 218;
+        var width = compact ? 94 : 218;
         _analyticsSidebar.CustomMinimumSize = new(width,0);
         _analyticsSidebar.OffsetRight = width;
         _sidebarBuildTab.Text = compact ? "" : "BUILD";
@@ -229,12 +231,19 @@ public partial class Main
     private void LayoutManage()
     {
         if (!Managing) return;
-        bool compact = _manageCompact;
+        bool compact = _manageCompact || NarrowReports;
+        _analyticsSidebar.Visible = !AnalyticsOpen || !NarrowReports;
+        _manageRailButton.Visible = !NarrowReports;
         StyleManageRail(compact);
-        float rail = compact ? 82 : 218;
+        float rail = compact ? 94 : 218;
         float listWidth = 377 + _manageListSize * 32 + Math.Max(0,_interfaceTextSize - 15) * 23;
         float detailWidth = 543 + _managePaneSize * 32 + Math.Max(0,_interfaceTextSize - 15) * 34;
-        _manageDrawer = GetWindow().Size.X < 1350 || Canvas.Size.X < rail + listWidth + detailWidth + 385;
+        _manageDrawer = CompactReport || UiSize.X < rail + listWidth + detailWidth + 385;
+        float available = UiSize.X - rail - 16;
+        // Leave a generous reading width in drawer mode, but never let a pane cover navigation.
+        if (NarrowReports) listWidth = Math.Max(listWidth, Math.Min(available, 530 + (UiTextFactor - 1) * 280));
+        listWidth = Math.Min(available, listWidth);
+        detailWidth = Math.Min(available, detailWidth);
         _manageDirectory.OffsetLeft = rail + 8;
         _manageDirectory.OffsetRight = rail + 8 + listWidth;
         _manageDetails.OffsetRight = -8; _manageDetails.OffsetLeft = -8 - detailWidth;
@@ -242,8 +251,11 @@ public partial class Main
         _manageDetails.Visible = !AnalyticsOpen && !_manageInspector && (!DirectoryPage || !_manageDrawer || _manageShowingDetail);
         _analyticsProperty.Visible = !AnalyticsOpen && _manageInspector;
         _manageInspectBack.Visible = _analyticsProperty.Visible;
-        _analyticsProperty.OffsetTop = _manageInspector ? 47 : 25;
-        _manageGo.Visible = _manageDrawer && !_manageShowingDetail;
+        _analyticsProperty.OffsetTop = _manageInspector ? Math.Max(47, ScaledTextSize(40)) : 25;
+        _manageInspectBack.OffsetBottom = _analyticsProperty.OffsetTop - 3;
+        _analyticsProperty.OffsetLeft = _manageInspectBack.OffsetLeft = -10 - (_interfaceTextSize > 17 ? 460 : 410);
+        _analyticsProperty.OffsetRight = -10;
+        FitDirectoryControls();
         _manageGo.Text = _manageRoom == null ? "Summary  ›" : "Selected room  ›";
         _manageBack.Visible = _manageDrawer && DirectoryPage || _manageSub != "" || !DirectoryPage;
         _manageBack.Text = _manageSub != "" || !DirectoryPage ? "‹ Back" : "‹ List";
@@ -255,9 +267,10 @@ public partial class Main
         }
         // Keep feedback fully visible between the active docks.
         float left = _manageDirectory.Visible ? rail + listWidth + 18 : rail + 10;
-        float right = Canvas.Size.X - (_manageDetails.Visible ? detailWidth + 18 : _manageInspector ? 430 : 10);
+        float right = UiSize.X - (_manageDetails.Visible ? detailWidth + 18 : _manageInspector ? 430 : 10);
         float half = Math.Clamp((right - left) * .5f,120,365);
-        float center = (left + right - Canvas.Size.X) * .5f;
+        float center = right - left < 240 ? 0 : (left + right - UiSize.X) * .5f;
+        if (right - left < 240) half = Math.Min(365, UiSize.X / 2 - 8);
         _analyticsFloat.OffsetLeft = center - half;
         _analyticsFloat.OffsetRight = center + half;
         Canvas.SetHudBounds(_manageDirectory.Visible ? _manageDirectory : _analyticsSidebar,
@@ -298,7 +311,11 @@ public partial class Main
         if (_manageDrawer && _manageShowingDetail)
         {
             _manageShowingDetail = false;
-            LayoutManage(); RecycleDirectoryRows(true); return;
+            LayoutManage(); RecycleDirectoryRows(true);
+            if (_manageKey is { } key && _directoryVisible.TryGetValue(key, out var selected))
+                selected.Control.GrabFocus();
+            else _manageSearch.GrabFocus();
+            return;
         }
         ShowSidebarHome(false);
     }
@@ -323,7 +340,7 @@ public partial class Main
     {
         var h = new HashCode();
         h.Add(Session.Tick); h.Add(World.TopologyVersion); h.Add(Session.Transport.TopologyVersion);
-        h.Add(World.Ledger.Count); h.Add(_interfaceTextSize); h.Add(GetWindow().Size); h.Add(Canvas.Size);
+        h.Add(World.Ledger.Count); h.Add(_interfaceTextSize); h.Add(UiSize);
         if (_runner.Speed == 0 || _draftWorld != null)
         {
             foreach (var op in Session.Operations) h.Add(op);
@@ -417,6 +434,7 @@ public partial class Main
         _viewTask = _manageMode == "Tasks" ? row.Task?.Id : null;
         _manageReturnScroll = 0;
         RefreshManage(); Refresh();
+        if (_manageDrawer && _manageBack.Visible) _manageBack.GrabFocus();
         if (row.Model == "Office" && World.Rooms.FirstOrDefault(r => r.Id == row.RoomId) is { } office &&
             OfficeCatalog.IsRoom(office.DefinitionId)) Canvas.FrameOffice(office);
         RestoreManageDetail(0);
@@ -448,8 +466,15 @@ public partial class Main
         var room = World.Rooms.FirstOrDefault(r => r.Id == id);
         if (room == null) { RefreshManage(); return; }
         if (OfficeCatalog.IsRoom(room.DefinitionId)) { Canvas.FrameOffice(room); return; }
-        var left = _manageDirectory.Visible ? _manageDirectory.GetRect().End.X : _analyticsSidebar.GetRect().End.X;
-        var right = _manageDetails.Visible ? _manageDetails.Position.X : Canvas.Size.X;
+        var left = (_manageDirectory.Visible ? _manageDirectory.GetRect().End.X : _analyticsSidebar.GetRect().End.X) * UiScale;
+        var right = _manageDetails.Visible ? _manageDetails.Position.X * UiScale : Canvas.Size.X;
+        if (right - left < 80 && _manageDrawer && DirectoryPage)
+        {
+            _manageShowingDetail = false;
+            LayoutManage();
+            left = _manageDirectory.GetRect().End.X * UiScale;
+            right = Canvas.Size.X;
+        }
         var center = (Canvas.CellCenter(room.X,room.Floor) + Canvas.CellCenter(
             room.X + World.RoomWidth(room) - 1,room.Floor + World.RoomHeight(room) - 1)) * .5f;
         Canvas.Pan(new Vector2((left+right)*.5f,Canvas.Size.Y*.5f) - center);

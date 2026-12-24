@@ -173,7 +173,7 @@ public partial class TowerCanvas
 
     private void DrawSkyFeedback()
     {
-        if (_skyAnchor is not { } a) return;
+        if (_skyAnchor is not { } a) { OwnerGame.ClearHudPlacement(); return; }
         var q = CurrentSkyProposal();
         bool inside = IsWorldPoint(FloorPoint);
         var ink = C(inside && q.Check.Success ? "92f4bd" : "ff9e92");
@@ -182,6 +182,11 @@ public partial class TowerCanvas
         string state = !inside ? "Release here to cancel." : !q.Check.Success ? q.Check.Message :
             OwnerGame.IsPlanning ? "Release to add this footprint to the plan." : "Release to confirm.";
         if (hint != null) state = (OwnerGame.IsPlanning ? "Release to plan. " : "Release to build. ") + hint;
+        var (first, end) = a.Bounds(SkyPoint(FloorPoint).X);
+        int count = q.Structure?.Width ?? Math.Max(0, end - first);
+        string floor = Main.FloorName(a.Floor) + (a.Height > 1 ? "–" + Main.FloorName(a.Floor + a.Height - 1) : "");
+        string name = a.Tool == "skybridge" ? "Skybridge" : a.Tool == "sky-resize" ? "Resize" : "Sky Lobby";
+        if (OwnerGame.HudPlacement($"{name} · {count} bays · floor {floor}", q.Check, state)) return;
         var font = OwnerGame.Theme.DefaultFont;
         float textWidth = ConstructionHintArea(0).Size.X - 32;
         float lines = font.GetMultilineStringSize(state, HorizontalAlignment.Left, textWidth, 14).Y;
@@ -190,10 +195,6 @@ public partial class TowerCanvas
         DrawRect(panel, C("0c1b2f"));
         DrawRect(panel, C("426283"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), ink);
-        var (first, end) = a.Bounds(SkyPoint(FloorPoint).X);
-        int count = q.Structure?.Width ?? Math.Max(0, end - first);
-        string floor = Main.FloorName(a.Floor) + (a.Height > 1 ? "–" + Main.FloorName(a.Floor + a.Height - 1) : "");
-        string name = a.Tool == "skybridge" ? "Skybridge" : a.Tool == "sky-resize" ? "Resize" : "Sky Lobby";
         string total = q.Structure == null ? "" : (q.Check.CostMinor < 0 ? "Refund " : "") + Main.ExactMoney(Math.Abs(q.Check.CostMinor));
         Caption(panel.Position + new Vector2(16, 26), $"{name}   ·   {count} bays   ·   Floor {floor}", 16,
             C("e9f4ff"), panel.Size.X - 198);
