@@ -17,6 +17,9 @@ public sealed partial class GameSession
     private GameSession(GameSession source)
     {
         RuntimeIdentity = source.RuntimeIdentity;
+        _prestige = source._prestige.Copy();
+        _prestigeEvents = source._prestigeEvents.Copy();
+        _prestigeHotel = source._prestigeHotel.Copy();
         Rules = source.Rules;
         Locations = source.Locations;
         LocationId = source.LocationId;
@@ -126,7 +129,9 @@ public sealed partial class GameSession
         AppsOnline = source.AppsOnline;
         // Keep the frozen minute's measurement, with private forecast and booster caches.
         _meterVersion = source._meterVersion;
-        if (source._grid is { } grid) _grid = new(grid.Branches, grid.Inputs, grid.Output);
+        if (source._grid is { } grid)
+            _grid = new(grid.Branches, grid.Inputs, grid.Output, grid.UnpoweredDrives);
+        _lastOutages = source._lastOutages;
 
         _conditionSince = source._conditionSince;
         _conditionClocks = new(source._conditionClocks, StringComparer.Ordinal);

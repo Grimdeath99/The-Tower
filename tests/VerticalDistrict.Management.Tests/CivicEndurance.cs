@@ -25,6 +25,8 @@ public static partial class Program
         Check(game.Serialize() == resumed.Serialize(), "Opening commute diverged after reload.");
         game = resumed;
         Succeed(game.Transport.BuildStair(0, 25, Rules.StairCostMinor));
+        Succeed(game.BuildFloorSpan(1, 32, 42));
+        foreach (var x in new[] { 0, 5, 32, 37 }) Build(game, "office", x, 1);
         for (var day = 1; day <= 10; day++)
         {
             game.Advance(checked((int)(game.Billing.NextDueTick - game.Tick - 1)));

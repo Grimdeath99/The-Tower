@@ -20,7 +20,7 @@ internal static class TransportActivityCases
         }
         cases.Add(("Activity access: public-only lift blocks real duty work until a permitted connection is built", () =>
         {
-            var game = new GameSession(catalog, rules, locations);
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
             Must(game.World.BuildFloor(1)); Build(game, "lobby", 0, 0); Build(game, "service-room", 8, 0);
             var office = Build(game, "office", 0, 1); Must(game.SetOpen(office, false));
             Must(game.Transport.InstallBank(new(1, 27, 0, 1, [0, 1]), rules.ElevatorCostMinor));
@@ -52,7 +52,7 @@ internal static class TransportActivityCases
         }));
         cases.Add(("Activity access: staff commute reaches an upstairs depot before a separate duty route starts", () =>
         {
-            var game = new GameSession(catalog, rules, locations);
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
             Must(game.World.BuildFloor(1)); Must(game.World.BuildFloor(2)); Build(game, "lobby", 0, 0);
             var depot = Build(game, "service-room", 8, 1); var office = Build(game, "office", 0, 2);
             Must(game.SetOpen(office, false));

@@ -60,7 +60,15 @@ public sealed partial class GameSession
     private long OldestTrafficHour => Math.Max(0, Day - 31) * 24;
     private long TrafficHour => (Tick + ClockOriginSeconds) / 3600;
 
-    private void AttachTraffic() => Transport.TrafficObserved += RecordTraffic;
+    private void AttachTraffic()
+    {
+        Transport.TrafficObserved += RecordTraffic;
+        Transport.JourneyStarted = StartPrestigeTrip;
+        Transport.JourneyFinished = FinishPrestigeTrip;
+        Transport.JourneyStarted += StartShowcaseTrip;
+        Transport.JourneyFinished += FinishShowcaseTrip;
+        Transport.CheckPermit = ConstructionIssue;
+    }
 
     private string TrafficModel(long personId)
     {

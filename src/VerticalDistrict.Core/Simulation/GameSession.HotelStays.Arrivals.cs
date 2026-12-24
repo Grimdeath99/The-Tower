@@ -44,6 +44,7 @@ public sealed partial class GameSession
             return;
         }
         var desk = HotelDesk(room,b.StepFree,false);
+        ReadyForArrival(b);
         var target = desk ?? room;
         var routed = new List<long>();
         foreach (var guest in b.Members)
@@ -142,7 +143,11 @@ public sealed partial class GameSession
             return;
         }
         if (plan.DeskDueAt == 0)
-            _hotelBookings[b.Id] = b with { Plan = plan with { DeskDueAt = Tick + 300 } };
+        {
+            // The additional clerk prechecks documents for both staffed desks.
+            int seconds = World.Rank >= 6 && _operations[desk.Id].Staff >= 3 ? 200 : 300;
+            _hotelBookings[b.Id] = b with { Plan = plan with { DeskDueAt = Tick + seconds } };
+        }
         else if (Tick >= plan.DeskDueAt)
         {
             CountService();

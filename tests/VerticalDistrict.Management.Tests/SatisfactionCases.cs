@@ -85,7 +85,8 @@ internal static class SatisfactionCases
             }
             Check(game.Reports.Count == 30 && game.LifetimeFinances.OperatingProfitMinor > 0, "Documented operating baseline is not profitable across thirty days.");
             Check(game.LifetimeFinances.CapitalSpendingMinor == construction, "Unrequested construction appeared.");
-            Check(game.World.Rank >= 2 && game.Notices.Count(n => n.Kind == "Promotion" && n.Text.StartsWith("Rank 2:")) <= 1, "Early objective did not progress or duplicated its award.");
+            Check(game.CaptureSnapshot().Prestige!.Career.Days.All(d => d.Population < 60) && game.EarnedRank == 1 &&
+                game.Notices.All(n => n.Kind != "Promotion"), "Profit alone earned a rank without 60 committed occupants.");
             Console.WriteLine($"ENDURANCE 30 days / 20 floors: cash {game.World.CashMinor / 100m:N2}, operating profit {game.LifetimeFinances.OperatingProfitMinor / 100m:N2}, trips {game.CompletedTrips}, people {game.People.Count}, active tasks {game.ServiceTasks.Count(t => t.Status is not (ServiceTaskStatus.Completed or ServiceTaskStatus.Cancelled))}, abandoned {game.Transport.Metrics.AbandonedTrips}, rank {game.World.Rank}.");
         });
     }

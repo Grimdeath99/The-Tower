@@ -39,7 +39,10 @@ public sealed record UtilitySupply(UtilityFlow Power, UtilityFlow Water, Utility
 
 public sealed record UtilityResult(IReadOnlyDictionary<long, UtilityInventory> Inventories,
     IReadOnlyDictionary<long, UtilityReading> Devices, IReadOnlyDictionary<long, UtilitySupply> Consumers,
-    double Imported, double Draw, double Shortfall, int Pressure, double Saved, double Hauled);
+    double Imported, double Draw, double Shortfall, int Pressure, double Saved, double Hauled)
+{
+    public double CriticalPowerServed { get; init; }
+}
 
 public static partial class UtilitySolver
 {
@@ -128,7 +131,7 @@ public static partial class UtilitySolver
         private readonly Customer[] rooms;
         private readonly Dictionary<string, Plant[]> groups;
         private int pressure;
-        private double free, saved, hauled;
+        private double free, saved, hauled, criticalPower;
         public double Used { get; private set; }
         public bool Shed { get; private set; }
 
@@ -181,7 +184,7 @@ public static partial class UtilitySolver
         public void Operate(bool trial, HashSet<long>? monitored = null)
         {
             free = trial ? double.PositiveInfinity : PowerCapacity();
-            Take(zone.CriticalPower);
+            criticalPower = Take(zone.CriticalPower);
             if (monitored != null) Controls(monitored);
             Water();
             foreach (var p in Equipment("lift-machinery-room", 1, "bank"))
@@ -204,7 +207,8 @@ public static partial class UtilitySolver
             foreach (var r in rooms) inventory.Add(r.Need.Id, hours == 0 ? r.Need.Inventory : r.Stock);
             return new(inventory, plants.ToDictionary(p => p.Device.Id, p => p.Report()),
                 rooms.ToDictionary(r => r.Need.Id, r => r.Report()), imports * hours,
-                Used, shortfall, pressure, saved, hours == 0 ? 0 : hauled);
+                Used, shortfall, pressure, saved, hours == 0 ? 0 : hauled)
+                { CriticalPowerServed = criticalPower };
         }
     }
 }

@@ -42,10 +42,6 @@ public partial class Main
         _rules = SimulationRules.Load(Godot.FileAccess.GetFileAsString("res://Data/simulation.rules.json"), Catalog);
         _locations = LocationCatalog.Load(Godot.FileAccess.GetFileAsString("res://Data/locations.json"));
         _runner = new FixedStepRunner(_rules);
-        var args = OS.GetCmdlineUserArgs();
-        var budget = DistrictProcessors.Budget;
-        _simulation = new SimulationLane(_runner, args.Contains("--serial-simulation")
-            || args.Contains("--construction-smoke") || OS.HasFeature("web") ? default(WorkerBudget) : budget);
         _saveDirectory = ProjectSettings.GlobalizePath(OS.GetCmdlineUserArgs().Contains("--construction-smoke")
             ? "res://artifacts/smoke-saves/" + Guid.NewGuid().ToString("N")
             : IsSkyExample ? "user://sky-example-saves"
@@ -79,9 +75,11 @@ public partial class Main
         BuildCatalogueDialog();
         BuildLeisurePreview();
         BuildSmallDecorPreview();
+        BuildPrestige();
         _facility = Dialog("Facility operations", new Vector2I(650, 650), out _facilityBody);
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
         _reportText = new RichTextLabel { CustomMinimumSize = new Vector2(0, 580), FitContent = true, BbcodeEnabled = false, MouseFilter = MouseFilterEnum.Stop };
+        reports.AddChild(Button("Tower prestige", () => { _reportsDialog.Hide(); OpenPrestige(); }));
         reports.AddChild(Button("Open detailed finances", () => { _reportsDialog.Hide(); OpenFinances(); }));
         _reportOffer = Button("Renewal offers", () => { _reportsDialog.Hide(); OpenPricing(_reportOfferId); });
         reports.AddChild(_reportOffer);
@@ -90,13 +88,21 @@ public partial class Main
         DistrictSetup.Populate(newBody, _locations, ConfirmNewDistrict);
         _menu = Dialog("VERTICAL DISTRICT", new Vector2I(580, 630), out var menu);
         _menu.Name = "PauseMenu";
+        _menu.MinSize = new Vector2I(520, 540);
+        menu.GetParent<ScrollContainer>().FollowFocus = true;
         _menu.WindowInput += input =>
         {
-            if (input is InputEventKey key && RunSaveShortcut(DistrictInput.Match(key, false)))
-                _menu.SetInputAsHandled();
+            if (input is not InputEventKey key) return;
+            var action = DistrictInput.Match(key, false);
+            if (action == "performance") OpenSettings(SettingsOrigin.Pause, performance: true);
+            else if (action == "prestige") OpenPrestige();
+            else if (!RunSaveShortcut(action)) return;
+            _menu.SetInputAsHandled();
         };
         _menu.GetOkButton().Text = "Resume";
         menu.AddChild(Heading("District paused", 30));
+        _pausePrestige = Button("Tower prestige", () => OpenPrestige());
+        menu.AddChild(_pausePrestige);
         menu.AddChild(Button("Civic Center tutorial", () => { _menu.Hide(); RequestCivicCenter(); }));
         menu.AddChild(Button("New district", () => { _menu.Hide(); OpenNewGame(); }));
         menu.AddChild(Button("Save game", OpenSaveGame));
@@ -234,7 +240,7 @@ public partial class Main
             $"People {Session.Population}  ·  Peak {Session.PeakPopulation}  ·  Satisfaction {Session.Satisfaction}%  ·  Cleanliness {Session.Cleanliness}%",
             $"Elevators: {metrics.Waiting} waiting, {metrics.Riding} riding; average wait {metrics.AverageWaitTicks:0}s, p95 {metrics.P95WaitTicks}s; utilization {metrics.Utilization:P0}",
             $"Abandoned transport trips {metrics.AbandonedTrips}; completed journeys {Session.CompletedTrips}", "", "NEXT RANK" };
-        lines.AddRange(World.Rank == 7 ? new[] { "Seven-Star Destination — continued play enabled." } : Session.UnmetRankRequirements());
+        lines.Add(PrestigeOverview());
         lines.AddRange(new[] { "", "RECENT DAILY RESULTS" });
         if (Session.Reports.Count == 0) lines.Add("The first daily report is available after midnight.");
         lines.AddRange(Session.Reports.TakeLast(8).Reverse().Select(r => $"Day {r.Day}: operating revenue {Money(r.RevenueMinor)}, operating expenses {Money(r.ExpensesMinor)}, operating result {Money(r.ProfitMinor)}, arrivals {r.Arrivals}, departures {r.Departures}"));
@@ -248,7 +254,8 @@ public partial class Main
         // Manual cutaways hold the tower clock. Closing, cancelling and Live all
         // release the same hold without changing either selected or resume speed.
         PollBackgroundSave();
-        if (_initialized) UpdateFloorReports(_simulation.Generation, _simulation.Threaded ? _simulation.Budget.Reports : 0);
+        if (_workers != null) TickCpu();
+        if (_initialized) UpdateFloorReports(_simulation.Generation);
         if (!_initialized || SettingsActive || _browser.Visible || _demolitionConfirm.Visible ||
             _stayWindow != null || EditingOffers || _companyNamesDialog?.Visible == true) return;
         if (_smallPreview.Visible)
@@ -262,15 +269,17 @@ public partial class Main
             return;
         }
         if (_statusSeconds > 0 && (_statusSeconds -= delta) <= 0) _statusPanel.Visible = false;
-        if (_draftWorld == null && !_menu.Visible && !_newGame.Visible && !_reset.Visible && !_returnPrompt.Visible)
+        if (!ClockHeld)
         {
             // Legacy construction fixtures deliberately substitute their own runner.
             if (_smokeSession) _runner.Advance(delta, Session.Step);
             else
             {
                 long begin = System.Diagnostics.Stopwatch.GetTimestamp();
-                Session = _simulation.Advance(Session, delta);
+                long completed = _simulation.CompletedBatches;
+                Session = _simulation.Advance(Session, delta * _cpu.Status.TimeScale);
                 _lastAdvanceMs = System.Diagnostics.Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+                ObserveSimulation(completed);
                 _transportPanel.Publish(Session);
                 if (!_reportedThreadFailure && _simulation.Failure is { } reason)
                 {
@@ -280,6 +289,7 @@ public partial class Main
                 }
             }
         }
+        ObservePrestige();
         TickAnalytics(delta);
         TickManage(delta);
         _hudTime += delta;
@@ -293,7 +303,7 @@ public partial class Main
         // Keep the selected portrait in step with the shutter between HUD updates.
         if (_propertyView?.Room.DefinitionId == "electronics" && !SimulationPaused && Canvas.ElectronicsMoving(_propertyView.Room.Id))
             _propertyPhoto.QueueRedraw();
-        if (!_smokeSession && _runner.Speed > 0 && _draftWorld == null && !BlocksWorldInput)
+        if (!_smokeSession && _runner.Speed > 0 && !ClockHeld && !BlocksWorldInput)
             AdvanceAutosaves(delta);
     }
 

@@ -20,7 +20,7 @@ internal static class RetailCases
         }
         (GameSession Game, long Room) Fixture(string kind = "shop", int floor = 0, SimulationRules? tuning = null)
         {
-            var game = new GameSession(catalog, tuning ?? rules, locations);
+            var game = new GameSession(catalog, tuning ?? rules, locations, sandbox: true);
             for (var f = 1; f <= floor; f++) Must(game.World.BuildFloor(f));
             Build(game, "lobby", 0, 0); Build(game, "service-room", 16, 0);
             var room = Build(game, kind, floor == 0 ? 6 : 0, floor);
@@ -215,6 +215,7 @@ internal static class RetailCases
         test("Retail: three-day mixed twenty-floor operation resumes frozen purchases and demand cursors", () =>
         {
             var game = OperatingExampleScenario.Create(catalog, rules, locations, floorCount: 20);
+            Must(game.World.PromoteRank(2));
             var shop = Build(game, "shop", 16, 4); var cafe = game.World.Rooms.Single(room => room.DefinitionId == "cafe").Id;
             Must(game.SetProduct(shop, "shop-gifts")); Must(game.SetProduct(cafe, "cafe-lunch")); _ = StartService(game, shop);
             var resumed = Restore(game);

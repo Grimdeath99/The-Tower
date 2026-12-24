@@ -9,7 +9,7 @@ public sealed partial class GameSession
     // Historical hashes still cover every original product, cost and timing. Filter only
     // the businesses and their same-ID assortments introduced after the saved catalogue.
     // The projected rules are used exclusively for validation. Gameplay uses the full set.
-    private static SimulationRules RulesForSavedCatalogue(ContentCatalog catalog, ConstructionSnapshot world, SimulationRules rules)
+    private static SimulationRules RulesForSavedCatalogue(ContentCatalog catalog, ConstructionSnapshot world, SimulationRules rules, bool beforePrestige)
     {
         var revision = ContentFingerprint.RevisionOf(catalog, world);
         if (revision == CatalogueRevision.Current) return rules;
@@ -46,6 +46,15 @@ public sealed partial class GameSession
                 rows[rows.IndexOf(b)] = old;
             }
         }
+        if (beforePrestige) prior["promotions"] = JsonSerializer.SerializeToNode(new PromotionRule[]
+        {
+            new(2, 4, 10000, 2, 45, 30, 0, 10),
+            new(3, 12, 100000, 3, 50, 45, 0, 30),
+            new(4, 24, 250000, 4, 55, 55, 2, 60),
+            new(5, 40, 500000, 5, 60, 65, 4, 100),
+            new(6, 64, 1000000, 6, 70, 75, 6, 180),
+            new(7, 90, 1800000, 8, 80, 85, 10, 300)
+        }, SimulationRules.JsonOptions);
         return prior.Deserialize<SimulationRules>(SimulationRules.JsonOptions)!;
     }
 }

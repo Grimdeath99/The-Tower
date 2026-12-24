@@ -2912,63 +2912,51 @@
   "promotions": [
     {
       "rank": 2,
-      "population": 4,
-      "dailyProfitMinor": 10000,
-      "diversity": 2,
-      "satisfaction": 45,
-      "cleanliness": 30,
-      "hotelRooms": 0,
-      "successfulTrips": 10
+      "population": 60,
+      "satisfaction": 60,
+      "days": 2,
+      "servicePercent": 98,
+      "meanWaitMinutes": 0
     },
     {
       "rank": 3,
-      "population": 12,
-      "dailyProfitMinor": 100000,
-      "diversity": 3,
-      "satisfaction": 50,
-      "cleanliness": 45,
-      "hotelRooms": 0,
-      "successfulTrips": 30
+      "population": 250,
+      "satisfaction": 65,
+      "days": 4,
+      "servicePercent": 98,
+      "meanWaitMinutes": 8
     },
     {
       "rank": 4,
-      "population": 24,
-      "dailyProfitMinor": 250000,
-      "diversity": 4,
-      "satisfaction": 55,
-      "cleanliness": 55,
-      "hotelRooms": 2,
-      "successfulTrips": 60
+      "population": 1000,
+      "satisfaction": 75,
+      "days": 7,
+      "servicePercent": 98,
+      "meanWaitMinutes": 8
     },
     {
       "rank": 5,
-      "population": 40,
-      "dailyProfitMinor": 500000,
-      "diversity": 5,
-      "satisfaction": 60,
-      "cleanliness": 65,
-      "hotelRooms": 4,
-      "successfulTrips": 100
+      "population": 2500,
+      "satisfaction": 80,
+      "days": 7,
+      "servicePercent": 98,
+      "meanWaitMinutes": 0
     },
     {
       "rank": 6,
-      "population": 64,
-      "dailyProfitMinor": 1000000,
-      "diversity": 6,
-      "satisfaction": 70,
-      "cleanliness": 75,
-      "hotelRooms": 6,
-      "successfulTrips": 180
+      "population": 2500,
+      "satisfaction": 85,
+      "days": 7,
+      "servicePercent": 99,
+      "meanWaitMinutes": 6
     },
     {
       "rank": 7,
-      "population": 90,
-      "dailyProfitMinor": 1800000,
-      "diversity": 8,
-      "satisfaction": 80,
-      "cleanliness": 85,
-      "hotelRooms": 10,
-      "successfulTrips": 300
+      "population": 2500,
+      "satisfaction": 90,
+      "days": 14,
+      "servicePercent": 99,
+      "meanWaitMinutes": 0
     }
   ]
 }

@@ -34,7 +34,7 @@ public static partial class Program
 
         test("Neighborhood: a plant disturbs homes by frontage and floor; complaints and recovery survive a save", () =>
         {
-            var game = NewGame();
+            var game = NewGame(3);
             Build(game, "lobby", 0, 0);
             var home = Build(game, "studio", 6, 0);
             var plant = Build(game, "utility-room", 10, 0);

@@ -9,6 +9,8 @@ public static class MorningDistrictScenario
     public static GameSession Create(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations)
     {
         var game = new GameSession(catalog, rules, locations, "tokyo", "central");
+        game.World.InheritedLevels = 20;
+        game.World.AuthoringLayout = true;
         for (int level = -1; level >= -3; level--) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
         // The wider retail podium steps back above the first three floors.
         for (int level = 1; level <= 11; level++)
@@ -42,6 +44,7 @@ public static class MorningDistrictScenario
         ];
         foreach (var room in rooms) Build(game.BuildRoom(room.Room, room.Bay, room.Floor));
         game.Advance(600);
+        game.World.AuthoringLayout = false;
         return game;
     }
 

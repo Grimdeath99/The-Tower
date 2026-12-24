@@ -81,7 +81,7 @@ long Build(GameSession game, string definition, int x, int floor)
 }
 GameSession SmallTower()
 {
-    var game = NewGame();
+    var game = new GameSession(catalog, rules, locations, sandbox: true);
     for (var floor = 1; floor <= 3; floor++) Succeed(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
     Succeed(game.Transport.InstallBank(new BankDefinition(1, 29, 0, 3, [0, 1, 2, 3], 16), rules.ElevatorCostMinor));
     for (var floor = 0; floor < 3; floor++) Succeed(game.Transport.BuildStair(floor, 25, rules.StairCostMinor));
@@ -119,7 +119,7 @@ void AssertLedger(GameSession game)
     }
     Check(balance == game.World.CashMinor, "Ledger ending cash does not reconcile.");
     AssertSummary(game.LifetimeFinances);
-    Check(game.LifetimeFinances.OpeningCashMinor == 250_000_000 && game.LifetimeFinances.ClosingCashMinor == balance,
+    Check(game.LifetimeFinances.OpeningCashMinor == game.World.StartingCashMinor && game.LifetimeFinances.ClosingCashMinor == balance,
         "Lifetime opening or closing cash is wrong.");
 }
 void AssertSummary(FinancialSummary summary)
@@ -335,7 +335,7 @@ void PeriodReconciliation()
 {
     var game = SmallTower(); AdvanceToBill(game); AdvanceToBill(game); game.Advance(3600);
     Check(game.FinancialHistory.Count == 2, "Missing closed financial periods.");
-    long closing = 250_000_000;
+    long closing = game.World.StartingCashMinor;
     var windows = new List<long>();
     foreach (var summary in game.FinancialHistory.Append(game.CurrentFinances))
     {
@@ -515,7 +515,7 @@ void SevenDayMixedTower()
     foreach (var category in new[] { "Lease.Office", "Lease.Home", "Sales.Food", "Sales.Hotel", "Operations.Wages", "Operations.FacilityUpkeep", "Maintenance.Repair" })
         Check(game.World.Ledger.Any(e => e.Category == category && e.AmountMinor != 0), $"Seven-day fixture omitted real {category} activity.");
     Check(game.CompletedTrips > 100 && game.Transport.Metrics.AbandonedTrips == 0, "Financial baseline bypassed movement or overloaded transport.");
-    Check(game.World.Rank >= 2, "Normal operating example did not earn its existing first promotion.");
+    Check(game.RegisteredPopulation < 60 && game.World.Rank == 1, "The compact baseline must not promote on transient demand.");
     for (var rank = 2; rank <= game.World.Rank; rank++)
         Check(game.Notices.Count(n => n.Kind == "Promotion" && n.Text.StartsWith($"Rank {rank}:", StringComparison.Ordinal)) == 1,
             "A naturally earned rank emitted a missing or repeated promotion.");

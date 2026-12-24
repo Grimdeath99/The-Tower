@@ -8,7 +8,7 @@ public static partial class Program
 {
     private static (GameSession Game, long Office, long Depot) ServiceFixture(bool elevator = true)
     {
-        var game = NewGame();
+        var game = NewGame(2);
         Succeed(game.World.BuildFloor(1));
         Build(game, "lobby", 0, 0);
         var office = Build(game, "office", 0, 1);
@@ -196,7 +196,7 @@ public static partial class Program
             var json = JsonNode.Parse(JsonSerializer.Serialize(Rules, SimulationRules.JsonOptions))!;
             json["management"]!["serviceCleanThreshold"] = 100;
             var tuning = SimulationRules.Load(json.ToJsonString(), Catalog);
-            var game = new GameSession(Catalog, tuning, Locations);
+            var game = new GameSession(Catalog, tuning, Locations, sandbox: true);
             Succeed(game.World.BuildFloor(1));
             Build(game, "lobby", 0, 0);
             var hotel = Build(game, "hotel-room", 0, 1);

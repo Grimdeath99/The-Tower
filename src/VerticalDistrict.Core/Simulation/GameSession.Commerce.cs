@@ -60,6 +60,8 @@ public sealed partial class GameSession
             Rules.For(room.DefinitionId)!.StayDays, Tick + Rules.Management.HotelArrivalTimeoutSeconds,
             0, 0, HotelBookingStatus.Reserved, 0, 0, "");
         _hotelBookings.Add(booking.Id, booking); _bookingByPerson.Add(personId, booking.Id); _activeHotelBookings.Add(booking.Id);
+        ExpectHotelArrival(booking);
+        ReadyForArrival(booking);
         SetOp(_operations[room.Id] with { ReservationPersonId = personId });
     }
     private void QueueFoodOrder(PersonState person)
@@ -98,7 +100,11 @@ public sealed partial class GameSession
         _activeHotelBookings.Remove(booking.Id);
         int satisfaction = DemandFor(person.RoomId).Satisfaction;
         foreach (long member in booking.Members)
+        {
             _people[member] = _people[member] with { Activity = PersonActivity.Visiting, ActionAt = checkout, Satisfaction = satisfaction };
+            _prestigeHotel.GuestScores[member] = satisfaction;
+            RecordPrestigeRating(_people[member]);
+        }
         CountService();
         RecordManagementOutcome(person.RoomId, true);
         return true;
@@ -106,6 +112,7 @@ public sealed partial class GameSession
     private void CancelBooking(HotelBooking booking, string reason)
     {
         if (booking.Status is not (HotelBookingStatus.Reserved or HotelBookingStatus.Scheduled)) return;
+        _prestigeHotel.VipBookings.Remove(booking.Id);
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.Cancelled, FinishedAt = Tick, EndReason = reason,
             Plan = booking.Plan is { } plan ? ReleaseDesk(plan) : null };
         _activeHotelBookings.Remove(booking.Id);
@@ -121,6 +128,7 @@ public sealed partial class GameSession
 
     private void CheckOutHotel(HotelBooking booking)
     {
+        RecordHotelDeparture(booking);
         // A demolition can already have redirected the guest. The inventory belongs to the booking.
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedOut, FinishedAt = Tick,
             EndReason = Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };

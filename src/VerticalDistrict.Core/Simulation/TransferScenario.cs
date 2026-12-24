@@ -12,6 +12,8 @@ public static class TransferScenario
         string locationId = "tokyo", string siteId = "central")
     {
         var game = new GameSession(catalog, rules, locations, locationId, siteId);
+        game.World.InheritedLevels = 20;
+        game.World.AuthoringLayout = true;
         for (var floor = 1; floor <= TopFloor; floor++) Must(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
         Must(game.BuildRoom("lobby", 0, 0)); Must(game.BuildRoom("service-room", 6, 0));
         Must(game.BuildRoom("lobby", 16, TransferFloor));
@@ -21,6 +23,7 @@ public static class TransferScenario
         Must(game.Transport.AddCar(LowerBankId, 2, 28, rules.ElevatorCostMinor));
         Must(game.Transport.InstallBank(new BankDefinition(UpperBankId, 25, TransferFloor, TopFloor,
             [TransferFloor, TopFloor], 6), rules.ElevatorCostMinor));
+        game.World.AuthoringLayout = false;
         return game;
     }
 

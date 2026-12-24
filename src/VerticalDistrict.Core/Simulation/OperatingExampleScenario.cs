@@ -11,6 +11,8 @@ public static class OperatingExampleScenario
     {
         if (floorCount is not (4 or 20)) throw new ArgumentOutOfRangeException(nameof(floorCount), "Choose the four-floor or twenty-floor example.");
         var game = new GameSession(catalog, rules, locations, locationId, siteId, sandbox);
+        game.World.InheritedLevels = 20;
+        game.World.AuthoringLayout = true;
         for (var floor = 1; floor < floorCount; floor++) Must(game.World.BuildFloorSpan(floor, 0, ConstructionWorld.LegacyWidth));
         foreach (var room in new[] { ("lobby", 0), ("cafe", 6), ("service-room", 10) })
             Must(game.BuildRoom(room.Item1, room.Item2, 0));
@@ -27,6 +29,7 @@ public static class OperatingExampleScenario
         Must(game.Transport.InstallBank(new BankDefinition(1, 27, 0, floorCount - 1,
             Enumerable.Range(0, floorCount).ToArray(), 12, 2, 2), rules.ElevatorCostMinor));
         for (var floor = 0; floor < floorCount - 1; floor++) Must(game.Transport.BuildStair(floor, 29, rules.StairCostMinor));
+        game.World.AuthoringLayout = false;
         return game;
     }
 

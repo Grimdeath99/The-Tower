@@ -19,8 +19,7 @@ public partial class Main
         var directory = _saveDirectory == ProjectSettings.GlobalizePath("user://saves")
             ? ProjectSettings.GlobalizePath("user://vd_saves") : Path.Combine(_saveDirectory, "vd_saves");
         var library = new SaveLibrary(directory, _saveDirectory, Catalog, _rules, _locations);
-        _saves = new SaveSession(library, () => (Session, _runner.Speed),
-            DistrictProcessors.Limit >= 3 && !OS.HasFeature("web") && !OS.GetCmdlineUserArgs().Contains("--serial-simulation"));
+        _saves = new SaveSession(library, () => (Session, _runner.Speed), pool: _workers);
         _saves.Configure(_preferences.AutosaveMinutes, Preferences.AutosaveSlots);
         _browser = new SaveBrowser
         {

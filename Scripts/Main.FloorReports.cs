@@ -9,7 +9,6 @@ public partial class Main
     private FloorReport? _floorReport;
     private AnalyticsScope? _floorScope;
     private long? _floorGeneration;
-    private int _floorWorkers;
     private int _floorStamp;
     private bool _floorFinanceAvailable, _pendingFinanceAvailable;
     private string? _floorError;
@@ -29,14 +28,13 @@ public partial class Main
         catch (Exception ex) { GD.PushError(ex.GetBaseException().Message); }
     }
 
-    private void UpdateFloorReports(long generation, int workers)
+    private void UpdateFloorReports(long generation)
     {
         if (_floorGeneration != generation)
         {
             ResetFloorReports();
             _floorGeneration = generation;
         }
-        _floorWorkers = Math.Clamp(workers, 0, 4);
         bool visible = AnalyticsOpen && _analyticsTab == "Overview";
         if (_floorJobs.Pending)
         {
@@ -72,9 +70,7 @@ public partial class Main
         {
             var samples = Session.CaptureFloorSamples(_report);
             _pendingFinanceAvailable = _report.Finance.Available;
-            // Below this size the measured dispatch cost exceeds the reduction savings.
-            int workers = _report.Conditions.Rooms.Length < FloorReports.ParallelThreshold ? 0 : _floorWorkers;
-            _floorJobs.Submit(samples, _report.Tick, generation, workers);
+            _floorJobs.Submit(samples, _report.Tick, generation, _workers);
         }
         catch (Exception ex)
         {

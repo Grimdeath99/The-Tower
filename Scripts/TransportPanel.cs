@@ -392,10 +392,10 @@ public partial class TransportPanel : AcceptDialog
             + $"Queue exceeds available bank seats on floors: {overloaded} (current pressure)";
         var banks = _session.Transport.Banks.ToDictionary(b => b.Definition.Id);
         _carDetails.Text = _session.Transport.Cars.Count == 0 ? "No elevator banks installed." : string.Join("\n", _session.Transport.Cars.Select(car =>
-            $"Bank {car.BankId} / car {car.CarId} / bay {car.X + 1}: {car.State}   |   floor {car.DrawFloor:F1} → {car.TargetFloor}   |   {car.PassengerCount}/{car.Capacity} onboard   |   {banks[car.BankId].WaitingCount} bank queue"));
+            $"Bank {car.BankId} / car {car.CarId} / bay {car.X + 1}: {car.State}{(car.PowerLost ? " · No power" : "")}   |   floor {car.DrawFloor:F1} → {car.TargetFloor}   |   {car.PassengerCount}/{car.Capacity} onboard   |   {banks[car.BankId].WaitingCount} bank queue"));
         _stairDetails.Text = _session.Transport.Stairs.Count == 0 ? "No stairs or escalators installed. Both carry people up and down between adjacent floors." :
             string.Join("   •   ", _session.Transport.Stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).Select(s =>
-                $"{(s.Direction == 0 ? (s.LegacyNarrow ? "Original stairs" : "Stairs · 3 × 1") : s.LegacyNarrow ? "Original escalator" : "Escalator · 3 × 1")} {s.LowerFloor} ↔ {s.LowerFloor + 1}, bay {s.X + 1}"));
+                $"{(s.Direction == 0 ? (s.LegacyNarrow ? "Original stairs" : "Stairs · 3 × 1") : s.LegacyNarrow ? "Original escalator" : "Escalator · 3 × 1")} {s.LowerFloor} ↔ {s.LowerFloor + 1}, bay {s.X + 1}{(s.PowerLost ? " · No power" : "")}"));
         var selected = banks.GetValueOrDefault(SelectedBankId);
         var maintenance = _session.Transport.MaintenanceFor(SelectedBankId);
         _equipment.Text = _session.LiftServiceStatus(SelectedBankId);
@@ -411,7 +411,7 @@ public partial class TransportPanel : AcceptDialog
         _update.Disabled = selected == null || fleet.Any(c => c.PassengerCount > 0 || c.State == CarState.Traveling);
         _remove.Disabled = _update.Disabled || hallAssignments.Length > 0;
         _pauseCar.Disabled = chosen == null || chosen.IsOutOfService || selected?.IsOutOfService == true;
-        _resumeCar.Disabled = chosen == null || !chosen.IsOutOfService || selected?.IsOutOfService == true;
+        _resumeCar.Disabled = chosen == null || !chosen.IsOutOfService || chosen.PowerLost || selected?.IsOutOfService == true;
         _removeCar.Disabled = chosen == null || chosen.CarId == 1 || chosen.PassengerCount > 0
             || chosen.State == CarState.Traveling || hallAssignments.Any(j => j.CarId == chosen.CarId);
     }

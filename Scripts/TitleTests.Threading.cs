@@ -11,8 +11,7 @@ internal partial class TitleTests
     {
         int expected = OS.GetCmdlineUserArgs().Contains("--single-core") ? 1 : Math.Max(1, DistrictProcessors.Available / 2);
         Check(DistrictProcessors.Limit == expected, "CPU limit");
-        if (OperatingSystem.IsWindows())
-            Check(DistrictProcessors.AffinityCount == DistrictProcessors.Limit, "Process affinity");
+        Check(Game.CpuDecision.Ceiling < expected, "Default CPU budget omitted the main thread");
         await Game.BuildSecondCrossing();
         long bridge = Game.World.SkyAt(18, 25)!.Id;
         ulong start = Time.GetTicksMsec();
@@ -60,12 +59,13 @@ internal partial class TitleTests
         await Until(() => GetTree().CurrentScene is Main m && m.HasNode("TitleScreen"), "scene shutdown");
         Check(exitSave.IsCompletedSuccessfully && File.Exists(Path.Combine(Library, exitSave.Result.Id + ".vdsave")),
             "shutdown dropped the accepted save");
-        GD.Print($"THREAD_SMOKE_PASS: available={DistrictProcessors.Available} limit={DistrictProcessors.Limit} affinity={DistrictProcessors.AffinityCount} budget={DistrictProcessors.Budget}. Drag, live F5, preview, rename, load, resume, exit.");
+        GD.Print($"THREAD_SMOKE_PASS: available={DistrictProcessors.Available} limit={DistrictProcessors.Limit} singleCore={DistrictProcessors.SingleCore}. Drag, live F5, preview, rename, load, resume, exit.");
     }
 }
 
 public partial class Main
 {
+    internal CpuStatus CpuDecision => _cpu.Status;
     internal bool CheckpointComplete => _backgroundSave == null;
     internal Task<SaveEntry> BeginExitSave() => _saves.Write(SaveKind.Manual, "Exit checkpoint");
 

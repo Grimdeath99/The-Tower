@@ -35,9 +35,9 @@ public partial class Main
         var (title, detail, action) = goal switch
         {
             CivicMilestone.Lobby => ("Open the street entrance", "Choose 1 Floor and drag an entrance along G. Its left edge is where people enter the district.", "Select lobby"),
-            CivicMilestone.UpperFloor => ("Raise the first floor", "Drag across level 01 above G. For four offices and a lift, try bays 1–26. Extend by dragging over an edge.", "Select Floor"),
+            CivicMilestone.UpperFloor => ("Raise the first floor", "Build across bays 1–32 on level 01. Reserve the first 20 bays for four offices. You can extend this floor later.", "Select Floor"),
             CivicMilestone.Elevator => ("Connect the upper floor", "Drag a local elevator from G to a built bay on 01. Use F to extend short floors.", "Select local elevator"),
-            CivicMilestone.Offices => ("Lay out four offices", "Place four Offices on a connected upper floor. Each occupies five bays and can lease to eight workers.", "Select office"),
+            CivicMilestone.Offices => ("Lay out four offices", "Place four offices on level 01 in bays 1–20. Each takes five bays and can lease to eight workers.", "Select office"),
             CivicMilestone.Utility => ("Supply the district", "Place a Utility Plant on G or on a connected floor. Its staff extend the municipal supply.", "Select utility plant"),
             CivicMilestone.Maintenance => ("Give the crew a depot", "Place a Janitor Station on G. Its staff clean and repair reachable facilities. Stairs will give them access upstairs.", "Select Janitor Station"),
             CivicMilestone.Cafe => ("Open for lunch", "Place a Corner Cafe on G. Leave two nearby bays for a restroom.", "Select café"),
@@ -45,7 +45,7 @@ public partial class Main
             CivicMilestone.MorningRush => ("Watch the office rush", "Run the clock. Offices seek tenants at 08:00. Use the Traffic overlay or open Transport to see workers queue for the car.", "Run at 4×"),
             CivicMilestone.StairRoute => ("Shorten the next commute", "Place stairs on G near the lobby or the busiest offices. The stairs give workers a second route and let maintenance reach floor 01.", "Select stairs"),
             CivicMilestone.Income => ("Collect the first receipts", "Keep the offices open past 09:00 and let café customers finish service. Finances lists each lease and sale.", "View finances"),
-            CivicMilestone.Promotion => ("Close a profitable day", "At midnight the tower pays wages and upkeep. Keep the clock running for the hourly rank review. Manage shows each outstanding requirement.", "View progress"),
+            CivicMilestone.Promotion => ("Earn Established", "Extend level 01 and add four more offices in bays 21–40. Eight offices can lease to 64 workers. For two consecutive days, reach 60 workers, 60% satisfaction, 98% journey success and a positive operating result.", "View progress"),
             CivicMilestone.CompareCommutes => ("Measure another morning", "Keep the clock running through the next 08:00 rush. Compare workers’ actual arrival times with the first morning.", "Run at 4×"),
             _ => ("Civic Center established", "Your offices are leased, the café has local service and the district earned its next permit. Continue building from this tower.", "View daily report")
         };
@@ -61,7 +61,7 @@ public partial class Main
             CivicMilestone.Offices => $"{World.Rooms.Count(r => r.DefinitionId == "office" && r.Floor > 0 && Session.IsAccessible(r.Id))} / 4 reachable upper offices",
             CivicMilestone.MorningRush or CivicMilestone.StairRoute => $"{metrics.Waiting} waiting · {metrics.Riding} onboard · {Session.Tenants.Count(t => t.Kind == "Office" && t.Status == TenancyStatus.Active)} office leases",
             CivicMilestone.Income => $"{World.Ledger.Count(e => e.Category == "Lease.Office")} office rent payments · {World.Ledger.Count(e => e.Category == "Sales.Food")} café sales",
-            CivicMilestone.Promotion => $"Rank {World.Rank} · {Session.Reports.Count} closed days · {Session.CompletedTrips} trips",
+            CivicMilestone.Promotion => $"{World.Rooms.Count(r => r.DefinitionId == "office" && Session.IsAccessible(r.Id))} / 8 offices · {Session.RegisteredPopulation} registered · {_prestigeKey} for progress",
             CivicMilestone.CompareCommutes or CivicMilestone.Complete when history != null =>
                 $"Day {history.First.Day}: {history.First.MeanMinutes:0.00} game min / {history.First.Arrivals} arrivals"
                 + (history.Latest.Day == history.First.Day ? "" : $"\nDay {history.Latest.Day}: {history.Latest.MeanMinutes:0.00} game min / {history.Latest.Arrivals} arrivals"),
@@ -87,7 +87,7 @@ public partial class Main
             case CivicMilestone.MorningRush:
             case CivicMilestone.CompareCommutes: SetTool("select"); _runner.SetSpeed(4); Refresh(); break;
             case CivicMilestone.Income: OpenFinances(); break;
-            case CivicMilestone.Promotion: OpenManagementLoop(); break;
+            case CivicMilestone.Promotion: OpenPrestige(); break;
             case CivicMilestone.Complete: OpenReports(); break;
         }
     }

@@ -14,7 +14,8 @@ public sealed partial class TransportSystem
         _waitSamples.ToArray(), _abandoned, _occupiedCarTicks, _availableSeatTicks);
 
     private static CarSnapshot CaptureCar(Bank bank, Car car) => new(bank.Definition.Id, car.State, car.Floor,
-        car.TargetFloor, car.TravelStartFloor, car.Direction, car.Timer, car.Duration, car.Passengers.ToArray(), car.Id, car.OutOfService);
+        car.TargetFloor, car.TravelStartFloor, car.Direction, car.Timer, car.Duration, car.Passengers.ToArray(), car.Id, car.OutOfService)
+        { PowerLost = car.PowerLost };
 
     /// <summary>Builds a new system, so rejected snapshots cannot partially mutate the live game.</summary>
     public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot, TransportRuleset? ruleset = null)
@@ -80,6 +81,7 @@ public sealed partial class TransportSystem
         foreach (var saved in snapshot.Stairs!)
         {
             Require(saved is not null, "Missing vertical connection.");
+            Require(!saved.PowerLost || saved.Direction != 0, "Stairs cannot lose power.");
             bool narrow = saved.Direction == 0 ? narrowStairs : narrowEscalators;
             int width = profile.PlacementFor(Family(saved)).WidthBays;
             Require(!saved.LegacyNarrow || !narrow && width == 3, "Invalid legacy connection footprint.");
@@ -265,10 +267,11 @@ public sealed partial class TransportSystem
             && definition.Stops.Contains(car.TargetFloor)), "Invalid traveling car.");
         Require(car.State is not (CarState.Opening or CarState.Unloading or CarState.Boarding or CarState.Closing) || car.Timer > 0,
             "Active door phase requires a timer.");
-        var disabled = bank.OutOfService || car.IsOutOfService;
+        var disabled = bank.OutOfService || car.IsOutOfService || car.PowerLost;
         Require(!disabled || car.State is CarState.Traveling or CarState.OutOfService, "Disabled car has an invalid state.");
         Require(car.State != CarState.OutOfService || (disabled && car.Passengers!.Length == 0), "Out-of-service car cannot retain passengers.");
         target.OutOfService = car.IsOutOfService;
+        target.PowerLost = car.PowerLost;
         target.State = car.State; target.Floor = car.Floor; target.TargetFloor = car.TargetFloor;
         target.TravelStartFloor = car.TravelStartFloor; target.Direction = car.Direction;
         target.Timer = car.Timer; target.Duration = car.Duration;

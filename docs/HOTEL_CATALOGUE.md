@@ -12,14 +12,14 @@ Base upkeep is daily. Each rate covers a whole unit for one night, including mul
 
 | Design | Stable ID | Rank | Bays × floors | Beds | Guests | Build | Upkeep | Nightly | Nights | Clean |
 |---|---|---:|---|---|---:|---:|---:|---:|---:|---:|
-| Compact Single | `hotel-compact-single` | 1 | 1 × 1 | 1 single | 1 | $10,800 | $21.35 | $118 | 2 | 15 |
-| Economy Double | `hotel-economy-double` | 1 | 2 × 1 | 1 double | 2 | $15,200 | $27.30 | $160 | 2 | 18 |
-| Standard Double | `hotel-standard-double` | 1 | 3 × 1 | 1 double | 2 | $20,000 | $35 | $200 | 2 | 25 |
-| Standard Twin | `hotel-standard-twin` | 1 | 3 × 1 | 2 singles | 2 | $20,000 | $35 | $200 | 2 | 28 |
-| Business Single | `hotel-business-single` | 2 | 3 × 1 | 1 single | 1 | $20,800 | $32.90 | $212 | 1 | 21 |
-| Step-Free Double | `hotel-step-free-double` | 2 | 4 × 1 | 1 double | 2 | $24,000 | $38.15 | $200 | 2 | 30 |
-| Triple Room | `hotel-triple-room` | 2 | 4 × 1 | 3 singles | 3 | $25,600 | $45.50 | $274 | 2 | 34 |
-| Group Bunk Room | `hotel-group-bunk-room` | 2 | 4 × 1 | 3 bunk pairs | 6 | $27,600 | $57.05 | $304 | 1 | 48 |
+| Compact Single | `hotel-compact-single` | 3 | 1 × 1 | 1 single | 1 | $10,800 | $21.35 | $118 | 2 | 15 |
+| Economy Double | `hotel-economy-double` | 3 | 2 × 1 | 1 double | 2 | $15,200 | $27.30 | $160 | 2 | 18 |
+| Standard Double | `hotel-standard-double` | 3 | 3 × 1 | 1 double | 2 | $20,000 | $35 | $200 | 2 | 25 |
+| Standard Twin | `hotel-standard-twin` | 3 | 3 × 1 | 2 singles | 2 | $20,000 | $35 | $200 | 2 | 28 |
+| Business Single | `hotel-business-single` | 3 | 3 × 1 | 1 single | 1 | $20,800 | $32.90 | $212 | 1 | 21 |
+| Step-Free Double | `hotel-step-free-double` | 3 | 4 × 1 | 1 double | 2 | $24,000 | $38.15 | $200 | 2 | 30 |
+| Triple Room | `hotel-triple-room` | 3 | 4 × 1 | 3 singles | 3 | $25,600 | $45.50 | $274 | 2 | 34 |
+| Group Bunk Room | `hotel-group-bunk-room` | 3 | 4 × 1 | 3 bunk pairs | 6 | $27,600 | $57.05 | $304 | 1 | 48 |
 | Family Room | `hotel-family-room` | 3 | 4 × 1 | 1 double + 1 bunk pair | 4 | $28,400 | $50.05 | $290 | 3 | 38 |
 | Extended-Stay Studio | `hotel-extended-stay-studio` | 3 | 5 × 1 | 1 double | 2 | $34,200 | $55.30 | $298 | 5 | 44 |
 | Business King | `hotel-business-king` | 3 | 4 × 1 | 1 king | 2 | $32,200 | $52.15 | $332 | 2 | 32 |
@@ -46,10 +46,10 @@ Base upkeep is daily. Each rate covers a whole unit for one night, including mul
 
 | Facility | Stable ID | Rank | Bays × floors | Build | Upkeep | Staff | Coverage |
 |---|---|---:|---|---:|---:|---:|---|
-| Hotel Reception | `hotel-reception` | 1 | 2 × 1 | $20,600 | $32.20 | 2 | 24 desk actions per hour |
-| Housekeeping Station | `hotel-housekeeping` | 1 | 2 × 1 | $18,400 | $29.05 | 3 | 3 concurrent cleaning jobs |
-| Luggage Storage | `hotel-luggage` | 2 | 2 × 1 | $11,200 | $14.70 | 1 | 24 guest parties at once |
-| Hotel Linen and Laundry | `hotel-laundry` | 2 | 2 × 1 | $22,400 | $36.05 | 1 | 12 sets per hour, 40 clean sets stored |
+| Hotel Reception | `hotel-reception` | 3 | 2 × 1 | $20,600 | $32.20 | 2 | 24 desk actions per hour |
+| Housekeeping Station | `hotel-housekeeping` | 3 | 2 × 1 | $18,400 | $29.05 | 3 | 3 concurrent cleaning jobs |
+| Luggage Storage | `hotel-luggage` | 3 | 2 × 1 | $11,200 | $14.70 | 1 | 24 guest parties at once |
+| Hotel Linen and Laundry | `hotel-laundry` | 3 | 2 × 1 | $22,400 | $36.05 | 1 | 12 sets per hour, 40 clean sets stored |
 | Concierge Desk | `hotel-concierge` | 3 | 2 × 1 | $17,000 | $22.40 | 1 | 8 requests per hour |
 | Guest Breakfast Room | `hotel-breakfast` | 3 | 5 × 1 | $37,200 | $57.75 | 3 | 24 seats, 32 meals per hour |
 | Room Service Pantry | `hotel-pantry` | 4 | 2 × 1 | $25,000 | $36.05 | 2 | 12 orders prepared per hour |

@@ -158,6 +158,8 @@ public sealed partial class GameSession
         }
         var result = World.DemolishRoom(id);
         if (!result.Success) return result;
+        StopShowcase(id);
+        _prestigeEvents.Landmarks.Remove(id);
         movePeople();
         foreach (var t in _visits.Values.Where(t => t.RoomId == id).ToArray()) _visits.Remove(t.PersonId);
         _leisure.Remove(id);

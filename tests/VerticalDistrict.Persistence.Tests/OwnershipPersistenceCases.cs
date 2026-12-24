@@ -49,9 +49,12 @@ internal sealed class OwnershipPersistenceCases(ContentCatalog catalog, Simulati
         Reject(old, root => root["rulesFingerprint"] = newRules);
         original["world"]!["contentFingerprint"] = ContentFingerprint.ForLobbyCatalog(catalog);
         original["rulesFingerprint"] = newRules;
-        Check(JsonNode.DeepEquals(original, current), "Migration changed more than the two fingerprints.");
+        CatalogueMigration.ExpectFirstDayPrestige(original);
+        Check(JsonNode.DeepEquals(original, current), "Migration changed more than the fingerprints and initial prestige evidence.");
 
         var copy = Read(migrated);
+        Check(!copy.BuildRoom("hotel-standard-double", 32, 0).Success, "An old hotel authorized new rooms before the permit.");
+        Must(copy.World.PromoteRank(3));
         Must(copy.BuildRoom("hotel-standard-double", 32, 0));
         Must(copy.BuildRoom("hotel-standard-twin", 35, 0));
         var expanded = copy.Serialize();

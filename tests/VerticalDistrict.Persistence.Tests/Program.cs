@@ -743,7 +743,7 @@ internal static class Program
 
     private static (GameSession Session, long Office) InspectionTower(int topFloor = 4, bool transfer = false)
     {
-        var game = Session();
+        var game = new GameSession(_catalog, _rules, _locations, sandbox: true);
         for (var floor = 1; floor <= topFloor; floor++) Success(game.World.BuildFloor(floor));
         Success(game.BuildRoom("lobby", 0, 0));
         var office = game.BuildRoom("office", 0, topFloor);

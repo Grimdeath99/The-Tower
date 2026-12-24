@@ -49,7 +49,7 @@ public partial class Main
 
     private GameSession PlacementFixture(bool splitRoof = false)
     {
-        var fixture = OfficeCommuteScenario.Create(Catalog, _rules, _locations, officeCount: 1, elevatorCapacity: 8);
+        var fixture = OfficeCommuteScenario.Create(Catalog, _rules, _locations, officeCount: 1, elevatorCapacity: 8, sandbox: true);
         fixture.Advance(800);
         if (splitRoof)
         {
@@ -358,7 +358,7 @@ public partial class Main
 
     private async Task VerifyShaftThroughEntrance()
     {
-        Session = new GameSession(Catalog, _rules, _locations);
+        Session = new GameSession(Catalog, _rules, _locations, sandbox: true);
         ResetSessionView(); _runner.SetSpeed(0);
         if (!Session.BuildLobby(0, 6, 20, 3).Success || !World.BuildFloorSpan(3, 6, 20).Success)
             throw new Exception("Cannot prepare the tall entrance for a shaft drag.");
@@ -397,7 +397,7 @@ public partial class Main
         content["transport"]!["placement"]![0]!["horizontalClearanceBays"] = 2;
         content["transport"]!["escalatorIncludesReturnLane"] = true;
         var custom = SimulationRules.Load(content.ToJsonString(), Catalog);
-        Session = new GameSession(Catalog, custom, _locations); ResetSessionView(); _runner.SetSpeed(0);
+        Session = new GameSession(Catalog, custom, _locations, sandbox: true); ResetSessionView(); _runner.SetSpeed(0);
         if (!World.BuildFloorSpan(1, 0, ConstructionWorld.LegacyWidth).Success || !Session.Transport.InstallBank(new(1, 10, 0, 1, [0, 1]), custom.ElevatorCostMinor).Success)
             throw new Exception("Configured-clearance fixture failed.");
         await ChooseTransportTool("stair"); FramePlacement(6, 0); await PointerMove(6, 0);

@@ -481,7 +481,7 @@ public partial class TowerCanvas : Control
             float y = -stair.LowerFloor * Story;
             if (y * Zoom + Origin.Y < 0 || (y - floors * Story - 43) * Zoom + Origin.Y > Size.Y) continue;
             if (stair.LowerFloor == start)
-                DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color, floors);
+                DrawStairwell(stair.X, stair.LowerFloor, width, stair.Direction, color, floors, stair.PowerLost);
             if (OwnerGame.SelectedConnection == (stair.LowerFloor, stair.X))
             {
                 int height = Story;

@@ -1,5 +1,6 @@
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
+using VerticalDistrict.Core.Transport;
 using VerticalDistrict.Core.Simulation;
 
 internal static class GameSessionUtilityCases
@@ -10,6 +11,8 @@ internal static class GameSessionUtilityCases
         cases.Add(("Utilities live: two-bay placement and rejected purchase preserve balances", Purchase));
         cases.Add(("Utilities live: forecast pressure and dry inlet at a 36F hotel", Hotel));
         cases.Add(("Utilities live: reserve, priority, closure, relocation and outage continue on load", Battery));
+        cases.Add(("Drive power: battery exhaustion during a saved commute and safe unloading", DriveOutage));
+        cases.Add(("Drive power: outage, stairs, escalator routes and recovery", EscalatorPower));
         cases.Add(("Utilities live: exhausted battery reads empty before and after reload", Exhaustion));
         cases.Add(("Utilities live: one fuel delivery across an outage save", Refuel));
         cases.Add(("Utilities live: data loss affects satisfaction independently of basic service", DataQuality));
@@ -156,6 +159,75 @@ internal static class GameSessionUtilityCases
             game.Advance(120);
             copied.Advance(120);
             Check(game.Serialize() == copied.Serialize(), "Reload changed outage continuation");
+        }
+
+        void DriveOutage()
+        {
+            var game = Tower(3);
+            long battery = Build(game, "battery-bank", 4, 1);
+            Must(game.Transport.InstallBank(new(1, 25, 0, 3, [0, 1, 2, 3], 8, 120, 1), rules.ElevatorCostMinor));
+            Build(game, "office", 0, 3);
+            bool Riding() => game.Transport.Cars.Single() is { State: CarState.Traveling, PassengerCount: > 0 };
+            for (int i = 0; i < 1800 && !Riding(); i++) game.Step();
+            Check(Riding() && game.InventoryFor(battery).Stored > 0, "Morning commuters did not board on battery-backed power");
+            // Give the battery exactly the energy for the next metered minute.
+            var snapshot = game.CaptureSnapshot();
+            var stores = snapshot.Utilities!.Inventories;
+            stores[battery] = stores[battery] with { Stored = 4d / 60 };
+            game = GameSession.Deserialize(catalog, rules, locations,
+                System.Text.Json.JsonSerializer.Serialize(snapshot, SimulationRules.JsonOptions));
+            var replay = game.ForkForSimulation();
+            using var pool = new TowerWorkerPool(4);
+            using var lane = new SimulationLane(new FixedStepRunner(rules), pool);
+            void Edit(Func<GameSession, CommandResult> edit)
+            {
+                Must(edit(game));
+                Must(edit(lane.Command(replay)));
+            }
+            void Compare(int ticks)
+            {
+                game.Advance(ticks);
+                replay = PoolCases.Drain(lane, lane.Advance(replay, ticks / (double)rules.GameSecondsPerRealSecond));
+                Check(game.Serialize() == replay.Serialize(), $"Drive outage diverged at {game.Tick} with {pool.Applied} workers.");
+            }
+            Edit(g => g.SetUtilitySupply("Grid", false));
+            Compare(60 - (int)(game.Tick % 60));
+            Check(game.InventoryFor(battery).Stored < 1e-8 && Riding(), "Battery did not empty during travel");
+            Compare(1);
+            var car = game.Transport.Cars.Single();
+            Check(car.IsOutOfService && Riding(), "Lost power did not preserve the current segment");
+            Check(!game.Transport.CanReach(0, 25, 3, 25), "Disabled car still accepted new calls");
+            replay = Reload(replay);
+            lane.ReplaceWorld();
+            pool.RequestWidth(1);
+            Compare(370);
+            Check(game.Transport.Cars.Single() is { State: CarState.OutOfService, PassengerCount: 0 } landed
+                && landed.Floor == car.TargetFloor, "Car did not unload at the next landing");
+            pool.RequestWidth(0);
+            Edit(g => g.Transport.SetBankOutOfService(1, true));
+            Edit(g => g.SetUtilitySupply("Grid", true));
+            Compare(1);
+            Check(game.Transport.Cars.Single().IsOutOfService, "Restoring power cleared a manual shutdown");
+            pool.RequestWidth(4);
+            Edit(g => g.Transport.SetBankOutOfService(1, false));
+            Compare(1);
+            Check(game.Transport.CanReach(0, 25, 3, 25), "Repaired lift never came back");
+        }
+
+        void EscalatorPower()
+        {
+            var game = Tower(2);
+            Must(game.Transport.BuildEscalator(1, 7, 1, rules.EscalatorCostMinor));
+            Must(game.Transport.BuildStair(0, 19, rules.StairCostMinor));
+            Check(game.Transport.CanReach(0, 19, 2, 7), "Powered connection unavailable");
+            Must(game.SetUtilitySupply("Grid", false));
+            game.Step();
+            game = Reload(game);
+            Check(!game.Transport.CanReach(1, 7, 2, 7) && game.Transport.CanReach(0, 19, 1, 19),
+                "A blackout left an escalator running or stopped ordinary stairs");
+            Must(game.SetUtilitySupply("Grid", true));
+            game.Step();
+            Check(game.Transport.CanReach(0, 19, 2, 7), "Stale outage survived grid recovery");
         }
 
         void Exhaustion()

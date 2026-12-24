@@ -116,7 +116,7 @@ public static partial class Program
 
         test("Manage edits: a blocked request stays one physical job across save, dispatch and completion", () =>
         {
-            var game = NewGame();
+            var game = NewGame(2);
             Succeed(game.World.BuildFloor(1));
             Build(game,"lobby",0,0);
             var room = Build(game,"office",0,1);
@@ -144,7 +144,7 @@ public static partial class Program
 
         test("Manage edits: a shop can stop trading, resume and preserve the new offer on reload", () =>
         {
-            var game = NewGame();
+            var game = NewGame(2);
             Build(game,"lobby",0,0);
             var id = Build(game,"shop",6,0);
             Check(game.RoomEdits(id).Contains(RoomEdit.Staff) && game.RoomEdits(id).Contains(RoomEdit.Price) &&
@@ -167,7 +167,7 @@ public static partial class Program
                 game.Tick,"Fixture.Cash",null,"Change funding after opening the insulation form."));
             var bytes = game.Serialize();
             Check(!game.ApplyRoomEdit(quote).Success && game.Serialize() == bytes,"Unfunded upgrade ran.");
-            game = NewGame();
+            game = NewGame(4);
             Build(game,"lobby",0,0);
             var hall = Build(game,"event-hall",6,0);
             var film = Build(game,"cinema",16,0);

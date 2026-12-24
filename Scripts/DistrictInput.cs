@@ -25,6 +25,8 @@ internal static class DistrictInput
     [
         new("pause", "Pause or resume", Key.Space),
         new("menu", "Open pause menu", Key.P),
+        new("prestige", "Tower prestige", Key.F7),
+        new("performance", "CPU & performance", Key.F8),
         new("speed_1", "Normal speed", Key.Key1, Context: Scope.OutsideLobby),
         new("speed_2", "Double speed", Key.Key2, Context: Scope.OutsideLobby),
         new("speed_4", "Four times speed", Key.Key3, Context: Scope.OutsideLobby),

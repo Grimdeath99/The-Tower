@@ -6,6 +6,9 @@ using VerticalDistrict.Core.Persistence;
 using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
+if (args is ["--live-cpu"]) return CpuDiagnostic.Run();
+if (args is ["--background-cpu"]) return CpuDiagnostic.Background();
+
 var dataPath = Path.Combine(AppContext.BaseDirectory, "Data");
 var catalog = ContentCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "construction.catalog.json")));
 var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "locations.json")));
@@ -18,6 +21,11 @@ if (args is ["--reopen-bridge", var folder])
     return 0;
 }
 var cases = new List<(string Name, Action Test)>();
+CpuPolicyCases.Register(cases);
+PrestigeEventCases.Register(cases, catalog, rules, locations);
+cases.Add(("Commerce: shopper arriving during a blackout leaves unpaid across save and recovery",
+    () => CpuCommerceCases.Blackout(catalog, rules, locations)));
+new PoolCases(catalog, rules, locations).Register(cases);
 UtilitySolverCases.Register(cases);
 GameSessionUtilityCases.Register(cases, catalog, rules, locations);
 cases.Add(("Duplex entrances use public routes and private stairs stay inside one household",
@@ -151,7 +159,7 @@ cases.Add(("Management rejects invalid changes without changing state", () =>
 }));
 cases.Add(("Hotel reserves one room before arrival and charges one stay", () =>
 {
-    var game = Tower(); var hotel = Build(game, "hotel-room", 0, 2);
+    var game = Tower(sandbox: true); var hotel = Build(game, "hotel-room", 0, 2);
     Until(game, () => Op(game, hotel).ReservationPersonId != null, 8 * 3600, "Hotel failed to reserve a guest");
     Check(game.ReservedCapacity(hotel) == 1, "Hotel reservation exceeds one room.");
     Check(game.Occupancy(hotel) == 0, "Reservation teleported guest into hotel.");
@@ -164,7 +172,7 @@ cases.Add(("Hotel reserves one room before arrival and charges one stay", () =>
 }));
 cases.Add(("Hotel checkout remains dirty until staffed cleaning physically completes", () =>
 {
-    var game = Tower(); var hotel = Build(game, "hotel-room", 0, 2);
+    var game = Tower(sandbox: true); var hotel = Build(game, "hotel-room", 0, 2);
     Until(game, () => game.Occupancy(hotel) == 1, 8 * 3600, "Hotel never opened a stay");
     Succeed(game.SetOpen(hotel, false));
     Until(game, () => Op(game, hotel).Dirty && game.People.All(p => p.RoomId != hotel), 3600, "Checkout did not leave the room dirty");
@@ -199,7 +207,7 @@ cases.Add(("Condominium sale and buyback preserve the original ownership price",
 }));
 cases.Add(("Maintenance cannot repair across a disconnected service route", () =>
 {
-    var game = Tower(); var office = Build(game, "office", 0, 1);
+    var game = Tower(sandbox: true); var office = Build(game, "office", 0, 1);
     game.Advance(18 * 3600);
     Check(Op(game, office).Condition < 85, "Test room did not age into a maintenance need.");
     Succeed(game.Transport.SetBankOutOfService(1, true));
@@ -224,7 +232,7 @@ cases.Add(("Maintenance cannot repair across a disconnected service route", () =
 }));
 cases.Add(("Event preparation charges once and ticket revenue requires guests", () =>
 {
-    var game = Tower(); var hall = Build(game, "event-hall", 0, 1);
+    var game = Tower(sandbox: true); var hall = Build(game, "event-hall", 0, 1);
     var before = game.World.CashMinor;
     Succeed(game.ScheduleEvent(hall));
     var prepared = game.World.CashMinor;
@@ -251,7 +259,7 @@ cases.Add(("Room and transport placement preserve separate occupancy channels an
 {
     foreach (var transportFirst in new[] { false, true })
     {
-        var game = Tower(bank: false);
+        var game = Tower(bank: false, sandbox: true);
         void PlaceTransport()
         {
             Succeed(game.Transport.InstallBank(new(1, 29, 0, 3, [0, 1, 2, 3]), rules.ElevatorCostMinor));
@@ -295,7 +303,7 @@ cases.Add(("Room and transport placement preserve separate occupancy channels an
     foreach (var elevator in new[] { false, true })
     foreach (var transportFirst in new[] { false, true })
     {
-        var game = Tower(bank: false, tuning: restrictedRules);
+        var game = Tower(bank: false, sandbox: true, tuning: restrictedRules);
         CommandResult Place() => elevator
             ? game.Transport.InstallBank(new(1, 29, 0, 3, [0, 1, 2, 3]), rules.ElevatorCostMinor)
             : game.Transport.BuildStair(1, 29, rules.StairCostMinor);
@@ -574,7 +582,7 @@ cases.Add(("Active elevator travel survives session save and deterministic conti
 }));
 cases.Add(("Three-day mixed tower preserves passenger ownership and exact finances", () =>
 {
-    var game = Tower();
+    var game = Tower(sandbox: true);
     Build(game, "service-room", 6, 0); Build(game, "security-room", 9, 0);
     Build(game, "office", 0, 1); Build(game, "cafe", 5, 1); Build(game, "studio", 9, 1);
     Build(game, "hotel-room", 0, 2); Build(game, "hotel-room", 3, 2); Build(game, "condo", 6, 2);
@@ -595,7 +603,7 @@ cases.Add(("Release progression requires real success and defines all seven rank
     game.Advance(3 * 86400);
     Check(game.World.Rank == 1, "Empty tower automatically promoted.");
 }));
-cases.Add(("An explicit low-threshold fixture exercises rank two through seven and continued play", () =>
+cases.Add(("Empty thresholds cannot bypass the seven-rank progression rules", () =>
 {
     var node = JsonNode.Parse(rulesJson)!.AsObject();
     foreach (var promotion in node["promotions"]!.AsArray())
@@ -603,13 +611,9 @@ cases.Add(("An explicit low-threshold fixture exercises rank two through seven a
         foreach (var key in new[] { "population", "dailyProfitMinor", "satisfaction", "cleanliness", "hotelRooms", "successfulTrips" }) promotion![key] = 0;
         promotion!["diversity"] = 1;
     }
-    var fixture = SimulationRules.Load(node.ToJsonString(), catalog);
-    var game = Tower(tuning: fixture); Build(game, "office", 0, 1);
-    var seen = new HashSet<int> { game.World.Rank };
-    for (var hour = 0; hour < 36 && game.World.Rank < 7; hour++) { game.Advance(3600); seen.Add(game.World.Rank); }
-    Check(seen.SetEquals(Enumerable.Range(1, 7)), "Progression did not traverse all seven ranks.");
-    var tick = game.Tick; game.Advance(3600);
-    Check(game.World.Rank == 7 && game.Tick == tick + 3600, "Final rank prevents continued simulation.");
+    try { SimulationRules.Load(node.ToJsonString(), catalog); }
+    catch (ContentValidationException) { return; }
+    throw new Exception("An empty tower could bypass daily evidence and the final assessment.");
 }));
 
 cases.Add(("Office commute factory purchases one accessible normal-budget scenario", () =>
@@ -742,8 +746,10 @@ cases.Add(("Office commute rejects occupied edits atomically and recovers discon
         && game.Transport.Cars[0].State == CarState.Idle, 1200, "Workers did not settle into offices");
     var people = game.People.Select(p => p.Id).ToHashSet();
     Succeed(game.Transport.ConfigureBank(bank with { Stops = [0, 1, 2] }));
+    var outbound = game.CaptureSnapshot().Prestige!.Career.Requests;
     foreach (var office in game.World.Rooms.Where(r => r.DefinitionId == "office")) Succeed(game.SetOpen(office.Id, false));
     game.Advance(120);
+    Check(game.CaptureSnapshot().Prestige!.Career.Requests == outbound + 24, "Unserved return trips were missed or counted twice.");
     Check(game.People.Count == 24 && game.People.All(p => p.Activity == PersonActivity.Stranded), "Disconnected departures disappeared or bypassed the missing stop.");
     Check(game.Transport.Journeys.All(j => j.Floor == 3 && j.State == JourneyState.Arrived), "Disconnected workers changed physical floor.");
     ValidateOwnership(game);

@@ -4,7 +4,7 @@ public sealed partial class TransportSystem
 {
     private static ShaftDefinition[] ShaftDefinitions(BankDefinition definition)
         => [new(1, definition.X), .. definition.AdditionalShafts ?? []];
-    private static bool IsUnavailable(Bank bank, Car car) => bank.OutOfService || car.OutOfService;
+    private static bool IsUnavailable(Bank bank, Car car) => bank.OutOfService || car.OutOfService || car.PowerLost;
 
     // Cars share permanent halls only. Removing a temporary stair landing
     // across a tall lobby must never split a bank or orphan a car assignment.

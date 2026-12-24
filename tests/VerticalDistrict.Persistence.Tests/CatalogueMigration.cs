@@ -1,11 +1,24 @@
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Persistence;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Persistence.Tests;
 
 internal static class CatalogueMigration
 {
+    // Both historical fixtures were saved partway through day one. Reconstruct
+    // the expected empty career and retain only outstanding journey baselines.
+    internal static void ExpectFirstDayPrestige(JsonNode expected)
+    {
+        var career = new PrestigeLedger { SkipThrough = 1 };
+        foreach (var trip in expected["transport"]!["journeys"]!.AsArray())
+            if ((string?)trip!["state"] is "Walking" or "Riding" or "Waiting")
+                career.Active.Add((long)trip["personId"]!, new PrestigeTrip(0, 0));
+        expected["prestige"] = JsonSerializer.SerializeToNode(new PrestigeSave(2, career, new(), new()), SimulationRules.JsonOptions);
+    }
+
     internal static (string Catalog, string Rules) BeforeStationCapacity(string catalog, string rules)
     {
         var old = JsonNode.Parse(catalog)!;
@@ -50,6 +63,16 @@ internal static class CatalogueMigration
     internal static void BeforeShops(JsonObject projected)
     {
         BeforeDecor(projected);
+        projected["promotions"] = JsonNode.Parse("""
+            [
+                {"rank":2,"population":4,"dailyProfitMinor":10000,"diversity":2,"satisfaction":45,"cleanliness":30,"hotelRooms":0,"successfulTrips":10},
+                {"rank":3,"population":12,"dailyProfitMinor":100000,"diversity":3,"satisfaction":50,"cleanliness":45,"hotelRooms":0,"successfulTrips":30},
+                {"rank":4,"population":24,"dailyProfitMinor":250000,"diversity":4,"satisfaction":55,"cleanliness":55,"hotelRooms":2,"successfulTrips":60},
+                {"rank":5,"population":40,"dailyProfitMinor":500000,"diversity":5,"satisfaction":60,"cleanliness":65,"hotelRooms":4,"successfulTrips":100},
+                {"rank":6,"population":64,"dailyProfitMinor":1000000,"diversity":6,"satisfaction":70,"cleanliness":75,"hotelRooms":6,"successfulTrips":180},
+                {"rank":7,"population":90,"dailyProfitMinor":1800000,"diversity":8,"satisfaction":80,"cleanliness":85,"hotelRooms":10,"successfulTrips":300}
+            ]
+            """);
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>()
             .Where(b => (string?)b["model"] == "Shop" && (string?)b["id"] != "shop"

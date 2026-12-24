@@ -122,6 +122,7 @@ public sealed partial class GameSession
         var booking = new HotelBooking(id,room.Id,first,Tick,_operations[room.Id].PriceMinor,nights,deadline,0,0,
             HotelBookingStatus.Scheduled,0,0,"") { Plan = plan };
         _hotelBookings.Add(id,booking);
+        ExpectHotelArrival(booking);
         foreach (long person in booking.Members) _bookingByPerson.Add(person,id);
         _activeHotelBookings.Add(id);
         if (Day == plan.ArrivalDay) AdmitScheduled(booking);

@@ -1,11 +1,12 @@
 using Godot;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
 /// <summary>One draft and one modal stack for both ways into the settings screen.</summary>
 public partial class SettingsControls : Control
 {
-    internal enum Section { Display, Audio, Controls, Interface, Saving, Backgrounds }
+    internal enum Section { Display, Audio, Controls, Interface, Saving, Backgrounds, Performance }
     private enum Overlay { None, Listening, Conflict, Trial }
     private Overlay _overlay;
     private Section _category;
@@ -29,8 +30,10 @@ public partial class SettingsControls : Control
     internal bool Listening => _overlay == Overlay.Listening;
 
     internal void Open(SettingsOrigin origin, DistrictSettings store, DistrictDisplay display, DistrictAudio audio,
-        Action<PlayerPrefs> runtime, Action<bool> motion, Action close, bool toggleScreen)
+        Action<PlayerPrefs> runtime, Action<bool> motion, Action close, bool toggleScreen, bool performance,
+        Func<(CpuStatus Status, WorkerMetrics Pool)> readCpu)
     {
+        _readCpu = readCpu;
         _store = store;
         _display = display;
         _audio = audio;
@@ -39,7 +42,7 @@ public partial class SettingsControls : Control
         _close = close;
         Draft = store.Current;
         BuildScreen(origin);
-        Select(Section.Display);
+        Select(performance ? Section.Performance : Section.Display);
         Message(string.Join(" ", new[] { store.LoadWarning, display.StartupWarning }.Where(s => s.Length > 0)), true);
         if (toggleScreen)
         {
@@ -75,6 +78,7 @@ public partial class SettingsControls : Control
                 WindowHeight = DistrictDisplay.Available ? d.WindowHeight : Draft.WindowHeight,
                 Monitor = DistrictDisplay.Available ? d.Monitor : Draft.Monitor,
                 FrameLimit = d.FrameLimit, VSync = DistrictDisplay.VSyncAvailable ? d.VSync : Draft.VSync },
+            Section.Performance => Draft with { Cpu = d.Cpu },
             Section.Audio => Draft with { MasterVolume = d.MasterVolume, Volume = d.Volume,
                 InterfaceVolume = d.InterfaceVolume, MusicVolume = d.MusicVolume },
             Section.Controls => Draft with { Bindings = d.Bindings, PanSpeed = d.PanSpeed,
@@ -173,6 +177,7 @@ public partial class SettingsControls : Control
 
     public override void _Process(double delta)
     {
+        if (PerformanceOpen && !_closing) RefreshCpuStatus();
         if (_overlay != Overlay.Trial || _closing) return;
         var left = _display.SecondsRemaining;
         if (left == 0) { Revert("Time expired. Previous display restored."); return; }
@@ -256,6 +261,13 @@ public partial class SettingsControls : Control
             return;
         }
         if (!e.Pressed) return;
+        if (_overlay == Overlay.None && _origin == SettingsOrigin.Gameplay && PerformanceOpen &&
+            DistrictInput.Match(e, false) == "performance")
+        {
+            GetViewport().SetInputAsHandled();
+            Cancel();
+            return;
+        }
         if (HandleNavigation(e, key)) GetViewport().SetInputAsHandled();
     }
 }

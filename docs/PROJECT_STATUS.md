@@ -1,5 +1,11 @@
 # Vertical District project status
 
+## 2026-12-24 · Tower prestige
+
+[Career guide and controls](PROGRESSION.md) · F7 opens the objective, international programs, hotel coverage, history and rewards. The C# simulation evaluates every connected wing together at midnight. Rank, permits, evidence and assessment retries persist through saves. The guided Civic Center starts with $350,000 to support eight offices. Existing saves retain their balances.
+
+The progression suite checks the standard thresholds across 13 locations and compares the first promotion across serial play, a reload and a four-worker replay. The optional 32-office Tokyo run reached District on day six. The hotel assessment fixture combines a live hotel and prepared 14-day evidence. A full seven-rank campaign in every location remains unverified.
+
 ## 2026-12-18 · Sky Lobbies and Skybridges
 
 [Windows x64 ZIP](../artifacts/VerticalDistrict-Sky-Transfers-Windows-x64.zip) · [Guide](SKY_TRANSFERS.md) · [Traffic view](sky-traffic.png)

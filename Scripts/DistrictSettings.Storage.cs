@@ -2,6 +2,7 @@ using Godot;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -107,6 +108,12 @@ public sealed partial class DistrictSettings
                 WindowHeight = resetWindow ? d.WindowHeight : height,
                 VSync = Read("display", "vsync", d.VSync),
                 FrameLimit = Read("display", "fps", d.FrameLimit),
+                Cpu = new CpuSettings(
+                    (CpuProfile)Read("cpu", "profile", (int)d.Cpu.Profile),
+                    (CpuScaling)Read("cpu", "scaling", (int)d.Cpu.Scaling),
+                    Read("cpu", "reserve", d.Cpu.Reserve),
+                    Read("cpu", "max_workers", d.Cpu.MaxWorkers),
+                    (CpuBackground)Read("cpu", "background", (int)d.Cpu.Background)),
                 BackgroundQuality = Read("background", "quality", d.BackgroundQuality),
                 AmbientAnimation = Read("background", "ambient_animation", d.AmbientAnimation),
                 BackgroundParallax = Read("background", "parallax", d.BackgroundParallax),
@@ -153,6 +160,11 @@ public sealed partial class DistrictSettings
         cfg.SetValue("display", "height", p.WindowHeight);
         cfg.SetValue("display", "vsync", p.VSync);
         cfg.SetValue("display", "fps", p.FrameLimit);
+        cfg.SetValue("cpu", "profile", (int)p.Cpu.Profile);
+        cfg.SetValue("cpu", "scaling", (int)p.Cpu.Scaling);
+        cfg.SetValue("cpu", "reserve", p.Cpu.Reserve);
+        cfg.SetValue("cpu", "max_workers", p.Cpu.MaxWorkers);
+        cfg.SetValue("cpu", "background", (int)p.Cpu.Background);
         cfg.SetValue("background", "quality", p.BackgroundQuality);
         cfg.SetValue("background", "ambient_animation", p.AmbientAnimation);
         cfg.SetValue("background", "parallax", p.BackgroundParallax);

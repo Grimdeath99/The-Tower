@@ -11,7 +11,8 @@ public partial class Main
     private async Task VerifyTransportAccessInspection()
     {
         void Must(CommandResult result) { if (!result.Success) throw new Exception(result.Message); }
-        Session = new GameSession(Catalog, _rules, _locations);
+        // The panel converts the second lift into a rank-2 service bank.
+        Session = new GameSession(Catalog, _rules, _locations, sandbox: true);
         Must(Session.World.BuildFloor(1));
         Must(Session.BuildRoom("lobby", 0, 0)); Must(Session.BuildRoom("service-room", 8, 0));
         var room = Session.BuildRoom("office", 0, 1); Must(room); var roomId = room.EntityId!.Value;

@@ -4,7 +4,7 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
-On Windows the game uses at most half the logical processors available at launch, rounded down with a minimum of one. To play on one logical processor, launch with `-- --single-core`. Both modes use the same saves. See [CPU limits, simulation and test results](docs/THREADING.md).
+Open **Settings → CPU & performance** from the title or pause menu, or press **F8** while playing. Balanced automatically scales game workers within half the logical processors, counting the main thread. The OS schedules Godot's own threads separately. Choose **Worker limit → 0 · Single core** or launch with `-- --single-core` for serial play. All modes use the same saves. See [CPU settings, scheduling and test results](docs/THREADING.md).
 
 Press **U** and select [Operations](docs/UTILITIES.md#operations) for the six crew rooms. The [utilities guide](docs/UTILITIES.md) covers the 30 specialist rooms. Preview water pressure at a 36F hotel, trace an outage and manage backup supplies. [Implementation notes and tests](docs/UTILITY_INTEGRATION.md) explain the simulation and its data sources.
 
@@ -14,7 +14,7 @@ Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted 
 
 **Continue** opens the newest compatible primary save at its saved speed. **Load Game** lets you choose a tower and checkpoint by name, location or preview. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen guide](docs/TITLE_SCREEN.md)
 
-For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $250,000, build your first offices and compare two mornings of actual worker travel. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
+For a guided start, choose **New Game → Civic Center tutorial**. You begin at 06:00 with $350,000, build your first offices and compare two mornings of actual worker travel. Open **F7 → [Tower prestige](docs/PROGRESSION.md)** for objectives, permanent permits, international events and the final hotel assessment. **Manage → District → New district** offers the 13 regional locations, operating examples, empty sites, transport scenarios and sandbox play.
 
 ## Animated Subway
 
@@ -122,7 +122,7 @@ Use Godot **4.7.2 stable .NET** and .NET SDK **10.0.301**. Projects target net8.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
 ```
 
-The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites and checks gameplay headlessly, including a live save and reload at the default CPU limit and on one processor. It installs no software. To supply an engine path explicitly:
+The script locates the matching installed engine, generates an ignored local NuGet feed configuration, builds the solution, runs seven test suites and checks gameplay headlessly, including a live save and reload at the default CPU limit and in single-core mode. It installs no software. To supply an engine path explicitly:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1 -GodotPath 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64.exe'
@@ -149,10 +149,10 @@ The [previous activity scale measurements](docs/TRANSPORT_ACCESS.md) cover 20/10
 
 Keep the [Windows executable](artifacts/windows/VerticalDistrict.exe), PCK, runtime data and Guide folder together. The [export workflow](docs/EXPORT.md) rebuilds the package and runs the standalone scene checks, including [Hotel](docs/HOTEL.md) construction and a saved stay.
 
-The preceding milestone's optional [normal progression scenario](docs/PROGRESSION.md) earned all seven ranks in **13/13 locations**, using unchanged prices and requirements, costed construction, real journeys, and the normal starting budget. That extended run has not been repeated after the finance changes; current tests cover all locations' gates and ordinary office income, plus the seven-day baseline's early promotions. Run the extended scenario separately:
+The [career guide](docs/PROGRESSION.md) describes the seven ranks. The standalone progression suite checks daily qualification at all 13 standard locations and a live first promotion with save and reload.
 
 ```powershell
-dotnet run --project tests/VerticalDistrict.Progression.Tests -c Release -- --all-locations --wall-seconds 120 --days 8
+dotnet run --project tests/VerticalDistrict.Progression.Tests -c Release
 ```
 
 ## Play
@@ -177,7 +177,7 @@ The [inspectable office commute](docs/OFFICE_COMMUTE.md) remains available. Choo
 
 Use **People** to filter by ID, role or journey state, select riders or off-screen workers, and **Locate selected person**. Clicking a person, elevator car or shaft opens its live inspector. A selected bank shows hall calls, onboard IDs and requested stops; **Configure selected bank** opens the existing controls for that bank. Pause to examine queues without changing them. Inspection and camera movement do not advance the simulation.
 
-Start from the operating example or choose **New district** for a city, fictional site, and normal/sandbox settings. Normal games begin with $2,500,000 at rank 1; sandbox starts at rank 7 with $25,000,000 and retains geographic restrictions.
+Start from the operating example or choose **New district** for a city, fictional site, and normal/sandbox settings. Normal games begin with $2,500,000 at rank 1. Sandbox grants full permits and $25,000,000 while retaining geographic restrictions. Both track earned titles from Local.
 
 Build a ground lobby and add supported floor slabs. Choose a tool under **Build → Transport**. Click the leftmost bay at the lower landing for stairs or escalators. The stair preview shows the full height and price. Press and drag vertically for an elevator. **Edit shaft extent** changes an existing installation through its endpoint handles. New landing opportunities start disabled; existing stops and riders are retained. **Inspect room**, **Inspect transport** and **Remove transport** distinguish legally overlapping objects. See the [construction controls and acceptance](docs/TRANSPORT_PLACEMENT.md) for the provisional geometry and current limits.
 
@@ -196,6 +196,7 @@ An upper-floor office earns rent after workers actually arrive. A staffed cafe s
 | Simulation speed | Pause / 1x / 2x / 4x buttons |
 | Save game / Load game | Ctrl+S / Ctrl+O (Cmd on macOS) |
 | Quick save / Search saves | F5 / Ctrl+F (Cmd+F on macOS) |
+| Settings → CPU & performance | F8 |
 | Pan | Middle-button drag or arrow keys |
 | Zoom | Mouse wheel or - / + buttons |
 | Ground / floor navigation | Home / Page Up / Page Down |

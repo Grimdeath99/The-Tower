@@ -22,7 +22,7 @@ Stores in older saves keep their eight bays and use compact versions of the artw
 
 ## Convenience Store
 
-Build an **8 × 1** store for **$17,000** at rank 1. Each store has space for **18 shoppers**. In the inspector, **At store** counts everyone at checkout or in line. The inspector shows each group separately. Under **Manage**, reserved capacity includes people still walking to the store. A staffed checkout serves one shopper at a time.
+Build an **8 × 1** store for **$17,000** at rank 2. Each store has space for **18 shoppers**. In the inspector, **At store** counts everyone at checkout or in line. The inspector shows each group separately. Under **Manage**, reserved capacity includes people still walking to the store. A staffed checkout serves one shopper at a time.
 
 ![A customer checking out at Leaf Market in Tokyo](shops-convenience.png)
 
@@ -78,9 +78,9 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 
 | Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
-| Convenience Store `shop` | 1 | 8 | $17,000 | 1 / 18 | 10–22 | Value $45 | 40% | 0 / 120 | essentials 12h | $70 |
+| Convenience Store `shop` | 2 | 8 | $17,000 | 1 / 18 | 10–22 | Value $45 | 40% | 0 / 120 | essentials 12h | $70 |
 | Supermarket `supermarket` | 2 | 12 | $53,000 | 3 / 18 | 7–23 | Value $72 | 55% | 200 / 130 | essentials 20h | $224 |
-| Household Essentials Store `household-essentials` | 1 | 6 | $22,500 | 1 / 8 | 9–21 | Value $29 | 44% | 70 / 95 | essentials 24h | $73 |
+| Household Essentials Store `household-essentials` | 2 | 6 | $22,500 | 1 / 8 | 9–21 | Value $29 | 44% | 70 / 95 | essentials 24h | $73 |
 | Discount Variety Store `discount-variety` | 2 | 8 | $30,000 | 2 / 12 | 9–22 | Value $25 | 52% | 105 / 82 | essentials 16h | $125 |
 | Bakery Shop `bakery-shop` | 2 | 4 | $19,500 | 1 / 6 | 6–20 | Standard $19 | 34% | 25 / 65 | takeaway 6h | $70 |
 
@@ -109,7 +109,7 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 | Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
 | Bookshop `bookshop` | 2 | 6 | $24,500 | 1 / 9 | 8–22 | Standard $35 | 43% | 255 / 90 | reading 22h | $71 |
-| Stationery Shop `stationery` | 1 | 4 | $15,000 | 1 / 5 | 7–20 | Value $18 | 38% | 38 / 54 | work 10h | $58 |
+| Stationery Shop `stationery` | 2 | 4 | $15,000 | 1 / 5 | 7–20 | Value $18 | 38% | 38 / 54 | work 10h | $58 |
 | Art & Craft Store `art-craft` | 3 | 6 | $28,000 | 1 / 7 | 10–20 | Standard $34 | 38% | 162 / 100 | recreation 36h | $73 |
 | Toy Shop `toy-shop` | 3 | 6 | $30,000 | 1 / 8 | 10–21 | Standard $38 | 43% | 135 / 120 | recreation 38h | $77 |
 

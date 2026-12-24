@@ -1,5 +1,7 @@
 # Design catalogue coverage
 
+For the current rank requirements, site permits and operating objectives, see [Tower prestige](PROGRESSION.md). The catalogue below records the earlier design comparison.
+
 The supplied v0.8 design lists 87 room definitions, upgrade families and building elements. The playable catalogue contains 18 purchasable room definitions. Structural slabs and transport use separate construction tools. A single room can supply pieces of several design entries. The table follows the design IDs so you can look up an entry and see how it plays. [Section 18 of the design document](Vertical_District_GDD_v0.8.md#18--expanded-room-and-facility-catalog)
 
 **Playable** denotes an accessible game feature with the principal interaction described in that row. **Partial** identifies the specific part available and its remaining design work. **Planned** identifies entries awaiting their own playable facility or upgrade. These ratings describe this build. The design’s proposed tier, edition provenance and full acceptance contract remain in the source document.
@@ -68,7 +70,7 @@ The supplied v0.8 design lists 87 room definitions, upgrade families and buildin
 | Design ID | Coverage | Gameplay |
 |---|---|---|
 | `stairs` | Playable | Three-bay flights join adjacent floors in both directions. A single click can connect a double or triple lobby to the floor above. Public and duty traffic can use the stairs. Evacuation rules and individual fatigue budgets remain planned. |
-| `escalator` | Partial | [Three-bay escalators](TRANSPORT_PLACEMENT.md#building-escalators) carry passengers both ways for $7,000 per floor. A single purchase spans one floor or a two- or three-floor lobby. All escalators use red rails, clear glass and silver treads. Ordinary floors show mirrored diagonals from the side. Only lobbies show the twin lanes from the front. A separate admission queue, ongoing belt occupancy and power outages remain planned. |
+| `escalator` | Partial | [Three-bay escalators](TRANSPORT_PLACEMENT.md#building-escalators) carry passengers both ways for $7,000 per floor. A single purchase spans one floor or a two- or three-floor lobby. All escalators use red rails, clear glass and silver treads. Ordinary floors show mirrored diagonals from the side. Only lobbies show the twin lanes from the front. Metered power loss stops the belt and closes the route to new passengers. Separate admission queues and belt occupancy remain planned. |
 | `elevator_local` | Playable | Drag a shaft between built floors, configure stops and add cars to its installation. People queue, board, ride and leave at their actual stops. Car and passenger inspectors expose waits and journeys. |
 | `elevator_express` | Partial | Express installations permit sparse stops and genuine local-to-express transfers. A distinct machinery footprint and fully balanced express economics remain planned. |
 | `elevator_service` | Partial | Service-only banks carry permitted duty journeys, including housekeeping and maintenance. Bulk supplies, waste collections and freight loads remain planned. |

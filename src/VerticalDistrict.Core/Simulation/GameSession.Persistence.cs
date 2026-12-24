@@ -19,6 +19,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CivicCommutes? CivicCommutes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PrestigeSave? Prestige { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TowerName { get; init; }
     public PopulationSnapshot? Population { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -48,12 +50,13 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
                     && !(type.Type == typeof(ServiceTask) && p.Name == "kitUsed")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
-                    && !(type.Type == typeof(StairDefinition) && p.Name == "legacyNarrow")
-                    && !(type.Type == typeof(ConstructionSnapshot) && p.Name is "siteWidth" or "skyStructures" or "skyAccessVersion")
+                    && !(type.Type == typeof(StairDefinition) && p.Name is "legacyNarrow" or "powerLost")
+                    && !(type.Type == typeof(CarSnapshot) && p.Name == "powerLost")
+                    && !(type.Type == typeof(ConstructionSnapshot) && p.Name is "siteWidth" or "skyStructures" or "skyAccessVersion" or "inheritedLevels")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext" or "lastSubwayArrivals")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
                     && !(type.Type == typeof(FoodOrder) && p.Name is "memberVisit" or "browseUntil" or "dining")
@@ -95,7 +98,8 @@ public sealed partial class GameSession
         _operations.Values.ToArray(), _people.Values.ToArray(), _reports.ToArray(), _notices.ToArray(),
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
-        { CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
+        { Prestige = new(2, _prestige.Copy(), _prestigeEvents.Copy(), _prestigeHotel.Copy()),
+            CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
             HotelNights = _hotelNights.Count > 0 ? _hotelNights.ToArray() : null,
             Companies = CaptureCompanies(), Utilities = CaptureUtilities(),
             Population = new(CaptureWallets(), _outings.Values.ToArray(), Activity)
@@ -251,7 +255,7 @@ public sealed partial class GameSession
             Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             Require(save.World != null, "Missing construction snapshot.");
-            var fingerprintRules = RulesForSavedCatalogue(catalog, save.World!, rules);
+            var fingerprintRules = RulesForSavedCatalogue(catalog, save.World!, rules, save.Prestige == null);
             // Before schema 9 both connections were one bay. Later profiles widened
             // stairs and escalators separately, including in resaved no-gap towers.
             bool narrowStairs = legacyPlacement;
@@ -410,6 +414,7 @@ public sealed partial class GameSession
                 "Unsupported or incomplete analytics archive.");
             session.RestoreTraffic(save.Analytics?.Traffic);
             session.RestoreConditions(save.Analytics?.Conditions);
+            session.RestorePrestige(save.Prestige, source.TryGetProperty("prestige", out _));
             return session;
         }
         catch (JsonException ex) { throw new SaveValidationException("Invalid session JSON: " + ex.Message); }

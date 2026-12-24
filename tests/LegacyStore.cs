@@ -7,6 +7,17 @@ internal static class LegacyStore
 {
     internal static void BeforeElectronics(JsonObject catalog)
     {
+        catalog["ranks"] = JsonNode.Parse("""
+            [
+                {"rank":1,"name":"Local Foundation","aboveGroundFloorCap":20,"provenance":"Original draft name; Phase 1 capacity from master prompt. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":2,"name":"Growing Address","aboveGroundFloorCap":40,"provenance":"Original provisional tuning and draft name. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":3,"name":"City Landmark","aboveGroundFloorCap":80,"provenance":"Original provisional tuning and draft name. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":4,"name":"Metropolitan Anchor","aboveGroundFloorCap":150,"provenance":"Original provisional tuning and draft name. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":5,"name":"Skyline Destination","aboveGroundFloorCap":250,"provenance":"Original draft name; full height unlock confirmed by master prompt. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":6,"name":"Global Icon","aboveGroundFloorCap":250,"provenance":"Draft name from master prompt; worldwide recognition theme. Mixed promotion thresholds are provisional in simulation.rules.json."},
+                {"rank":7,"name":"Seven-Star Destination","aboveGroundFloorCap":250,"provenance":"Draft name from master prompt; seven-star hotel experience theme. Mixed promotion thresholds are provisional in simulation.rules.json."}
+            ]
+            """);
         var electronics = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "electronics")!;
         electronics["width"] = 8;
         electronics["operations"]!["capacity"] = 10;

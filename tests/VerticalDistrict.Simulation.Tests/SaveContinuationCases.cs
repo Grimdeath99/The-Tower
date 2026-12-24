@@ -170,7 +170,7 @@ internal sealed class SaveContinuationCases(ContentCatalog catalog, SimulationRu
 
     private void Hotel()
     {
-        var game = new GameSession(catalog, rules, locations);
+        var game = new GameSession(catalog, rules, locations, sandbox: true);
         Must(game.BuildRoom("lobby", 0, 0));
         Must(game.BuildRoom("hotel-room", 8, 0));
         var room = game.World.Rooms.Single(r => r.DefinitionId == "hotel-room").Id;

@@ -17,7 +17,7 @@ public partial class Main
             if (!result.Success) throw new InvalidOperationException("Demolition fixture: " + result.Message);
             return result.EntityId ?? 0;
         }
-        var game = new GameSession(Catalog, _rules, _locations);
+        var game = new GameSession(Catalog, _rules, _locations, sandbox: true);
         Build(game.BuildLobby(0, 0, 6, 1));
         for (var level = 1; level <= 3; level++) Build(game.World.BuildFloorSpan(level, 0, ConstructionWorld.LegacyWidth));
         var target = Build(game.BuildRoom("office", 21, 1));

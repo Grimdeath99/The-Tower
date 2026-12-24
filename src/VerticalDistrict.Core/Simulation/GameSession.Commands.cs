@@ -15,6 +15,8 @@ public sealed partial class GameSession
         var proposal = World.QuoteFloorSpan(floor, first, lastExclusive);
         if (!HasGroundLobby && proposal.Added != 0)
             return proposal with { Check = new(false, LobbyRequired, proposal.Check.CostMinor) };
+        if (proposal.Added != 0 && ConstructionIssue(1, floor, floor) is { } problem)
+            return proposal with { Check = new(false, problem) };
         if (proposal.Check.Success && proposal.Added!=0 && CoveredUtility(floor,first,lastExclusive) is { } roof)
             return proposal with { Check=new(false,$"Move {World.Catalog.Get(roof.DefinitionId).Name} #{roof.Id} before covering its roof.",proposal.Check.CostMinor) };
         return proposal;
@@ -31,6 +33,8 @@ public sealed partial class GameSession
     {
         var quote = World.QuoteLobby(floor, first, lastExclusive, height);
         if (!quote.Check.Success || quote.NoChange) return quote;
+        if (ConstructionIssue(1, floor, floor + height - 1) is { } problem)
+            return quote with { Check = new(false, problem) };
         if (BlockedLobbyExtension(quote) is { } reason)
             return quote with { Check = quote.Check with { Success = false, Message = reason } };
         foreach (var (left, end) in ConstructionWorld.Runs(quote.Added))
@@ -62,6 +66,7 @@ public sealed partial class GameSession
         var result = World.ValidateRoom(id, x, floor);
         if (!result.Success) return result;
         var d = World.Catalog.Get(id);
+        if (ConstructionIssue(RequiredRank(d), floor, floor + d.Height - 1) is { } problem) return new(false, problem);
         if (id == HotelCatalog.Sky && (Transport.OverlapsInstallation(x+1,floor+1,2,1) ||
             Transport.Journeys.Any(j => j.Floor == floor+1 && j.X >= x+1 && j.X < x+3)))
             return new(false,"Keep the two upper Sky Suite void bays free of transport and crossings.",result.CostMinor);
@@ -157,7 +162,7 @@ public sealed partial class GameSession
         if (open && (OwnershipFor(id)?.Status == CondoOwnershipStatus.Evacuating || OwnershipAwaitingExit(id)))
             return new(false, "Wait for the prior household to physically leave before reopening this unit.");
         SetOp(op with { Open = open });
-        if (!open) { CancelDecorBreaks(id); CancelLeisure(id); }
+        if (!open) { StopShowcase(id); CancelDecorBreaks(id); CancelLeisure(id); }
         if (!open) { CloseBusiness(id); CloseOwnershipOffer(id); InterruptFacility(id); }
         if (!open) Notice("Facility closed. Existing occupants will leave by their physical routes; prepaid guests retain their completed stay charge.");
         return new(true, open ? "Facility reopened." : "Facility closed; arrivals stopped and departures requested.");

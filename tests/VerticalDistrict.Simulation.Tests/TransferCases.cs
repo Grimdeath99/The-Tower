@@ -44,6 +44,7 @@ internal static class TransferCases
         cases.Add(("Transfer scenario: service-only banks deny public entry but carry real repair staff through both rides", () =>
         {
             var game = TransferScenario.Create(catalog, rules, locations);
+            Must(game.World.PromoteRank(2)); // Service-only permit for the transport fixture.
             var upper = game.Transport.Banks.Single(b => b.Definition.Id == 2).Definition;
             Must(game.Transport.ConfigureBank(upper with { ServiceOnly = true }));
             Must(game.Transport.ConfigureBank(game.Transport.Banks.Single(b => b.Definition.Id == 1).Definition with { ServiceOnly = true }));

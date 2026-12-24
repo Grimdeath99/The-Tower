@@ -162,7 +162,10 @@ public partial class Main
         await ClickPlacementControl(_sidebarChoices["Shops"].Row);
         Check(Entries().All(id => Catalog.Get(id).Operations.Model == "Shop"), "Housing leaked into retail.");
         await ClickPlacementControl(Card("shop"));
-        Check(ActiveDefinition == "shop" && ActiveTool == "room", "Shop preview.");
+        Check(ActiveTool == "select" && _catalogueDialog.Visible &&
+            CatalogueGate(Catalog.Get("shop")).Contains("Requires rank 2"), "Local retail permit.");
+        _catalogueDialog.Hide();
+        await Layout();
         await Press(DistrictInput.Get(Preferences.Bindings,"residential",0));
         Check(_sidebarCategory == "Residential" && ActiveTool == "select" && Entries().Length == homes.Length, "Residential shortcut.");
         await ClickPlacementControl(Card("studio"));

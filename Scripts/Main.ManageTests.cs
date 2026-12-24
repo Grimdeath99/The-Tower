@@ -20,6 +20,7 @@ public partial class Main
         }
         void Hit(Vector2 point)
         {
+            GetViewport().PushInput(new InputEventMouseMotion { Position = point }, true);
             foreach (var down in new[] { true,false })
                 GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
         }
@@ -29,7 +30,7 @@ public partial class Main
             if (_sidebarManage.IsAncestorOf(target)) _sidebarScroll.EnsureControlVisible(target);
             await Layout();
             Check(target.IsVisibleInTree(),"Hidden control " + target.Name);
-            var point = target.GetGlobalRect().GetCenter();
+            var point = target.GetGlobalTransformWithCanvas() * (target.Size / 2);
             if (target.GetViewport() is Window popup && popup != GetWindow()) point += popup.Position;
             Hit(point); await Layout();
         }
@@ -102,6 +103,9 @@ public partial class Main
         Check(_menu.Visible && !SettingsActive && _menu.GuiGetFocusOwner() == _menu.GetOkButton(),
             "The top-right gear did not open the pause menu.");
         await CaptureManagementView("pause-menu");
+        var menuScroll = _pauseSettings.GetParent().GetParent<ScrollContainer>();
+        menuScroll.EnsureControlVisible(_pauseSettings);
+        await Layout();
         await Click(_pauseSettings);
         Check(SettingsActive && !_menu.Visible, "Pause menu Settings did not open.");
         KeyPress(Key.Escape); await Layout();

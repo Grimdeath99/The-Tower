@@ -15,7 +15,7 @@ try {
     & $toolchain.DotnetPath build VerticalDistrict.sln --nologo
     if ($LASTEXITCODE -ne 0) { throw "Solution build failed with exit code $LASTEXITCODE." }
 
-    foreach ($suite in @('Core', 'Transport', 'Persistence', 'Geography', 'Simulation', 'Finance', 'Management')) {
+    foreach ($suite in @('Core', 'Transport', 'Persistence', 'Geography', 'Simulation', 'Finance', 'Management', 'Progression')) {
         $testProject = "tests/VerticalDistrict.$suite.Tests"
         Write-Host "Running $suite tests..."
         & $toolchain.DotnetPath run --project $testProject -c Release
@@ -26,15 +26,16 @@ try {
         param([string] $Scenario, [string] $LogName, [switch] $SingleCore)
         $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
-        Write-Host "Running the Godot $Scenario scene smoke test (60-second limit)..."
+        $timeout = if ($Scenario -eq 'construction') { 120 } else { 60 }
+        Write-Host "Running the Godot $Scenario scene smoke test ($timeout-second limit)..."
         $flags = @("--$Scenario-smoke")
-        if ($Scenario -eq 'thread') { $flags += '--title-smoke' }
+        if ($Scenario -in @('thread','cpu')) { $flags += '--title-smoke' }
         if ($SingleCore) { $flags += '--single-core' }
-        if ($Scenario -in @('analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
-        $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds 60 -Arguments $arguments
+        $smoke = Invoke-VerticalDistrictProcess -Executable $toolchain.GodotPath -WorkingDirectory $toolchain.RepositoryRoot -TimeoutSeconds $timeout -Arguments $arguments
         $processOutput = $smoke.StandardOutput + [Environment]::NewLine + $smoke.StandardError
         Write-Host $processOutput.Trim()
         $logOutput = Get-Content -LiteralPath $logPath -Raw
@@ -60,11 +61,13 @@ try {
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^ROOM_PRICING_PASS:') { throw "Room pricing controls did not pass. Log: $logPath" }
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^HOTEL_EXPANSION_PASS:') { throw "Hotel calendar did not pass. Log: $logPath" }
         if ($Scenario -eq 'rooms' -and $processOutput -cnotmatch '(?m)^HOTEL_SPRITES_PASS:') { throw "Hotel sprite checks did not pass. Log: $logPath" }
-        $marker = $Scenario.ToUpperInvariant() + '_SMOKE_PASS:'
+        $marker = if ($Scenario -eq 'prestige') { 'PRESTIGE_UI_PASS:' } else { $Scenario.ToUpperInvariant() + '_SMOKE_PASS:' }
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'prestige' -LogName 'prestige-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'cpu' -LogName 'cpu-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'thread' -LogName 'thread-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'thread' -LogName 'single-core-smoke.log' -SingleCore
     Invoke-VerticalDistrictSceneCheck -Scenario 'settings' -LogName 'settings-smoke.log'

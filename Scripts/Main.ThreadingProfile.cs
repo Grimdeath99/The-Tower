@@ -43,13 +43,15 @@ public partial class Main
     {
         if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("Use a desktop renderer");
         SetProcess(false);
+        // A hidden benchmark window can start without application focus.
+        Notification((int)NotificationApplicationFocusIn);
         Engine.MaxFps = 0;
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         const int frames = 180, warmup = 48;
         static double Quantile(List<double> values, double p) =>
             Math.Round(values.Order().ElementAt((int)Math.Ceiling(p * values.Count)-1), 3);
         using var process = Process.GetCurrentProcess();
-        GD.Print($"THREAD_MACHINE {RenderingServer.GetVideoAdapterName()} {GetWindow().Size} processors={DistrictProcessors.Available} limit={DistrictProcessors.Limit} affinity={DistrictProcessors.AffinityCount} budget={DistrictProcessors.Budget}");
+        GD.Print($"THREAD_MACHINE {RenderingServer.GetVideoAdapterName()} {GetWindow().Size} processors={DistrictProcessors.Available} limit={DistrictProcessors.Limit} ceiling={_cpu.Status.Ceiling}");
         foreach (string tower in new[] { "Operating", "Sky", "Commuter" })
         {
             var seed = tower switch
@@ -60,14 +62,15 @@ public partial class Main
             };
             seed.Advance(480);
             string? expected = null;
-            bool first = tower == "Sky";
-            foreach (bool threaded in DistrictProcessors.Limit == 1 ? new[] { false } : new[] { first, !first })
+            int ceiling = _cpu.Status.Ceiling;
+            foreach (int width in new[] { 0, Math.Min(1, ceiling), ceiling }.Distinct())
             {
-                _simulation.Dispose();
-                _simulation = new SimulationLane(_runner, threaded ? DistrictProcessors.Budget : default(WorkerBudget));
+                _cpuPaused = false;
+                _cpu.Configure(new(Scaling: CpuScaling.Fixed, MaxWorkers: width), focused: true, paused: false);
                 Session = GameSession.Deserialize(Catalog, _rules, _locations, seed.Serialize());
                 _saves.BeginTower();
                 ResetSessionView();
+                Engine.MaxFps = 0;
                 _hudTime = 0;
                 SwitchSpeed(4);
                 if (tower == "Sky") FramePlacement(19, 25);
@@ -76,6 +79,8 @@ public partial class Main
 
                 var timing = new List<double>();
                 var jobs = new List<double>();
+                var submitMs = new List<double>();
+                var elapsedMs = new List<double>();
                 var backlog = new List<double>();
                 var foreground = new List<double>();
                 var submission = new List<double>();
@@ -95,7 +100,12 @@ public partial class Main
                     _Process(1d / 60);
                     if (i >= 0)
                     {
-                        if (_simulation.CompletedBatches != count) jobs.Add(_simulation.LastJobMilliseconds);
+                        if (_simulation.CompletedBatches != count)
+                        {
+                            jobs.Add(_simulation.LastJobMilliseconds);
+                            submitMs.Add(_simulation.LastSubmissionMilliseconds);
+                            elapsedMs.Add(_simulation.LastElapsedMilliseconds);
+                        }
                         backlog.Add(_runner.BacklogSeconds);
                         foreground.Add(_lastAdvanceMs);
                         if (i % 60 == 30)
@@ -123,6 +133,7 @@ public partial class Main
                     Session = _simulation.Advance(Session, 0);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
+                if (_workers.Applied != width) throw new InvalidOperationException("Benchmark width changed during a pass.");
                 if (_simulation.Failure != null || Session.Tick != seed.Tick + 4*(warmup+frames))
                     throw new InvalidOperationException("Profile lost ticks. " + _simulation.Failure);
                 string state = Session.Serialize();
@@ -131,15 +142,17 @@ public partial class Main
                 var write = await Task.WhenAll(checkpoints);
                 GD.Print("THREAD_PROFILE " + JsonSerializer.Serialize(new
                 {
-                    tower, threaded, rooms = World.Rooms.Count, people, last, tick = Session.Tick, frames, speed = 4,
+                    tower, width, rooms = World.Rooms.Count, people, last, tick = Session.Tick, frames, speed = 4,
                     median = Quantile(timing,.5), p95 = Quantile(timing,.95),
                     outstandingMedian = Quantile(backlog,.5), outstandingP95 = Quantile(backlog,.95), maxOutstanding = backlog.Max(),
+                    submitMedian = Quantile(submitMs,.5), elapsedMedian = Quantile(elapsedMs,.5),
                     jobMedian = Quantile(jobs,.5), jobP95 = Quantile(jobs,.95),
                     foregroundMedian = Quantile(foreground,.5), foregroundP95 = Quantile(foreground,.95),
                     allocMiBPerSecond = Math.Round(alloc,1), residentMiB = memory / 1048576,
                     captureMedian = Quantile(submission,.5), checkpointMedian = Quantile(write.ToList(),.5)
                 }));
             }
+            _cpu.Configure(Preferences.Cpu, focused: true);
         }
         GD.Print(DistrictProcessors.Limit == 1 ? "THREAD_PROFILE_PASS: one processor." : "THREAD_PROFILE_PASS: identical committed states.");
     }

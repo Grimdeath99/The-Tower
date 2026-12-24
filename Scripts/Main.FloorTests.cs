@@ -143,7 +143,7 @@ public partial class Main
         data["management"]!["serviceCleanThreshold"] = 100;
         data["management"]!["serviceRepairThreshold"] = 100;
         var busyRules = SimulationRules.Load(data.ToJsonString(), Catalog);
-        Session = new GameSession(Catalog, busyRules, _locations);
+        Session = new GameSession(Catalog, busyRules, _locations, sandbox: true);
         Build(World.BuildFloorSpan(1, 0, 8)); Build(World.BuildFloorSpan(1, 22, 28));
         Build(Session.BuildRoom("lobby", 0, 0)); Build(Session.BuildRoom("service-room", 8, 0));
         var office = Session.BuildRoom("office", 0, 1); Build(office);

@@ -190,7 +190,7 @@ try {
 
     $guideRoot = Join-Path $exportRoot 'Guide'
     [void] [System.IO.Directory]::CreateDirectory($guideRoot)
-    foreach ($guide in @('FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-full.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-crews.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'cinema.png', 'cinema-closed.png', 'cinema-construction.png', 'leisure-cinema-construction.png', 'cinema-films.png', 'leisure-cinema-audience.png', 'leisure-cinema-closed.png', 'leisure-cinema.png', 'leisure-cinema-preview.png', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-small-gallery.png', 'decor-small-page-1.png', 'decor-small-page-2.png', 'decor-small-double.png', 'decor-small-preview.png', 'decor-small-construction.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
+    foreach ($guide in @('PROGRESSION.md', 'prestige-objective.png', 'prestige-hotel.png', 'FEATURES.md', 'ROOM_SPRITES.md', 'sprite-tower.png', 'standard-offices.png', 'broadcast-offices.png', 'broadcast-tower.png', 'office-variants.png', 'office-interiors.png', 'all-rooms-game.png', 'passage-game.png', 'COMPANY_NAMES.md', 'company-names.png', 'company-inspector.png', 'PRICING.md', 'pricing-hotel.png', 'pricing-residential.png', 'pricing-condo.png', 'OFFICES.md', 'renewal-offers.png', 'manage-renewal.png', 'offices-gallery.png', 'offices-menu.png', 'offices-tenants.png', 'offices-report.png', 'SUBWAY.md', 'subway-game.png', 'subway-full.png', 'subway-gallery.png', 'subway-tokyo.png', 'SERVICES.md', 'SERVICES_REGISTRY.md', 'services-gallery.png', 'services-menu.png', 'services-crews.png', 'services-operations.png', 'services-report.png', 'LEISURE.md', 'LEISURE_REGISTRY.md', 'cinema.png', 'cinema-closed.png', 'cinema-construction.png', 'leisure-cinema-construction.png', 'cinema-films.png', 'leisure-cinema-audience.png', 'leisure-cinema-closed.png', 'leisure-cinema.png', 'leisure-cinema-preview.png', 'leisure-gallery.png', 'leisure-venues.png', 'leisure-tickets.png', 'leisure-preview.png', 'DECOR.md', 'decor-gallery.png', 'decor-small-gallery.png', 'decor-small-page-1.png', 'decor-small-page-2.png', 'decor-small-double.png', 'decor-small-preview.png', 'decor-small-construction.png', 'decor-pieces.png', 'decor-rooms.png', 'DINING.md', 'DINING_CATALOGUE.md', 'dining-home.png', 'dining-all.png', 'dining-menu-compact.png',
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
         'HOTEL.md', 'HOTEL_CATALOGUE.md', 'HOTEL_SERVICES.md', 'hotel-gallery.png', 'hotel-night.png', 'hotel-calendar.png', 'hotel-suites.png', 'hotel-facilities.png', 'hotel-performance.png', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'electronics-stores.png', 'electronics-shutters.png', 'shops-electronics-moving.png', 'shops-electronics-closed.png', 'shops-electronics.png', 'shops-electronics-rush.png', 'shops-electronics-checkout.png', 'convenience-stores.png', 'shops-convenience.png', 'shops-convenience-rush.png', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
@@ -208,15 +208,37 @@ try {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot ('Assets/Type/' + $license)) -Destination $guideRoot
     }
 
-    Write-Host 'Running the exported executable outside the editor (60-second limit)...'
+    Write-Host 'Checking the exported title, credits resources and saved session handoff...'
+    $titleLog = Join-Path $artifactsRoot 'export-title.log'
+    $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $titleOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-title-process.log') -Result $title
+    if ($title.ExitCode -ne 0) { throw "Exported title smoke exited with code $($title.ExitCode). See artifacts/export-title-process.log." }
+    Assert-NoEngineErrors -Text $titleOutput -Context 'Exported title smoke'
+    if ($titleOutput -notmatch '(?m)^TITLE_SMOKE_PASS:') { throw 'Exported executable did not report TITLE_SMOKE_PASS.' }
+    Write-Host 'Checking shared settings in the exported game...'
+    $settingsLog = Join-Path $artifactsRoot 'export-settings.log'
+    $settings = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $settingsLog, '--', '--settings-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $settingsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-settings-process.log') -Result $settings
+    if ($settings.ExitCode -ne 0) { throw "Exported settings smoke exited with code $($settings.ExitCode). See artifacts/export-settings-process.log." }
+    Assert-NoEngineErrors -Text $settingsOutput -Context 'Exported settings smoke'
+    if ($settingsOutput -notmatch '(?m)^SETTINGS_SMOKE_PASS:') { throw 'Exported executable did not report SETTINGS_SMOKE_PASS.' }
+    Write-Host 'Running the exported executable outside the editor (120-second limit)...'
     $smokeLog = Join-Path $artifactsRoot 'export-smoke.log'
     [System.IO.File]::WriteAllText($smokeLog, '', $utf8)
-    $smoke = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $smokeLog, '--', '--construction-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $smoke = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $smokeLog, '--', '--construction-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 120
     $smokeOutput = $smoke.StandardOutput + [Environment]::NewLine + $smoke.StandardError
     [System.IO.File]::WriteAllText((Join-Path $artifactsRoot 'export-smoke-process.log'), $smokeOutput, $utf8)
     if ($smoke.ExitCode -ne 0) { throw "Exported smoke exited with code $($smoke.ExitCode). See artifacts/export-smoke-process.log." }
     Assert-NoEngineErrors -Text $smokeOutput -Context 'Exported smoke'
     if ($smokeOutput -notmatch '(?m)^CONSTRUCTION_SMOKE_PASS:') { throw 'Exported executable did not report CONSTRUCTION_SMOKE_PASS.' }
+    Write-Host 'Checking career setup, prestige reports and pause restoration...'
+    $prestigeLog = Join-Path $artifactsRoot 'export-prestige.log'
+    $prestige = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $prestigeLog, '--', '--construction-smoke', '--prestige-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
+    $prestigeOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-prestige-process.log') -Result $prestige
+    if ($prestige.ExitCode -ne 0 -or $prestigeOutput -notmatch '(?m)^PRESTIGE_UI_PASS:') {
+        throw 'Exported Prestige check failed. See artifacts/export-prestige-process.log.'
+    }
+    Assert-NoEngineErrors -Text $prestigeOutput -Context 'Exported Prestige'
     Write-Host 'Checking all 32 shop cards, placement, inspection, daily extension and saved retail orders...'
     $shopsLog = Join-Path $artifactsRoot 'export-shops.log'
     $shops = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $shopsLog, '--', '--construction-smoke', '--shops-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
@@ -362,20 +384,6 @@ try {
     if ($scenery.ExitCode -ne 0) { throw "Exported Scenery check failed. See artifacts/export-scenery-process.log." }
     Assert-NoEngineErrors -Text $sceneryOutput -Context 'Exported Scenery smoke'
     if ($sceneryOutput -notmatch '(?m)^SCENERY_SMOKE_PASS:') { throw 'Missing exported Scenery success marker.' }
-    Write-Host 'Checking the exported title, credits resources and saved session handoff...'
-    $titleLog = Join-Path $artifactsRoot 'export-title.log'
-    $title = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $titleLog, '--', '--title-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
-    $titleOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-title-process.log') -Result $title
-    if ($title.ExitCode -ne 0) { throw "Exported title smoke exited with code $($title.ExitCode). See artifacts/export-title-process.log." }
-    Assert-NoEngineErrors -Text $titleOutput -Context 'Exported title smoke'
-    if ($titleOutput -notmatch '(?m)^TITLE_SMOKE_PASS:') { throw 'Exported executable did not report TITLE_SMOKE_PASS.' }
-    Write-Host 'Checking shared settings in the exported game...'
-    $settingsLog = Join-Path $artifactsRoot 'export-settings.log'
-    $settings = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $settingsLog, '--', '--settings-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
-    $settingsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-settings-process.log') -Result $settings
-    if ($settings.ExitCode -ne 0) { throw "Exported settings smoke exited with code $($settings.ExitCode). See artifacts/export-settings-process.log." }
-    Assert-NoEngineErrors -Text $settingsOutput -Context 'Exported settings smoke'
-    if ($settingsOutput -notmatch '(?m)^SETTINGS_SMOKE_PASS:') { throw 'Exported executable did not report SETTINGS_SMOKE_PASS.' }
     $smokeEvidenceRoot = Join-Path $exportRoot 'artifacts'
     $retainedEvidenceRoot = Join-Path $artifactsRoot ('export-smoke-evidence-' + [Guid]::NewGuid().ToString('N'))
     # Only publish the freshly smoke-tested directory. Preserve any prior export

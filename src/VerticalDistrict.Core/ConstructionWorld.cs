@@ -120,6 +120,11 @@ public sealed partial class ConstructionWorld
     public long StartingCashMinor { get; }
     public long CashMinor { get; private set; }
     public int Rank { get; private set; }
+    // Paid floors above a new permit survive replay. Only a scenario factory
+    // or a detached ledger validator may use the previous height limits.
+    internal bool AuthoringLayout { get; set; }
+    internal int InheritedLevels { get; set; }
+    private int HeightLimit => Math.Max(Catalog.GetRank(Rank).AboveGroundFloorCap, AuthoringLayout ? InheritedLevels : 0);
     public int TopologyVersion { get; private set; }
     public long? SimulationClockTicks => _clock?.CurrentTick;
     public long FloorCostMinor => FloorSpanCost(Catalog.FloorConstructionCostMinor, 0, SiteMask);
@@ -158,6 +163,7 @@ public sealed partial class ConstructionWorld
         StartingCashMinor = source.StartingCashMinor;
         CashMinor = source.CashMinor;
         Rank = source.Rank;
+        InheritedLevels = source.InheritedLevels;
         TopologyVersion = source.TopologyVersion;
         _nextRoomId = source._nextRoomId;
         _commandSequence = source._commandSequence;
@@ -201,7 +207,7 @@ public sealed partial class ConstructionWorld
         var topFloor = (long)floor + room.Height - 1;
         if (definitionId == "subway" && topFloor >= 0)
             return Fail($"The whole Subway Concourse must be underground. Start on B{room.Height} or deeper.");
-        int floorLimit = Math.Min(MaxFloor + 1, Catalog.GetRank(Rank).AboveGroundFloorCap);
+        int floorLimit = Math.Min(MaxFloor + 1, HeightLimit);
         if (topFloor >= floorLimit)
             return room.Office == null ? Fail($"Floor {topFloor} exceeds rank {Rank}'s floor limit.")
                 : Fail($"Floor {floorLimit}, bay {x + 1} exceeds the {floorLimit}-floor limit at rank {Rank}.");
@@ -387,7 +393,7 @@ public sealed partial class ConstructionWorld
     private CommandResult ValidateFloorBounds(int floor)
     {
         if (floor < MinFloor || floor > MaxFloor) return Fail($"Floor must be between {MinFloor} and {MaxFloor} (ground is 0).");
-        var cap = Catalog.GetRank(Rank).AboveGroundFloorCap;
+        var cap = HeightLimit;
         if (floor >= cap) return Fail($"Rank {Rank} supports {cap} above-ground floors, including ground (0 to {cap - 1}).");
         return new CommandResult(true, "Within structural bounds.");
     }

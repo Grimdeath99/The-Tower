@@ -41,12 +41,21 @@ public sealed partial class TransportSystem
     public IReadOnlyList<StairDefinition> Stairs => _stairs.ToArray();
     public IReadOnlyList<CarView> Cars => _banks.Values.SelectMany(b => b.Cars.Values.Select(car => new CarView(b.Definition.Id, car.State,
         car.Floor, DrawFloor(car), car.TargetFloor, car.Direction, car.Passengers.Count,
-        b.Definition.Capacity, car.Passengers.ToArray(), car.Id, car.Id, car.X, IsUnavailable(b, car)))).ToArray();
+        b.Definition.Capacity, car.Passengers.ToArray(), car.Id, car.Id, car.X, IsUnavailable(b, car), car.PowerLost))).ToArray();
     public IReadOnlyList<JourneyView> Journeys => _journeys.Values.Select(View).ToArray();
     public JourneyView? JourneyFor(long personId) => _journeys.TryGetValue(personId, out var journey) ? View(journey) : null;
 
     // Dashboard queries need neither a route copy for every person nor a second
     // scan of the entire passenger population for each elevator bank.
+    // Invoke observers only on the owning lane after a route has committed.
+    internal Action<long, int, int>? JourneyStarted;
+    internal Action<long, int, int, bool>? JourneyFinished;
+    internal Func<int, int, int, string?>? CheckPermit;
+    private void ObserveOutcome(Journey j)
+    {
+        if (j.State is JourneyState.Arrived or JourneyState.Abandoned or JourneyState.Unreachable)
+            JourneyFinished?.Invoke(j.PersonId, j.TotalWaitTicks, j.CompletedRides, j.State == JourneyState.Arrived);
+    }
     internal IEnumerable<HallWait> HallWaits() => _journeys.Values.Where(j => j.State == JourneyState.Waiting)
         .Select(j => new HallWait(j.PersonId, j.Floor, j.CurrentLeg!.BankId, j.WaitSinceTick));
 
@@ -102,6 +111,7 @@ public sealed partial class TransportSystem
         _world = world;
         _ruleset = source._ruleset;
         CurrentTick = source.CurrentTick;
+        TrafficWork = source.TrafficWork;
         _topologyVersion = source._topologyVersion;
         _observedWorldVersion = source._observedWorldVersion;
         _routeWorldVersion = source._routeWorldVersion;
@@ -138,6 +148,12 @@ public sealed partial class TransportSystem
             return Fail("A bank needs a positive ID and a shaft inside the building.");
         if (definition.MinFloor < ConstructionWorld.MinFloor || definition.MaxFloor > ConstructionWorld.MaxFloor
             || definition.MinFloor >= definition.MaxFloor) return Fail("A shaft must span at least two supported floors.");
+        int required = definition.TypeId == "express" ? 3 : definition.ServiceOnly ? 2 : 1;
+        bool retained = replacingId is int oldId && _banks.TryGetValue(oldId, out var existing)
+            && definition.TypeId == existing.Definition.TypeId && definition.MinFloor >= existing.Definition.MinFloor
+            && definition.MaxFloor <= existing.Definition.MaxFloor && definition.X == existing.Definition.X;
+        if (!retained && CheckPermit?.Invoke(required, definition.MinFloor, definition.MaxFloor) is { } issue)
+            return Fail(issue);
         if (definition.Capacity is < 1 or > 256 || definition.TravelTicksPerFloor is < 1 or > 120
             || definition.DoorTicks is < 1 or > 120) return Fail("Invalid elevator capacity or timing.");
         if (definition.Stops is not { Length: >= 2 } || definition.Stops.Distinct().Count() != definition.Stops.Length
@@ -288,7 +304,9 @@ public sealed partial class TransportSystem
         ObserveWorld();
         var journey = new Journey(personId, fromFloor, fromX, toFloor, toX, activity, patienceTicks) { StepFree = stepFree };
         _journeys[personId] = journey;
+        JourneyStarted?.Invoke(personId, 0, 0);
         Replan(journey);
+        ObserveOutcome(journey);
         return new CommandResult(true, journey.State == JourneyState.Unreachable ? "Destination is unreachable." : "Journey requested.", EntityId: personId);
     }
 
@@ -305,6 +323,7 @@ public sealed partial class TransportSystem
             journey.X = walk.FromX + Math.Sign(walk.ToX - walk.FromX)
                 * (Math.Abs(walk.ToX - walk.FromX) * (journey.LegDuration - journey.RemainingTicks) / journey.LegDuration);
         journey.State = JourneyState.Abandoned;
+        ObserveOutcome(journey);
         journey.AssignedCarId = null;
         _abandoned++;
         TrafficObserved?.Invoke(TrafficEvent.Abandoned, journey.PersonId, journey.Floor, 0);
@@ -389,6 +408,7 @@ public sealed partial class TransportSystem
                     journey.LegacyTraversalAdmission = false;
                     journey.CompletedRides = checked(journey.CompletedRides + 1);
                     if (journey.RouteVersion != _topologyVersion) Replan(journey); else BeginLeg(journey);
+                    ObserveOutcome(journey);
                 }
                 Phase(car, CarState.Boarding, 1);
                 break;
@@ -466,6 +486,7 @@ public sealed partial class TransportSystem
             journey.Floor = car.Floor;
             journey.X = car.X;
             journey.State = JourneyState.Unreachable;
+            ObserveOutcome(journey);
             journey.AssignedCarId = null;
             journey.LegacyTraversalAdmission = false;
             journey.RouteVersion = -1;
@@ -523,7 +544,7 @@ public sealed partial class TransportSystem
         var leg = journey.CurrentLeg!;
         if (leg.Kind == RouteKind.Walk && !CanWalk(leg)
             || leg.Kind == RouteKind.Elevator && (!_banks.TryGetValue(leg.BankId, out var bank) || !CanEnterElevator(journey, leg, bank))
-            || leg.Kind == RouteKind.Stair && (ConnectionFor(leg) is not { } connection || !Allows(journey.Activity, connection)))
+            || leg.Kind == RouteKind.Stair && (ConnectionFor(leg) is not { } connection || connection.PowerLost || !Allows(journey.Activity, connection)))
         {
             Replan(journey);
             return;
@@ -582,7 +603,7 @@ public sealed partial class TransportSystem
             result = path.ToArray();
         }
         // Topology changes clear this bounded cache; endpoint combinations never grow without limit.
-        if (_routes.Count >= 4096) _routes.Clear();
+        if (_routes.Count >= 32_768) _routes.Clear();
         _routes[key] = result;
         return result;
     }
@@ -625,7 +646,7 @@ public sealed partial class TransportSystem
             && (ignoreAvailability || b.Cars.Values.Any(car => !IsUnavailable(b, car)))
             && (ignorePermissions || Allows(activity, b))).ToArray();
         var halls = usable.SelectMany(bank => HallBays(bank).Select(x => (Bank: bank, X: x))).ToArray();
-        var connections = _stairs.Where(s => !stepFree && s != excludedConnection && StairOpen(s)
+        var connections = _stairs.Where(s => !stepFree && s != excludedConnection && StairOpen(s, ignoreAvailability)
             && (ignorePermissions || Allows(activity, s))).ToArray();
         foreach (var hall in halls) foreach (var floor in hall.Bank.Definition.Stops) points.Add((floor, hall.X));
         foreach (var stair in connections) { points.Add((stair.LowerFloor, stair.X)); points.Add((stair.LowerFloor + 1, stair.X)); }
@@ -788,7 +809,7 @@ public sealed partial class TransportSystem
     private sealed class Car(int id, int x, int floor)
     {
         public readonly int Id = id, X = x;
-        public bool OutOfService;
+        public bool OutOfService, PowerLost;
         public CarState State;
         public int Floor = floor, TargetFloor = floor, TravelStartFloor = floor, Direction, Timer, Duration;
         public readonly List<long> Passengers = [];
@@ -796,6 +817,7 @@ public sealed partial class TransportSystem
         public Car(Car source) : this(source.Id, source.X, source.Floor)
         {
             OutOfService = source.OutOfService;
+            PowerLost = source.PowerLost;
             State = source.State;
             TargetFloor = source.TargetFloor;
             TravelStartFloor = source.TravelStartFloor;

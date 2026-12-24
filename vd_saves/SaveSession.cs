@@ -5,9 +5,12 @@ namespace VerticalDistrict.Game;
 
 /// <summary>One queue per game. Only the owner thread reads the live simulation.
 /// A scan or load requested immediately after F5 must see that write finish first.</summary>
-internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, int Speed)> current, bool threaded = true)
+internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, int Speed)> current, TowerWorkerPool pool)
 {
+    private readonly Queue<Action> _files = new();
+    private bool _draining;
     private Task _tail = Task.CompletedTask;
+    private Task<SaveEntry>? _writing;
     private bool _closed;
     private double _elapsed;
     private int _interval;
@@ -51,15 +54,40 @@ internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, i
     private Task<T> Queue<T>(Func<SaveLibrary, T> work)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
-        if (!threaded)
+        var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tail = result.Task;
+        lock (_files)
         {
-            try { return Task.FromResult(work(library)); }
-            catch (Exception ex) { return Task.FromException<T>(ex); }
+            _files.Enqueue(() =>
+            {
+                try { result.SetResult(work(library)); }
+                catch (Exception ex) { result.SetException(ex); }
+            });
+            if (_draining) return result.Task;
+            _draining = true;
         }
-        var task = _tail.ContinueWith(_ => work(library), CancellationToken.None,
-            TaskContinuationOptions.None, TaskScheduler.Default);
-        _tail = task;
-        return task;
+        _ = pool.Submit(Drain);
+        return result.Task;
+    }
+
+    // At most one pool slot per save directory. A follow-up scan cannot race the
+    // previous write, and no worker has to block waiting for the writer.
+    private void Drain()
+    {
+        while (true)
+        {
+            Action next;
+            lock (_files)
+            {
+                if (_files.Count == 0)
+                {
+                    _draining = false;
+                    return;
+                }
+                next = _files.Dequeue();
+            }
+            next();
+        }
     }
 
     // Nothing in the queue awaits a Godot callback. The next scene cannot open
@@ -90,12 +118,14 @@ internal sealed class SaveSession(SaveLibrary library, Func<(GameSession Game, i
 
     internal Task<SaveEntry> Write(SaveKind kind, string name = "", SaveEntry? overwrite = null)
     {
+        if (_writing is { IsCompleted: false })
+            return Task.FromException<SaveEntry>(new InvalidOperationException("A save is still in progress."));
         var (game, speed) = current();
         var checkpoint = game.CaptureSnapshot();
         var pixels = TowerThumbnail.Capture(TowerPreview.Capture(game));
         var id = TowerId;
         var copies = _copies;
-        return Queue(lib =>
+        return _writing = Queue(lib =>
         {
             var png = ThumbnailPng.Encode(pixels);
             var entry = kind switch

@@ -106,7 +106,7 @@ public static partial class Program
                     facility.Id == "dock" ? "hawaii" : "tokyo", facility.Id == "dock" ? "waterfront" : "transit");
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
                 if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
-                if (game.World.Rank < facility.MinimumRank) Succeed(game.World.PromoteRank(facility.MinimumRank));
+                if (game.World.Rank < GameSession.RequiredRank(facility)) Succeed(game.World.PromoteRank(GameSession.RequiredRank(facility)));
                 var floor = PlacementLevel(facility);
                 for (int level = -1; level >= floor; level--)
                 {

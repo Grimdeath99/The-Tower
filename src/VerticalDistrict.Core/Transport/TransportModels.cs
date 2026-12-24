@@ -20,13 +20,15 @@ public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0)
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyNarrow { get; internal init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PowerLost { get; init; }
 }
 public sealed record RouteLeg(RouteKind Kind, int FromFloor, int FromX, int ToFloor, int ToX, int BankId = 0, int CarId = 0);
 public sealed record BankView(BankDefinition Definition, bool IsOutOfService, int WaitingCount,
     int CarCount = 1, int AvailableCarCount = 1);
 public sealed record CarView(int BankId, CarState State, int Floor, double DrawFloor, int TargetFloor,
     int Direction, int PassengerCount, int Capacity, IReadOnlyList<long> PassengerIds,
-    int CarId = 1, int ShaftId = 1, int X = 0, bool IsOutOfService = false);
+    int CarId = 1, int ShaftId = 1, int X = 0, bool IsOutOfService = false, bool PowerLost = false);
 /// <summary>
 /// Read-only presentation values. DrawFloor follows the actual car or walking leg. WaitSinceTick
 /// is meaningful only while Waiting and is zero in other states; TotalWaitTicks retains completed
@@ -43,7 +45,11 @@ public sealed record TransportMetrics(double AverageWaitTicks, int P95WaitTicks,
     long AbandonedTrips, double Utilization, IReadOnlyList<int> OverloadedFloors, int Waiting, int Riding);
 
 public sealed record CarSnapshot(int BankId, CarState State, int Floor, int TargetFloor, int TravelStartFloor,
-    int Direction, int Timer, int Duration, long[] Passengers, int CarId = 1, bool IsOutOfService = false);
+    int Direction, int Timer, int Duration, long[] Passengers, int CarId = 1, bool IsOutOfService = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PowerLost { get; init; }
+}
 public sealed record BankSnapshot(BankDefinition Definition, bool IsOutOfService, CarSnapshot Car,
     CarSnapshot[]? AdditionalCars = null)
 {

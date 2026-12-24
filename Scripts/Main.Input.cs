@@ -10,6 +10,8 @@ public partial class Main
 
     private void RefreshBindingHints()
     {
+        _prestigeKey = BoundKey("prestige");
+        DistrictHints.Set(_prestigeHud, $"Tower prestige · {_prestigeKey} · Review rank, permanent permits and the next objective.");
         string BuildHint(string name, string action)
         {
             var key = BoundKey(action);
@@ -61,6 +63,8 @@ public partial class Main
             case "floor_up": Canvas.Pan(new Vector2(0, 64 * Canvas.Zoom)); break;
             case "floor_down": Canvas.Pan(new Vector2(0, -64 * Canvas.Zoom)); break;
             case "menu": OpenPauseMenu(); break;
+            case "prestige": OpenPrestige(); break;
+            case "performance": OpenSettings(SettingsOrigin.Gameplay, performance: true); break;
             case "pause":
                 if (_runner.Speed != 0) SwitchSpeed(0);
                 else SwitchSpeed(_resumeSpeed);

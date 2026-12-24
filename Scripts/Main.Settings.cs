@@ -2,7 +2,7 @@ using Godot;
 
 namespace VerticalDistrict.Game;
 
-internal enum SettingsOrigin { Title, Pause, Manage }
+internal enum SettingsOrigin { Title, Pause, Manage, Gameplay }
 
 public partial class Main
 {
@@ -25,7 +25,7 @@ public partial class Main
         _menu.GetOkButton().GrabFocus();
     }
 
-    internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false)
+    internal void OpenSettings(SettingsOrigin origin, bool toggleScreen = false, bool performance = false)
     {
         if (SettingsActive) return;
         if (origin != SettingsOrigin.Title)
@@ -40,7 +40,8 @@ public partial class Main
         _settingsScreen = screen;
         AddChild(screen);
         screen.Open(origin, _preferences, _display, _audio, ApplyRuntime,
-            PreviewMotion, () => CloseSettings(origin), toggleScreen);
+            PreviewMotion, () => CloseSettings(origin), toggleScreen, performance, () => (_cpu.Status, _workers.Metrics));
+        ConfigureCpu();
     }
 
     private void PreviewMotion(bool reduced)
@@ -62,12 +63,13 @@ public partial class Main
             RefreshManage();
             _manageNav[AnalyticsOpen ? "Analytics" : _managePage].GrabFocus();
         }
-        else
+        else if (origin == SettingsOrigin.Pause)
         {
             // The pause window owns the clock again on the same input tick.
             _menu.PopupCentered();
             _pauseSettings.GrabFocus();
         }
+        ConfigureCpu();
     }
 
     // Called with either the candidate or the last committed preferences on rollback.
@@ -87,6 +89,7 @@ public partial class Main
     private void PreferencesCommitted(PlayerPrefs values)
     {
         _saves.Configure(_preferences.AutosaveMinutes, values.AutosaveSlots);
+        ConfigureCpu();
         if (!_initialized) return;
         RefreshBindingHints();
         Refresh();

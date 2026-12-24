@@ -93,6 +93,8 @@ public sealed partial class TransportSystem
         if (connection is null || connection.Direction is < -1 or > 1
             || connection.LowerFloor < ConstructionWorld.MinFloor || connection.LowerFloor >= ConstructionWorld.MaxFloor)
             return Fail("Stairs and escalators need a valid complete adjacent-floor unit.");
+        if (CheckPermit?.Invoke(connection.Direction == 0 ? 1 : 2, connection.LowerFloor, connection.LowerFloor + 1) is { } issue)
+            return Fail(issue);
         var family = Family(connection); var rule = _ruleset.PlacementFor(family);
         var footprints = FootprintsFor(connection);
         var support = ValidateSupport(footprints, rule.AllowsRooms, stair: connection);

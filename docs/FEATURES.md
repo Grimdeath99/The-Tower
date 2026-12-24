@@ -26,7 +26,7 @@ The clock stays stopped on the title screen. Use **↑ / ↓** or **Tab** to mov
 
 ![Fresh launch with New Game selected and a three-floor entrance at street level.](title-screen.png)
 
-- **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts at rank 7 with $25 million. Operating examples spend part of that budget on construction. The site notes show subway and dock access. For the [24 × 3 Subway Concourse](SUBWAY.md), start on a connected transit plot. Choose **Start Game** to enter construction or **Back** to cancel.
+- **New Game** lets you name your tower and choose a starting point. For regional games, select a location and building site. Standard sites start at rank 1 with $2.5 million. Sandbox starts with full building permits and $25 million. Earned titles begin at Local. Operating examples spend part of that budget on construction. The site notes show subway and dock access. For the [24 × 3 Subway Concourse](SUBWAY.md), start on a connected transit plot. Choose **Start Game** to enter construction or **Back** to cancel.
 - **Civic Center tutorial** and **Tokyo Central · Morning rush** have fixed locations. The office commute and two-bank transfer use a regional site and the normal budget. **Manage → District → New district** reopens the same choices during play.
 - **Manage → District → Return to title** asks whether to save. **Save and return** opens the save menu and returns to the title after a successful write. **Leave without saving** discards changes since the last save. Both leave unbuilt blueprints behind. **Cancel** keeps playing.
 - **Continue** opens the newest compatible primary save at its saved speed, including pause. It stays disabled when none is available. **Load Game** lets you [browse checkpoints and recover backups](#controls-and-saves).
@@ -48,7 +48,7 @@ Use **Manage → District → District management → Activity diagnostics** to 
 
 ## Read the tower
 
-The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Permit progress appears under **Manage → District → District management → Progression**.
+The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Open **F7 → [Tower prestige](PROGRESSION.md)** for the next permit, service standing, international contracts and the hotel assessment.
 
 Click a room with the selection tool to open its inspector. In Manage, select **Inspect** in the room details. The inspector’s **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
 
@@ -78,13 +78,13 @@ Choose **Operations** to review businesses, products and staffing. **Building he
 
 ## Your first two mornings
 
-1. **Start Civic Center while paused.** You have $250,000 at 06:00. The objective card selects the tool you need. Drag a one-floor lobby on G, drag across bays 1–26 on floor 01 and drag a local elevator from G to a covered bay on 01.
+1. **Start Civic Center while paused.** You have $350,000 at 06:00. The objective card selects the tool you need. Drag a one-floor lobby on G, drag across bays 1–32 on floor 01 and drag a local elevator from G to a covered bay on 01.
 2. **Give the tower a working population.** Four offices fit on one floor. Put the utility plant and service room where staff can reach them. Place the café and a public restroom on the same floor. Leave no more than six intervening bays between their frontages.
 3. **Watch the rush.** Run the clock through 08:00. Under **Manage → District**, use **People and journeys** or **Transport** to inspect a worker or a waiting queue. After the first arrivals, connect the two floors with stairs near the busy approach. Stairs also give maintenance workers a route upstairs.
 4. **Read the accounts.** Find office rent and completed café orders in **Manage → Finances → Transactions and upcoming bills**. Wages and upkeep settle at midnight. **Manage → District → District management** lists the conditions for the next permit.
-5. **Compare the second commute.** The guide shows actual worker counts and mean entrance-to-desk times for the first and latest mornings. Your layout determines the result. After the objectives and first promotion, you can continue expanding the same tower.
+5. **Compare the second commute.** The guide shows actual worker counts and mean entrance-to-desk times for the first and latest mornings. Your layout determines the result. Extend support and level 01 through bay 40. Add four more offices in bays 21–40. Eight fully leased offices register 64 workers, enough for the two-day Established target.
 
-One tested layout puts the lobby at bay 1, the elevator at bay 26 and four offices starting at bays 1, 6, 11 and 16 on floor 01. Adding stairs at bay 3 after the first rush reduced the average commute for 32 workers from 1.29 to 0.28 game minutes. That tower earned a $1,954 operating surplus on day one.
+Start the eight offices at bays 1, 6, 11, 16, 21, 26, 31 and 36. A local elevator at bay 26 and stairs at bay 3 can pass through the offices.
 
 ## Build the entrance first
 
@@ -134,7 +134,7 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | Place a room | Open **Build → Rooms** to search the complete catalogue, or open **Shops**, **Restaurants & Cafés**, **Residential**, **Hotel**, **Transport**, **Utilities**, **Leisure**, **Services** or **Decor** for a shorter list. Select a facility and point at a bay. The cutaway previews its footprint and explains a rejection. Click to pay and build. |
 | [Add a public room](DECOR.md) | Open **Build → Decor → Rooms** or press **O**. Choose from 42 rooms, including [18 small rooms](DECOR.md#small-rooms) for gaps one or two bays wide. Visitors take short breaks when their schedules allow. |
 | [Furnish a lobby](DECOR.md) | Choose **Decor → Pieces** to place one of 48 designs in a lobby or the original Double-height Atrium. Choose **Inspect** to select a piece, change layers, move it or preview the refund. |
-| Build a shop | Choose **Build → Shops → Convenience Store**. The store opens at rank 1 and costs $17,000 for eight bays on one level. It admits 18 shoppers and has [20 storefront designs](convenience-stores.png). Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
+| Build a shop | Choose **Build → Shops → Convenience Store**. The store opens at rank 2 and costs $17,000 for eight bays on one level. It admits 18 shoppers and has [20 storefront designs](convenience-stores.png). Hover over the card for staffing and upkeep. Point at the tower to preview the footprint, then click to build. Press **Escape** to cancel placement and again to return to the categories. |
 | Open an [Electronics Store](SHOPS.md#electronics-store) | At rank 4 choose **Build → Shops → Electronics Store**. Allow 12 bays on one level and $56,000. The store holds 30 shoppers. Shift the preview by 12 bays to cycle through [20 designs](electronics-stores.png). |
 | Add a floor or basement | First build a lobby on G. Choose **Build → Rooms → Floor** and drag across supported bays. G is the permanent foundation. Basement levels run from B1 to B10. The tallest permitted upper level is 249. |
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
@@ -232,7 +232,7 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 
 ### Finances and permits
 
-**Manage → Finances** separates posted income and expenses, outstanding obligations and estimates for the next settlement. Open **Transactions and upcoming bills** to filter the ledger by billing day or facility. **Daily reports** shows closed-day results and traffic. **Manage → District → District management** shows complaints, crews, demand and the next promotion requirements. The seven standard ranks allow up to 250 above-ground levels, including G. A sandbox site starts at Rank 7 with $25 million. Geographic construction requirements still apply.
+**Manage → Finances** separates posted income and expenses, outstanding obligations and estimates for the next settlement. Open **Transactions and upcoming bills** to filter the ledger by billing day or facility. **Daily reports** shows closed-day results and traffic. **Manage → District → District management** shows complaints, crews, demand and the next promotion requirements. The seven standard ranks allow up to 250 above-ground levels, including G. A sandbox site starts with full building permits and $25 million. Geographic construction requirements still apply.
 
 ## Controls and saves
 

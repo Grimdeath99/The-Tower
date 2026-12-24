@@ -58,7 +58,8 @@ public sealed partial class TransportSystem
     private bool ClosedSkyLanding(int floor, int bay) => !_world.SkyClosedMask(floor).IsZero
         && ((_world.SkyClosedMask(floor) >> bay) & 1) != 0;
 
-    private bool StairOpen(StairDefinition link) => !ClosedSkyLanding(link.LowerFloor, link.X)
+    private bool StairOpen(StairDefinition link, bool ignoreAvailability = false) =>
+        (ignoreAvailability || !link.PowerLost) && !ClosedSkyLanding(link.LowerFloor, link.X)
         && !ClosedSkyLanding(link.LowerFloor + 1, link.X);
 
     private StairDefinition? ConnectionFor(RouteLeg leg) => _stairs.FirstOrDefault(connection => connection.X == leg.FromX

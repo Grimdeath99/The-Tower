@@ -25,6 +25,9 @@ public sealed partial class GameSession
     public string? TowerName { get; private set; }
     public bool Sandbox { get; }
     public long Tick { get; private set; }
+    // Sampled once per publication. Traffic is counted in the existing passenger pass.
+    public double SchedulingWorkUnits => Transport.TrafficWork + _operations.Count / 12d +
+        Math.Max(0, _operations.Count - _plant.Count) / 20d;
     internal const int LegacyClockOrigin = 7 * 3600 + 55 * 60;
     public bool IsCivicCenter => LocationId == LocationCatalog.CivicCenterId;
     public int ClockOriginSeconds => IsCivicCenter ? 6 * 3600 : LegacyClockOrigin;
@@ -47,12 +50,14 @@ public sealed partial class GameSession
     public string ClockText => $"Day {Day}  {Hour:00}:{Minute:00}";
 
     public GameSession(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations,
-        string locationId = "tokyo", string siteId = "central", bool sandbox = false)
+        string locationId = "tokyo", string siteId = "central", bool sandbox = false, CareerSite? careerSite = null)
     {
+        if (careerSite is { Valid: false }) throw new ArgumentOutOfRangeException(nameof(careerSite));
+        if (careerSite != null) _prestige.Site = careerSite;
         var site = locations.Get(locationId).GetSite(siteId);
         Rules = rules; Locations = locations; LocationId = locationId; SiteId = siteId; Sandbox = sandbox;
         CompanySite = IsCivicCenter ? "" : locationId;
-        var budget = IsCivicCenter ? 25_000_000 : 250_000_000;
+        var budget = IsCivicCenter ? 35_000_000 : 250_000_000;
         World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1, site.BuildableBays);
         _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
@@ -193,17 +198,20 @@ public sealed partial class GameSession
     }
     public void Step()
     {
+        if (CareerEnded) return;
         Tick = checked(Tick + 1);
         World.SetSimulationClock(Tick);
         AdvanceSkyStructures();
-        Transport.Step(Tick);
         if (_plant.Count>0 && _plant.Values.Any(a=>a.Ready==Tick)) ResetGrid();
+        ApplyTransportPower();
+        Transport.Step(Tick);
         if ((Tick + ClockOriginSeconds) % 86400 == 0) { CloseHotelNight(); StartServiceDay(); }
         AdvanceOffices();
         ResolveServiceWorkers();
         UpdateCommerce();
         UpdateHotelServices();
         UpdateLeisure();
+        TickPrestigeEvents();
         UpdateServiceVisits();
         ResolvePeople();
         if (Tick % 60 == 0)
@@ -221,8 +229,9 @@ public sealed partial class GameSession
         }
         if ((Tick + ClockOriginSeconds) % 3600 == 0) HourlyCondition();
         if (Tick % 60 == 0) UpdateSatisfaction();
+        TickPrestigeHotel();
+        if (Tick % 3600 == 0) SamplePrestigeRatings();
         if (Tick >= _billing.NextDueTick) CloseDay();
-        if (Tick % 3600 == 0) EvaluatePromotion();
         if (Tick % 60 == 0) TrackConditions();
     }
     public void Advance(int seconds) { if (seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds)); for (var i = 0; i < seconds; i++) Step(); }

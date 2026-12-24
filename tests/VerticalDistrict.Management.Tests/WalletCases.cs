@@ -21,7 +21,7 @@ internal static class WalletCases
         {
             var json = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
             json["wallets"] = JsonSerializer.SerializeToNode(tuning, SimulationRules.JsonOptions);
-            var game = new GameSession(catalog, SimulationRules.Load(json.ToJsonString(), catalog), locations);
+            var game = new GameSession(catalog, SimulationRules.Load(json.ToJsonString(), catalog), locations, sandbox: true);
             Buy(game.BuildRoom("lobby", 0, 0));
             return game;
         }

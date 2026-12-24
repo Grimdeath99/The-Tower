@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -15,6 +16,7 @@ public sealed record PlayerPrefs
     public int WindowHeight { get; init; }
     public bool VSync { get; init; } = true;
     public int FrameLimit { get; init; }
+    public CpuSettings Cpu { get; init; } = new();
     public int BackgroundQuality { get; init; } = 2;
     public bool AmbientAnimation { get; init; } = true;
     public bool BackgroundParallax { get; init; } = true;
@@ -75,6 +77,7 @@ public sealed partial class DistrictSettings
         bool monitor = DistrictDisplay.ValidMonitor(p.Monitor);
         bool size = monitor && DistrictDisplay.ValidSize(p.Monitor, p.WindowWidth, p.WindowHeight);
         var bindings = DistrictInput.Normalize(p.Bindings ?? "");
+        var cpu = p.Cpu?.Normalized(DistrictProcessors.Available) ?? d.Cpu;
         var repaired = p with
         {
             Monitor = Use(monitor, p.Monitor, -1, "The selected display is unavailable."),
@@ -82,6 +85,7 @@ public sealed partial class DistrictSettings
             WindowWidth = Use(size, p.WindowWidth, 0, "The window size is unavailable on this display."),
             WindowHeight = size ? p.WindowHeight : 0,
             FrameLimit = Use(DistrictDisplay.ValidFrameLimit(p.FrameLimit), p.FrameLimit, d.FrameLimit, "Select a supported frame limit."),
+            Cpu = cpu,
             BackgroundQuality = Use(p.BackgroundQuality is >= 0 and <= 2, p.BackgroundQuality, d.BackgroundQuality,
                 "Choose Low, Medium or High background quality."),
             MasterVolume = Gain(p.MasterVolume, d.MasterVolume),
@@ -98,6 +102,8 @@ public sealed partial class DistrictSettings
         };
         if (issue.Length == 0 && p.Bindings != bindings)
             issue = "Check the selected key bindings for invalid or conflicting shortcuts.";
+        if (issue.Length == 0 && p.Cpu != cpu)
+            issue = "Check the CPU profile, worker limit and processor reserve for this computer.";
         error = issue;
         return repaired;
     }

@@ -13,8 +13,19 @@ public sealed record BusinessRule(
     [property: JsonRequired] int CloseHour, [property: JsonRequired] int VisitSeconds,
     [property: JsonRequired] int ArrivalIntervalSeconds, [property: JsonRequired] int StayDays,
     [property: JsonRequired] int ServiceSeconds);
-public sealed record PromotionRule(int Rank, int Population, long DailyProfitMinor, int Diversity,
-    int Satisfaction, int Cleanliness, int HotelRooms, int SuccessfulTrips);
+// The optional legacy fields are serialized only to verify historical saves.
+public sealed record PromotionRule(int Rank, int Population,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] long DailyProfitMinor,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Diversity,
+    int Satisfaction,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Cleanliness,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? HotelRooms,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int SuccessfulTrips)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Days { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int ServicePercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MeanWaitMinutes { get; init; }
+}
 
 /// <summary>Original provisional tuning, never claims reference-game or real-world values.</summary>
 public sealed class SimulationRules
@@ -130,8 +141,8 @@ public sealed class SimulationRules
         for (var i = 0; i < rules.Promotions.Length; i++)
         {
             var p = rules.Promotions[i];
-            if (p == null || p.Rank != i + 2 || p.Population < 0 || p.DailyProfitMinor < 0 || p.Diversity is < 1 or > 20
-                || p.Satisfaction is < 0 or > 100 || p.Cleanliness is < 0 or > 100 || p.HotelRooms < 0 || p.SuccessfulTrips < 0)
+            if (p == null || p.Rank != i + 2 || p.Population <= 0 || p.Days is < 1 or > 14
+                || p.Satisfaction is < 1 or > 100 || p.ServicePercent is < 1 or > 100 || p.MeanWaitMinutes is < 0 or > 60)
                 throw new ContentValidationException("Invalid seven-rank promotion rule.");
         }
         if (rules.Management == null) throw new ContentValidationException("Missing management rules.");

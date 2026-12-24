@@ -33,31 +33,17 @@ public sealed record FloorReport(long Tick, long Generation, ImmutableArray<Floo
 /// <summary>One producer and consumer on the owner thread. Workers receive only detached values.</summary>
 public sealed class FloorReports : IDisposable
 {
-    public const int ParallelThreshold = 2048;
     private Task<FloorReport>? _job;
     private long _generation;
     private bool _closed;
     public bool Pending => _job != null;
 
-    public bool Submit(ImmutableArray<FloorSample> samples, long tick, long generation, int workers)
+    public bool Submit(ImmutableArray<FloorSample> samples, long tick, long generation, TowerWorkerPool pool)
     {
         if (_closed || Pending) return false;
-        if (workers is < 0 or > 4) throw new ArgumentOutOfRangeException(nameof(workers));
         _generation = generation;
-        if (workers > 0 && !OperatingSystem.IsBrowser())
-        {
-            try
-            {
-                _job = Task.Run(() => Aggregate(samples, tick, generation, workers));
-                return true;
-            }
-            catch (Exception ex) when (ex is TaskSchedulerException or PlatformNotSupportedException)
-            {
-                // A host without a working pool can still provide the same report synchronously.
-            }
-        }
-        try { _job = Task.FromResult(Aggregate(samples, tick, generation, 0)); }
-        catch (Exception ex) { _job = Task.FromException<FloorReport>(ex); }
+        // A report is an independent leaf. It must never hold a worker waiting for partitions.
+        _job = pool.Submit(() => Aggregate(samples, tick, generation));
         return true;
     }
 
@@ -78,38 +64,20 @@ public sealed class FloorReports : IDisposable
         job?.GetAwaiter().GetResult();
     }
 
-    private static FloorReport Aggregate(ImmutableArray<FloorSample> samples, long tick, long generation, int workers)
+    private static FloorReport Aggregate(ImmutableArray<FloorSample> samples, long tick, long generation)
     {
-        var slots = new RoomCounters[samples.Length];
-        void Reduce(int first, int end)
-        {
-            for (int i = first; i < end; i++)
-            {
-                RoomCounters subtotal = default;
-                foreach (var room in samples[i].Rooms)
-                {
-                    room.Validate();
-                    subtotal += room;
-                }
-                slots[i] = subtotal;
-            }
-        }
-
-        // Each pool participant owns a contiguous range. Small reports need only the submitting worker.
-        int ranges = Math.Min(workers, samples.Length);
-        if (ranges < 2 || samples.Sum(f => f.Rooms.Length) < ParallelThreshold) Reduce(0, samples.Length);
-        else
-            Parallel.For(0, ranges, new ParallelOptions { MaxDegreeOfParallelism = ranges }, i =>
-                Reduce(i * samples.Length / ranges, (i + 1) * samples.Length / ranges));
-
-        // Merge in input order even if wings on the same level ran on different workers.
         var levels = new Dictionary<int, RoomCounters>(samples.Length);
         RoomCounters totals = default;
-        for (int i = 0; i < samples.Length; i++)
+        foreach (var sample in samples)
         {
-            int level = samples[i].Level;
-            levels[level] = levels.GetValueOrDefault(level) + slots[i];
-            totals += slots[i];
+            RoomCounters subtotal = default;
+            foreach (var room in sample.Rooms)
+            {
+                room.Validate();
+                subtotal += room;
+            }
+            levels[sample.Level] = levels.GetValueOrDefault(sample.Level) + subtotal;
+            totals += subtotal;
         }
         return new(tick, generation, levels.OrderByDescending(pair => pair.Key)
             .Select(pair => new FloorSummary(pair.Key, pair.Value)).ToImmutableArray(), totals);

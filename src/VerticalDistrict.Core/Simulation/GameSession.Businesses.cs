@@ -189,6 +189,8 @@ public sealed partial class GameSession
     }
     private void BeginLeave(PersonState person)
     {
+        PrestigeDeparture(person);
+        if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed) RecordPrestigeRating(person);
         var journey = Transport.JourneyFor(person.Id);
         if (journey?.State == JourneyState.Riding || QueueKeyReturn(person)) return;
         if (FoodForPerson(person.Id) is { } order) AbandonFoodOrder(order);
@@ -199,7 +201,13 @@ public sealed partial class GameSession
         var redirect = entrance == null ? null : Transport.PrepareDiversion(person.Id, entrance.Floor, entrance.X, stepFree: person.Role == "Guest" && BookingForPerson(person.Id)?.StepFree == true);
         if (redirect == null)
         {
-            if (person.Activity != PersonActivity.Stranded) NoteBlock(person.RoomId, "No route back to the lobby.");
+            if (person.Activity != PersonActivity.Stranded)
+            {
+                // A failed departure from an arrived visit has no Transport request.
+                // Do not count the two-minute retries or an already failed inbound trip.
+                if (journey?.State == JourneyState.Arrived) RecordUnservedDeparture(person);
+                NoteBlock(person.RoomId, "No route back to the lobby.");
+            }
             _people[person.Id] = person with { Activity = PersonActivity.Stranded, ActionAt = Tick + 120 };
             return;
         }
@@ -254,32 +262,9 @@ public sealed partial class GameSession
         if (_reports.Count > 90) _reports.RemoveAt(0);
         Notice($"Day {closedDay} closed. Operating result {(_todayRevenue - _todayExpenses) / 100m:N0}; satisfaction {Reputation}%.", "Report");
         RecordFinancialClose(closedDay);
+        SettlePrestige(checked((int)closedDay));
         _todayRevenue = _todayExpenses = 0; _todayArrivals = _todayDepartures = _todayAbandoned = 0;
         if (Insolvent) Notice("Cash is below the recovery threshold. Pause spending, close unprofitable businesses, or salvage unused rooms. Continued play remains available.", "Warning");
         return true;
-    }
-    public IReadOnlyList<string> UnmetRankRequirements()
-    {
-        if (World.Rank == 7) return Array.Empty<string>();
-        var p = Rules.Promotions.Single(r => r.Rank == World.Rank + 1);
-        var reasons = new List<string>();
-        var diversity = World.Rooms.Where(r => _operations.TryGetValue(r.Id, out var op) && op.Open && IsAccessible(r.Id)).Select(r => Rules.For(r.DefinitionId)?.Model).Distinct().Count();
-        var profit = _reports.LastOrDefault()?.ProfitMinor ?? 0;
-        if (PeakPopulation < p.Population) reasons.Add($"Peak population {PeakPopulation}/{p.Population}");
-        if (profit < p.DailyProfitMinor) reasons.Add($"Last daily profit {profit / 100m:N0}/{p.DailyProfitMinor / 100m:N0}");
-        if (diversity < p.Diversity) reasons.Add($"Accessible facility types {diversity}/{p.Diversity}");
-        if (Satisfaction < p.Satisfaction) reasons.Add($"Satisfaction {Satisfaction}/{p.Satisfaction}");
-        if (Cleanliness < p.Cleanliness) reasons.Add($"Cleanliness {Cleanliness}/{p.Cleanliness}");
-        var hotels = World.Rooms.Count(r => Rules.For(r.DefinitionId)?.Model == "Hotel" && IsAccessible(r.Id) && _operations[r.Id].Condition >= 80);
-        if (hotels < p.HotelRooms) reasons.Add($"Quality hotel rooms {hotels}/{p.HotelRooms}");
-        if (CompletedTrips < p.SuccessfulTrips) reasons.Add($"Completed journeys {CompletedTrips}/{p.SuccessfulTrips}");
-        return reasons.AsReadOnly();
-    }
-    private void EvaluatePromotion()
-    {
-        if (World.Rank >= 7 || UnmetRankRequirements().Count != 0) return;
-        World.PromoteRank(World.Rank + 1);
-        Notice($"Rank {World.Rank}: {World.Catalog.GetRank(World.Rank).Name}. New above-ground cap: {World.Catalog.GetRank(World.Rank).AboveGroundFloorCap}.", "Promotion");
-        if (World.Rank == 7) Notice("Seven-Star Destination reached. Keep improving and operating your district; play continues.", "Victory");
     }
 }

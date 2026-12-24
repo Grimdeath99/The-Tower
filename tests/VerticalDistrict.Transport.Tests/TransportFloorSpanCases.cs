@@ -190,7 +190,7 @@ internal static class TransportFloorSpanCases
             json["management"]!["serviceRepairThreshold"] = 100;
             var rules = SimulationRules.Load(json.ToJsonString(), catalog);
             var locations = LocationCatalog.Load(File.ReadAllText("Data/locations.json"));
-            var game = new GameSession(catalog, rules, locations);
+            var game = new GameSession(catalog, rules, locations, sandbox: true);
             Good(game.World.BuildFloorSpan(1, 0, 8)); Good(game.World.BuildFloorSpan(1, 22, 28));
             Good(game.BuildRoom("lobby", 0, 0)); Good(game.BuildRoom("service-room", 8, 0));
             var office = game.BuildRoom("office", 0, 1); Good(office);

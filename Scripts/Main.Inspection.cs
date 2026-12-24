@@ -269,6 +269,7 @@ public partial class Main
     private void ResetSessionView()
     {
         _simulation.ReplaceWorld();
+        ResetTowerCpu();
         ResetFloorReports();
         _financeSession = null;
         _pendingDemolition = null;
@@ -282,7 +283,9 @@ public partial class Main
         _hiddenShafts.Clear();
         _shownBank = null;
         ClearBlueprint();
-        _runner.Reset(); _lastNoticeTick = -1;
+        _runner.Reset();
+        _lastNoticeTick = Session.Notices.LastOrDefault() is { Kind: "Promotion" or "Victory" } award ? award.Tick : -1;
+        ResetPrestigeView();
         _resumeSpeed = 1;
         _runner.SetSpeed(OS.GetCmdlineUserArgs().Contains("--construction-smoke") ? 0 : 1);
         ClearEntitySelection();

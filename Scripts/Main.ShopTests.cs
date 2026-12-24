@@ -43,6 +43,7 @@ public partial class Main
             picker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)index);
         }
 
+        StartDistrict(new(Sandbox: true));
         _runner.SetSpeed(0);
         ShowSidebarHome(false);
         await Layout();
@@ -116,14 +117,20 @@ public partial class Main
         Check(ShopsOpen, "Keyboard activation did not open the shop catalogue.");
         var locked = Catalog.Get("watch-boutique");
         Choose(_catalogueFilter, 2);
-        Check(Entries().Contains(locked.Id) && !Entries().Contains(definition.Id), "Locked shop filter.");
+        Check(Entries().Contains(locked.Id) && Entries().Contains(definition.Id) && CatalogueGate(definition).Contains("Requires rank 2"), "Locked shop filter.");
         var lockedCard = _roomList.GetNode<Button>(locked.Id);
         Check(lockedCard.FindChild("Availability", true, false) is Label reason &&
-            reason.Text.Contains($"Requires rank {locked.MinimumRank}"), "Missing rank explanation.");
+            reason.Text.Contains($"Requires rank {GameSession.RequiredRank(locked)}"), "Missing rank explanation.");
         lockedCard.EmitSignal(BaseButton.SignalName.Pressed);
         Check(_catalogueDialog.Visible && _catalogueText.Text.Contains(locked.Name)
             && ActiveTool == "select" && before == Session.Serialize(), "Locked shop armed a tool or opened the wrong detail.");
         _catalogueDialog.Hide();
+        StartDistrict(new(Sandbox: true));
+        Check(Session.BuildLobby(0, 0, 6, 1).Success, "Shop fixture lobby.");
+        FramePlacement(12, 0);
+        Refresh();
+        before = Session.Serialize();
+        ShowBuildCategory("Shops");
         Choose(_catalogueFilter, 0);
         await ClickPlacementControl(Card());
         _search.GrabFocus();

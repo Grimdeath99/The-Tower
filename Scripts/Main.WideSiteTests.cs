@@ -83,7 +83,7 @@ public partial class Main
             Check(World.Covers(height, 246, 256) && !World.HasFloor(height, 245), "Ceiling support at edge.");
         }
 
-        StartSite(false);
+        StartDistrict(new(Sandbox: true));
         Check(World.SiteWidth == 256 && ConstructionWorld.MinFloor == -10 && ConstructionWorld.MaxFloor == 249 &&
             World.Floors.SequenceEqual(new[] { 0 }) && World.Rooms.Count == 0, "Plot bounds or starter land.");
         SetTool("floor");

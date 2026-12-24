@@ -97,7 +97,7 @@ public partial class Main
             : $"{StaySummary(d)}  ·  {design?.Beds ?? "Original layout"}\nNightly rate {ExactMoney(rule.PriceMinor)} for the entire unit" +
                 (design != null ? $"\nReset after checkout takes {design.CleanMinutes} staff minutes plus travel." : "");
         return $"{d.Name}  ·  {design?.Group ?? "Guest Rooms"}\n{d.Description}\n\n" +
-            $"Rank {d.MinimumRank}   ·   {d.Width} × {d.Height}   ·   {ExactMoney(d.CostMinor)} to build\nDaily upkeep {ExactMoney(rule.UpkeepMinor)}\n{gate}\n\n" +
+            $"Rank {GameSession.RequiredRank(d)}   ·   {d.Width} × {d.Height}   ·   {ExactMoney(d.CostMinor)} to build\nDaily upkeep {ExactMoney(rule.UpkeepMinor)}\n{gate}\n\n" +
             $"{uses}\n{rule.OpenHour:00}:00 to {rule.CloseHour:00}:00   ·   Lobby route and utilities\n\n" +
             "Select the built room in Manage to see its bookings or service activity. A staffed Housekeeping Station or Janitor Station can clean a guest room.";
     }

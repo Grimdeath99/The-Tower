@@ -7,8 +7,8 @@ public partial class SettingsControls
     private HBoxContainer Row(string title, string detail = "")
     {
         if (_page.GetChildCount() != 0) Line(_page);
-        var row = Stack(Panel(_page, Colors.Transparent, 6, 12), new HBoxContainer(), 16);
-        row.CustomMinimumSize = new(0, ScaleText(detail.Length == 0 ? 50 : 64));
+        var row = Stack(Panel(_page, Colors.Transparent, 6, PerformanceOpen ? 4 : 12), new HBoxContainer(), 16);
+        row.CustomMinimumSize = new(0, ScaleText(detail.Length == 0 ? 50 : PerformanceOpen ? 57 : 64));
         var words = Stack(row, new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsVertical = SizeFlags.ShrinkCenter }, 3);
         TextLine(words, title, 23, Ink, wrap: true);
@@ -22,7 +22,7 @@ public partial class SettingsControls
         TextLine(box, text, 18, Soft, wrap: true);
     }
 
-    private void Picker(string id, string title, string detail, string[] choices, int current, Action<int> change)
+    private OptionButton Picker(string id, string title, string detail, string[] choices, int current, Action<int> change)
     {
         var menu = Add(Row(title, detail), new OptionButton { Name = id, FitToLongestItem = false,
             SizeFlagsVertical = SizeFlags.ShrinkCenter });
@@ -35,6 +35,7 @@ public partial class SettingsControls
         popup.AddThemeConstantOverride("v_separation", 13);
         menu.ItemSelected += choice => change((int)choice);
         _fields.Add(menu);
+        return menu;
     }
 
     private void Toggle(string id, string title, string detail, bool current, Action<bool> change)
@@ -134,8 +135,9 @@ public partial class SettingsControls
         if (DistrictDisplay.VSyncAvailable)
             Toggle("VSync", "VSync", "Match drawing to the display refresh.", Draft.VSync, v => Edit(Draft with { VSync = v }));
         int[] limits = [30, 60, 120, 144, 0];
-        Picker("FrameLimit", "Frame rate limit", "The simulation keeps its own clock.",
-            limits.Select(i => i == 0 ? "Unlimited" : $"{i} FPS").ToArray(), Array.IndexOf(limits, Draft.FrameLimit),
+        var cpuKey = DistrictInput.Label(DistrictInput.Get(Draft.Bindings, "performance", 0));
+        Picker("FrameLimit", "Frame rate limit", $"The lower limit applies. The CPU profile allows up to {Draft.Cpu.Limits(DistrictProcessors.Available).Fps} FPS. Open CPU & performance here or press {cpuKey} in play.",
+            limits.Select(i => i == 0 ? "Use CPU profile" : $"{i} FPS").ToArray(), Array.IndexOf(limits, Draft.FrameLimit),
             i => Edit(Draft with { FrameLimit = limits[i] }));
         if (DistrictDisplay.Available) Note($"Confirm window changes within {_display.ConfirmationSeconds} seconds to keep them.");
     }

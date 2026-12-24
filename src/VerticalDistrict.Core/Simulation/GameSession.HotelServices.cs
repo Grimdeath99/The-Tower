@@ -89,10 +89,10 @@ public sealed partial class GameSession
                 (o.Open || o.BookingId == stay.Id && o.Design == design && o.Day == Day &&
                 o.Status == "Completed" && design is "hotel-breakfast" or "hotel-pantry")))
             return new(false, "Already ordered or redeemed.");
-        if (stay.CheckoutAt <= Tick + BenefitDuration(design)) return new(false, TooLate);
+        if (stay.CheckoutAt <= Tick + BenefitDuration(design)) return Refuse(TooLate);
         long price = design == "hotel-pantry" ? HotelTrayPriceMinor : 0;
         if (!_wallets.TryGetValue(personId, out var wallet) || wallet.BalanceMinor - CommittedFunds(personId) < price)
-            return new(false, "Insufficient guest budget.");
+            return Refuse("Insufficient guest budget.");
 
         foreach (var target in World.Rooms.Where(r => r.DefinitionId == design && HotelFacilityReady(r.Id))
             .OrderBy(r => _hotelOrders.Values.Count(o => o.FacilityId == r.Id && o.Open))
@@ -110,11 +110,18 @@ public sealed partial class GameSession
                 _people[person.Id] = person with { RoomId = target.Id, Activity = PersonActivity.Arriving, ActionAt = 0 };
             }
             _hotelOrders.Add(id, order);
+            _prestigeHotel.Orders.Add(new(id, Math.Min(Tick + 3600, stay.CheckoutAt)));
             _hotelOrderByGuest.Add(personId,id);
             _nextHotelOrder++;
             return new(true, $"Guest request #{id} accepted.", EntityId: id);
         }
-        return new(false, "No staffed facility with a round trip for this guest.");
+        return Refuse("No staffed facility with a round trip for this guest.");
+
+        CommandResult Refuse(string reason)
+        {
+            _prestigeHotel.Refused++;
+            return new(false, reason);
+        }
     }
 
     private void ResolveHotelBenefit(PersonState person, Outing outing, JourneyView journey)
@@ -184,7 +191,10 @@ public sealed partial class GameSession
         _hotelOrders[order.Id] = order with { Status = "Completed", FinishedAt = Tick, SuggestedRoomId = suggestion };
         CountService();
         RecordManagementOutcome(order.FacilityId,true);
-        ReturnFromOuting(person with { Satisfaction = Math.Min(100, person.Satisfaction + 3) }, outing);
+        static int AfterService(int rating) => Math.Min(100, rating + 3);
+        if (_prestigeHotel.GuestScores.TryGetValue(person.Id, out int rating))
+            _prestigeHotel.GuestScores[person.Id] = AfterService(rating);
+        ReturnFromOuting(person with { Satisfaction = AfterService(person.Satisfaction) }, outing);
     }
 
     private HotelBenefitOrder? HotelTrayFor(long id) => HotelOrderFor(id) is { Design: "hotel-pantry" } tray ? tray : null;

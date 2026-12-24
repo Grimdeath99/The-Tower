@@ -270,6 +270,8 @@ public sealed partial class GameSession
     private void FinishServiceTask(ServiceTask task, ServiceTaskStatus status, string reason)
     {
         _hotelWorkLeft.Remove(task.Id);
+        if (status == ServiceTaskStatus.Completed && task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance)
+            HotelCleaningDelivered(task.RoomId);
         _serviceTasks[task.Id] = task with { Status = status, UpdatedTick = Tick, FinishedTick = Tick, Reason = reason };
         TrimServiceHistory();
     }

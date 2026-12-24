@@ -3,60 +3,49 @@ using System.Diagnostics;
 namespace VerticalDistrict.Core.Simulation;
 
 /// <summary>
-/// The scene owns the published game and the clock. A single worker owns a private
-/// continuation. An edit takes effect immediately at the last published boundary
-/// and invalidates any speculative steps, which remain in the clock's budget.
+/// The scene owns the published game and the clock. One coordinator at a time
+/// owns a private continuation. An edit takes effect at the published boundary
+/// and invalidates speculative steps, which remain in the clock's budget.
 /// </summary>
 public sealed class SimulationLane : IDisposable
 {
     public readonly record struct Boundary(long Generation, long Tick, long Sequence);
-    private sealed record Batch(Boundary Start, int Count, GameSession State);
-    private sealed record Completion(Batch Job, GameSession? View, double Milliseconds, Exception? Failure);
+    private sealed record Batch(Boundary Start, int Count, int Speed, GameSession State, long Submitted);
+    private sealed record Completion(GameSession View, double Milliseconds, double Elapsed);
 
     private readonly FixedStepRunner _clock;
-    private readonly AutoResetEvent? _ready;
-    private readonly Thread? _worker;
-    private Batch? _job;
-    private volatile Completion? _completed;
-    private volatile bool _stopped;
+    private Batch? _batch;
+    private Task<Completion>? _job;
+    private bool _stopped;
+    private volatile int _workerId;
     private GameSession? _next;
     private long _sequence;
-    private double _elapsed;
+    private double _elapsed, _submissionMs;
 
-    public bool Threaded => _worker != null && Failure == null && !_stopped;
-    public bool Pending => _job != null;
+    public TowerWorkerPool Pool { get; }
+    public bool Threaded => Pool.Applied > 0 && Failure == null && !_stopped;
+    // Include debt deferred by a resize. A transition that drains this lane by
+    // calling Advance(..., 0) must finish that debt even after width reaches zero.
+    public bool Pending => _job != null || (Failure == null && !_stopped && _clock.Due > 0);
+    public int PendingSteps => _batch?.Count ?? 0;
     public long Generation { get; private set; }
     public Boundary LastCommand { get; private set; }
     public long CompletedBatches { get; private set; }
     public long DiscardedBatches { get; private set; }
+    public int LastBatchSteps { get; private set; }
+    public int LastBatchSpeed { get; private set; }
     public double LastJobMilliseconds { get; private set; }
-    public int WorkerId => _worker?.ManagedThreadId ?? 0;
-    public WorkerBudget Budget { get; }
+    public double LastSubmissionMilliseconds { get; private set; }
+    public double LastElapsedMilliseconds { get; private set; }
+    public int WorkerId => _workerId;
     public string? Failure { get; private set; }
 
     internal Action? BeforeBatch { get; init; } // deterministic barrier for race tests
 
-    public SimulationLane(FixedStepRunner clock, bool useThreads)
-        : this(clock, useThreads ? WorkerBudget.ForProcessors(Environment.ProcessorCount) : default) { }
-
-    public SimulationLane(FixedStepRunner clock, WorkerBudget budget)
+    public SimulationLane(FixedStepRunner clock, TowerWorkerPool pool)
     {
         _clock = clock;
-        if (budget.Simulation < 1 || OperatingSystem.IsBrowser()) return;
-        Budget = budget;
-        try
-        {
-            _ready = new(false);
-            _worker = new Thread(Run) { Name = "Vertical District simulation", IsBackground = true };
-            _worker.Start();
-        }
-        catch (Exception ex) when (ex is NotSupportedException or ThreadStateException or OutOfMemoryException or System.Security.SecurityException)
-        {
-            _worker = null;
-            _ready?.Dispose();
-            _ready = null;
-            Failure = ex.Message;
-        }
+        Pool = pool;
     }
 
     /// <summary>Only after a successful load or new game. An old calculation can finish safely.</summary>
@@ -81,95 +70,105 @@ public sealed class SimulationLane : IDisposable
     public GameSession Advance(GameSession committed, double delta)
     {
         ObjectDisposedException.ThrowIf(_stopped, this);
-        if (!Threaded)
-        {
-            long start = Stopwatch.GetTimestamp();
-            if (_clock.Advance(delta, committed.Step) > 0)
-            {
-                CompletedBatches++;
-                LastJobMilliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            }
-            return committed;
-        }
         _clock.Accrue(delta);
         if (_clock.Speed == 0) return committed;
         _elapsed += delta;
-        if (_completed is { } result)
+
+        // A resize can reach zero before the owner sees the completed worker result.
+        // Settle it exactly once before using the serial path or issuing another batch.
+        if (_job is { } job)
         {
-            _completed = null;
+            if (!job.IsCompleted) return committed;
+            var batch = _batch!;
+            _batch = null;
             _job = null;
-            if (result.Job.Start != new Boundary(Generation, committed.Tick, _sequence))
-                DiscardedBatches++;
-            else if (result.Failure != null)
+            if (batch.Start != new Boundary(Generation, committed.Tick, _sequence))
             {
-                // A failed private computation never publishes a partially advanced world.
-                Failure = result.Failure.Message;
+                _ = job.Exception;
+                DiscardedBatches++;
+            }
+            else if (!job.IsCompletedSuccessfully)
+            {
+                Failure = job.Exception?.GetBaseException().Message ?? "Simulation cancelled.";
                 return committed;
             }
             else
             {
-                _clock.Commit(result.Job.Count, _elapsed);
-                _elapsed = 0;
-                CompletedBatches++;
-                LastJobMilliseconds = result.Milliseconds;
-                result.View!.InheritPresentation(committed);
+                var result = job.Result;
+                result.View.InheritPresentation(committed);
                 committed = result.View;
-                _next = result.Job.State;
+                _next = batch.State;
+                RecordBatch(batch.Count, batch.Speed, result.Milliseconds, _submissionMs, result.Elapsed);
+                if (!Threaded)
+                {
+                    _next = null;
+                    return committed;
+                }
             }
+        }
+
+        int due = _clock.Due;
+        if (due == 0) return committed;
+        long start = Stopwatch.GetTimestamp();
+        if (!Threaded)
+        {
+            _next = null;
+            _workerId = 0;
+            for (int i = 0; i < due; ++i) committed.Step();
+            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            RecordBatch(due, _clock.Speed, elapsed, 0, elapsed);
+            return committed;
         }
 
         // Bound latency even after a hitch. During removal publish every step so
         // access changes and final crossings are observable at their exact tick.
-        if (_job == null && _clock.Due > 0)
+        if (Pool.Target != Pool.Applied) return committed;
+        int limit = committed.World.SkyStructures.Any(s => s.PendingRemoval) ? 1 : 32;
+        var state = _next ?? committed.ForkForSimulation();
+        var request = new Batch(new(Generation, committed.Tick, _sequence), Math.Min(limit, due), _clock.Speed, state, start);
+        _job = Pool.TryCoordinate(() => Run(request));
+        if (_job != null)
         {
-            int limit = committed.World.SkyStructures.Any(s => s.PendingRemoval) ? 1 : 32;
-            var state = _next ?? committed.ForkForSimulation();
             _next = null;
-            _job = new(new(Generation, committed.Tick, _sequence), Math.Min(limit, _clock.Due), state);
-            _ready!.Set();
+            _batch = request;
+            _submissionMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
         return committed;
     }
 
-    private void Run()
+    private Completion Run(Batch batch)
     {
-        TowerWorkers.SetBudget(Budget.Simulation);
-        if (OperatingSystem.IsWindows())
-        {
-            try { Thread.CurrentThread.Priority = ThreadPriority.BelowNormal; }
-            catch (Exception ex) when (ex is ThreadStateException or System.Security.SecurityException) { }
-        }
-        while (true)
-        {
-            _ready!.WaitOne();
-            if (_stopped) return;
-            var batch = _job!;
-            long start = Stopwatch.GetTimestamp();
-            try
-            {
-                BeforeBatch?.Invoke();
-                for (int i = 0; i < batch.Count; ++i) batch.State.Step();
-                // Make the next view here, never by traversing the tower on the
-                // rendering thread each frame. Retain warm caches in the worker.
-                var view = batch.State.ForkForSimulation();
-                _completed = new(batch, view, Stopwatch.GetElapsedTime(start).TotalMilliseconds, null);
-            }
-            catch (Exception ex)
-            {
-                _completed = new(batch, null, Stopwatch.GetElapsedTime(start).TotalMilliseconds, ex);
-            }
-        }
+        _workerId = Environment.CurrentManagedThreadId;
+        long start = Stopwatch.GetTimestamp();
+        BeforeBatch?.Invoke();
+        for (int i = 0; i < batch.Count; ++i) batch.State.Step();
+        // Keep caches on the private continuation. The scene receives a detached view.
+        var view = batch.State.ForkForSimulation();
+        long end = Stopwatch.GetTimestamp();
+        return new(view, Stopwatch.GetElapsedTime(start, end).TotalMilliseconds,
+            Stopwatch.GetElapsedTime(batch.Submitted, end).TotalMilliseconds);
+    }
+
+    private void RecordBatch(int steps, int speed, double jobMs, double submissionMs, double elapsedMs)
+    {
+        _clock.Commit(steps, _elapsed);
+        _elapsed = 0;
+        CompletedBatches++;
+        LastBatchSteps = steps;
+        LastBatchSpeed = speed;
+        LastJobMilliseconds = jobMs;
+        LastSubmissionMilliseconds = submissionMs;
+        LastElapsedMilliseconds = elapsedMs;
     }
 
     public void Dispose()
     {
         if (_stopped) return;
         _stopped = true;
-        _ready?.Set();
-        _worker?.Join();
-        _ready?.Dispose();
+        try { _job?.GetAwaiter().GetResult(); }
+        catch (Exception ex) { Failure = ex.Message; }
         _job = null;
-        _completed = null;
+        _batch = null;
         _next = null;
     }
 }

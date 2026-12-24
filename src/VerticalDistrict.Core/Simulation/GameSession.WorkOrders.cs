@@ -60,6 +60,10 @@ public sealed partial class GameSession
         var task = new ServiceTask(id, roomId, kind, ServiceTaskStatus.Pending, null, null, Tick, Tick,
             null, null, "Awaiting an available service worker.");
         _serviceTasks.Add(id, task);
+        // Occupied rooms are off-limits. Their turnover clock starts on checkout.
+        if (kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
+            Room(roomId) is { } unit && Rules.For(unit.DefinitionId)?.Model == "Hotel" && HotelBookingFor(roomId) == null)
+            ExpectHotelCleaning(roomId);
         return task;
     }
 

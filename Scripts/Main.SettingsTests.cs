@@ -73,7 +73,7 @@ public partial class Main
                     && Preferences is { TextSize: 20, HighContrast: true, AutosaveMinutes: 7, AutosaveSlots: 2, MusicVolume: .23,
                         BackgroundQuality: 1, AmbientAnimation: false, BackgroundParallax: false, DecorativeWeather: false }
                     && Math.Abs(AudioServer.GetBusVolumeLinear(AudioServer.GetBusIndex("Music")) - .23) < .001
-                    && Engine.MaxFps == Preferences.FrameLimit
+                    && Engine.MaxFps == (Preferences.FrameLimit == 30 ? 30 : 60)
                     && InputMap.ActionGetEvents("vd_pause").OfType<InputEventKey>().Any(e => e.Keycode == Key.Y),
                     "Fresh process lost preferences");
                 if (DistrictDisplay.Available)
@@ -98,6 +98,16 @@ public partial class Main
             Check(SettingsActive && !_initialized && _settingsScreen!.Draft == Preferences && Field<Button>("Apply").Disabled,
                 "Title settings opened a tower or an uncommitted draft");
             await Capture("display");
+            await Hit("TabPerformance");
+            Check(_settingsScreen!.PerformanceOpen && Field<Button>("Apply").Disabled &&
+                Field<OptionButton>("CpuProfile").Selected == 1 && Field<OptionButton>("CpuScaling").Selected == 0,
+                "CPU defaults missing on title screen");
+            await Choose("CpuMaxWorkers", 1);
+            Check(_settingsScreen.Draft.Cpu.MaxWorkers == 0 && Preferences.Cpu.MaxWorkers == -1 &&
+                Field<Label>("CpuPreview").Text.Contains("Single core") && !_initialized, "CPU draft changed the title session");
+            await Hit("ResetCategory");
+            Check(!_settingsScreen.Dirty && _settingsScreen.Draft.Cpu == Preferences.Cpu, "CPU reset changed other settings");
+            await Hit("TabDisplay");
             KeyPress(Key.Down);
             KeyPress(Key.Right);
             Check(GetViewport().GuiGetFocusOwner() == Field<HSlider>("MasterVolume"), "Keyboard navigation to volume");
@@ -277,7 +287,7 @@ public partial class Main
                 // Use a fitting window for the unattended wait so a full-screen viewport needn't
                 // cover another application for 15 seconds. The same trial handles either mode.
                 await Choose("WindowSize", 1);
-                Check(window.Size == original.Size && Engine.MaxFps == 0, "Display applied before confirmation");
+                Check(window.Size == original.Size && Engine.MaxFps == 60, "Display applied before confirmation");
                 Engine.TimeScale = .05;
                 var before = Time.GetTicksMsec();
                 await Hit("Apply");

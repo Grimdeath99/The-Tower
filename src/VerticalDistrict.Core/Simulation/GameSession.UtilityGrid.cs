@@ -100,7 +100,22 @@ public sealed partial class GameSession
         }
     }
 
-    private sealed record Meter(Branches Branches, Dictionary<int,UtilityZone> Inputs, Dictionary<int,UtilityResult> Output)
+    // The existing critical drive rating is in kW. Reserve one feed per
+    // enabled car or escalator pair before admitting the next passenger.
+    private const double DriveKw = 4;
+    private static readonly IReadOnlySet<TransportSystem.Drive> NoOutages = new HashSet<TransportSystem.Drive>();
+    private IReadOnlySet<TransportSystem.Drive>? _lastOutages;
+
+    private void ApplyTransportPower()
+    {
+        var outages = Metered ? ReadGrid().UnpoweredDrives : NoOutages;
+        if (ReferenceEquals(outages, _lastOutages)) return;
+        Transport.ApplyPower(outages);
+        _lastOutages = outages;
+    }
+
+    private sealed record Meter(Branches Branches, Dictionary<int,UtilityZone> Inputs, Dictionary<int,UtilityResult> Output,
+        IReadOnlySet<TransportSystem.Drive> UnpoweredDrives)
     {
         public Dictionary<int,UtilityResult?> BoosterTests { get; } = new();
         public (string Id,int Zone,int Floor,UtilityForecast Quote)? LastForecast { get; set; }
@@ -142,9 +157,11 @@ public sealed partial class GameSession
             or PersonActivity.BeingServed or PersonActivity.Working).GroupBy(p=>p.RoomId).ToDictionary(g=>g.Key,g=>g.Count());
         var cars=Transport.Cars;
         var rooms=preview==null ? World.Rooms.AsEnumerable() : World.Rooms.Append(preview);
-        foreach (var wing in rooms.GroupBy(r=>map.At(r.Floor,r.X)))
+        var wings = rooms.ToLookup(r => map.At(r.Floor, r.X));
+        var drives = Transport.Drives().ToLookup(d => map.At(d.Floor, d.X));
+        foreach (int zone in wings.Select(w => w.Key).Union(drives.Select(g => g.Key)))
         {
-            int zone=wing.Key;
+            var wing = wings[zone];
             bool connected=map.Supplied.Contains(zone);
             double share=connected ? 1d/Math.Max(1,map.Supplied.Count) : 0;
             int plants=wing.Count(r=>r.DefinitionId=="utility-room" && OperationFor(r.Id) is {Open:true,Staff:>0,Condition:>=30} && IsAccessible(r.Id));
@@ -203,7 +220,7 @@ public sealed partial class GameSession
                 AppsOnline,sun,rain,Math.Max(500,World.SiteWidth*18*share),Math.Max(10,World.SiteWidth*.5*share),
                 Power:baseUnits*4,Water:baseUnits*.55,Pressure:connected?24:-11,
                 Air:baseUnits*12,Cooling:baseUnits*5,Heating:baseUnits*5,Fibre:baseUnits*.12,Waste:baseUnits*.65,
-                CriticalPower:cars.Count(c=>map.At(c.Floor,c.X)==zone && c.PassengerCount>0)*4,
+                CriticalPower:drives[zone].Count() * DriveKw,
                 WaterConnected:connected,DataConnected:connected);
             inputs[zone]=input;
         }
@@ -213,6 +230,17 @@ public sealed partial class GameSession
         var results=new UtilityResult[zones.Length];
         TowerWorkers.For(zones.Length, i => results[i]=UtilitySolver.Solve(zones[i].Value,hours), minimumBatch: 1);
         for (int i=0;i<zones.Length;i++) output.Add(zones[i].Key,results[i]);
-        return new(map,inputs,output);
+        var outages = new HashSet<TransportSystem.Drive>();
+        foreach (var group in drives)
+        {
+            // Reserve in bank and car ID order, then by lower landing.
+            double available = output[group.Key].CriticalPowerServed;
+            foreach (var drive in group)
+            {
+                if (available + 1e-8 >= DriveKw) available -= DriveKw;
+                else outages.Add(drive);
+            }
+        }
+        return new(map, inputs, output, outages);
     }
 }

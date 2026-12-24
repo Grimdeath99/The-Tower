@@ -21,7 +21,7 @@ internal static class CivicCenterCases
                 for (var i = 0; i < seconds && !done(); i++) game.Step();
                 if (!done()) throw new Exception($"Time limit at {game.ClockText}, goal {game.CivicObjective()}.");
             }
-            if (game.Hour != 6 || game.Minute != 0 || game.World.CashMinor != 25_000_000
+            if (game.Hour != 6 || game.Minute != 0 || game.World.CashMinor != 35_000_000
                 || game.Billing.NextDueTick != 18 * 3600 || locations.Locations.Count != 13)
                 throw new Exception("Invalid tutorial starting profile.");
             Expect(CivicMilestone.Lobby);
@@ -44,9 +44,13 @@ internal static class CivicCenterCases
             if (game.World.CashMinor <= 0) throw new Exception("Tutorial required overspending.");
             AdvanceUntil(() => game.Hour == 10, 3 * 3600);
             Expect(CivicMilestone.Promotion);
-            AdvanceUntil(() => game.World.Rank > 1, 24 * 3600);
-            Expect(CivicMilestone.CompareCommutes);
-            AdvanceUntil(() => game.CivicCommuteHistory!.Latest.Day > 1 && game.CivicCommuteHistory.Latest.Arrivals == 32, 24 * 3600);
+            Must(game.BuildFloorSpan(1, 32, 40));
+            for (int i = 4; i < 8; i++) Build("office", i * 5, 1);
+            AdvanceUntil(() => game.CivicCommuteHistory!.Latest.Day > 1 && game.CivicCommuteHistory.Latest.Arrivals == 64, 24 * 3600);
+            Expect(CivicMilestone.Promotion);
+            AdvanceUntil(() => game.Billing.LastSettledDay == 2, 24 * 3600);
+            if (game.EarnedRank != 1) throw new Exception("One day of 64 workers earned a two-day permit.");
+            AdvanceUntil(() => game.EarnedRank == 2, 24 * 3600);
             Expect(CivicMilestone.Complete);
             var commute = game.CivicCommuteHistory!;
             if (commute.First.Arrivals != 32 || commute.Latest.MeanMinutes >= commute.First.MeanMinutes

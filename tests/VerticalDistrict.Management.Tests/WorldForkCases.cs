@@ -1,5 +1,6 @@
 using System.Text.Json;
 using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
 public static partial class Program
@@ -29,13 +30,12 @@ public static partial class Program
         for (int id = 1; id <= 72; id++) Succeed(network.RequestJourney(id, 1, 15, 1, 24));
         Succeed(world.SetSkyClosed(deck.Id, true));
         Check(!network.CanReach(1, 2, 1, 35), "Closing the new deck did not invalidate access.");
-        try
+        using var pool = new TowerWorkerPool(4);
+        pool.TryCoordinate(() =>
         {
-            TowerWorkers.SetBudget(4);
             for (int tick = 2; tick <= 15; tick++) network.Step(tick);
             Check(world.SkyById(deck.Id)!.Crossings == 72, "A committed crossing was lost or counted twice.");
-        }
-        finally { TowerWorkers.SetBudget(0); }
+        })!.GetAwaiter().GetResult();
         Succeed(world.BuildFloorSpan(2, 0, 4));
         Succeed(world.BuildRoom("office", 0, 1));
         Check(JsonSerializer.Serialize(source.CaptureSnapshot()) == before && !original.CanReach(1, 2, 1, 35),
@@ -64,7 +64,8 @@ public static partial class Program
             Succeed(network.AddCar(1, 2));
             for (int i = 0; i < 100; i++) network.Step(network.CurrentTick + 1);
         }
-        var work = Task.Run(() => Run(copy));
+        using var pool = new TowerWorkerPool(1);
+        var work = pool.TryCoordinate(() => Run(copy))!;
         for (int x = 1; x < 32; x++)
             Check(source.CanReach(0, x, 1, x), "Concurrent inspection lost its route.");
         work.GetAwaiter().GetResult();
@@ -95,6 +96,7 @@ public static partial class Program
         var actual = new List<(TrafficEvent, long, int, int)>();
         serial.TrafficObserved += (kind, id, floor, wait) => expected.Add((kind, id, floor, wait));
         parallel.TrafficObserved += (kind, id, floor, wait) => actual.Add((kind, id, floor, wait));
+        using var pool = new TowerWorkerPool(4);
         for (int tick = 1; tick <= 90; tick++)
         {
             if (tick is 4 or 14)
@@ -103,12 +105,7 @@ public static partial class Program
                 Succeed(parallel.SetBankOutOfService(2, tick == 4));
             }
             serial.Step(tick);
-            try
-            {
-                TowerWorkers.SetBudget(4);
-                parallel.Step(tick);
-            }
-            finally { TowerWorkers.SetBudget(0); }
+            pool.TryCoordinate(() => parallel.Step(tick))!.GetAwaiter().GetResult();
             Check(expected.SequenceEqual(actual), $"Traffic events reordered on tick {tick}.");
             Check(JsonSerializer.Serialize(serial.CaptureSnapshot()) == JsonSerializer.Serialize(parallel.CaptureSnapshot()),
                 $"Passenger, lift, queue or layout mismatch on tick {tick}.");

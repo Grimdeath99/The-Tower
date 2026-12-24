@@ -46,7 +46,7 @@ public partial class Main
         var title = new TitleScreen { Name = "TitleScreen" };
         AddChild(title);
         title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        title.Open(_preferences, _audio, _saves, _browser, Catalog, _rules, _locations, (game, checkpoint, start) =>
+        title.Open(_preferences, _audio, _saves, _browser, Catalog, _rules, _locations, _workers, (game, checkpoint, start) =>
         {
             if (_initialized || !title.IsInsideTree()) return;
             _audio.StopTitleMusic();

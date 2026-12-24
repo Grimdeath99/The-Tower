@@ -139,7 +139,7 @@ public static partial class Program
 
         test("Manage directory: room reports isolate original postings and expose a detached pending invoice", () =>
         {
-            var game = NewGame();
+            var game = NewGame(2);
             Build(game, "lobby", 0, 0);
             long storefront = Build(game, "shop", 6, 0);
             long neighbor = Build(game, "shop", 14, 0);
@@ -186,7 +186,7 @@ public static partial class Program
 
         test("Manage directory: changing addresses and replacing a room do not redirect selection", () =>
         {
-            var game = NewGame();
+            var game = NewGame(2);
             Build(game,"lobby",0,0);
             long original = Build(game,"shop",14,0);
             var selected = game.ManagedRoom(original)!;

@@ -24,6 +24,7 @@ public partial class Main
         _managementView = new OptionButton();
         foreach (var name in new[] { "Staff and services", "Demand and satisfaction", "Progression", "Activity diagnostics" }) _managementView.AddItem(name);
         _managementView.ItemSelected += _ => RefreshManagementLoop(); body.AddChild(_managementView);
+        body.AddChild(Button("Tower prestige", () => { _managementDialog.Hide(); OpenPrestige(); }));
         _staffActions = new HBoxContainer();
         _staffDepot = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _staffActions.AddChild(_staffDepot);
@@ -192,19 +193,7 @@ public partial class Main
         }
         else
         {
-            lines.Add($"RANK {World.Rank} / 7 · {Catalog.GetRank(World.Rank).Name}\nUnlocked height: {Catalog.GetRank(World.Rank).AboveGroundFloorCap} above-ground floors plus ten basements.");
-            lines.Add("Original provisional objectives. A transition is awarded once after its real operating requirements are met. Terminals are optional.");
-            if (World.Rank < 7)
-            {
-                var p = _rules.Promotions.Single(p => p.Rank == World.Rank + 1);
-                var diversity = World.Rooms.Where(r => Session.OperationFor(r.Id)?.Open == true && Session.IsAccessible(r.Id)).Select(r => _rules.For(r.DefinitionId)?.Model).Distinct().Count();
-                var hotels = World.Rooms.Count(r => _rules.For(r.DefinitionId)?.Model == "Hotel" && Session.IsAccessible(r.Id) && Session.OperationFor(r.Id)!.Condition >= 80);
-                lines.Add($"NEXT · {Catalog.GetRank(p.Rank).Name}\nPeak occupants (excluding service staff) {Session.PeakPopulation} / {p.Population}\nLast closed operating profit {FinanceMoney(Session.Reports.LastOrDefault()?.ProfitMinor ?? 0)} / {FinanceMoney(p.DailyProfitMinor)}\nAccessible open facility types {diversity} / {p.Diversity}\nSatisfaction {Session.Satisfaction}% / {p.Satisfaction}%\nCleanliness {Session.Cleanliness}% / {p.Cleanliness}%\nQuality hotel rooms {hotels} / {p.HotelRooms}\nCompleted physical journeys {Session.CompletedTrips} / {p.SuccessfulTrips}");
-                var unmet = Session.UnmetRankRequirements();
-                lines.Add(unmet.Count == 0 ? "Requirements met. Award occurs at the next hourly progression review." : "STILL NEEDED\n" + string.Join("\n", unmet));
-            }
-            else lines.Add(Session.Sandbox ? "Sandbox starts with all ranks unlocked; this does not represent earned objectives."
-                : "Current provisional objectives achieved. Continue operating your district.");
+            lines.Add(PrestigeOverview());
             lines.Add("RECENT AWARDS\n" + string.Join("\n", Session.Notices.Where(n => n.Kind == "Promotion").Select(n => n.Text)));
         }
         _managementText.Text = string.Join("\n\n", lines);

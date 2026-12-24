@@ -16,6 +16,7 @@ public partial class TitleScreen : Control
     private SaveSession _saves = null!;
     private SaveBrowser _browser = null!;
     private LocationCatalog _locations = null!;
+    private TowerWorkerPool _workers = null!;
     private Func<DistrictStart, GameSession> _create = null!;
     private Action<GameSession, LoadedSave?, DistrictStart?> _enter = null!;
     private TitleBackdrop _backdrop = null!;
@@ -34,9 +35,10 @@ public partial class TitleScreen : Control
     private static readonly Color Mint = new("70d8d0"), White = new("f1f4f7"), Soft = new("b8cadd"), Warm = new("f2c582");
 
     internal void Open(DistrictSettings settings, DistrictAudio audio, SaveSession saves, SaveBrowser browser, ContentCatalog catalog,
-        SimulationRules rules, LocationCatalog locations, Action<GameSession, LoadedSave?, DistrictStart?> enter)
+        SimulationRules rules, LocationCatalog locations, TowerWorkerPool workers, Action<GameSession, LoadedSave?, DistrictStart?> enter)
     {
         _settings = settings;
+        _workers = workers;
         _audio = audio;
         _saves = saves;
         _browser = browser;
@@ -126,8 +128,12 @@ public partial class TitleScreen : Control
         _start = start;
         ShowLoading(selected == null ? "Preparing your district" : "Validating and loading save");
         var create = _create;
-        _pending = selected != null ? Load(_saves.Load(selected))
-            : Task.Run(() => (create(start!), (LoadedSave?)null), _lifetime.Token);
+        var token = _lifetime.Token;
+        _pending = selected != null ? Load(_saves.Load(selected)) : _workers.Submit(() =>
+        {
+            token.ThrowIfCancellationRequested();
+            return (create(start!), (LoadedSave?)null);
+        });
 
         static async Task<(GameSession, LoadedSave?)> Load(Task<LoadedSave> task)
         {

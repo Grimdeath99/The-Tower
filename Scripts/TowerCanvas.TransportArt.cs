@@ -222,7 +222,7 @@ public partial class TowerCanvas
 
     // Treads and glass rails are separate transparent layers, with passengers between them.
     private const int StairWidth = 3 * Bay;
-    private readonly record struct FlightArt(int X, int Lower, int Floors, int Direction, int Width);
+    private readonly record struct FlightArt(int X, int Lower, int Floors, int Direction, int Width, bool PowerLost = false);
     private readonly List<FlightArt> _visibleFlights = [];
     private readonly Texture2D?[] _stairSheets = new Texture2D?[3];
     private readonly Texture2D?[] _escalatorSheets = new Texture2D?[3];
@@ -239,7 +239,7 @@ public partial class TowerCanvas
         var sheet = side ? (_sideEscalator ??= GD.Load<Texture2D>("res://Assets/Cutaway/escalator-side.png"))
             : narrow ? (_narrowEscalator ??= GD.Load<Texture2D>("res://Assets/Cutaway/escalator-narrow.png"))
             : (sheets[flight.Floors - 1] ??= LoadFlightSheet(belt, flight.Floors));
-        int phase = belt && RoomMotion ? (int)(_decorSeconds * 12) % 8 : 0;
+        int phase = belt && !flight.PowerLost && RoomMotion ? (int)(_decorSeconds * 12) % 8 : 0;
         int sourceWidth = narrow ? Bay : StairWidth;
         var target = new Rect2(flight.X * Bay, -flight.Lower * Story - height, flight.Width, height);
         int row = side ? flight.Lower & 1 : 0;
@@ -254,11 +254,11 @@ public partial class TowerCanvas
         return GD.Load<Texture2D>($"res://Assets/Cutaway/{family}{suffix}.png");
     }
 
-    private void DrawStairwell(int column, int lower, int width, int direction, Color trim, int floors)
+    private void DrawStairwell(int column, int lower, int width, int direction, Color trim, int floors, bool powerLost)
     {
         if (width == StairWidth || direction != 0)
         {
-            var flightArt = new FlightArt(column, lower, floors, direction, width);
+            var flightArt = new FlightArt(column, lower, floors, direction, width, powerLost);
             DrawFlightLayer(flightArt, 0, Colors.White);
             _visibleFlights.Add(flightArt);
             return;

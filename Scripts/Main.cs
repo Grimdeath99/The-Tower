@@ -11,7 +11,8 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
-    internal bool SimulationPaused => _runner.Speed == 0 || _smallPreview?.Visible == true || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
+    internal bool SimulationPaused => _runner.Speed == 0 || SettingsActive || PrestigeOpen || Session?.CareerEnded == true || _cpu?.Status.TimeScale == 0 ||
+        _smallPreview?.Visible == true || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
     public string ActiveTool { get; private set; } = "select";
@@ -44,6 +45,7 @@ public partial class Main : Control
             LoadSessionDefinitions();
             LoadOfficeCompanies();
             InitializeServices();
+            InitializeCpu();
             CreateTheme();
             ApplyContrast(Preferences.HighContrast);
             InitializeSaving();
@@ -506,6 +508,13 @@ public partial class Main : Control
     public override void _Input(InputEvent @event)
     {
         if (BlocksWorldInput) return;
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.F1 and <= Key.F12 } shortcut &&
+            DistrictInput.Match(shortcut, false) == "prestige")
+        {
+            GetViewport().SetInputAsHandled();
+            OpenPrestige();
+            return;
+        }
         if (@event is InputEventKey { Pressed: true, Echo: false } key && (key.CtrlPressed || key.MetaPressed ||
             key.Keycode is >= Key.F1 and <= Key.F12) && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit
             && RunSaveShortcut(DistrictInput.Match(key, false)))
@@ -543,6 +552,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--prestige-smoke"))
+            {
+                await VerifyPrestige();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--utility-smoke") || OS.GetCmdlineUserArgs().Contains("--utility-capture"))
             {
                 await UtilitySmoke();

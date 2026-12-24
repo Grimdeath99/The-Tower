@@ -6,7 +6,10 @@ namespace VerticalDistrict.Game;
 /// <summary>Isolated viewport regression. This node survives scene replacement only during --title-smoke.</summary>
 internal partial class TitleTests : Node
 {
-    internal static readonly string TestDirectory = ProjectSettings.GlobalizePath("res://artifacts/title-tests/" + Guid.NewGuid().ToString("N"));
+    // A packed build can resolve res:// relative to the executable. The portable
+    // file dialog resolves relative paths against its own current folder instead.
+    internal static readonly string TestDirectory = Path.GetFullPath(
+        ProjectSettings.GlobalizePath("res://artifacts/title-tests/" + Guid.NewGuid().ToString("N"))).Replace('\\', '/');
     internal static void Attach(SceneTree tree)
     {
         if (tree.Root.HasNode("TitleTests")) return;
@@ -287,6 +290,10 @@ internal partial class TitleTests : Node
     {
         await Click(Item("NewGame"));
         for (int key = 0; key < 5; key++) Press(Key.Down);
+        Check(Focus == Find<OptionButton>("CareerGoal"), "Keyboard path to career goal");
+        Press(Key.Down);
+        Check(Focus == Find<OptionButton>("CareerDifficulty"), "Keyboard path to career difficulty");
+        Press(Key.Down);
         Check(Focus == Find<Button>("StartGame"), "Keyboard path to Start Game");
         await Click(Focus!);
         await Until(() => Game.Canvas != null, "empty district");
@@ -334,10 +341,23 @@ internal partial class TitleTests : Node
         {
             await CheckHome();
             Check(Item("Continue").Disabled, "Fresh installation");
-            if (OS.GetCmdlineUserArgs().Contains("--thread-smoke") || OS.GetCmdlineUserArgs().Contains("--thread-profile"))
+            if (OS.GetCmdlineUserArgs().Any(arg => arg is "--thread-smoke" or "--thread-profile" or "--cpu-smoke" or "--cpu-profile"))
             {
                 await StartTower();
                 if (OS.GetCmdlineUserArgs().Contains("--thread-profile")) await Game.ProfileSimulation();
+                else if (OS.GetCmdlineUserArgs().Contains("--cpu-profile")) await Game.ProfileCpu();
+                else if (OS.GetCmdlineUserArgs().Contains("--cpu-smoke"))
+                {
+                    Press(Key.Space);
+                    await Until(() => Game.CpuDecision.Activity != null, "CPU activity sample");
+                    Press(Key.F8);
+                    await Until(() => Game.SettingsActive && Find<Button>("TabPerformance").HasFocus(), "F8 settings");
+                    await Capture("cpu");
+                    Press(Key.Escape);
+                    await Frames();
+                    await Game.VerifyPerformanceMenu();
+                    await Game.CheckCpuClock();
+                }
                 else await ThreadedGame();
                 if (OS.GetCmdlineUserArgs().Contains("--quit-writing")) return;
                 Find<DistrictAudio>("DistrictAudio").StopAll();

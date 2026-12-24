@@ -67,6 +67,14 @@ public sealed partial class TransportSystem
             // assignment can be released immediately, but the car retains its rider.
             if (current.State == JourneyState.Riding) next.AssignedCarId = current.AssignedCarId;
         }
-        return () => _journeys[personId] = next;
+        return () =>
+        {
+            // Diverting a live trip ends its original request unserved. TotalWaitTicks
+            // includes earlier requests by this rider, so each new trip has a baseline.
+            JourneyFinished?.Invoke(personId, current.TotalWaitTicks, current.CompletedRides, false);
+            _journeys[personId] = next;
+            JourneyStarted?.Invoke(personId, (int)waited, current.CompletedRides);
+            ObserveOutcome(next);
+        };
     }
 }

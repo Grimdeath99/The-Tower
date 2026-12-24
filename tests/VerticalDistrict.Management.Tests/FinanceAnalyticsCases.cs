@@ -52,7 +52,7 @@ public static partial class Program
 
         test("Finance analytics: a removed shop keeps its real receipts, floor and category after a rebuild and save", () =>
         {
-            var game = NewGame();
+            var game = NewGame(2);
             Build(game, "lobby", 0, 0);
             var shop = Build(game, "shop", 6, 0);
             game.Advance(86400 - game.ClockOriginSeconds);

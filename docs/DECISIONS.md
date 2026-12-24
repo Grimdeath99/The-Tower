@@ -55,7 +55,7 @@ The latest 2026-10-03 request prioritizes construction interactions, spatial pla
 
 ## Provisional values and limits
 
-Normal starting cash is 250,000,000 minor units ($2,500,000); sandbox starts at 2,500,000,000 minor units and rank 7. Slabs cost 500,000 minor units per 32 bays, or 4,000,000 across all 256. Ground is free and permanent. Room demolition returns half its construction price, rounded down; slabs return no salvage. The example tower pays through ordinary commands.
+Normal starting cash is 250,000,000 minor units ($2,500,000). Sandbox starts with 2,500,000,000 minor units and full construction permits. Both begin tracking earned prestige at Local. The guided Civic Center scenario has $350,000 for the eight-office start. Slabs cost 500,000 minor units per 32 bays, or 4,000,000 across all 256. Ground is free and permanent. Room demolition returns half its construction price, rounded down; slabs return no salvage. The example tower pays through ordinary commands.
 
 Business prices, staffing, costs, timing and mixed promotion thresholds are in `Data/simulation.rules.json`. No borrowing, taxes, insurance, unavoidable catastrophe, or reference-game economic claim is added without approved scope.
 

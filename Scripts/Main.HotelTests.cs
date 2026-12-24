@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -51,6 +52,9 @@ public partial class Main
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).ToArray();
         Button Card() => _roomList.GetNode<Button>(d.Id);
 
+        StartSite(false);
+        Check(GameSession.RequiredRank(d) == 3 && CatalogueGate(d).Contains("Requires rank 3"), "Basic hotel permit.");
+        StartDistrict(new(Sandbox: true));
         _runner.SetSpeed(0);
         ShowSidebarHome(false);
         await Layout();
@@ -67,7 +71,7 @@ public partial class Main
             Card().FindChild("Availability", true, false) is Label { Text.Length: > 0 } &&
             new[] { d.Name, "Build cost", ExactMoney(d.CostMinor), "Nightly rate", ExactMoney(rule.PriceMinor),
                 ExactMoney(rule.UpkeepMinor), $"{rule.Capacity} guest", $"{rule.StayDays} night",
-                $"{d.Width} × {d.Height}", $"Rank {d.MinimumRank}" }
+                $"{d.Width} × {d.Height}", $"Rank {GameSession.RequiredRank(d)}" }
             .All(value => labels.Contains(value, StringComparison.OrdinalIgnoreCase)), "Card fields: " + labels);
         foreach (int index in new[] { 1, 2, 0 })
         {
@@ -143,7 +147,7 @@ public partial class Main
         await Press(Key.Escape);
         Check(Session.Serialize() == original, "Browsing, cancelling or switching categories changed the district.");
 
-        StartSite(false);
+        StartDistrict(new(Sandbox: true));
         Check(Session.BuildLobby(0, 0, 6, 1).Success, "Fixture lobby.");
         Refresh();
         FramePlacement(12, 0);

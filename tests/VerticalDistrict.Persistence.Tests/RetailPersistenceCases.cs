@@ -45,9 +45,10 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         var current = Node(game.Serialize());
         var expected = old.DeepClone().AsObject();
         CatalogueMigration.ExpectCompanyDirectory(expected);
+        CatalogueMigration.ExpectFirstDayPrestige(expected);
         expected["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
         expected["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone();
-        Check(JsonNode.DeepEquals(expected, current), "Dining migration changed the saved district beyond the fingerprints and company directory.");
+        Check(JsonNode.DeepEquals(expected, current), "Dining migration changed more than the fingerprints, company directory and initial prestige evidence.");
 
         Equal("stationery", game.ProductForRoom(3)!.Id);
         Equal("cafe-lunch", game.ProductForRoom(4)!.Id);
@@ -216,6 +217,8 @@ internal sealed class RetailPersistenceCases(ContentCatalog catalog, SimulationR
         Equal(5200L, game.World.Ledger.Last(e => e.Category == "Sales.Shop").AmountMinor);
 
         // Never allow an old fingerprint to authorize newly introduced inventory.
+        Check(!game.BuildRoom("stationery", 24, 0).Success, "A legacy shop granted a new retail permit.");
+        Must(game.World.PromoteRank(2));
         Must(game.BuildRoom("stationery", 24, 0));
         Reject(game.Serialize(), root =>
         {

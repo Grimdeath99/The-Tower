@@ -1,6 +1,6 @@
 # Hotels
 
-Open **Build → Hotel** beside Residential and Shops. Use **All**, **Guest Rooms**, **Suites** and **Hotel Services** to browse the catalogue. Star a design and select **Favorites only** to keep it handy. Search by name, ID, bed type or feature. **J** focuses the original Hotel Room unless another saved binding has priority.
+At District (rank 3), open **Build → Hotel** beside Residential and Shops. Use [Tower prestige](PROGRESSION.md) to plan for the Seven-Star assessment. Use **All**, **Guest Rooms**, **Suites** and **Hotel Services** to browse the catalogue. Star a design and select **Favorites only** to keep it handy. Search by name, ID, bed type or feature. **J** focuses the original Hotel Room unless another saved binding has priority.
 
 [All 32 designs, IDs and prices](HOTEL_CATALOGUE.md) · [Day gallery](hotel-gallery.png) · [Night gallery](hotel-night.png) · [Build a suite](hotel-suites.png) · [Service cards](hotel-facilities.png)
 

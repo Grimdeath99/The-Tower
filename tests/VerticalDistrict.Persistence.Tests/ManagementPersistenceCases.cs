@@ -200,7 +200,7 @@ internal sealed class ManagementPersistenceCases(ContentCatalog catalog, Simulat
 
     private void LegacyHotelCheckoutSeconds()
     {
-        var game = new GameSession(catalog, rules, locations);
+        var game = new GameSession(catalog, rules, locations, sandbox: true);
         Succeed(game.BuildRoom("lobby", 0, 0));
         var hotel = game.BuildRoom("hotel-room", 8, 0); Succeed(hotel);
         Until(game, () => game.HotelBookingFor(hotel.EntityId!.Value)?.Status == HotelBookingStatus.CheckedIn, 16 * 3600);

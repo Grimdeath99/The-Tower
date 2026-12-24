@@ -1,87 +1,99 @@
 # CPU limits and simulation
 
+## Production integration map
+
+`Scenes/Title.tscn` starts the C# `Main` control. Its settings service loads
+local preferences before the first save browser or playable district.
+`Main._Process` feeds the one `FixedStepRunner` through `SimulationLane`.
+`EditSession` and `ResetSessionView` mark command and replacement boundaries.
+The Sky example also creates a `GameSession` here. There is no separate 30 Hz
+board in this checkout.
+
+* **Journey** — `GameSession` owns the people and schedules. `TransportSystem`
+  owns physical links, weighted `FindRoute` queries, hall calls and cars.
+  `AdvanceJourneys` advances legs and `ResolvePeople` consumes the result.
+* **Purchase** — `ShoppingScore` selects eligible offers. `UpdateCommerce`
+  checks the order and room readiness. The accepted price, wallet and stock
+  belong to the session. `ConstructionWorld` owns the signed ledger and balance.
+* **Outage** — the session's utility grid maps contiguous floors and connected
+  bridges to branches. `UtilitySolver` allocates supply. `AdvanceUtilities`
+  settles stores and charges. Room readiness uses the allocated services.
+* **Publication** — the scene displays only committed sessions. Analytics
+  captures detached counters for `FloorReports`. `SaveSession` checkpoints the
+  same committed tick and speed through `SaveLibrary`, including the existing
+  cutaway image. Scheduling state belongs to the machine.
+
 ## Playing with other applications open
 
-The Windows game reads its allowed logical processors once at startup. By default it selects half, rounding down with a minimum of one. This restricts the current game process, including Godot's own threads. It does not change Windows settings or other applications. Other programs can still use any processor available to them.
+Open **Settings → CPU & performance** from the title or pause menu. **F8** opens the same tab directly from play. Apply saves the settings in the local `settings.cfg`. Cancel discards pending edits. Reset Category restores the CPU defaults in the draft. Existing configurations without a scaling setting start in Automatic.
 
-To force one logical processor, pass `-- --single-core` when launching the game. With Godot 4.7.2 .NET installed, run the current project from its root in PowerShell.
+The first line reports the last tower activity, estimated CPU use by other apps, the current worker allowance and ceiling, and the reason for the decision. Settings pauses the tower. Machine readings continue during the pause. The second line previews the foreground limit, including the main thread.
 
-```powershell
-& 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64.exe' --path . -- --single-core
-```
+| Profile | Automatic reserve | Maximum workers | Foreground FPS |
+| --- | ---: | ---: | ---: |
+| Light | 50% | 4 | 30 |
+| Balanced (default) | 25% plus the half-CPU ceiling | 8 | 60 |
+| Performance | 12.5% | 12 | 60 |
 
-Omit the two final arguments for the default limit. A machine exposing only one processor follows the serial path automatically. Save files work in either mode.
+The game reads Godot's logical processor count. Automatic reserves round up. The default **Balanced** budget also caps the main thread and game workers together at half the logical processors, rounded down with a minimum of one. On 8 logical processors, that allows 3 workers. On 22 it allows 8 workers plus the main thread because of the Balanced profile limit. A numeric reserve replaces the automatic reserve and the extra half-CPU ceiling. A numeric worker limit can lower the profile ceiling further. A stricter frame limit under Display still applies.
 
-| Available logical processors | Game limit | Simulation threads, including the simulation owner | Floor report workers | Separate save writer |
-| ---: | ---: | ---: | ---: | --- |
-| 1–3 | 1 | 0 | 0 | No |
-| 4 | 2 | 1 | 0 | No |
-| 8 | 4 | 2 | 0 | Yes |
-| 16 | 8 | 4 | 2 | Yes |
-| 22 | 11 | 6 | 3 | Yes |
+Choose **Worker limit → 0 · Single core** to use the main thread for simulation, reports and save work. The launch option `-- --single-core` forces this path regardless of stored preferences. It also works on a one-processor machine. The reserve is a scheduling target. The game leaves processor affinity and process priority alone. Godot, the runtime and the OS can schedule their own threads independently.
 
-The main thread uses one place in the budget. The table shows maximum concurrent work for each subsystem. Jobs use fewer workers when there is little to do. Background work sleeps when idle. On Windows the simulation thread also runs at below-normal priority. If the OS prevents setting affinity, the game logs a warning and still limits its own workers. Other platforms use worker limits only. The `--serial-simulation` testing option disables the simulation, reporting and save workers without reducing the Windows mask to one processor.
+- **Automatic** starts with one worker when possible. Each wall-clock second, completed batches contribute step-weighted traffic and room counts, elapsed time divided by the budget for those steps, and the largest number of overdue steps. The busiest signal wins. Walking, riding and route seeking count once. Hall queues count twice. Economic rooms contribute 1/12 and utility consumers 1/20. The passenger pass counts traffic during simulation.
+- Quiet, Steady, Busy and Peak request 1, 2, 4 and 12 workers before limits. The three thresholds for increasing activity are 32/160/480 work units, 25/55/85% of tick time, or 2/4/8 overdue steps. Two consecutive readings are required to add one worker or lower the allowance for a quieter tower.
+- The Windows sampler reads aggregate system times and this process's total CPU time. Linux reads the aggregate line in `/proc/stat` and `/proc/self/stat`. Neither needs an application list. Rising outside use limits workers on the next reading. Falling pressure decays by averaging. A dash means no valid sample. The first two missed readings retain the previous pressure cap. After three, only tower demand and configured limits apply. Windows systems with multiple processor groups fall back to tower demand.
+- **Fixed** requests the foreground ceiling during play. Losing focus caps either mode at one worker and 15 FPS. The default is quarter speed. Pause and Continue are available. The selected tower speed survives these changes. Focus restoration adds no catch-up time for a pause.
 
-## What runs where
+## Scheduling and gameplay
 
-The existing C# Godot game uses its original fixed clock, rates and world schema. No separate GDScript package was available. The integration uses the production `Main`, `GameSession`, `TransportSystem` and `SaveSession` classes.
+The available project targets Godot 4.7.2 .NET. The separate GDScript package, 4.8 extension and its example runners were absent. This integration is implemented directly in C# and uses the existing 60 game seconds per real second at 1×. The Sky example shares this clock. The original city rules, seven ranks, 250-floor limit, sprites, full journal and save validation remain in use.
 
-- The scene owns the displayed game. A release or confirmed edit targets its committed tick and gets a sequence number. Uncommitted drags, mouse movement, zoom, HUD, audio, graphics and texture uploads remain with Godot.
-- The worker advances a private continuation. There is only one batch in flight. Normal batches contain up to 32 fixed steps. Pending bridge removal limits publication to one step at a time. The scene keeps drawing the last committed tower while polling. An edit invalidates older speculative work. Elapsed time is deducted only on publication and is replayed from the edit boundary if needed. Pause adds no time.
-- Simultaneous path changes, arrivals on stairs, escalators and decks, and eligible elevator calls use separate route caches and disjoint result ranges. The owner resolves seats, transfers and traffic events in stable order. Ticks where one bank can feed another retain the serial dispatch order.
-- Room demand, complaints, office and home applicants, hotel offers, retail and dining choices, upkeep and wages can be scored in parallel. The simulation owner handles random draws, admissions, signed terms, stock, bills, refunds and ledger postings in order.
-- Utility demand and disconnected networks can run in parallel. Consumers sharing a supply are resolved together before inventory and costs change. The owner also handles construction, maintenance assignments and service completion.
-- Analytics captures room counters at a committed tick, combines wings at the same signed level and counts tall rooms once. Occupancy and satisfaction use combined denominators. Small reports run inline. Reports with at least 2,048 room records can use up to four workers. Old-generation results are discarded.
-- A save captures a detached snapshot and paints the cutaway on the scene thread. A single queue handles PNG resizing and encoding, file validation, writing and recovery. The twelve most recent thumbnails are cached. Older previews regenerate from saved geometry. Successful world replacement changes the runtime generation, clears the time budget and keeps the saved tower ID separate. Exiting joins the worker, retires reports and finishes accepted writes.
-
-The main thread still validates edits, copies state for the first batch after an edit, samples reports, captures checkpoints and binds the resulting views. On one processor it also advances ticks and completes file operations synchronously. A failed worker cannot publish a partially updated tower. The game falls back to the serial clock with the uncommitted time still due.
+- `TowerWorkerPool` admits jobs from one FIFO queue. Workers sleep while idle. The coordinator counts against the allowance and is the only worker that can partition jobs and wait for them. A change of width takes effect after outstanding work drains. Startup failures lower the available capacity. A zero allowance runs the same work synchronously.
+- One world batch advances a private continuation. Rendering polls for completed state. Edits invalidate speculative work and retain the time owed. A new game or successful load resets tower demand and retires old publications while keeping machine pressure. A failed worker leaves the last published tower available for serial recovery.
+- The original weighted routing model retains physical hall access, service permissions, the two-lane escalators, transfers, door dwell and unequal travel distances. Each independent route reader has a bounded cache of up to 32,768 answers. Car assignments, arrivals, transactions and events resolve in stable order. Room scoring and independent utility calculations can use parallel ranges.
+- The metered grid reserves a 4 kW critical feed per enabled car or escalator pair. This reuses the game's lift rate because the catalogue has no separate escalator rating. Cars connect at the lowest served landing. Escalators connect at the lower landing. Power is allocated by zone in bank and car order, then by landing. Only the existing minute settlement consumes inventory and posts charges. An outage closes affected routes. A moving car reaches its next landing before releasing riders. Manual closures and repair states survive power restoration. Optional power flags are absent from old saves and default to normal operation.
+- On arrival, `EnterRoom` checks `Ready` and current utilities. A customer blocked by a blackout abandons the unpaid order. Successful service settles the accepted price and goods expense once through `PayOrder` and the existing ledger.
+- A floor report runs as one pool job on detached counters. The save queue serializes operations in its directory. Capture and thumbnail composition start on the scene thread. Encoding and validation use the shared budget. In serial mode a large save may briefly interrupt play. The game retains the existing preview, rename, delete, recovery and portable-save features, including files over 64 MiB.
 
 ## Repeating the checks
 
-The [project verifier](../tools/verify.ps1) runs the seven .NET suites and the Godot scene checks. To run just the two CPU modes and the desktop profile after building the solution, use the commands below.
+Build the solution and run [the project verifier](../tools/verify.ps1), or run these targeted checks from the project directory with a matching Godot .NET installation.
 
 ```powershell
 $godot = 'I:\Program Files\Godot\Godot_v4.7.2-stable_mono_win64_console.exe'
+dotnet run --project tests/VerticalDistrict.Simulation.Tests -c Release
+dotnet run --project tests/VerticalDistrict.Simulation.Tests -c Release -- --live-cpu
+& $godot --headless --path . -- --title-smoke --cpu-smoke
 & $godot --headless --path . -- --title-smoke --thread-smoke
 & $godot --headless --path . -- --title-smoke --thread-smoke --single-core
 & $godot --path . --resolution 1600x900 -- --title-smoke --thread-profile
+& $godot --path . --resolution 1600x900 -- --title-smoke --cpu-profile
 ```
 
-The tests use isolated save directories. The two game checks build a second crossing on floor 25, fast-forward, press F5 twice during a crossing, review the preview, rename and restore the checkpoint, compare at least 200 subsequent ticks with an uninterrupted run and leave the scene during an accepted write.
+The test modes use isolated save and settings directories. For a live workload, run `dotnet tests/VerticalDistrict.Simulation.Tests/bin/Release/net8.0/VerticalDistrict.Simulation.Tests.dll --background-cpu` in a second terminal about three seconds after `CPU_LIVE_START`. It runs up to four competing jobs for five seconds. Add `--fast-profile` to the Godot CPU profile for the 4× replay.
 
-## Verification results
+## Verification on Windows x64
 
-The Debug solution built without warnings or errors. Release tests passed for Core (60), transport (88), persistence (138), geography (23), simulation (94), finance (18) and management (270). The separate Tokyo progression run reached rank 7. The 20 standard Godot scene checks passed, as did settings restart, the threaded and single-processor crossing tests and the single-processor title and save browser test.
+The Debug solution built cleanly. Release suites passed for Core (60), transport (88), persistence (139), geography (23), simulation (107), finance (18) and management (270). The Tokyo progression run reached rank 7. Godot checks covered the settings draft, restart, F8, focus loss and return, single-core mode, construction, transport, commerce, utilities, analytics, gameplay and the save browser. The headless sandbox reported an unavailable Windows certificate store. The tests use local files.
 
-- Serialization matched at the same committed ticks with one, two and four simulation workers. Tests included simultaneous arrivals, staircase and escalator changes, elevator transfers, access changes, a busy crossing, removal and refunds. The utility comparison covered 128 clients and two independent supply networks during an outage and recovery. The economy comparison included 128 storefronts, bills and competing offers.
-- A forced slow worker could finish after an edit or a replacement without altering the newer state. A forced worker exception preserved the pending time and completed it through the serial clock. Fixed input at frame limits of 30, 60, 120, 144 and unlimited matched the serial baseline after pending steps finished.
-- With `--quit-writing` added to the threaded smoke command, Godot quit while the final save was pending. A separate read after process exit verified the file's checksum and the requested tick (582).
-- The floor report suite covered 20, 100 and 250 synthetic floors at 64 rooms per floor with worker limits of 0, 1, 2 and 4. The separate Release transport benchmark passed continuation for 300 logical passengers at each of those heights with ten basements and 10,000 ticks.
+A controlled replay changed the allowance from one to five workers, down to one under external pressure, then back to five. The full serialized world matched the serial reference after every tick. Further tests covered a rider save, a queued report, immediate focus loss, a battery exhausted during travel, an unpaid shopping arrival during a blackout and a transition to zero workers with outstanding steps.
 
 ### Desktop measurements
 
-Windows, Intel Core Ultra 9 185H, 22 logical processors, NVIDIA GeForce RTX 4060 Laptop GPU, Godot 4.7.2 .NET, Debug build, OpenGL compatibility renderer, 1600×900, sound output disabled. Windows reported 11 allowed processors in the default run and one in the single-processor run.
+Godot 4.7.2 .NET, Debug, Windows x64, 22 logical processors, NVIDIA GeForce RTX 4060 Laptop GPU, OpenGL compatibility renderer, 1600×900. Each fixed-width run used 48 warmup frames and 180 measured frames at 4× with identical 1/60 s input deltas, no frame limiter and three quick saves. Every width produced the same final serialized state for its tower. These are local measurements and vary with workload.
 
-Each pass used 48 warmup frames and 180 measured frames at 4× speed, with a fixed input delta of 1/60 s per frame. Frame times use wall time. The serial comparison on 11 processors retains the background save writer. The one-processor pass runs the save path synchronously. Each pass included three quick saves. These are short local measurements with different populations, not a capacity limit.
+| Tower | Workers | Frame median / p95, ms | Batch submission median, ms | Batch elapsed median, ms | Save elapsed median, ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Operating, 20 floors | 0 | 2.278 / 4.632 | inline | 0.198 | 38.988 |
+| Operating | 1 | 1.834 / 2.403 | 0.009 | 0.228 | 26.328 |
+| Operating | 8 | 1.957 / 2.628 | 0.010 | 0.205 | 23.966 |
+| Sky, 31 floors | 0 | 4.019 / 6.696 | inline | 0.314 | 32.162 |
+| Sky | 1 | 3.096 / 4.241 | 0.012 | 0.348 | 27.251 |
+| Sky | 8 | 2.897 / 3.782 | 0.011 | 0.342 | 32.075 |
+| Commuter, 250 floors | 0 | 3.825 / 7.355 | inline | 0.566 | 64.473 |
+| Commuter | 1 | 3.148 / 4.759 | 0.009 | 0.564 | 48.782 |
+| Commuter | 8 | 3.365 / 5.038 | 0.010 | 0.454 | 50.448 |
 
-| Tower | Floors including ground | Rooms | People at measurement start | Final tick |
-| --- | ---: | ---: | ---: | ---: |
-| Operating | 20 | 14 | 25 | 1,392 |
-| Sky | 31 | 43 | 41 | 1,497 |
-| Commuter | 250 | 40 | 288 | 1,392 |
+Submission includes the foreground fork when needed. Elapsed time runs through completion of the detached view, excluding the delay until a subsequent frame polls for it. Serial jobs run inline. More workers did not improve every measurement.
 
-Frame, foreground and job values are median / 95th percentile in milliseconds. Foreground measures time in the simulation advance call, including publication. The threaded path polls and never joins a worker during ordinary frames. Job time includes preparation of the next view. Outstanding ticks include work in flight and show median / 95th percentile / maximum. Save values are median foreground submission / end-to-end completion in milliseconds. Allocation is managed memory per wall second and resident memory is the process working set at the end of the sample.
-
-| Tower | Mode | Frame ms | Foreground ms | Job ms | Outstanding ticks | MiB/s | Resident MiB | Save ms |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Operating | Serial | 2.330 / 4.920 | 0.206 / 1.092 | 0.205 / 1.091 | 0 / 0 / 0 | 56 | 472 | 3.668 / 45.218 |
-| Operating | Threaded | 2.120 / 2.990 | 0.013 / 0.023 | 0.267 / 0.912 | 4 / 4 / 4 | 75.6 | 476 | 3.690 / 30.430 |
-| Sky | Threaded | 3.770 / 5.401 | 0.021 / 0.033 | 0.549 / 2.262 | 4 / 4 / 8 | 89.2 | 466 | 3.334 / 40.101 |
-| Sky | Serial | 3.163 / 5.772 | 0.353 / 2.974 | 0.353 / 2.973 | 0 / 0 / 0 | 84.6 | 476 | 4.059 / 36.628 |
-| Commuter | Serial | 3.902 / 7.633 | 0.425 / 3.029 | 0.424 / 3.028 | 0 / 0 / 0 | 219.3 | 484 | 3.459 / 67.276 |
-| Commuter | Threaded | 2.867 / 4.538 | 0.012 / 0.019 | 0.538 / 1.829 | 4 / 4 / 12 | 338.1 | 516 | 1.930 / 50.857 |
-| Operating | One CPU | 1.953 / 3.902 | 0.208 / 0.975 | 0.207 / 0.974 | 0 / 0 / 0 | 46.2 | 475 | 37.679 / 37.696 |
-| Sky | One CPU | 3.683 / 6.483 | 0.532 / 3.259 | 0.531 / 3.257 | 0 / 0 / 0 | 61.6 | 469 | 54.506 / 54.524 |
-| Commuter | One CPU | 6.121 / 11.985 | 1.457 / 6.446 | 1.456 / 6.444 | 0 / 0 / 0 | 105.3 | 473 | 150.788 / 150.803 |
-
-Serial and threaded final states matched byte for byte after the last in-flight steps finished. The 250-floor run had a lower 95th-percentile frame time with threading, alongside higher allocations and resident memory. On the smaller skybridge example, median frame time rose and the 95th percentile fell slightly. A one-processor save can briefly interrupt play, particularly in the busy commuter tower.
+Under Automatic at 1× the 250-floor tower began with 288 people. Workers rose from one to four and fell to two as traffic eased. Estimated other CPU use during the competing workload was 31.0–35.5%. There was enough headroom to avoid a pressure cut. This run finished at tick 1,260 with a median 0.014 ms submission and 0.301 ms elapsed over 778 batches. The 4× run finished at tick 3,600. Both matched uninterrupted serial simulation. Linux counter parsing was tested with fixtures. Live Linux and web exports were not tested.

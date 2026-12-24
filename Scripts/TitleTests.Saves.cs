@@ -157,6 +157,10 @@ internal partial class TitleTests
             }
             else picker.CurrentFile = filename;
             await Frames();
+            var destination = Path.GetFullPath(Path.Combine(TestDirectory, filename));
+            var selected = Path.GetFullPath(picker.CurrentPath);
+            Check(string.Equals(selected, destination, StringComparison.OrdinalIgnoreCase),
+                $"File picker target outside the test directory. Expected {destination}, got {selected}.");
             Check(!picker.GetOkButton().Disabled, "File picker refused " + picker.CurrentPath);
             await Click(picker.GetOkButton());
             await Until(() => !picker.Visible && !Command("SaveRefresh").Disabled, id);

@@ -216,7 +216,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         foreach (var placement in oldContent["transport"]!["placement"]!.AsArray())
             placement!.AsObject().Remove("minimumTransitGapBays");
         var oldRules = SimulationRules.Load(oldContent.ToJsonString(), catalog);
-        var game = new GameSession(catalog, oldRules, locations);
+        var game = new GameSession(catalog, oldRules, locations, sandbox: true);
         Must(game.World.BuildFloor(1));
         Must(game.BuildRoom("lobby", 0, 0));
         Must(game.BuildRoom("office", 0, 1));

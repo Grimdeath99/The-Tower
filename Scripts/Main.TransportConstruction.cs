@@ -185,6 +185,7 @@ public partial class Main
         _inspector.Text = $"{name}\nLower landing {FloorName(connection.LowerFloor)} · {span}\nUpper landing {FloorName(connection.LowerFloor + 1)}\n"
             + (connection.Direction != 0 && Canvas.UsesLobbyEscalator(connection.X, connection.LowerFloor, Session.Transport.ConnectionWidth(connection))
                 ? "Left lane up · Right lane down" : "Travel: both directions")
+            + (connection.PowerLost ? "\nNo power. New trips will use another route." : "")
             + (connection.LegacyNarrow ? "\n\nOriginal narrow flight. Rebuilding needs three bays." :
                 connection.Direction == 0 ? "\n\nStack another flight at the same left bay to continue through a tall lobby." : "")
             + "\n\nUse Inspect room to select the room behind it."

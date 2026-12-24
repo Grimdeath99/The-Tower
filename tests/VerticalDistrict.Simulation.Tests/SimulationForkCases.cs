@@ -106,18 +106,14 @@ internal static class SimulationForkCases
             serial.Advance(121);
             var bills = serial.UpcomingBills;
             Check(serial.CustomerDemand.All(c => c.Attempts > 0) && bills.Count >= 256, "Inactive economy fixture.");
-            try
+            foreach (int count in new[] { 2, 4 })
             {
-                foreach (int count in new[] { 2, 4 })
-                {
-                    TowerWorkers.SetBudget(count);
-                    var worker = start.ForkForSimulation();
-                    worker.Advance(121);
-                    Check(worker.Serialize() == serial.Serialize() && worker.UpcomingBills.SequenceEqual(bills),
-                        $"Demand scoring or bill order changed with {count} workers.");
-                }
+                using var pool = new TowerWorkerPool(count);
+                var worker = start.ForkForSimulation();
+                pool.TryCoordinate(() => worker.Advance(121))!.GetAwaiter().GetResult();
+                Check(worker.Serialize() == serial.Serialize() && worker.UpcomingBills.SequenceEqual(bills),
+                    $"Demand scoring or bill order changed with {count} workers.");
             }
-            finally { TowerWorkers.SetBudget(1); }
         }
 
         void Admissions()
@@ -139,13 +135,9 @@ internal static class SimulationForkCases
                 serial.Step();
                 Check(hour == 14 ? serial.HotelBookings.Count > 0 : serial.Tenants.Count > 0,
                     $"No competing applications for {kind}.");
-                try
-                {
-                    TowerWorkers.SetBudget(4);
-                    worker.Step();
-                    Check(worker.Serialize() == serial.Serialize(), $"Different accepted applications for {kind}.");
-                }
-                finally { TowerWorkers.SetBudget(1); }
+                using var pool = new TowerWorkerPool(4);
+                pool.TryCoordinate(worker.Step)!.GetAwaiter().GetResult();
+                Check(worker.Serialize() == serial.Serialize(), $"Different accepted applications for {kind}.");
             }
         }
     }

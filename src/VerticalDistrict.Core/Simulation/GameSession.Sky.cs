@@ -9,6 +9,7 @@ public sealed partial class GameSession
     private SkyProposal CheckSkyFootprint(SkyProposal quote)
     {
         if (!quote.Check.Success || quote.Structure is not { } s) return quote;
+        if (ConstructionIssue(3, s.Floor, s.Floor + s.Height - 1) is { } problem) return quote with { Check = new(false, problem) };
         string? reason = !HasGroundLobby ? LobbyRequired
             : s.IsBridge && Transport.OverlapsInstallation(s.X, s.Floor, s.Width, s.Height)
                 ? "Clear the shaft, stairs or landing from the bridge span."

@@ -1,152 +1,206 @@
-using System.Diagnostics;
-using System.Globalization;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
+using VerticalDistrict.Core.Persistence;
 using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
-// A gameplay scenario, never a shortcut to promotion. Only public construction/staffing
-// commands and ordinary logical ticks are used. Content, prices and thresholds are unchanged.
-var dataPath = Path.Combine(AppContext.BaseDirectory, "Data");
-var catalog = ContentCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "construction.catalog.json")));
-var rules = SimulationRules.Load(File.ReadAllText(Path.Combine(dataPath, "simulation.rules.json")), catalog);
-var locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataPath, "locations.json")));
-var allLocations = args.Contains("--all-locations");
-var wallLimit = ReadInt("--wall-seconds", 120);
-var dayLimit = ReadInt("--days", 8);
-var selected = allLocations ? locations.Locations.ToArray() : [locations.Get("tokyo")];
-var failures = 0;
-foreach (var location in selected)
+var root = Path.Combine(AppContext.BaseDirectory, "Data");
+string Data(string file) => File.ReadAllText(Path.Combine(root, file));
+var catalog = ContentCatalog.Load(Data("construction.catalog.json"));
+var rules = SimulationRules.Load(Data("simulation.rules.json"), catalog);
+var locations = LocationCatalog.Load(Data("locations.json"));
+int checks = 0;
+void Check(bool ok, string detail)
 {
-    try { Run(location); }
-    catch (Exception error) { failures++; Console.Error.WriteLine($"FAIL {location.Id}: {error.Message}"); }
+    if (!ok) throw new InvalidOperationException(detail);
+    checks++;
 }
-Console.WriteLine($"Normal progression: {selected.Length - failures}/{selected.Length} profiles reached rank 7.");
-return failures == 0 ? 0 : 1;
-
-int ReadInt(string name, int defaultValue)
+void Must(CommandResult result) => Check(result.Success, result.Message);
+GameSession Reload(GameSession g) => GameSession.Deserialize(catalog, rules, locations, g.Serialize());
+void Reject(Action act)
 {
-    var index = Array.IndexOf(args, name);
-    return index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out var value) && value > 0 ? value : defaultValue;
+    try { act(); }
+    catch (SaveValidationException) { checks++; return; }
+    throw new InvalidOperationException("Bad evidence accepted.");
 }
-
-void Run(LocationDefinition location)
+var caps = new[] { 10, 20, 40, 70, 250, 250, 250 };
+var people = new[] { 60, 250, 1000, 2500, 2500, 2500 };
+var scores = new[] { 60, 65, 75, 80, 85, 90 };
+var days = new[] { 2, 4, 7, 7, 7, 14 };
+var waits = new[] { 0, 8, 8, 0, 6, 0 };
+var hotel = new PrestigeHotelMetrics(7, 10, 99, 100, 95, 100, 3, 1, 1, 1440, new int[GameSession.HotelCoverage.Length]);
+var good = hotel.Report([], []);
+var empty = new PrestigeEventDay([], [], [], [], []);
+foreach (var location in locations.Locations.Where(l => l.Id != LocationCatalog.CivicCenterId))
 {
-    var timer = Stopwatch.StartNew();
-    var site = location.Sites.First(s => !s.SubwayConnection && !s.Waterfront);
-    var game = new GameSession(catalog, rules, locations, location.Id, site.Id, sandbox: false);
-    Check(game.World.Rank == 1 && game.World.CashMinor == 250_000_000 && !game.Sandbox, "Scenario must use an ordinary new district.");
-    // This scenario uses the first 32 bays, including the stair in bays 24–26. Buy only that
-    // span on today’s wider plots so the other 224 bays stay available for expansion.
-    Build("lobby");
-    for (var floor = 1; floor <= 19; floor++) Succeed(game.BuildFloorSpan(floor, 0, 32));
-    for (var floor = 0; floor < 19; floor++) Succeed(game.Transport.BuildStair(floor, 23, rules.StairCostMinor));
-    Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 9, Enumerable.Range(0, 10).ToArray(), Capacity: 64), rules.ElevatorCostMinor));
-    Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 19, [0, .. Enumerable.Range(10, 10)], Capacity: 64), rules.ElevatorCostMinor));
-    Build("cafe"); Build("shop"); Build("studio"); Build("micro-studio"); Build("micro-studio");
-    var stages = new[]
+    var site = location.Sites.First();
+    var g = new GameSession(catalog, rules, locations, location.Id, site.Id);
+    var cards = g.ProgressReport().Ranks;
+    Check(cards.Select(c => c.Permit).SequenceEqual(caps) && g.EarnedRank == 1 && g.CareerGoal == 5, "Start " + location.Id);
+    Must(g.SetCareerGoal(7));
+    Must(g.SetCareerDifficulty("Expert"));
+    Must(g.BuildLobby(0, 0, 16, 1));
+    for (int i = 1; i < 10; i++) Must(g.BuildFloorSpan(i, 0, 16));
+    var unchanged = g.Serialize();
+    Check(!g.QuoteFloorSpan(10, 0, 16).Check.Success && !g.BuildFloorSpan(10, 0, 16).Success &&
+        !g.Transport.BuildEscalator(0, 0, 1).Success && !g.BuildRoom("hotel-room", 2, 1).Success &&
+        !g.Transport.InstallBank(new(1, 2, 0, 2, [0,2], TypeId:"express")).Success &&
+        !g.BuildRoom("shop", 2, 1).Success && !g.RequestAssessment().Success && g.Serialize() == unchanged,
+        "An unearned permit mutated " + location.Id);
+    Check(Reload(g).Serialize() == unchanged, "Round trip " + location.Id);
+    for (int i = 0; i < 6; i++)
     {
-        // Open the first hotel wing together, then use operating cash for the second
-        // at rank six. Staggered checkouts need enough rooms in good repair at once.
-        new Stage(1, 12, 0, 3, 1, 1), new Stage(2, 24, 6, 6, 2, 2),
-        new Stage(3, 36, 6, 9, 3, 3), new Stage(4, 42, 6, 10, 4, 3),
-        new Stage(5, 50, 6, 11, 4, 3), new Stage(6, 50, 12, 11, 4, 3)
-    };
-    var nextStage = 0;
-    var observedRank = 1;
-    var priorDay = game.Day;
-    var positiveReceipts = 0L;
-    var lowestCash = game.World.CashMinor;
-    var paidConstruction = game.World.Ledger.Where(e => e.AmountMinor < 0).Sum(e => -e.AmountMinor);
-    var reached = new List<int> { 1 };
-    Console.WriteLine($"START {location.Id}/{site.Id}, unchanged content, default prices, two configured 64-seat banks, wall limit {wallLimit}s.");
-    while (game.World.Rank < 7 && game.Day <= dayLimit)
-    {
-        if (timer.Elapsed.TotalSeconds >= wallLimit) throw new InvalidOperationException($"Wall-time budget reached: {Status()}");
-        while (nextStage < stages.Length && game.World.Rank >= stages[nextStage].Rank)
+        var rule = rules.Promotions[i];
+        Check(rule.Population == people[i] && rule.Satisfaction == scores[i] && rule.Days == days[i] &&
+            rule.MeanWaitMinutes == waits[i] && rule.ServicePercent == (i >= 4 ? 99 : 98), "Incorrect tuning");
+        var row = new PrestigeDay(1, people[i] - 1, 7, 10, scores[i] * 10, 1, 1000, rule.ServicePercent * 10,
+            1, waits[i] * 60, 2, 190, 200, 199, 1, 300, empty, good);
+        void Fail(PrestigeDay d) => Check(d.Failures(rule).Length > 0, "Threshold underflow rank " + rule.Rank);
+        Check(row.Failures(rule).Length == 0, "Boundary rank " + rule.Rank);
+        Fail(row with { BedsLastWeek = 6 });
+        Fail(row with { RatingTotal = row.RatingTotal - 1 });
+        Fail(row with { RatingCount = 0, RatingTotal = 0 });
+        Fail(row with { Requests = 0, Arrived = 0 });
+        Fail(row with { Arrived = row.Arrived - 1 });
+        Fail(row with { Profit = 0 });
+        if (waits[i] > 0)
         {
-            // Open the hotel with the morning shift. Rooms bought immediately after
-            // midnight otherwise need maintenance before the first full trading day ends.
-            if (nextStage == 1 && game.Hour < 6) break;
-            if (!BuildStage(stages[nextStage])) break;
-            nextStage++;
-            Console.WriteLine($"BUILD stage {nextStage}: {game.World.Rooms.Count} rooms, cash {Money(game.World.CashMinor)}.");
+            Fail(row with { LiftTrips = 0, WaitSeconds = 0 });
+            Fail(row with { WaitSeconds = row.WaitSeconds + 1 });
         }
-        game.Advance(60);
-        lowestCash = Math.Min(lowestCash, game.World.CashMinor);
-        Check(game.World.CashMinor >= 0, "Construction or running costs required debt.");
-        if (game.World.Rank != observedRank)
+        if (rule.Rank == 7)
         {
-            Check(game.World.Rank == observedRank + 1, "Promotion skipped a rank.");
-            observedRank = game.World.Rank; reached.Add(observedRank);
-            Console.WriteLine($"RANK {observedRank}: {Status()}");
+            Fail(row with { GuestRatingTotal = 189 });
+            Fail(row with { GuestCount = 0, GuestRatingTotal = 0 });
+            Fail(row with { GuestArrived = 198 });
+            Fail(row with { GuestRequests = 0, GuestArrived = 0 });
+            Fail(row with { GuestP90 = 301 });
+            Fail(row with { GuestLiftTrips = 0 });
+            foreach (var bad in new[] { hotel with { Sold = 6 }, hotel with { Ready = 98 }, hotel with { OnTime = 94 },
+                hotel with { RevenueMinor = 2 }, hotel with { Minutes = 1439 }, hotel with { Ready = 0, Arrivals = 0 },
+                hotel with { OnTime = 0, Due = 0 }, hotel with { Rooms = 0, Sold = 0 } })
+                Fail(row with { Hotel = bad.Report([], []) });
         }
-        if (game.Day != priorDay)
+        var p = new PrestigeLedger();
+        for (int day = 1; day <= rule.Days; day++)
         {
-            priorDay = game.Day;
-            Console.WriteLine($"DAY CLOSED: {Status()}");
+            p.Days.Add(row with { Day = day });
+            Check(p.Streak(rule) == day, "Consecutive daily data");
         }
+        p.Days.Add(row with { Day = rule.Days + 1, Profit = -1 });
+        Check(p.Streak(rule) == 0, "Broken streak");
+        p.Awards.Add(new(rule.Rank, rule.Days + 1));
+        p.Days.Add(row with { Day = rule.Days + 2 });
+        Check(p.Streak(rule) == 1, "Fresh window");
     }
-    Check(game.World.Rank == 7, $"Simulation day budget reached: {Status()}");
-    Check(reached.SequenceEqual(Enumerable.Range(1, 7)), "Not every rank was earned in order.");
-    Check(game.World.Rooms.All(r => r.DefinitionId is not ("subway" or "dock")), "Common progression path used an optional arrival terminal.");
-    Check(game.Operations.All(op => op.PriceMinor == rules.For(game.World.Rooms.Single(r => r.Id == op.RoomId).DefinitionId)!.PriceMinor), "A price was changed.");
-    Check(game.People.All(p => p.Activity != PersonActivity.Stranded), "Scenario left stranded people.");
-    var cash = 250_000_000L;
-    foreach (var entry in game.World.Ledger)
-    {
-        cash = checked(cash + entry.AmountMinor);
-        Check(cash == entry.BalanceAfterMinor && cash >= 0, "Scenario ledger does not reconcile or used debt.");
-        if (entry.AmountMinor > 0)
-        {
-            Check(entry.Category.StartsWith("Lease.", StringComparison.Ordinal) || entry.Category.StartsWith("Sales.", StringComparison.Ordinal), "Unexpected subsidy or non-operating receipt.");
-            positiveReceipts += entry.AmountMinor;
-        }
-    }
-    Check(cash == game.World.CashMinor && positiveReceipts > 0, "No earned operating income.");
-    Check(game.World.Ledger.Any(e => e.Category == "Maintenance.Repair"), "No routed maintenance completed.");
-    Check(game.CompletedTrips >= 300 && game.Transport.Metrics.WaitSampleCount > 0, "Progression lacked real journeys/elevator use.");
-    Check(game.Transport.Metrics.AbandonedTrips == 0, "Demand exceeded transport patience during progression.");
-    Console.WriteLine($"PASS {location.Id}: {Status()}; minimum cash {Money(lowestCash)}; earned receipts {Money(positiveReceipts)}; initial works {Money(paidConstruction)}; ranks {string.Join("→", reached)}.");
+    Console.WriteLine($"PASS {location.Id} · permits and six daily threshold boundaries");
+}
+Check(PrestigeLedger.NearestP90([600, 1, 300, 70, 45, 50, 20, 100, 200, 0]) == 300 &&
+    PrestigeLedger.NearestP90([1, 2, 3, 4, 5, 6, 7, 8, 301]) == 301, "Nearest-rank P90");
+var world = new PrestigeLedger();
+for (int day = 1; day <= 3; day++)
+{
+    var program = new PrestigeEventDay(Enumerable.Range(day * 100, 50).Select(x => (long)x).ToArray(),
+        Enumerable.Repeat("market" + day, 50).ToArray(), [day * 10 + (day == 3 ? 2 : 1)], [day == 3 ? "cultural" : "conference"], []);
+    world.Days.Add(new(day, 2500, 0, 1, 90, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, program, good));
+}
+Check(world.Worldwide() is { Groups:3, Types:2, Events:3 }, "Worldwide reach");
+world.Days.Add(world.Days[0]);
+Check(world.Worldwide().Events == 3, "Duplicate programs");
+world.Days.RemoveAt(3);
+world.Days.RemoveAt(0);
+Check(world.Worldwide().Groups == 2 && world.Worldwide().Events == 2, "Rolling expiration");
+Reject(() => world.Days[0].Events.Validate(9, ["market2"]));
 
-    bool BuildStage(Stage stage)
+// Run out of cash on a staffed site. Two actual daily upkeep settlements must
+// separate permanent failure from restructuring or sandbox continuation.
+foreach (string mode in new[] { "Relaxed", "Standard", "Expert", "Sandbox" })
+{
+    var failing = new GameSession(catalog, rules, locations, sandbox: mode == "Sandbox");
+    if (!failing.Sandbox) Must(failing.SetCareerDifficulty(mode));
+    Must(failing.BuildLobby(0, 0, 16, 1));
+    Must(failing.BuildRoom("service-room", 16, 0));
+    Must(failing.World.ApplyOperatingTransaction(-failing.World.CashMinor, failing.Tick, "Test.Balance", null, "Zero opening cash."));
+    failing.Advance((int)failing.Billing.NextDueTick);
+    Check(failing.World.CashMinor < 0 && !failing.ExpansionRestricted && !failing.CareerEnded, mode + " first deficit");
+    failing.Advance(86400);
+    Check(failing.CareerEnded == (mode is "Standard" or "Expert") &&
+        failing.ExpansionRestricted == !failing.Sandbox, mode + " second deficit");
+    long tick = failing.Tick;
+    failing.Step();
+    Check((tick == failing.Tick) == failing.CareerEnded, mode + " clock on insolvency");
+    if (mode == "Relaxed")
     {
-        // Capacity and coverage come before new demand. Any unaffordable next room waits for
-        // real operating receipts; no special starting cash or transaction injections are used.
-        foreach (var (id, target) in new[] { ("utility-room", stage.Utilities), ("service-room", stage.Depots),
-                     ("security-room", stage.Security), ("hotel-room", stage.Hotels), ("office", stage.Offices) })
-        {
-            while (game.World.Rooms.Count(r => r.DefinitionId == id) < target)
-            {
-                if (game.World.CashMinor < catalog.Get(id).CostMinor + 5_000_000) return false;
-                var entity = Build(id);
-                if (id == "service-room") Succeed(game.SetStaff(entity, 4));
-            }
-        }
-        return true;
+        Must(failing.World.ApplyOperatingTransaction(5_000_000, failing.Tick, "Test.Balance", null, "Rebuild reserves."));
+        Check(!failing.ExpansionRestricted, "Relaxed restructuring");
     }
-
-    long Build(string definition)
-    {
-        var d = catalog.Get(definition);
-        foreach (var floor in game.World.Floors.Order())
-            for (var x = 0; x + d.Width <= 29; x++)
-            {
-                if (!game.ValidateRoom(definition, x, floor).Success) continue;
-                var command = game.BuildRoom(definition, x, floor);
-                Succeed(command); return command.EntityId!.Value;
-            }
-        throw new InvalidOperationException($"No affordable place for {definition}; {Status()}");
-    }
-
-    string Status() => $"{game.ClockText}; rank {game.World.Rank}; cash {Money(game.World.CashMinor)}; "
-        + $"last profit {Money(game.Reports.LastOrDefault()?.ProfitMinor ?? 0)}; peak {game.PeakPopulation}; "
-        + $"satisfaction {game.Satisfaction}; clean {game.Cleanliness}; trips {game.CompletedTrips}; "
-        + $"abandoned {game.Transport.Metrics.AbandonedTrips}; elapsed {timer.Elapsed.TotalSeconds:F1}s; "
-        + $"remaining [{string.Join("; ", game.UnmetRankRequirements())}]";
 }
 
-static void Succeed(CommandResult result) => Check(result.Success, result.Message);
-static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-static string Money(long minor) => "$" + (minor / 100m).ToString("N0", CultureInfo.InvariantCulture);
-internal sealed record Stage(int Rank, int Offices, int Hotels, int Security, int Depots, int Utilities);
+foreach (bool sandbox in new[] { false, true })
+{
+    var limited = new GameSession(catalog, rules, locations, sandbox: sandbox, careerSite: new(0, 2, 1200));
+    Must(limited.BuildLobby(0, 0, 16, 1));
+    Must(limited.BuildFloorSpan(1, 0, 16));
+    var limitedSave = Reload(limited);
+    var cards = limitedSave.ProgressReport().Ranks;
+    Check(limitedSave.BasementLevels == 0 && limitedSave.PermitLevels == 2 && cards.All(c => c.Permit == 2) &&
+        cards[3].Population == 1000 && cards.Skip(4).All(c => c.Population == 1200), "Authored site terms");
+    var cash = limitedSave.World.CashMinor;
+    foreach (var level in new[] { -1, 2 })
+        Check(!limitedSave.QuoteFloorSpan(level, 0, 16).Check.Success && !limitedSave.BuildFloorSpan(level, 0, 16).Success &&
+            cash == limitedSave.World.CashMinor, "Site cap survives sandbox and reload");
+}
+
+// End-to-end career. All income, travel, wages, ratings and occupancy use production ticks.
+var game = new GameSession(catalog, rules, locations);
+Must(game.BuildLobby(0, 0, 40, 1));
+Must(game.BuildFloorSpan(1, 0, 40));
+Must(game.Transport.InstallBank(new BankDefinition(1, 3, 0, 1, [0,1], Capacity:64), rules.ElevatorCostMinor));
+for (int i = 0; i < 8; i++) Must(game.BuildRoom("office", i * 5, 1));
+foreach (var (id, x) in new[] { ("service-room",40), ("utility-room",47), ("security-room",52), ("cafe",57), ("public-restroom",62) })
+    Must(game.BuildRoom(id,x,0));
+for (int t = 0; t < 9000 && game.Transport.Metrics.Riding == 0; t++) game.Step();
+Check(game.Transport.Metrics.Riding > 0, "Actual lift passenger");
+var restored = Reload(game);
+var fork = game.ForkForSimulation();
+using var pool = new TowerWorkerPool(4);
+void AdvanceWorkers(int ticks) => pool.TryCoordinate(() => fork.Advance(ticks))!.GetAwaiter().GetResult();
+game.Advance(600);
+restored.Advance(600);
+AdvanceWorkers(600);
+Check(game.Serialize() == restored.Serialize() && game.Serialize() == fork.Serialize(), "In-flight serialization or lane fork drift");
+for (int day = 1; day <= 5 && game.EarnedRank == 1; day++)
+{
+    game.Advance((int)(game.Billing.NextDueTick - game.Tick - 1));
+    restored = Reload(game);
+    game.Step(); restored.Step();
+    AdvanceWorkers((int)(game.Tick - fork.Tick));
+    Check(game.Serialize() == restored.Serialize() && game.Serialize() == fork.Serialize(),
+        "Settlement drifted during reload or four-worker replay");
+    Console.WriteLine(string.Join(" / ", game.ProgressReport().History.Take(1)) + " · " + string.Join(", ", game.UnmetRankRequirements()));
+}
+Check(game.EarnedRank == 2 && game.World.Rank == 2 && game.PermitLevels == 20 && game.ProgressReport().Streak == 0, "Earned rank 2 naturally");
+Check(Reload(game).Notices.Count(n => n.Kind == "Promotion") == 1, "Repeated award");
+Must(game.BuildRoom("shop", 70, 0));
+Check(!game.BuildRoom("hotel-room", 80, 0).Success, "Premature hotel");
+Console.WriteLine($"PRESTIGE_PASS · {checks} checks including live office promotion, passenger reload and settlement.");
+
+// Optional longer playtest using only the ordinary site budget and paid commands.
+if (args.Contains("--district"))
+{
+    for (int level = 2; level <= 4; level++) Must(game.BuildFloorSpan(level, 0, 40));
+    foreach (int x in new[] { 10, 22, 34 })
+        Must(game.Transport.InstallBank(new BankDefinition(x, x, 0, 4, [0,1,2,3,4], Capacity:64), rules.ElevatorCostMinor));
+    for (int level = 0; level < 4; level++) Must(game.Transport.BuildStair(level, 16, rules.StairCostMinor));
+    for (int level = 2; level <= 4; level++)
+        for (int i = 0; i < 8; i++) Must(game.BuildRoom("office", i * 5, level));
+    foreach (var (id, x) in new[] { ("service-room",80), ("utility-room",88), ("utility-room",96), ("utility-room",104) })
+        Must(game.BuildRoom(id,x,0));
+    for (int i = 0; i < 10 && game.EarnedRank < 3; i++)
+    {
+        game.Advance((int)(game.Billing.NextDueTick - game.Tick));
+        Console.WriteLine(game.ProgressReport().History[0] + " · " + string.Join(", ", game.UnmetRankRequirements()));
+    }
+    Check(Reload(game).EarnedRank == 3, "Live District permit");
+    Console.WriteLine($"DISTRICT_PASS · Earned District on day {game.Billing.LastSettledDay} with paid construction and real journeys.");
+}

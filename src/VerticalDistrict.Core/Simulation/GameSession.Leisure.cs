@@ -190,7 +190,9 @@ public sealed partial class GameSession
             DebitWallet(t.PersonId, sequence + i, t.PriceMinor);
             // Close gaps left by no-shows on a shared court. Independent stations never move.
             _visits[t.PersonId] = t with { Receipt = sequence + i, EndsAt = end, Slot = venue.Scheduled ? i : t.Slot };
-            _people[t.PersonId] = _people[t.PersonId] with { Activity = PersonActivity.Visiting, ActionAt = end };
+            var guest = _people[t.PersonId];
+            _people[t.PersonId] = guest with { Activity = PersonActivity.Visiting, ActionAt = end,
+                Satisfaction = ProgramFor(t.PersonId) != null ? _experiences[roomId].Satisfaction : guest.Satisfaction };
             CountService();
         }
         var state = _leisure[roomId];

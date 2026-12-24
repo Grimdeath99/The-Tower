@@ -174,7 +174,7 @@ public sealed partial class GameSession
 
     private bool TryAlternateVenue(PersonState p, LeisureVisit previous)
     {
-        if (previous.ArrivedAt == null || _leisure.Count < 2) return false;
+        if (previous.ArrivedAt == null || _leisure.Count < 2 || ProgramFor(p.Id) != null) return false;
         var outing = OutingFor(p.Id);
         var home = outing != null ? WorkerOrigin(Room(outing.OriginRoomId)!, p.Id) : Entrance;
         if (home == null || SelectVenue(p.Id, Room(previous.RoomId)!, home, previous.ReturnBy, previous.RoomId)
@@ -192,6 +192,8 @@ public sealed partial class GameSession
             var journey = Transport.JourneyFor(p.Id)!;
             if (t.EndsAt <= Tick)
             {
+                if (t.PriceMinor > 0 && _leisure[t.RoomId].VenueId == "observation-deck")
+                    LandmarkCompletion(t.RoomId, Math.Max(0, Midnight(Tick)));
                 RecordManagementOutcome(t.RoomId, true);
                 EndLeisure(t);
                 continue;

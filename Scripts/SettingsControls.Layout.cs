@@ -4,7 +4,7 @@ namespace VerticalDistrict.Game;
 
 public partial class SettingsControls
 {
-    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface & Accessibility", "Saving & General", "Backgrounds"];
+    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface & Accessibility", "Saving & General", "Backgrounds", "CPU & performance"];
     private static readonly Color Mint = new("77e1d1"), Ink = new("f3f8ff"), Amber = new("ffce88");
     private readonly Button[] _tabs = new Button[Titles.Length];
     private readonly Dictionary<(string Id, int Slot), Button> _keys = new();
@@ -232,6 +232,7 @@ public partial class SettingsControls
             case Section.Interface: InterfacePage(); break;
             case Section.Saving: SavingPage(); break;
             case Section.Backgrounds: BackgroundsPage(); break;
+            case Section.Performance: PerformancePage(); break;
         }
         UpdateActions();
     }
@@ -339,6 +340,13 @@ public partial class SettingsControls
                 {
                     int h = Math.Max(6 - Math.Abs(5 - x), 4 - Math.Abs(10 - x));
                     R(x,12-h,1,h);
+                }
+                break;
+            case 6:
+                R(2,2,10,10); R(3,3,8,8,true); R(5,5,4,4);
+                for (int i = 4; i <= 10; i += 3)
+                {
+                    R(0,i,2,1); R(12,i,2,1); R(i,0,1,2); R(i,12,1,2);
                 }
                 break;
             case -1:

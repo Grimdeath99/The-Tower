@@ -26,7 +26,7 @@ public partial class Main
         _topBar.AddThemeConstantOverride("separation",compact ? 5 : 14);
         _bottomBar.AddThemeConstantOverride("separation",compact ? 5 : 13);
         _brandTitle.Text = compact ? "VERTICAL DISTRICT" : "V E R T I C A L   D I S T R I C T";
-        _summary.Text = compact ? "PEOPLE BUILD HIGHER" : "P E O P L E   B U I L D   H I G H E R";
+        RefreshPrestigeHud();
         _speedDetails.Visible = _interfaceTextSize <= 18;
         _roomFinder.CustomMinimumSize = new Vector2(compact ? 164 : 242,48);
     }
@@ -119,11 +119,21 @@ public partial class Main
     private Control BuildMasthead()
     {
         var row = _topBar = Row(14);
-        row.AddChild(Glyph("district", 48, "86c6ff"));
+        _prestigeHud = IconAction("district", () => OpenPrestige(), "Tower prestige", 43, "86c6ff");
+        _prestigeHud.Name = "PrestigeButton";
+        _prestigeHud.Flat = true;
+        _prestigeHud.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+        row.AddChild(_prestigeHud);
         var brand = Column(0);
         brand.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         brand.AddChild(_brandTitle = Heading("V E R T I C A L   D I S T R I C T", 25));
-        _summary = Text("P E O P L E   B U I L D   H I G H E R",12,new Color("87abcd"));
+        _summary = Text("",12,Accent);
+        _summary.MouseFilter = MouseFilterEnum.Stop;
+        _summary.MouseDefaultCursorShape = CursorShape.PointingHand;
+        _summary.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) OpenPrestige();
+        };
         brand.AddChild(_summary);
         row.AddChild(brand);
         void Divide() { row.AddChild(Space()); Separator(row); row.AddChild(Space()); }
@@ -262,6 +272,7 @@ public partial class Main
 
     private void SwitchSpeed(int speed)
     {
+        if (Session.CareerEnded) speed = 0;
         if (speed == 0 && _runner.Speed != 0) _resumeSpeed = _runner.Speed;
         _runner.SetSpeed(speed);
         RefreshOperationsHud();
@@ -422,6 +433,7 @@ public partial class Main
 
     private void RefreshOperationsHud()
     {
+        RefreshPrestigeHud();
         var date = CalendarDate(Session.Day);
         _calendar.Text = $"YEAR {(Session.Day-1)/365+1}   " + date.ToString("MMM dd", CultureInfo.InvariantCulture).ToUpperInvariant();
         _clockLabel.Text = date.AddHours(Session.Hour).AddMinutes(Session.Minute).ToString("ddd hh:mm tt", CultureInfo.InvariantCulture).ToUpperInvariant();
@@ -438,7 +450,7 @@ public partial class Main
         var alertCount = AnalyticsOpen && _report != null && _scope.Floor == null && _scope.Model == null
             ? _report.Conditions.Alerts.Length : Session.AnalyticsAlerts.Count;
         _alerts.Text = alertCount == 1 ? "1 ALERT" : alertCount + " ALERTS";
-        var speed = _draftWorld == null ? _runner.Speed : 0;
+        var speed = _draftWorld == null && !PrestigeOpen && !Session.CareerEnded ? _runner.Speed : 0;
         _speedPicker.Select(speed == 4 ? 3 : speed);
         DistrictHints.Set(_speedPicker, _draftWorld != null ? "Planning holds the clock." :
             _runner.BacklogSeconds > 60 ? $"{_runner.EffectiveSpeed:0.0}× effective · {_runner.BacklogSeconds:0}s queued" : "Choose game speed");

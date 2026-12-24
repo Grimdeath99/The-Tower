@@ -20,9 +20,10 @@ public static partial class Program
                 var samples = Enumerable.Range(0, levels).Select(i => new FloorSample(i - 10,
                     Enumerable.Range(0, 64).Select(j => new RoomCounters(j, 64, j % 4, 1000 + i,
                         (long)(64 - j) * 2, 2, 1_000_000_000L + i)).ToImmutableArray())).ToImmutableArray();
+                using var pool = new TowerWorkerPool(workers);
                 using var jobs = new FloorReports();
-                Check(jobs.Submit(samples, 35, 18, workers), "Submission rejected.");
-                Check(!jobs.Submit(samples, 36, 18, workers), "Unconsumed report overwritten.");
+                Check(jobs.Submit(samples, 35, 18, pool), "Submission rejected.");
+                Check(!jobs.Submit(samples, 36, 18, pool), "Unconsumed report overwritten.");
                 var result = AwaitFloorReport(jobs, 18);
                 Check(!jobs.Pending && jobs.Take(18) == null && result.Tick == 35 && result.Generation == 18 &&
                     result.Floors.Length == levels, "Completion metadata incorrect or consumed twice.");
@@ -41,10 +42,11 @@ public static partial class Program
 
         test("Floor reports: wings, basements, zero denominators and weighted percentages", () =>
         {
+            using var pool = new TowerWorkerPool(4);
             using var jobs = new FloorReports();
             var sample = new RoomCounters(24, 26, 3, 7600, 2088, 24, 1280000);
             jobs.Submit([new(25, [sample]), new(-2, []), new(1, [new(1, 1, 0, 0, 12, 1, 20)]),
-                new(25, [sample])], 15, 3, 4);
+                new(25, [sample])], 15, 3, pool);
             var report = AwaitFloorReport(jobs, 3);
             Check(report.Floors.Length == 3 && report.Floors[0].Totals ==
                 new RoomCounters(48, 52, 6, 15200, 4176, 48, 2560000), "Split wings were not combined.");
@@ -60,25 +62,26 @@ public static partial class Program
         {
             foreach (int workers in new[] { 0, 4 })
             {
+                using var pool = new TowerWorkerPool(workers);
                 using var jobs = new FloorReports();
-                jobs.Submit([new(2, [new(-1, 1, 1, 1, 1, 1, 1)])], 1, 3, workers);
+                jobs.Submit([new(2, [new(-1, 1, 1, 1, 1, 1, 1)])], 1, 3, pool);
                 try { AwaitFloorReport(jobs, 3); throw new Exception("Negative counter accepted."); }
                 catch (InvalidDataException) { }
                 jobs.Submit([new(1, [new(1, 1, 0, 0, 1, 1, long.MaxValue), new(1, 1, 0, 0, 1, 1, 1)])],
-                    2, 3, workers);
+                    2, 3, pool);
                 try { AwaitFloorReport(jobs, 3); throw new Exception("Overflow accepted."); }
                 catch (OverflowException) { }
-                jobs.Submit([new(-3, [])], 3, 3, workers);
+                jobs.Submit([new(-3, [])], 3, 3, pool);
                 Check(SpinWait.SpinUntil(() =>
                 {
                     Check(jobs.Take(4) == null, "Old tower report leaked into new tower.");
                     return !jobs.Pending;
                 }, TimeSpan.FromSeconds(10)), "Stale result did not retire.");
-                jobs.Submit([], 0, 4, workers);
+                jobs.Submit([], 0, 4, pool);
                 Check(AwaitFloorReport(jobs, 4).Floors.IsEmpty, "Empty tower inherited floors.");
-                jobs.Submit([new(1, [])], 1, 4, workers);
+                jobs.Submit([new(1, [])], 1, 4, pool);
                 jobs.Dispose();
-                Check(!jobs.Pending && !jobs.Submit([], 2, 4, workers), "Shutdown left the report lane open.");
+                Check(!jobs.Pending && !jobs.Submit([], 2, 4, pool), "Shutdown left the report lane open.");
             }
         });
 
@@ -93,15 +96,17 @@ public static partial class Program
             var office = game.CaptureFloorSamples(scoped);
             var suite = game.PresentationFor(scoped.Conditions.Rooms.Single().RoomId);
             Check(original == game.Serialize(), "Reporting mutated the district.");
+            using var pool = new TowerWorkerPool(4);
             using var jobs = new FloorReports();
-            jobs.Submit(samples, source.Tick, 1, 4);
+            jobs.Submit(samples, source.Tick, 1, pool);
             game.Advance(120);
             var report = AwaitFloorReport(jobs, 1);
             Check(report.Totals.RevenueCents > 0 && report.Totals.RevenueCents == source.Finance.OperatingRevenueMinor &&
                 report.Totals.Ratings == source.Conditions.Rooms.Length &&
                 report.Totals.SatisfactionPercent == source.Conditions.Satisfaction &&
                 report.Totals.Watts > 0, "Room ratings, power or gross income disagree with the source tick.");
-            jobs.Submit(office, scoped.Tick, 1, 0);
+            pool.RequestWidth(0);
+            jobs.Submit(office, scoped.Tick, 1, pool);
             var details = AwaitFloorReport(jobs, 1).Floors.Single();
             Check(details.Level == 2 && details.Totals.Present > 0 && details.Totals.Present == suite.VisitorsInside &&
                 details.Totals.Capacity == suite.Capacity && details.Totals.Waiting == suite.OutsideQueue &&

@@ -9,7 +9,8 @@ internal enum DistrictScenario { Empty, Compact, Tall, Commute, Transfer, Tutori
 
 // Immutable choices can cross the loading boundary without reading any UI on the worker.
 internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenario.Empty, string? TowerName = null,
-    string Location = "tokyo", string Site = "central", bool Sandbox = false, int Offices = 3, int Capacity = 6)
+    string Location = "tokyo", string Site = "central", bool Sandbox = false, int Offices = 3, int Capacity = 6,
+    int Goal = 5, string Difficulty = "Standard")
 {
     internal GameSession Create(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations)
     {
@@ -25,6 +26,13 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
             DistrictScenario.Morning => MorningDistrictScenario.Create(catalog, rules, locations),
             _ => throw new ArgumentOutOfRangeException(nameof(Scenario))
         };
+        if (!session.Sandbox && Scenario is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall)
+        {
+            if (Goal != session.CareerGoal && session.SetCareerGoal(Goal) is { Success: false } goal)
+                throw new InvalidOperationException(goal.Message);
+            if (Difficulty != session.CareerDifficulty && session.SetCareerDifficulty(Difficulty) is { Success: false } difficulty)
+                throw new InvalidOperationException(difficulty.Message);
+        }
         session.SetTowerName(TowerName);
         return session;
     }
@@ -35,7 +43,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
         DistrictScenario.Compact or DistrictScenario.Tall => "Homes, offices and a hotel. Starter construction comes out of your budget.",
         DistrictScenario.Commute => "Workers arrive at 08:00 and share a single elevator. No stairs.",
         DistrictScenario.Transfer => "24 workers change elevators on floor 9 to reach the offices on floor 19.",
-        DistrictScenario.Tutorial => "Civic Center starts paused at 06:00 with $250,000. Build through two morning commutes.",
+        DistrictScenario.Tutorial => "Civic Center starts paused at 06:00 with $350,000. Build eight offices and qualify on two consecutive days.",
         DistrictScenario.Inhabited => "Tokyo sandbox at 07:55. Watch the office rush, lunch, hotel check-ins and evening move-ins.",
         DistrictScenario.Morning => "Tokyo Central during the morning rush. Inspect an office in a working 12-floor tower.",
         _ => ""
@@ -57,8 +65,12 @@ internal static class DistrictSetup
         foreach (var location in locations.Locations) city.AddItem(location.Name);
         var site = new OptionButton { Name = "Site" };
         var mode = new OptionButton { Name = "Mode" };
-        mode.AddItem("Standard · Rank 1 · $2,500,000");
-        mode.AddItem("Sandbox · Rank 7 · $25,000,000");
+        mode.AddItem("Career · Rank 1 · $2,500,000");
+        mode.AddItem("Sandbox · Open permits · $25,000,000");
+        var goal = new OptionButton { Name = "CareerGoal" };
+        foreach (var target in new[] { "Landmark", "Global Icon", "Seven-Star Destination" }) goal.AddItem(target);
+        var difficulty = new OptionButton { Name = "CareerDifficulty" };
+        foreach (var level in new[] { "Standard", "Relaxed", "Expert" }) difficulty.AddItem(level);
         var offices = new SpinBox { MinValue = 1, MaxValue = 6, Value = 3 };
         var capacity = new SpinBox { MinValue = 1, MaxValue = 256, Value = 6 };
         var notes = new Label { Name = "SiteNotes", AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -78,6 +90,8 @@ internal static class DistrictSetup
         var cityField = Field("Location", city);
         var siteField = Field("Building site", site);
         var modeField = Field("Game mode", mode);
+        var goalField = Field("Career goal", goal);
+        var difficultyField = Field("Difficulty", difficulty);
         var officeField = Field("Offices", offices);
         var capacityField = Field("Elevator capacity", capacity);
         body.AddChild(notes);
@@ -92,16 +106,23 @@ internal static class DistrictSetup
         {
             var location = locations.Locations[city.Selected];
             return new((DistrictScenario)scenario.Selected, tower.Text, location.Id, location.Sites[site.Selected].Id,
-                modeField.Visible && mode.Selected == 1, (int)offices.Value, (int)capacity.Value);
+                modeField.Visible && mode.Selected == 1, (int)offices.Value, (int)capacity.Value,
+                goal.Selected + 5, difficulty.GetItemText(difficulty.Selected));
         }
         void Refresh()
         {
             var kind = (DistrictScenario)scenario.Selected;
             cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning or DistrictScenario.Inhabited);
             modeField.Visible = kind is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall;
+            goalField.Visible = difficultyField.Visible = modeField.Visible && mode.Selected == 0;
             officeField.Visible = capacityField.Visible = kind == DistrictScenario.Commute;
             var choice = Choice();
             notes.Text = choice.Description;
+            if (difficultyField.Visible)
+                notes.Text += choice.Difficulty == "Relaxed"
+                    ? "\nTwo consecutive days with negative cash and operating losses pause expansion until your balance recovers."
+                    : "\nTwo consecutive days with negative cash and operating losses end the career.";
+            if (choice.Sandbox) notes.Text += "\nNo required finish. Open permits still respect the site.";
             if (!cityField.Visible) return;
             var subway = locations.ValidateSubway(choice.Location, choice.Site, 7).Success
                 ? $"Subway from rank {locations.SubwayMinimumRank}" : "No subway access";
@@ -117,6 +138,8 @@ internal static class DistrictSetup
             site.Select(0);
             Refresh();
         }
+        mode.ItemSelected += _ => Refresh();
+        difficulty.ItemSelected += _ => Refresh();
         scenario.ItemSelected += _ => Refresh();
         city.ItemSelected += _ => Sites();
         site.ItemSelected += _ => Refresh();

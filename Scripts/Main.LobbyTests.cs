@@ -11,7 +11,7 @@ public partial class Main
     // Also playable as Scenes/LobbyPlacement.tscn. Bays 7–24 are clear on G.
     private GameSession LobbySite()
     {
-        var site = new GameSession(Catalog, _rules, _locations);
+        var site = new GameSession(Catalog, _rules, _locations, sandbox: true);
         static void Build(CommandResult result)
         {
             if (!result.Success) throw new InvalidOperationException(result.Message);

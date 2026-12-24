@@ -25,28 +25,21 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
 
     private static void Budget()
     {
-        Check(WorkerBudget.ForProcessors(1) == default, "single processor should stay serial");
         for (int count = 1; count <= 128; count++)
         {
-            var b = WorkerBudget.ForProcessors(count);
+            var status = new CpuPolicy(count).Status;
             int limit = Math.Max(1, count / 2);
-            Check(b.Simulation <= 12 && b.Reports is >= 0 and <= 4, "unbounded worker count");
-            Check((b.Simulation > 0) == (limit > 1), "serial cutoff");
-            Check(b.Simulation + b.Reports + 1 + (limit >= 3 ? 1 : 0) <= limit, "exceeded half the CPU");
-            if (count > 64) continue;
-            ulong allowed = ulong.MaxValue >> (64 - count);
-            ulong selected = WorkerBudget.SelectProcessors(allowed, limit);
-            Check(System.Numerics.BitOperations.PopCount(selected) == limit && (selected & ~allowed) == 0, "wrong CPU mask");
+            Check(status.Ceiling <= 12 && status.Target <= status.Ceiling, "unbounded worker count");
+            Check((status.Target > 0) == (limit > 1), "serial cutoff");
+            Check(status.Ceiling + 1 <= limit, "exceeded half the CPU");
         }
-        Check(WorkerBudget.SelectProcessors(0b11010010, 2) == 0b01000010, "restricted processor mask");
-        try
+        using var pool = new TowerWorkerPool(4);
+        pool.TryCoordinate(() =>
         {
-            TowerWorkers.SetBudget(4);
             var results = new int[501];
             TowerWorkers.For(results.Length, i => { Check(TowerWorkers.Count == 1, "nested fan-out"); results[i]++; });
             Check(results.All(n => n == 1) && TowerWorkers.Count == 4, "duplicate or missing partition");
-        }
-        finally { TowerWorkers.SetBudget(1); }
+        })!.GetAwaiter().GetResult();
     }
 
     private static GameSession Drain(SimulationLane lane, GameSession game)
@@ -67,7 +60,8 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
         using var started = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         int thread = 0;
-        using var lane = new SimulationLane(clock, new WorkerBudget(2, 0))
+        using var pool = new TowerWorkerPool(2);
+        using var lane = new SimulationLane(clock, pool)
         {
             BeforeBatch = () =>
             {
@@ -111,7 +105,8 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
     private void Failure()
     {
         var clock = new FixedStepRunner(rules);
-        using var lane = new SimulationLane(clock, new WorkerBudget(1, 0))
+        using var pool = new TowerWorkerPool(1);
+        using var lane = new SimulationLane(clock, pool)
             { BeforeBatch = () => throw new InvalidOperationException("test failure") };
         var game = new GameSession(catalog, rules, locations);
         game = Drain(lane, lane.Advance(game, 1));
@@ -125,7 +120,8 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
         var game = new GameSession(catalog, rules, locations, sandbox: true);
         var original = new GameSession(catalog, rules, locations, sandbox: true);
         var clock = new FixedStepRunner(rules);
-        using var lane = new SimulationLane(clock, new WorkerBudget(workers, 0));
+        using var pool = new TowerWorkerPool(workers);
+        using var lane = new SimulationLane(clock, pool);
         void Edit(Func<GameSession, CommandResult> edit)
         {
             Must(edit(original));
@@ -199,7 +195,8 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
             "expected independent networks");
         var game = reference.ForkForSimulation();
         var clock = new FixedStepRunner(rules);
-        using var lane = new SimulationLane(clock, new WorkerBudget(4, 0));
+        using var pool = new TowerWorkerPool(4);
+        using var lane = new SimulationLane(clock, pool);
         foreach (bool online in new[] { true, false, true })
         {
             Must(reference.SetUtilitySupply("Grid", online));
@@ -216,7 +213,8 @@ internal sealed class SimulationLaneCases(ContentCatalog catalog, SimulationRule
         var original = OperatingExampleScenario.Create(catalog, rules, locations, floorCount: 20);
         var game = GameSession.Deserialize(catalog, rules, locations, original.Serialize());
         var clock = new FixedStepRunner(rules);
-        using var lane = new SimulationLane(clock, new WorkerBudget(4, 0));
+        using var pool = new TowerWorkerPool(4);
+        using var lane = new SimulationLane(clock, pool);
         clock.SetSpeed(4);
         for (int interval = 0; interval < 8; ++interval)
         {

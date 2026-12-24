@@ -21,7 +21,7 @@ public partial class Main
         var (session, runner, selection) = (Session, _runner, SelectedId);
         var liveLane = _simulation;
         var testClock = new FixedStepRunner(_rules);
-        using var testLane = new SimulationLane(testClock, liveLane.Budget);
+        using var testLane = new SimulationLane(testClock, _workers);
         var (saves, notice, hud) = (_saves, _lastNoticeTick, _hudTime);
         var (status, visible, seconds) = (_status.Text, _statusPanel.Visible, _statusSeconds);
         void Apply(PlayerPrefs draft)
@@ -30,14 +30,14 @@ public partial class Main
             int speed = _runner.Speed;
             Check(_display.ApplyTiming(draft, out var error), error);
             Check(_preferences.TryCommit(draft, out error), error);
-            Check(Engine.MaxFps == draft.FrameLimit && Session.Tick == tick && _runner.Speed == speed,
+            Check(Engine.MaxFps == (draft.FrameLimit == 30 ? 30 : 60) && Session.Tick == tick && _runner.Speed == speed,
                 "Applying preferences missed the cap or changed the clock.");
         }
         try
         {
             var folder = Path.Combine(_saveDirectory, "schedule-" + Guid.NewGuid().ToString("N"));
             var library = new SaveLibrary(folder, _saveDirectory, Catalog, _rules, _locations);
-            _saves = new SaveSession(library, () => (Session, _runner.Speed));
+            _saves = new SaveSession(library, () => (Session, _runner.Speed), pool: _workers);
             _simulation = testLane;
             _runner = testClock;
             SelectedId = null;

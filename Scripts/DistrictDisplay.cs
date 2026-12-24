@@ -114,13 +114,24 @@ public sealed class DistrictDisplay(Window window, int confirmationSeconds = 15)
         return DisplayServer.WindowGetVsyncMode() == mode;
     }
 
+    private int _profileFps = 60;
+    private int _frameLimit = -1;
+
+    internal void LimitFrames(int requested, int profile)
+    {
+        if (_frameLimit == requested && _profileFps == profile) return;
+        _frameLimit = requested;
+        _profileFps = profile;
+        Engine.MaxFps = requested > 0 ? Math.Min(requested, profile) : profile;
+    }
+
     public bool ApplyTiming(PlayerPrefs prefs, out string error)
     {
         error = "";
         if (!ValidFrameLimit(prefs.FrameLimit)) error = "Choose a supported frame rate limit.";
         else if (VSyncAvailable && !SetSync(prefs.VSync))
             error = "This display did not accept the requested VSync mode.";
-        else Engine.MaxFps = prefs.FrameLimit;
+        else LimitFrames(prefs.FrameLimit, _profileFps);
         return error.Length == 0;
     }
 

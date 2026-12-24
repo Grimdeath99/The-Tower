@@ -112,6 +112,7 @@ public partial class Main
         _simulation?.Dispose();
         ShutdownFloorReports();
         _saves?.Shutdown();
+        _workers?.Dispose();
         if (_preferences != null) _preferences.Changed -= PreferencesCommitted;
         if (_textScaleTree != null && GodotObject.IsInstanceValid(_textScaleTree))
             _textScaleTree.NodeAdded -= ScaleAddedInterfaceNode;

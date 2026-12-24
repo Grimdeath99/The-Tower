@@ -56,7 +56,7 @@ public static partial class Program
         foreach (var definition in new[] { "shop", "cafe" })
             test($"Demolition: {definition} cancels unfinished purchases without reversing completed sales", () =>
             {
-                var game = NewGame();
+                var game = NewGame(2);
                 Build(game, "lobby", 0, 0);
                 var room = Build(game, definition, 6, 0);
                 var category = definition == "shop" ? "Sales.Shop" : "Sales.Food";
@@ -109,7 +109,7 @@ public static partial class Program
 
         test("Demolition: cancelling an upcoming event keeps its paid preparation and prevents admission", () =>
         {
-            var game = NewGame();
+            var game = NewGame(4);
             Build(game, "lobby", 0, 0);
             var hall = Build(game, "event-hall", 6, 0);
             Succeed(game.ScheduleEvent(hall));
@@ -123,7 +123,7 @@ public static partial class Program
         foreach (var definition in new[] { "cinema", "event-hall" })
             test($"Demolition: active {definition} ends with only already paid admissions", () =>
             {
-                var game = NewGame();
+                var game = NewGame(4);
                 Build(game, "lobby", 0, 0);
                 var room = Build(game, definition, 6, 0);
                 if (definition == "event-hall") Succeed(game.ScheduleEvent(room));

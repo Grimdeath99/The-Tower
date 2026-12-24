@@ -10,6 +10,7 @@ internal static class OwnershipCases
         (GameSession Game, long Room) Fixture(int floor = 1, bool sandbox = false)
         {
             var game = new GameSession(catalog, rules, locations, sandbox: sandbox);
+            if (!sandbox) Must(game.World.PromoteRank(2));
             for (var f = 1; f <= floor; f++) Must(game.World.BuildFloor(f));
             Build(game, "lobby", 0, 0); Build(game, "service-room", 8, 0);
             var room = Build(game, "condo", 0, floor);

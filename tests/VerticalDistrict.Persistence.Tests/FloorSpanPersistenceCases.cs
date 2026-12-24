@@ -218,7 +218,7 @@ internal sealed class FloorSpanPersistenceCases(ContentCatalog catalog, Simulati
         var ruleJson = JsonSerializer.SerializeToNode(rules, SimulationRules.JsonOptions)!;
         ruleJson["management"]!["serviceCleanThreshold"] = 100;
         var earlyService = SimulationRules.Load(ruleJson.ToJsonString(), catalog);
-        var game = new GameSession(catalog, earlyService, locations);
+        var game = new GameSession(catalog, earlyService, locations, sandbox: true);
         Must(game.World.BuildFloorSpan(1, 0, 12));
         Must(game.World.BuildFloorSpan(1, 20, 27));
         Must(game.BuildRoom("lobby", 0, 0));

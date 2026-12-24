@@ -23,6 +23,7 @@ public static partial class Program
         RegisterHotelStayCases(Test);
         RegisterHotelServiceCases(Test);
         RegisterHotelReportCases(Test);
+        RegisterHotelPrestigeCases(Test);
         RegisterCompanyGenerator(Test);
         RegisterCompanyDirectory(Test);
         RegisterLeisure(Test);
@@ -84,7 +85,13 @@ public static partial class Program
     static partial void RegisterServiceCases(List<(string Name, Action Run)> cases);
     static partial void RegisterCatalogueCases(List<(string Name, Action Run)> cases);
     static partial void RegisterProductCatalogueCases(List<(string Name, Action Run)> cases);
-    private static GameSession NewGame() => new(Catalog, Rules, Locations);
+    // Domain fixtures may require permits but still use normal funds and billing.
+    private static GameSession NewGame(int permit = 1)
+    {
+        var game = new GameSession(Catalog, Rules, Locations);
+        if (permit > 1) Succeed(game.World.PromoteRank(permit));
+        return game;
+    }
     private static long Build(GameSession game, string id, int x, int floor)
     { var result = game.BuildRoom(id, x, floor); Succeed(result); return result.EntityId!.Value; }
     private static void Succeed(CommandResult result) => Check(result.Success, result.Message);
@@ -94,7 +101,7 @@ public static partial class Program
     private static GameSession Restore(GameSession game) => GameSession.Deserialize(Catalog, game.Rules, Locations, game.Serialize());
     private static (GameSession Game, long Room) TenantTower(string kind)
     {
-        var game = NewGame(); Succeed(game.World.BuildFloor(1)); Build(game, "lobby", 0, 0);
+        var game = NewGame(3); Succeed(game.World.BuildFloor(1)); Build(game, "lobby", 0, 0);
         Build(game, "service-room", 8, 0); var room = Build(game, kind, 0, 1);
         Succeed(game.Transport.InstallBank(new BankDefinition(1, 27, 0, 1, [0, 1], 12), Rules.ElevatorCostMinor));
         Succeed(game.Transport.InstallBank(new BankDefinition(2, 29, 0, 1, [0, 1], ServiceOnly: true), Rules.ElevatorCostMinor));
@@ -274,11 +281,15 @@ public static partial class Program
     }
     private static void FirstPromotion()
     {
-        var game = OperatingExampleScenario.Create(Catalog, Rules, Locations);
-        Until(game, () => game.World.Rank == 1 && game.UnmetRankRequirements().Count == 0, 2 * 86400,
-            "Costed operating example never earned all first-rank requirements");
-        var awardTick = game.Tick + 3600 - game.Tick % 3600;
-        game.Advance((int)(awardTick - game.Tick - 1));
+        var game = NewGame();
+        Build(game, "lobby", 0, 0);
+        for (int i = 0; i < 8; ++i) Build(game, "office", 8 + 5 * i, 0);
+        Build(game, "service-room", 49, 0);
+        Build(game, "security-room", 53, 0);
+        AdvanceHotelReport(game, 2);
+        var day = game.CaptureSnapshot().Prestige!.Career.Days.Single();
+        Check(day.Members >= 60 && day.Failures(Rules.Promotions[0]).Length == 0, "Opening day did not qualify.");
+        game.Advance(checked((int)(game.Billing.NextDueTick - game.Tick - 1)));
         Check(game.World.Rank == 1, "Promotion occurred before its deterministic evaluation boundary.");
         var resumed = Restore(game); game.Step(); resumed.Step();
         Check(game.World.Rank == 2 && resumed.Serialize() == game.Serialize(), "Saving before earned progression changed the award or unlock.");

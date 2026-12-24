@@ -1,5 +1,6 @@
 using Godot;
 using VerticalDistrict.Core;
+using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
@@ -14,7 +15,7 @@ public partial class Main
 
     private void RefreshCatalogueUnlocks()
     {
-        var context = $"{World.Rank}:{Session.LocationId}:{Session.SiteId}:" +
+        var context = $"{World.Rank}:{Session.ExpansionRestricted}:{Session.CareerEnded}:{Session.LocationId}:{Session.SiteId}:" +
             $"{Session.HousingBudgetLimit("Home")}:{Session.HousingBudgetLimit("Condo")}";
         if (context == _catalogueContext)
         {
@@ -160,7 +161,7 @@ public partial class Main
             1 => results.OrderBy(d => d.Service?.Name ?? d.Name, StringComparer.OrdinalIgnoreCase),
             2 => results.OrderBy(d => d.CostMinor),
             3 => results.OrderBy(d => d.Width),
-            _ => results.OrderBy(d => d.MinimumRank)
+            _ => results.OrderBy(GameSession.RequiredRank)
         };
     }
 
@@ -283,7 +284,7 @@ public partial class Main
     private void UpdateCardState(Label state, FacilityDefinition d, string gate)
     {
         bool affordable = BuildingSession.World.CashMinor >= d.CostMinor;
-        int rank = d.Id == "subway" ? SubwayRank(d) : d.MinimumRank;
+        int rank = d.Id == "subway" ? SubwayRank(d) : GameSession.RequiredRank(d);
         var text = gate.Length == 0 ? $"Rank {rank}  ·  " + (affordable ? "Available" : "Insufficient funds")
             : IsHousing(d) ? $"Rank {rank}  ·  Locked"
             : d.Id == "subway" ? $"Rank {rank}  ·  Locked\n{gate}" : gate;
@@ -303,7 +304,10 @@ public partial class Main
 
     private string CatalogueGate(FacilityDefinition d)
     {
-        if (World.Rank < d.MinimumRank) return $"Requires rank {d.MinimumRank}; current rank {World.Rank}.";
+        if (Session.CareerEnded) return "Career ended. Load a save or start a new district.";
+        if (Session.ExpansionRestricted) return "Expansion paused. Restore a nonnegative cash balance.";
+        var rank = GameSession.RequiredRank(d);
+        if (World.Rank < rank) return $"Requires rank {rank}. Current rank {World.Rank}.";
         var gate = d.Id switch {
             "subway" => _locations.ValidateSubway(Session.LocationId, Session.SiteId, World.Rank),
             "dock" => _locations.ValidateDock(Session.LocationId, Session.SiteId, World.Rank),
@@ -338,7 +342,7 @@ public partial class Main
             var design = DecorCatalog.Get(d.Id);
             return $"{d.Name}  ·  {design.Group}\n{d.Description}\n\n" +
                 $"Build {ExactMoney(design.CostMinor)}   ·   Upkeep {ExactMoney(design.UpkeepMinor)} / day\n" +
-                $"{d.Width} bays × {d.Height} floors   ·   Rank {d.MinimumRank}\n" +
+                $"{d.Width} bays × {d.Height} floors   ·   Rank {GameSession.RequiredRank(d)}\n" +
                 $"{design.Capacity} places including {design.Seats} seats. No admission charge.\n" +
                 "Keep a route between the lobby and the bottom-left bay. " + RoomTransportHint;
         }
@@ -356,7 +360,7 @@ public partial class Main
                 : "The buyer pays once on arrival. A household moving from a rental pays on transfer. No rent is due. Reacquisition refunds the recorded purchase price.";
             return $"{d.Name} · {d.Id}\nResidential · 1 household · {HomeLimit(rule.Capacity)}\n{d.Description}\n\n" +
                 $"BUILD\nConstruction {ExactMoney(d.CostMinor)} · {d.Width} bays × {d.Height} {(d.Height == 1 ? "floor" : "floors")}\n" +
-                (gate.Length > 0 ? gate : $"Rank {d.MinimumRank} · Supported space and sufficient funds required.") +
+                (gate.Length > 0 ? gate : $"Rank {GameSession.RequiredRank(d)} · Supported space and sufficient funds required.") +
                 (d.Height == 2 ? "\nThe public entrance is at bottom left. A private stair connects the upper floor. "
                     : "\nThe entrance is at the leftmost bay. ") + RoomTransportHint +
                 $"\n\nOPERATE\n{HousingPrice(d)} · Daily upkeep {ExactMoney(rule.UpkeepMinor)}\n{policy}\n" +
@@ -376,7 +380,7 @@ public partial class Main
             _ => "Choose a supported floor with a route from a ground lobby. The entrance is the bottom-left bay."
         };
         if (d.Id != "lobby") placement += " " + RoomTransportHint;
-        var requiredRank = d.Id == "dock" ? Math.Max(d.MinimumRank, _locations.DockMinimumRank) : d.MinimumRank;
+        var requiredRank = d.Id == "dock" ? Math.Max(GameSession.RequiredRank(d), _locations.DockMinimumRank) : GameSession.RequiredRank(d);
         var price = d.Id == "lobby" ? string.Join("\n", Enumerable.Range(1, 3).Select(h =>
             $"{h}-floor lobby · {ExactMoney(Catalog.GetLobby(h).CostPerBayMinor)} per bay"))
             : $"{d.Width} × {d.Height} bays/floors · {FinanceMoney(d.CostMinor)}";

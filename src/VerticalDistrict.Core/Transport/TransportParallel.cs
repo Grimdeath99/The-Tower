@@ -4,6 +4,7 @@ public sealed partial class TransportSystem
 {
     private TransportSystem[] _readers = [];
     private List<Journey>? _arrivals;
+    internal int TrafficWork { get; private set; }
 
     // Called on the simulation thread. Until the batch joins, each assigned
     // reader has exclusive access to its path, landing and corridor caches.
@@ -32,8 +33,15 @@ public sealed partial class TransportSystem
         // arrivals, changed paths and expiring calls, in stable person ID order.
         var work = TowerWorkers.Count > 1 && _journeys.Count >= 16 ? _arrivals ??= [] : null;
         int replans = 0, calls = 0;
+        TrafficWork = 0;
         foreach (var journey in _journeys.Values)
         {
+            TrafficWork += journey.State switch
+            {
+                JourneyState.Waiting => 2,
+                JourneyState.Walking or JourneyState.Riding or JourneyState.Unreachable => 1,
+                _ => 0
+            };
             bool stale = journey.RouteVersion != _topologyVersion;
             if (journey.State == JourneyState.Walking)
             {
@@ -126,6 +134,7 @@ public sealed partial class TransportSystem
 
     private void ApplyJourneyEffect(Journey journey, JourneyEffect effect)
     {
+        ObserveOutcome(journey);
         if (effect.Crossing is long deck) _world.RecordSkyCrossing(deck);
         if (!effect.Abandoned) return;
         _abandoned++;

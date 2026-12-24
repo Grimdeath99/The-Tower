@@ -15,7 +15,7 @@ public sealed partial class ConstructionWorld
         return new(schema, fingerprint, StartingCashMinor, CashMinor, Rank, _nextRoomId, _commandSequence,
             TopologyVersion, _floorMasks.Keys.ToArray(), _rooms.ToArray(), _ledger.ToArray(), _clock)
         {
-            SiteWidth = SiteWidth, SkyStructures = skyHistory ? _sky.ToArray() : null, SkyAccessVersion = _skyAccessVersion
+            InheritedLevels = InheritedLevels, SiteWidth = SiteWidth, SkyStructures = skyHistory ? _sky.ToArray() : null, SkyAccessVersion = _skyAccessVersion
         };
     }
 
@@ -73,7 +73,12 @@ public sealed partial class ConstructionWorld
             && (snapshot.SchemaVersion == 4 || (snapshot.SchemaVersion == 3) == ledger.Any(e => e?.AddedFloorMask != null)),
             "The construction schema and floor or lobby history disagree.");
         RequireSave(floors.Length is >= 1 and <= MaxFloor - MinFloor + 1, "Save has an invalid number of floors.");
-        var cap = catalog.GetRank(snapshot.Rank).AboveGroundFloorCap;
+        int former = ContentFingerprint.PreviousRanks[snapshot.Rank - 1].AboveGroundFloorCap;
+        int inherited = snapshot.InheritedLevels;
+        if (revision < CatalogueRevision.Current && ledger.Any(e => e?.Floor >= catalog.GetRank(snapshot.Rank).AboveGroundFloorCap))
+            inherited = former;
+        RequireSave(inherited >= 0 && inherited <= former, "Invalid inherited building height.");
+        var cap = Math.Max(inherited, catalog.GetRank(snapshot.Rank).AboveGroundFloorCap);
         RequireSave(floors.Contains(0) && floors.SequenceEqual(floors.Distinct().OrderBy(x => x)),
             "Save floors must be unique, sorted, and include ground.");
         // A ceiling can support a slab over open rows. Replay validates support by bay and in purchase order.
@@ -120,7 +125,10 @@ public sealed partial class ConstructionWorld
             }
             liveRooms.Add(room.Id, room);
         }
+        candidate.InheritedLevels = inherited;
+        candidate.AuthoringLayout = true;
         candidate.ReplaySavedLedger(snapshot, ledger, floors, liveRooms, revision);
+        candidate.AuthoringLayout = false;
         if (snapshot.SkyStructures != null) candidate.RestoreSkyState(snapshot.SkyStructures, snapshot.SkyAccessVersion);
         RequireSave(candidate._rooms.SequenceEqual(rooms), "Save room dimensions or locations differ from their construction history.");
         candidate.CashMinor = snapshot.CashMinor;
@@ -196,7 +204,7 @@ public sealed partial class ConstructionWorld
             topology++;
             RequireSave(adoptedClock || entry.TimestampTicks == entry.Sequence,
                 "Legacy construction timestamps must preserve command sequence time.");
-            RequireSave(entry.Floor is >= MinFloor and <= MaxFloor && entry.Floor < catalog.GetRank(snapshot.Rank).AboveGroundFloorCap,
+            RequireSave(entry.Floor is >= MinFloor and <= MaxFloor && entry.Floor < HeightLimit,
                 "Save structural ledger has an invalid floor.");
             var floor = entry.Floor!.Value;
             switch (entry.Category)
