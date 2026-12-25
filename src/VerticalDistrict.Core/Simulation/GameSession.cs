@@ -223,8 +223,8 @@ public sealed partial class GameSession
             ScheduleServices();
             ScheduleOutings();
             ScheduleLeisureBreaks();
-            AssignServiceWork();
-            ServiceElevators();
+            var liftCrew = AllocateLiftCrew(advance: true);
+            AssignServiceWork(liftCrew: liftCrew);
             PeakPopulation = Math.Max(PeakPopulation, Population);
         }
         if ((Tick + ClockOriginSeconds) % 3600 == 0) HourlyCondition();

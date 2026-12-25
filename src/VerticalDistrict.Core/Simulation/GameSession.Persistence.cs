@@ -51,7 +51,7 @@ public sealed partial class GameSession
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
                 if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
-                    && !(type.Type == typeof(ServiceTask) && p.Name == "kitUsed")
+                    && !(type.Type == typeof(ServiceTask) && p.Name is "kitUsed" or "pausedWorkSeconds")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
                     && !(type.Type == typeof(StairDefinition) && p.Name is "legacyNarrow" or "powerLost")
@@ -75,6 +75,7 @@ public sealed partial class GameSession
                         or "expandedElectronics" or "companyId" or "sky")
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema"
                         or "legacyShop" or "legacyElectronics")
+                    && !(type.Type == typeof(LiftMaintenance) && p.Name is "wearUnits" or "windowUsed" or "windowStart")
                     && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
         });
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };

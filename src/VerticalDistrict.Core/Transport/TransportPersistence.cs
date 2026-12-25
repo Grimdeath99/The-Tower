@@ -61,6 +61,12 @@ public sealed partial class TransportSystem
             if (state.LiftMaintenance is { } maintenance)
             {
                 Require(maintenance.Wear is >= 0 and <= 100 && maintenance.WorkRemaining >= 0
+                    && maintenance.WearUnits is >= 0 and < LiftMaintenance.UnitsPerPoint
+                    && (maintenance.Wear < 100 || maintenance.WearUnits == 0)
+                    && maintenance.WindowUsed is >= 0 and <= LiftMaintenance.UnitsPerPoint
+                    && (maintenance.WindowUsed == 0
+                        ? maintenance.WindowStart == 0 && maintenance.WearUnits == 0
+                        : maintenance.WindowStart > 0 && maintenance.WindowStart <= snapshot.CurrentTick)
                     && maintenance.WorkRemaining <= (maintenance.Faulted ? LiftMaintenance.RepairMinutes : LiftMaintenance.ServiceMinutes)
                     && (maintenance.WorkRemaining == 0 || maintenance.Wear > 0)
                     && (maintenance.WarnedAt == null || maintenance.Wear >= LiftMaintenance.WarningWear && maintenance.WarnedAt >= 0 && maintenance.WarnedAt <= snapshot.CurrentTick)

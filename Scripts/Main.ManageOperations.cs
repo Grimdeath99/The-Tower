@@ -148,6 +148,7 @@ public partial class Main
             RoomFact(body,"Available",$"{staff.Sum(x => x.Available):N0}");
             RoomFact(body,"Dispatched",$"{staff.Sum(x => x.Dispatched):N0}");
             RoomFact(body,"Working",$"{staff.Sum(x => x.Working):N0}");
+            RoomFact(body,"On elevator duty",$"{staff.Sum(x => x.ElevatorCrew):N0}");
             RoomFact(body,"Returning or blocked",$"{staff.Sum(x => x.ReturningOrBlocked):N0}");
             RoomFact(body,"Daily crew wages",FinanceMoney(staff.Sum(x => x.DailyWagesMinor)));
             RoomNote(body,"Select a workplace to change paid staffing. Depot workers receive jobs automatically. Tenant employees belong to their company.");

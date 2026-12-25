@@ -8,19 +8,21 @@ public sealed partial class GameSession
     private long _nextServiceTaskId = 1;
 
     public IReadOnlyList<ServiceTask> ServiceTasks => _serviceTasks.Values.ToArray();
-    public IReadOnlyList<ServiceStaffSummary> StaffSummaries => World.Rooms
+    public IReadOnlyList<ServiceStaffSummary> StaffSummaries => SummarizeStaff(AllocateLiftCrew());
+    private IReadOnlyList<ServiceStaffSummary> SummarizeStaff(LiftDispatch lifts) => World.Rooms
         .Where(room => ServiceCatalog.Find(room.DefinitionId) is { IsOperations: true }).OrderBy(room => room.Id)
         .Select(room =>
         {
             var op = _operations[room.Id];
             var workers = _people.Values.Where(person => person.Role == "Staff" && person.RoomId == room.Id).ToArray();
             var accessible = IsAccessible(room.Id, TransportActivity.StaffCommute);
+            int elevatorCrew = lifts.ByDepot.GetValueOrDefault(room.Id);
             return new ServiceStaffSummary(room.Id, op.Staff,
-                DepotOnShift(room.Id) ? Math.Max(0, FreeWorkers(room.Id)) : 0, workers.Length,
+                DepotOnShift(room.Id) ? Math.Max(0, FreeWorkers(room.Id) - elevatorCrew) : 0, workers.Length + elevatorCrew,
                 workers.Count(person => person.Activity == PersonActivity.Arriving),
-                workers.Count(person => person.Activity == PersonActivity.Working),
+                workers.Count(person => person.Activity == PersonActivity.Working) + elevatorCrew,
                 workers.Count(person => person.Activity is PersonActivity.Returning or PersonActivity.Stranded or PersonActivity.Leaving),
-                checked(op.Staff * Rules.For(room.DefinitionId)!.StaffSalaryMinor), op.Open, accessible);
+                checked(op.Staff * Rules.For(room.DefinitionId)!.StaffSalaryMinor), op.Open, accessible) { ElevatorCrew = elevatorCrew };
         }).ToArray();
 
     public ServiceTask? ServiceTaskForRoom(long roomId) => RoomCareFor(roomId) ?? _serviceTasks.Values
@@ -50,9 +52,11 @@ public sealed partial class GameSession
     };
 
     /// <summary>Discovery/dispatch cadence is logical time. A failed route leaves a visible unclaimed job.</summary>
-    private void AssignServiceWork(long? requestedRoom = null)
+    private void AssignServiceWork(long? requestedRoom = null, LiftDispatch? liftCrew = null)
     {
         _presentations?.Invalidate();
+        // Direct repair commands and hotel checkouts can dispatch between minute ticks.
+        liftCrew ??= AllocateLiftCrew();
         foreach (var room in World.Rooms.OrderBy(room => room.Id))
         {
             if (requestedRoom.HasValue && requestedRoom.Value != room.Id) continue;
@@ -80,7 +84,7 @@ public sealed partial class GameSession
                     f.DefinitionId == "maintenance-shop" && !f.Paused && DepotOnShift(f.RoomId)))
                 kind = ServiceTaskKind.Maintenance;
             var activity = ServiceActivity(kind);
-            var depot = ChooseDepot(task, target, kind, activity);
+            var depot = ChooseDepot(task, target, kind, activity, liftCrew);
             if (depot == null) continue;
             if (_nextPersonId == long.MaxValue)
             {
@@ -103,13 +107,15 @@ public sealed partial class GameSession
         TrimServiceHistory();
     }
 
-    private void BlockUnclaimedTask(ServiceTask task, string reason)
+    private void BlockUnclaimedTask(ServiceTask task, string reason, bool recall = false)
     {
         if (task.Status == ServiceTaskStatus.Blocked && task.Reason == reason) return;
         if (task.Status == ServiceTaskStatus.InProgress && task.WorkDueTick is long due &&
             task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
             Room(task.RoomId) is { } unit && HotelCatalog.Find(unit.DefinitionId) is { IsService: false })
             _hotelWorkLeft[task.Id] = checked((int)Math.Max(1, due - Tick));
+        else if (recall && task.Status == ServiceTaskStatus.InProgress && task.WorkDueTick is long deadline)
+            task = task with { PausedWorkSeconds = checked((int)Math.Max(1, deadline - Tick)) };
         _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.Blocked, WorkerPersonId = null,
             DepotRoomId = null, UpdatedTick = Tick, WorkDueTick = null, FinishedTick = null, Reason = reason };
     }
@@ -187,13 +193,13 @@ public sealed partial class GameSession
             // Retries keep the original ticket. Partial hotel work has already
             // been shortened, so never discount those same seconds twice.
             if (task.Kind is ServiceTaskKind.Maintenance or ServiceTaskKind.CleaningAndMaintenance
-                && !_hotelWorkLeft.ContainsKey(task.Id) && (task.KitUsed || TryUseUtilityKit(task)))
+                && task.PausedWorkSeconds == 0 && !_hotelWorkLeft.ContainsKey(task.Id) && (task.KitUsed || TryUseUtilityKit(task)))
             {
                 task = task with { KitUsed = true };
                 workDue -= duration / 4;
             }
             _people[worker.Id] = worker with { Activity = PersonActivity.Working, ActionAt = workDue };
-            _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.InProgress, UpdatedTick = Tick,
+            _serviceTasks[task.Id] = task with { Status = ServiceTaskStatus.InProgress, UpdatedTick = Tick, PausedWorkSeconds = 0,
                 WorkDueTick = workDue, Reason = task.KitUsed ? "Repair underway with a spare kit. On-site work takes 25% less time."
                     : "Worker is on site; work duration is in progress." };
         }
@@ -272,7 +278,7 @@ public sealed partial class GameSession
         _hotelWorkLeft.Remove(task.Id);
         if (status == ServiceTaskStatus.Completed && task.Kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance)
             HotelCleaningDelivered(task.RoomId);
-        _serviceTasks[task.Id] = task with { Status = status, UpdatedTick = Tick, FinishedTick = Tick, Reason = reason };
+        _serviceTasks[task.Id] = task with { Status = status, UpdatedTick = Tick, FinishedTick = Tick, Reason = reason, PausedWorkSeconds = 0 };
         TrimServiceHistory();
     }
 

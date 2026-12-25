@@ -49,19 +49,24 @@ public static partial class Program
             && !game.Transport.ValidateStair(0, 15).Success && !game.Transport.ValidateEscalator(0, 15, 1).Success,
             "Repeated drive or overlapping installation accepted.");
         game.Advance(61);
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 36; i++)
         {
             long rider = 10000 + i;
             Succeed(game.Transport.RequestJourney(rider, i % 2, 12, 1 - i % 2, 12));
             Until(game, () => game.Transport.JourneyFor(rider)?.State == JourneyState.Arrived, 300, "Lift failed to deliver rider.");
             Succeed(game.Transport.ForgetJourney(rider));
             if (i == 1) game = Restore(game);
-            if (i == 3)
+            if (i == 3) Check(game.Transport.MaintenanceFor(1) is { Wear: 0, WearUnits: 3, WindowUsed: 4 },
+                "Four short trips must save one wear unit across a reload.");
+            if (i == 31)
             {
-                Check(game.Transport.MaintenanceFor(1)?.Wear == 3, "Four short trips must save one wear point across a reload.");
+                Check(game.Transport.MaintenanceFor(1) is { Wear: 0, WearUnits: 12, WindowUsed: 16 },
+                    "The machinery discount must apply to the capped amount even under continuous use.");
                 Succeed(game.SetOpen(id, false));
+                game.Advance(LiftMaintenance.WindowTicks);
             }
         }
-        Check(game.Transport.MaintenanceFor(1)?.Wear == 7, "Closed drive continued to reduce wear.");
+        Check(game.Transport.MaintenanceFor(1) is { Wear: 1, WearUnits: 0, WindowUsed: 4 },
+            "A closed drive continued to reduce wear or the next window lost the unfinished fraction.");
     }
 }

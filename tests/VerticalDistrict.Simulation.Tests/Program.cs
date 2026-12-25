@@ -261,6 +261,10 @@ cases.Add(("Transport demolition preserves a working office and cancels uncomple
     var office = Build(game, "office", 26, 1);
     Until(game, () => game.Occupancy(office) > 0 && game.Transport.ValidateRemoveBank(1).Success,
         3600, "The office never received workers from the elevator");
+    // The first office commute no longer puts a whole point of wear on a new bank.
+    var worn = game.CaptureSnapshot();
+    worn.Transport.Banks[0] = worn.Transport.Banks[0] with { LiftMaintenance = new(12, 0, null, false) };
+    game = GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(worn, SimulationRules.JsonOptions));
     Succeed(game.RequestLiftService(1));
     Succeed(game.Transport.BuildStair(0, 25));
     Succeed(game.Transport.BuildEscalator(0, 20, 1));
@@ -832,6 +836,7 @@ RoomPresentationCases.Register(cases, catalog, rules, locations);
 RoomDisplacementCases.Register(cases, catalog, rules, locations);
 TransferCases.Register(cases, catalog, rules, locations);
 LiftMaintenanceCases.Register(cases, catalog, rules, locations);
+LiftPriorityCases.Register(cases, catalog, rules, locations);
 CivicCenterCases.Register(cases, catalog, rules, locations);
 TransportActivityCases.Register(cases, catalog, rules, locations);
 SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);

@@ -79,6 +79,9 @@ public sealed partial class GameSession
             Require(task.WorkerPersonId == null || task.WorkerPersonId > 0 && task.WorkerPersonId < _nextPersonId,
                 "Invalid service worker reference.");
             Require(task.DepotRoomId == null || historicRooms.Contains(task.DepotRoomId.Value), "Invalid service depot reference.");
+            Require(task.PausedWorkSeconds is >= 0 and <= 3600 && (task.PausedWorkSeconds == 0
+                || task.Status is ServiceTaskStatus.Assigned or ServiceTaskStatus.Traveling or ServiceTaskStatus.Pending or ServiceTaskStatus.Blocked),
+                "Invalid interrupted service work.");
             Require(!task.KitUsed || IsUpkeep(task.Kind) && task.Status != ServiceTaskStatus.Pending,
                 "Only a repair that reached the job site can consume a spare kit.");
             Require(task.WorkDueTick == null || task.WorkDueTick >= task.CreatedTick && task.WorkDueTick <= checked(Tick + Math.Max(3600,

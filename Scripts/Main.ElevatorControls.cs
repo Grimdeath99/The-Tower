@@ -132,8 +132,9 @@ public partial class Main
         _liftConditionBar.Value = condition;
         _liftConditionBar.Modulate = tint;
         bool pending = state.WorkRemaining > 0;
-        bool needsCrew = pending && Session.AvailableLiftCrew(bank) == 0;
+        int crew = pending ? Session.AvailableLiftCrew(bank) : 0;
         long price = Session.LiftServicePrice(state.Faulted);
+        bool needsCrew = pending && crew == 0 && World.CashMinor >= price;
         _findLiftCrew.Visible = needsCrew && !IsPlanning;
         _maintainLift.Disabled = IsPlanning || pending || state.Wear == 0;
         _maintainLift.Text = pending ? (state.Faulted ? "Repair ordered" : "Maintenance ordered")
@@ -141,14 +142,15 @@ public partial class Main
         string info;
         if (pending)
         {
-            info = $"{(state.Faulted ? "Fault · " : "")}{state.WorkRemaining} worker-min left · {Money(price)} on completion.";
-            if (needsCrew) info += $" A free crew needs access to {FloorName(bank.MinFloor)}, bay {bank.X + 1}.";
-            else if (SimulationPaused) info += " Resume time to continue work.";
+            info = $"Priority · {state.WorkRemaining} worker-min left · {Money(price)} on completion.";
+            if (needsCrew) info += $" Waiting for a crew with access to {FloorName(bank.MinFloor)}, bay {bank.X + 1}.";
+            if (crew > 0) info += $" {crew} on elevator duty.";
+            if (SimulationPaused) info += " Resume time to continue work.";
             if (World.CashMinor < price) info += " Insufficient cash for parts.";
         }
         else if (IsPlanning) info = "Finish your blueprint before ordering maintenance.";
-        else if (state.Wear == 0) info = "Condition is full. Service becomes available after travel.";
-        else info = $"{LiftMaintenance.ServiceMinutes} worker-min · Pay on completion. Automatic at {100 - LiftMaintenance.WarningWear}% condition.";
+        else if (state.Wear == 0) info = "Wear is limited to 1% per two game hours. Idle elevators stay in good condition.";
+        else info = $"{LiftMaintenance.ServiceMinutes} worker-min · Priority over room work. Automatic at {100 - LiftMaintenance.WarningWear}% condition.";
         _liftServiceInfo.Text = info;
     }
 

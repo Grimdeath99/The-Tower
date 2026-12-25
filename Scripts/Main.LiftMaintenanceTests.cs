@@ -40,12 +40,20 @@ public partial class Main
             _runner.SetSpeed(0);
             SelectBank(1);
             Check(_maintainLift.IsVisibleInTree() && _maintainLift.Disabled && _liftCondition.Text == "100%", "New bank");
-            Build(game.Transport.RequestJourney(9001, 0, 25, 1, 25, false, 1200));
-            for (int t = 0; t < 120 && game.Transport.JourneyFor(9001)?.State != JourneyState.Arrived; t++) game.Step();
-            Build(game.Transport.ForgetJourney(9001));
+            for (int i = 0; i < LiftMaintenance.UnitsPerPoint * 2; i++)
+            {
+                Build(game.Transport.RequestJourney(9001, i % 2, 25, 1 - i % 2, 25, false, 1200));
+                for (int t = 0; t < 120 && game.Transport.JourneyFor(9001)?.State != JourneyState.Arrived; t++) game.Step();
+                Build(game.Transport.ForgetJourney(9001));
+                if (i == 0)
+                {
+                    Refresh();
+                    Check(_maintainLift.Disabled && _liftCondition.Text == "100%", "First trip already caused visible wear.");
+                }
+            }
             Refresh();
             long price = game.LiftServicePrice(false);
-            Check(!_maintainLift.Disabled && _maintainLift.Text.Contains(Money(price)), "Service quote");
+            Check(_liftCondition.Text == "99%" && !_maintainLift.Disabled && _maintainLift.Text.Contains(Money(price)), "Heavy traffic cap and service quote");
             long balance = World.CashMinor;
             await ClickPlacementControl(_maintainLift);
             Check(game.Transport.MaintenanceFor(1)?.WorkRemaining == LiftMaintenance.ServiceMinutes
@@ -55,13 +63,17 @@ public partial class Main
             var depot = game.BuildRoom("service-room", 8, 0);
             Build(depot);
             Build(game.SetStaff(depot.EntityId!.Value, 1));
-            game.Advance(660);
+            game.Advance(60);
+            SelectBank(1);
+            Check(_liftServiceInfo.Text.Contains("1 on elevator duty") &&
+                game.StaffSummaries.Single() is { Available: 0, ElevatorCrew: 1, Working: 1 }, "Elevator crew allocation");
+            game.Advance(600);
             SelectBank(1);
             Check(_maintainLift.Disabled && !_findLiftCrew.Visible && _liftCondition.Text == "100%" &&
                 game.Transport.MaintenanceFor(1)?.WorkRemaining == 0, "Restored condition");
             Check(World.Ledger.Single(e => e.Description.Contains("Bank 1 elevator parts")).AmountMinor == -price,
                 "Parts must be billed once at completion.");
-            GD.Print("ELEVATOR_MAINTENANCE_PASS: inspector order, crew link, condition and one charge at completion.");
+            GD.Print("ELEVATOR_MAINTENANCE_PASS: paced wear, priority crew assignment, inspector order and one charge at completion.");
         }
         finally
         {

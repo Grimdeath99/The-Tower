@@ -207,6 +207,7 @@ public partial class Main
         RoomFact(body, "Available", team.Available.ToString());
         RoomFact(body, "Traveling", team.Traveling.ToString());
         RoomFact(body, "Working on site", team.Working.ToString());
+        if (team.ElevatorCrew > 0) RoomFact(body, "On elevator duty", team.ElevatorCrew.ToString());
         RoomFact(body, "Returning or blocked", team.ReturningOrBlocked.ToString());
         RoomFact(body, "Staff route", team.Accessible ? "Connected" : "Blocked");
         var jobs = Session.ServiceTasks.Where(t => t.DepotRoomId == id && t.Status is not

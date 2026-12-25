@@ -384,12 +384,7 @@ public sealed partial class TransportSystem
         {
             case CarState.Idle: Dispatch(bank, car); break;
             case CarState.Traveling:
-                if (!bank.Maintenance.Faulted)
-                {
-                    int wear = 1 + Math.Min(3, Math.Abs(car.TargetFloor - car.TravelStartFloor) / 8);
-                    if (MachineryWearByBank != null) wear = MachineryWearByBank(bank.Definition.Id, wear);
-                    bank.Maintenance = bank.Maintenance with { Wear = Math.Min(100, bank.Maintenance.Wear + wear) };
-                }
+                RecordLiftTravel(bank, Math.Abs(car.TargetFloor - car.TravelStartFloor));
                 car.Floor = car.TargetFloor;
                 if (IsUnavailable(bank, car)) { Evacuate(bank, car); car.State = CarState.OutOfService; }
                 else Phase(car, CarState.Opening, bank.Definition.DoorTicks);

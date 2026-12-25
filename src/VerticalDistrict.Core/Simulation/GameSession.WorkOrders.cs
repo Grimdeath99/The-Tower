@@ -47,6 +47,8 @@ public sealed partial class GameSession
 
     private int WorkDuration(RoomInstance depot, RoomInstance target, ServiceTaskKind kind, long taskId)
     {
+        int left = _serviceTasks[taskId].PausedWorkSeconds;
+        if (left > 0) return left;
         if (kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
             HotelCatalog.Find(target.DefinitionId) is { IsService: false } unit)
             return _hotelWorkLeft.GetValueOrDefault(taskId, 60 * unit.CleanMinutes);
@@ -114,7 +116,7 @@ public sealed partial class GameSession
             NewTask(task.RoomId, task.Kind);
     }
 
-    private RoomInstance? ChooseDepot(ServiceTask task, RoomInstance target, ServiceTaskKind kind, TransportActivity activity)
+    private RoomInstance? ChooseDepot(ServiceTask task, RoomInstance target, ServiceTaskKind kind, TransportActivity activity, LiftDispatch liftCrew)
     {
         var staffed = World.Rooms.Where(r => HasCrew(r.DefinitionId, kind) && DepotOnShift(r.Id) &&
             (kind != ServiceTaskKind.HotelDelivery || TrayOrder(task.Id)?.FacilityId == r.Id) &&
@@ -129,17 +131,19 @@ public sealed partial class GameSession
             if (!Transport.CanReach(depot.Floor, depot.X, target.Floor, target.X, activity) ||
                 !Transport.CanReach(target.Floor, target.X, depot.Floor, depot.X, activity)) continue;
             route = true;
-            if (FreeWorkers(depot.Id) > 0) return depot;
+            if (FreeWorkers(depot.Id) > liftCrew.ByDepot.GetValueOrDefault(depot.Id)) return depot;
             if (line != null || _serviceTasks.Values.Count(t => t.Id != task.Id && t.DepotRoomId == depot.Id &&
                 !ServiceTaskIsTerminal(t) && !ServiceTaskIsClaimed(t)) >= ServiceCatalog.Find(depot.DefinitionId)!.QueueLimit) continue;
             line = depot;
         }
         if (line != null)
         {
-            var status = line.DefinitionId == "service-room" ? ServiceTaskStatus.Blocked : ServiceTaskStatus.Pending;
-            if (task.DepotRoomId != line.Id || task.Status != status)
+            var status = line.DefinitionId == "service-room" || task.KitUsed ? ServiceTaskStatus.Blocked : ServiceTaskStatus.Pending;
+            string waiting = liftCrew.ByDepot.ContainsKey(line.Id) ? "Elevator maintenance has priority."
+                : "Waiting for a busy worker to return.";
+            if (task.DepotRoomId != line.Id || task.Status != status || task.Reason != waiting)
                 _serviceTasks[task.Id] = task with { Status = status, DepotRoomId = line.Id,
-                    UpdatedTick = Tick, Reason = "Waiting for a busy worker to return." };
+                    UpdatedTick = Tick, Reason = waiting };
         }
         else
         {
