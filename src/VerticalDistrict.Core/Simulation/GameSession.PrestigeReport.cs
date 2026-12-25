@@ -26,7 +26,7 @@ public sealed partial class GameSession
     {
         1 => ["Small offices, apartments, café and basic services"],
         2 => ["Retail, larger leases, service lifts, escalators and utility upgrades"],
-        3 => ["Basic hotels, express lifts, sky lobbies and skybridges"],
+        3 => ["Hotels, express and high-capacity lifts, sky lobbies and skybridges"],
         4 => ["Conferences, landmark venues and eligible arrival terminals"],
         5 => ["Full-height permit, international visitors and showcase contracts"],
         6 => ["Luxury hospitality, upgraded reception and VIP stays"],

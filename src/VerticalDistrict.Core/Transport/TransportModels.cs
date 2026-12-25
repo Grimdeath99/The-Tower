@@ -11,7 +11,17 @@ public sealed record BankDefinition(int Id, int X, int MinFloor, int MaxFloor, i
     int Capacity = TransportRuleset.PrototypeElevatorCapacity,
     int TravelTicksPerFloor = TransportRuleset.PrototypeTravelTicksPerFloor,
     int DoorTicks = TransportRuleset.PrototypeDoorTicks, bool ServiceOnly = false,
-    ShaftDefinition[]? AdditionalShafts = null, int[]? Landings = null, string TypeId = "local");
+    ShaftDefinition[]? AdditionalShafts = null, int[]? Landings = null, string TypeId = "local")
+{
+    // Construction input only. After purchase the installed cars are authoritative.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int CarsPerShaft { get; init; } = 1;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long LegacyCarCents { get; init; }
+    /// <summary>The drive sits above the physical shaft, even when its top landing is disabled.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int MachineryFloor => MaxFloor + 1;
+}
 /// <summary>Direction 0 means stairs. +1/-1 preserves the primary escalator lane. Both lanes always operate.</summary>
 public sealed record StairDefinition(int LowerFloor, int X, int Direction = 0)
 {
@@ -28,7 +38,17 @@ public sealed record BankView(BankDefinition Definition, bool IsOutOfService, in
     int CarCount = 1, int AvailableCarCount = 1);
 public sealed record CarView(int BankId, CarState State, int Floor, double DrawFloor, int TargetFloor,
     int Direction, int PassengerCount, int Capacity, IReadOnlyList<long> PassengerIds,
-    int CarId = 1, int ShaftId = 1, int X = 0, bool IsOutOfService = false, bool PowerLost = false);
+    int CarId = 1, int ShaftId = 1, int X = 0, bool IsOutOfService = false, bool PowerLost = false,
+    int RemainingTicks = 0)
+{
+    public int[] Stops { get; init; } = [];
+    public int? StandbyFloor { get; init; }
+    public StandbySchedule? StandbySchedule { get; init; }
+    public bool Returning { get; init; }
+    public bool Suspended { get; init; }
+    public int AssignedCount { get; init; }
+    public int Slot { get; init; } = 1;
+}
 /// <summary>
 /// Read-only presentation values. DrawFloor follows the actual car or walking leg. WaitSinceTick
 /// is meaningful only while Waiting and is zero in other states; TotalWaitTicks retains completed
@@ -49,12 +69,32 @@ public sealed record CarSnapshot(int BankId, CarState State, int Floor, int Targ
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool PowerLost { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? Stops { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? StandbyFloor { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Returning { get; init; }
+    private readonly StandbySchedule? _schedule;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StandbySchedule? StandbySchedule
+    {
+        get => _schedule;
+        init => _schedule = value ?? throw new System.Text.Json.JsonException("A saved schedule must contain all four periods.");
+    }
+    // Older records use the original shaft ID as the first car's handle.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int ShaftId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Slot { get; init; }
 }
 public sealed record BankSnapshot(BankDefinition Definition, bool IsOutOfService, CarSnapshot Car,
     CarSnapshot[]? AdditionalCars = null)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LiftMaintenance? LiftMaintenance { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? EmptyLanes { get; init; }
 }
 public sealed record JourneySnapshot(long PersonId, JourneyState State, int Floor, int X,
     int DestinationFloor, int DestinationX, bool Service, int PatienceTicks, RouteLeg[] Route,

@@ -70,6 +70,7 @@ internal static class Program
             .. new OwnershipPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new RetailPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new TransportPersistenceCases(_catalog, _rules, _locations).Cases(),
+            .. new StandbySchedulePersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new ActivityPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new PlacementPersistenceCases(_catalog, _rules, _locations).Cases(),
             .. new FloorSpanPersistenceCases(_catalog, _rules, _locations).Cases(),

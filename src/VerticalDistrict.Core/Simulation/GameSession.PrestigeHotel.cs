@@ -205,8 +205,7 @@ public sealed partial class GameSession
         if (!restaurant || diningHours && !restaurantReady) yield return HotelCheck.FineDining;
         if (!spa) yield return HotelCheck.Spa;
         if (!lounge) yield return HotelCheck.Lounge;
-        if (!Transport.Banks.Any(b => b.Definition.ServiceOnly && !b.IsOutOfService && b.AvailableCarCount > 0 &&
-            b.Definition.Stops.Any(f => rooms.Any(r => r.Floor == f)))) yield return HotelCheck.ServiceLift;
+        if (!Transport.HasActiveCar(true, stops => rooms.Any(r => stops.Contains(r.Floor)))) yield return HotelCheck.ServiceLift;
         if (!ServesEveryRoom(depots)) yield return HotelCheck.Housekeeping;
         if (!quiet) yield return HotelCheck.Quiet;
         if (!supplied) yield return HotelCheck.Utilities;

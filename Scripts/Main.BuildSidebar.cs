@@ -188,7 +188,7 @@ public partial class Main
     private void ShowSidebarHome(bool manage)
     {
         bool leavingCards = CardCatalogueOpen;
-        if (leavingCards || IsSkyTool || ActiveTool is "piece" or "pick-piece" || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
+        if (leavingCards || IsSkyTool || _liftPlan != null || ActiveTool is "piece" or "pick-piece" || (ActiveTool == "room" && Catalog.Get(ActiveDefinition).Operations.Model is "Home" or "Condo" or "Hotel"))
             SetTool("select");
         _sidebarHome.Visible = !manage;
         _sidebarManage.GetParent<Control>().Visible = manage;
@@ -338,7 +338,7 @@ public partial class Main
         var leisureFilter = LeisureFilterKey(category);
         var serviceFilter = ServiceFilterKey(category);
         var officeFilter = OfficeFilterKey(category);
-        if (IsSkyTool || ActiveTool is "piece" or "pick-piece") SetTool("select");
+        if (IsSkyTool || _liftPlan != null || ActiveTool is "piece" or "pick-piece") SetTool("select");
         // Old crew links, including Find crews in the Services report, use this group name.
         if (category.Equals("Operations", StringComparison.OrdinalIgnoreCase))
         {

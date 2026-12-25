@@ -124,7 +124,7 @@ public partial class TowerCanvas
         return new Rect2(bay * Bay - leftApron, -(floor + 1) * Story, width + leftApron + rightApron, Story);
     }
 
-    private void DrawLiftShaft(BankView bank, int column, int floor, int width)
+    private void DrawLiftShaft(BankView bank, int column, int floor, int width, bool door)
     {
         var opening = CoreOpening(column, floor, width);
         float x = Mathf.Round(opening.Position.X), y = opening.Position.Y;
@@ -142,7 +142,7 @@ public partial class TowerCanvas
         float inset = w > 36 ? 9 : 5;
         float center = x + w / 2;
         Rect(center - 2, y, 1, Story, "465664"); Rect(center + 2, y, 1, Story, "66737b");
-        if (bank.Definition.Stops.Contains(floor))
+        if (door)
         {
             Rect(x + inset, y + 13, w - 2 * inset, 43, "29363c");
             Rect(x + inset + 2, y + 15, w - 2 * inset - 4, 39, "35434b");

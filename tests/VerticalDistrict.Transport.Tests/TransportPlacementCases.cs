@@ -24,6 +24,7 @@ internal static class TransportPlacementCases
         cases.Add(("Placement: asymmetric gaps apply in either order, even to passing shafts without landing doors", AsymmetricTransitGap));
         cases.Add(("Placement: pure previews and commits agree on geometry money and exhausted topology", AtomicPreview));
         cases.Add(("Placement: basement upper-floor and cap elevator extents use existing support only", ExtentBoundaries));
+        cases.Add(("Placement: automatic machinery follows each physical shaft independently of cars, stops and floors", AutomaticMachinery));
         cases.Add(("Placement: live elevator extension preserves car state stops assignments and exact continuation", LiveExtension));
         cases.Add(("Placement: shortening preserves installation identity and rejects unsafe or enabled-stop removal", SafeShortening));
         cases.Add(("Placement: compact car lanes coordinate without reserving additional visible bays", CompactLanes));
@@ -154,6 +155,9 @@ internal static class TransportPlacementCases
                 ? rule with { WidthBays = 3 } : rule).ToArray() };
             var service = new TransportSystem(World(5), serviceProfile);
             Good(service.InstallBank(new(1, 2, 0, 2, [0, 2], ServiceOnly: true, AdditionalShafts: [new(2, 10)])));
+            Check(service.MachineryAt(1, 3) == null && service.MachineryAt(4, 3)?.Definition.Id == 1
+                && service.MachineryAt(5, 3) == null && service.MachineryAt(12, 3)?.Definition.Id == 1
+                && service.MachineryAt(13, 3) == null, "Service drives must match shaft width without the landing clearance.");
             var serviceBefore = Json(service.CaptureSnapshot());
             var resized = service.GetResizeDefinition(1, 0, 5)!;
             Check(resized.TypeId == "service" && resized.Landings!.SequenceEqual(Enumerable.Range(0, 6)), "Resize draft lost its type or new landing opportunities.");
@@ -270,10 +274,47 @@ internal static class TransportPlacementCases
             Good(system.InstallBank(new(1, 1, -10, -1, [-10, -1])));
             Good(system.InstallBank(new(2, 2, 245, 249, [245, 249])));
             Good(system.InstallBank(new(3, 3, 9, 19, [9, 19], TypeId: "express")));
+            Check(system.MachineryAt(1, 0)?.Definition.Id == 1 && system.MachineryAt(2, 250)?.Definition.Id == 2
+                && system.MachineryAt(3, 20)?.Definition.Id == 3 && !system.Occupies(2, 250),
+                "The drive should sit exactly above the shaft, even above the highest buildable floor.");
             Check(!system.CanReach(0, 3, 19, 3), "An isolated upper-floor installation invented a ground connection.");
             Check(!system.ValidateInstallBank(new(4, 4, 248, 250, [248, 250])).Success, "Physical cap exceeded.");
             Check(!system.ValidateInstallBank(new(4, 4, -11, -1, [-11, -1])).Success, "Basement cap exceeded.");
             Check(!system.ValidateInstallBank(new(4, 4, 5, 5, [5, 5])).Success, "One-floor elevator accepted.");
+        }
+        void AutomaticMachinery()
+        {
+            var world = World(6, -3);
+            var system = new TransportSystem(world);
+            long cash = world.CashMinor;
+            Good(system.InstallBank(new(1, 2, -3, -2, [-3, -2]), 100));
+            Check(system.MachineryAt(2, -1)?.Definition.Id == 1 && !system.Occupies(2, -1)
+                && system.BankAt(2, -1) == null && !system.CanReach(-2, 2, -1, 2),
+                "Basement machinery created a physical landing or a route.");
+            Good(system.AddCar(1, 2));
+            Good(system.AddCar(1, 3, x: 8));
+            Check(system.MachineryAt(3, -1) == null && system.MachineryAt(8, -1)?.Definition.Id == 1,
+                "Compact cars should share a drive and separate shafts should each have one.");
+            Good(system.ResizeBank(1, -3, 6, 10));
+            Check(world.Rooms.Count == 0 && world.CashMinor == cash - 100 - 8 * 2 * 10
+                && system.MachineryAt(2, -1) == null && system.MachineryAt(8, -1) == null
+                && system.MachineryAt(2, 7)?.Definition.MachineryFloor == 7 && system.MachineryAt(8, 7)?.Definition.Id == 1,
+                "A drive stayed at the last enabled stop or cost a room, a floor or extra money.");
+            var json = Json(system.CaptureSnapshot());
+            Check(!json.Contains("MachineryFloor"), "A derived machine location was written into the save.");
+            system = TransportSystem.RestoreSnapshot(world, JsonSerializer.Deserialize<TransportSnapshot>(json)!);
+            Check(system.MachineryAt(8, 7)?.Definition.Id == 1, "The roof drive disappeared after reloading.");
+            Good(system.RemoveCar(1, 3));
+            Good(system.RemoveCar(1, 2));
+            Check(system.MachineryAt(8, 7) == null && system.MachineryAt(2, 7)?.Definition.Id == 1,
+                "Removing a car left a drive behind or removed a shared drive.");
+            Good(system.ResizeBank(1, -3, 1, 10));
+            Good(system.InstallBank(new(2, 2, 2, 5, [2, 5], TypeId: "express")));
+            Check(system.MachineryAt(2, 7) == null && system.MachineryAt(2, 2)?.Definition.Id == 1
+                && system.BankAt(2, 2)?.Definition.Id == 2, "A machine displaced a second bank above the first one.");
+            Good(system.RemoveBank(1));
+            Check(system.MachineryAt(2, 2) == null && system.MachineryAt(2, 6)?.Definition.Id == 2,
+                "Removing the lower shaft did not remove exactly its own drive.");
         }
         void LiveExtension()
         {

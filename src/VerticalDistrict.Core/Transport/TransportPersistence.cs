@@ -4,8 +4,14 @@ public sealed partial class TransportSystem
 {
     public TransportSnapshot CaptureSnapshot() => new(4, CurrentTick, _topologyVersion, _observedWorldVersion,
         _banks.Values.Select(b => new BankSnapshot(Clone(b.Definition), b.OutOfService,
-            CaptureCar(b, b.Car), b.Cars.Values.Where(c => c.Id != 1).Select(c => CaptureCar(b, c)).ToArray())
-            { LiftMaintenance = b.Maintenance == LiftMaintenance.New ? null : b.Maintenance }).ToArray(),
+            CaptureCar(b, b.Car), b.Cars.Values.Skip(1).Select(c => CaptureCar(b, c)).ToArray())
+            {
+                LiftMaintenance = b.Maintenance == LiftMaintenance.New ? null : b.Maintenance,
+                // Legacy empty-lane records describe missing front cars. Other
+                // slots can still be occupied when the front car was removed.
+                EmptyLanes = ShaftDefinitions(b.Definition).Where(s => !b.Cars.ContainsKey(s.Id))
+                    .Select(s => s.Id).ToArray() is { Length: > 0 } missing ? missing : null
+            }).ToArray(),
         _stairs.OrderBy(s => s.LowerFloor).ThenBy(s => s.X).ToArray(),
         _journeys.Values.Select(j => new JourneySnapshot(j.PersonId, j.State, j.Floor, j.X,
             j.DestinationFloor, j.DestinationX, j.Service, j.PatienceTicks, j.Route.ToArray(), j.LegIndex,
@@ -13,16 +19,27 @@ public sealed partial class TransportSystem
             j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission) { StepFree = j.StepFree }).ToArray(),
         _waitSamples.ToArray(), _abandoned, _occupiedCarTicks, _availableSeatTicks);
 
-    private static CarSnapshot CaptureCar(Bank bank, Car car) => new(bank.Definition.Id, car.State, car.Floor,
-        car.TargetFloor, car.TravelStartFloor, car.Direction, car.Timer, car.Duration, car.Passengers.ToArray(), car.Id, car.OutOfService)
-        { PowerLost = car.PowerLost };
+    private static CarSnapshot CaptureCar(Bank bank, Car car)
+    {
+        var snapshot = new CarSnapshot(bank.Definition.Id, car.State, car.Floor,
+            car.TargetFloor, car.TravelStartFloor, car.Direction, car.Timer, car.Duration, car.Passengers.ToArray(), car.Id, car.OutOfService)
+        {
+            ShaftId = car.Slot == 1 ? 0 : car.ShaftId, Slot = car.Slot == 1 ? 0 : car.Slot,
+            PowerLost = car.PowerLost, StandbyFloor = car.StandbyFloor, Returning = car.Returning,
+            Stops = car.Stops.SequenceEqual(bank.Definition.Stops) ? null : car.Stops.ToArray()
+        };
+        return car.StandbySchedule is { } schedule ? snapshot with { StandbySchedule = schedule } : snapshot;
+    }
 
     /// <summary>Builds a new system, so rejected snapshots cannot partially mutate the live game.</summary>
-    public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot, TransportRuleset? ruleset = null)
-        => RestoreSnapshot(world, snapshot, ruleset, narrowStairs: false, narrowEscalators: false, addedReturns: false);
+    public static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot, TransportRuleset? ruleset = null,
+        int clockOriginSeconds = 0, int ticksPerDay = SecondsPerDay)
+        => RestoreSnapshot(world, snapshot, ruleset, narrowStairs: false, narrowEscalators: false, addedReturns: false,
+            clockOriginSeconds, ticksPerDay);
 
     internal static TransportSystem RestoreSnapshot(ConstructionWorld world, TransportSnapshot snapshot,
-        TransportRuleset? ruleset, bool narrowStairs, bool narrowEscalators, bool addedReturns)
+        TransportRuleset? ruleset, bool narrowStairs, bool narrowEscalators, bool addedReturns,
+        int clockOriginSeconds = 0, int ticksPerDay = SecondsPerDay)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -46,13 +63,15 @@ public sealed partial class TransportSystem
             && snapshot.Journeys is { Length: <= 100000 } && snapshot.WaitSamples is { Length: <= 2048 }, "Invalid transport collections.");
         Require(snapshot.AbandonedTrips >= 0 && snapshot.OccupiedCarTicks >= 0 && snapshot.AvailableSeatTicks >= snapshot.OccupiedCarTicks,
             "Invalid transport counters.");
-        var result = new TransportSystem(world, profile);
+        var result = new TransportSystem(world, profile, clockOriginSeconds, ticksPerDay) { CurrentTick = snapshot.CurrentTick };
+        var period = result.ActiveStandbyPeriod;
         foreach (var state in snapshot.Banks!)
         {
             Require(state is not null && state.Definition is not null && state.Car is not null && state.AdditionalCars is not null,
                 "Missing bank data.");
             var definition = state!.Definition!;
-            Require(definition.Landings != null && definition.TypeId is "local" or "express" or "service"
+            Require(definition.CarsPerShaft == 1 && definition.Landings != null && (definition.TypeId is "local" or "express" or "service" or "deluxe"
+                || HighCapacityLift.IsLarge(definition.TypeId))
                 && definition.ServiceOnly == (definition.TypeId == "service"), "Missing or inconsistent installation type and landings.");
             var valid = result.ValidateBank(definition);
             Require(valid.Success, valid.Message);
@@ -74,14 +93,35 @@ public sealed partial class TransportSystem
                     "Invalid lift maintenance condition, warning, or remaining work.");
                 bank.Maintenance = maintenance;
             }
-            Require(state.Car!.CarId == 1 && state.AdditionalCars!.Length == bank.Cars.Count - 1,
-                "The bank must contain exactly one primary car and one car per additional shaft.");
-            var restoredCars = new HashSet<int>();
-            foreach (var car in new[] { state.Car }.Concat(state.AdditionalCars))
+            if (state.EmptyLanes is { } empty)
             {
-                Require(car is not null && bank.Cars.ContainsKey(car.CarId) && restoredCars.Add(car.CarId), "Unknown or duplicate car ID.");
-                RestoreCar(bank, bank.Cars[car!.CarId], car);
+                Require(HighCapacityLift.IsLarge(definition.TypeId) && empty.Length > 0 && empty.Length <= bank.Cars.Count,
+                    "Only high-capacity banks can retain empty shafts, with at least one car remaining.");
+                foreach (int id in empty)
+                    Require(bank.Cars.Remove(id), "Invalid or duplicate empty elevator lane.");
             }
+            var shafts = ShaftDefinitions(bank.Definition).ToDictionary(s => s.Id);
+            Require(state.AdditionalCars!.Length < MaxCarsPerShaft * shafts.Count, "Too many cars for these shafts.");
+            var restoredCars = new HashSet<int>();
+            var slots = bank.Cars.Values.Select(c => (c.ShaftId, c.Slot)).ToHashSet();
+            foreach (var car in new[] { state.Car! }.Concat(state.AdditionalCars))
+            {
+                Require(car != null && car.CarId > 0 && restoredCars.Add(car.CarId), "Invalid or duplicate car ID.");
+                if (car!.Slot != 0 || car.ShaftId != 0)
+                {
+                    Require(car.Slot is >= 2 and <= MaxCarsPerShaft && shafts.ContainsKey(car.ShaftId)
+                        && !shafts.ContainsKey(car.CarId) && !bank.Cars.ContainsKey(car.CarId)
+                        && slots.Add((car.ShaftId, car.Slot))
+                        && (!HighCapacityLift.IsLarge(definition.TypeId) || car.CarId == HighCarHandle(car.ShaftId, car.Slot)),
+                        "Invalid elevator shaft, car handle or slot.");
+                    var shaft = shafts[car.ShaftId];
+                    bank.Cars.Add(car.CarId, new Car(car.CarId, shaft.X, car.Floor, shaft.Id, car.Slot));
+                }
+                Require(bank.Cars.ContainsKey(car.CarId), "Unknown car ID.");
+                RestoreCar(bank, bank.Cars[car.CarId], car, period);
+            }
+            Require(state.Car!.CarId == bank.Car.Id && restoredCars.Count == bank.Cars.Count,
+                "Missing or inconsistent installed elevator cars.");
             result._banks.Add(definition.Id, bank);
         }
         foreach (var saved in snapshot.Stairs!)
@@ -96,6 +136,10 @@ public sealed partial class TransportSystem
             Require(valid.Success, valid.Message);
             result._stairs.Add(stair);
         }
+        foreach (var bank in result._banks.Values)
+        foreach (var car in bank.Cars.Values)
+            if (!car.Stops.SequenceEqual(bank.Definition.Stops))
+                Require(result.StoredCarLandingsValid(bank, car), "A saved car door has no supported landing.");
         foreach (var hall in world.SkyStructures)
             Require(!hall.PendingRemoval || !result.SkySupportRequired(hall),
                 "A pending Sky Lobby removal would leave transport in open air.");
@@ -147,11 +191,11 @@ public sealed partial class TransportSystem
                         "Future route contains an orphaned car assignment.");
                     if (state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
                         Require(result._banks.TryGetValue(leg.BankId, out var routeBank)
-                            && routeBank.Definition.Stops.Contains(leg.FromFloor) && routeBank.Definition.Stops.Contains(leg.ToFloor)
                             && result.Allows(state.Activity, routeBank)
                             && (leg.CarId == 0 ? routeBank.Cars.Values.Any(c => c.X == leg.FromX)
                                 && result.HasServingCar(routeBank, leg.FromX, leg.FromFloor, leg.ToFloor)
-                                : routeBank.Cars.TryGetValue(leg.CarId, out var routeCar) && routeCar.X == leg.FromX),
+                                : routeBank.Cars.TryGetValue(leg.CarId, out var routeCar) && routeCar.X == leg.FromX
+                                    && routeCar.Stops.Contains(leg.FromFloor) && routeCar.Stops.Contains(leg.ToFloor)),
                             "Current route references an unknown stop, shaft, or denied service segment.");
                 }
             }
@@ -186,16 +230,18 @@ public sealed partial class TransportSystem
                 Require(state.State == JourneyState.Walking || leg.Kind == RouteKind.Elevator, "Queue and car ownership require an elevator leg.");
                 if (state.State == JourneyState.Riding)
                     Require(result._banks.TryGetValue(leg.BankId, out var bank) && bank.Cars.TryGetValue(leg.CarId, out var car)
-                        && car.Passengers.Contains(state.PersonId) && car.X == leg.FromX && bank.Definition.Stops.Contains(leg.ToFloor)
+                        && car.Passengers.Contains(state.PersonId) && car.X == leg.FromX && car.Stops.Contains(leg.ToFloor)
+                        && (!HighCapacityLift.IsLarge(bank.Definition.TypeId) || car.Stops.Contains(leg.FromFloor)
+                            && (car.Floor - leg.FromFloor) * car.Direction >= 0 && (leg.ToFloor - car.Floor) * car.Direction > 0)
                         && (result.Allows(state.Activity, bank) || state.LegacyTraversalAdmission), "Riding person is missing their car or access rights.");
                 if (state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
                 {
                     if (state.State == JourneyState.Waiting)
                         Require(result._banks.TryGetValue(leg.BankId, out var bank)
                             && (leg.CarId == 0 ? result.HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor) && bank.Cars.Values.Any(c => c.X == leg.FromX)
-                                : bank.Cars.TryGetValue(leg.CarId, out var car) && !IsUnavailable(bank, car) && car.X == leg.FromX)
-                            && bank.Definition.Stops.Contains(leg.FromFloor)
-                            && bank.Definition.Stops.Contains(leg.ToFloor) && result.Allows(state.Activity, bank),
+                                : bank.Cars.TryGetValue(leg.CarId, out var car) && !IsUnavailable(bank, car) && car.X == leg.FromX
+                                && car.Stops.Contains(leg.FromFloor) && car.Stops.Contains(leg.ToFloor))
+                            && result.Allows(state.Activity, bank),
                             "Waiting person references an unavailable bank.");
                     if (state.State == JourneyState.Walking && leg.Kind == RouteKind.Stair)
                         Require(result.ConnectionFor(leg) is { } occupied && result.Allows(state.Activity, occupied),
@@ -245,7 +291,6 @@ public sealed partial class TransportSystem
                     && journey.CurrentLeg.CarId == car.Id && journey.AssignedCarId == car.Id,
                     "Passenger is missing, duplicated, or owned by a different car.");
         foreach (var sample in snapshot.WaitSamples!) { Require(sample >= 0 && sample <= 86400, "Invalid wait sample."); result._waitSamples.Enqueue(sample); }
-        result.CurrentTick = snapshot.CurrentTick;
         result._topologyVersion = snapshot.TopologyVersion;
         result._observedWorldVersion = snapshot.ObservedWorldTopologyVersion;
         result._abandoned = snapshot.AbandonedTrips;
@@ -254,9 +299,23 @@ public sealed partial class TransportSystem
         return result;
     }
 
-    private static void RestoreCar(Bank bank, Car target, CarSnapshot car)
+    private static void RestoreCar(Bank bank, Car target, CarSnapshot car, StandbyPeriod period)
     {
         var definition = bank.Definition;
+        var stops = car.Stops ?? definition.Stops;
+        Require(stops.Length >= 2 && stops.Length <= definition.MaxFloor - definition.MinFloor + 1
+            && stops[0] >= definition.MinFloor && stops[^1] <= definition.MaxFloor
+            && stops.Zip(stops.Skip(1)).All(pair => pair.First < pair.Second)
+            && (car.StandbyFloor == null || stops.Contains(car.StandbyFloor.Value))
+            && (definition.TypeId != HighCapacityLift.ExpressLargeId ||
+                stops.SequenceEqual(definition.Stops) || ValidExpressSpacing(stops)), "Invalid car stops or standby floor.");
+        Require(car.StandbySchedule is not { } schedule ||
+            schedule.UsesOnly(stops) && schedule.For(period) == car.StandbyFloor,
+            "Saved standby schedule does not match the served floors or tower time.");
+        target.StandbySchedule = car.StandbySchedule;
+        target.Stops = stops.ToArray();
+        target.StandbyFloor = car.StandbyFloor;
+        target.Returning = car.Returning;
         Require(car.BankId == definition.Id && Enum.IsDefined(car.State), "Car has invalid bank or state.");
         Require(car.Floor >= definition.MinFloor && car.Floor <= definition.MaxFloor
             && car.TargetFloor >= definition.MinFloor && car.TargetFloor <= definition.MaxFloor
@@ -270,9 +329,35 @@ public sealed partial class TransportSystem
         Require(car.State != CarState.Traveling || (car.Timer > 0 && car.Floor == car.TravelStartFloor
             && car.Floor != car.TargetFloor && car.Direction == Math.Sign(car.TargetFloor - car.Floor)
             && car.Duration == Math.Abs(car.TargetFloor - car.Floor) * definition.TravelTicksPerFloor
-            && definition.Stops.Contains(car.TargetFloor)), "Invalid traveling car.");
+            && stops.Contains(car.TargetFloor)), "Invalid traveling car.");
+        if (car.Returning)
+        {
+            // A legacy bank can disable the floor under an idle car.
+            int start = Array.BinarySearch(stops, car.Floor);
+            int next = start >= 0 ? start + car.Direction : car.Direction > 0 ? ~start : ~start - 1;
+            Require(car.State == CarState.Traveling && car.Passengers!.Length == 0
+                && Array.BinarySearch(stops, car.TargetFloor) == next, "Invalid empty return to standby.");
+        }
         Require(car.State is not (CarState.Opening or CarState.Unloading or CarState.Boarding or CarState.Closing) || car.Timer > 0,
             "Active door phase requires a timer.");
+        if (HighCapacityLift.IsLarge(definition.TypeId))
+        {
+            int stop = Array.BinarySearch(stops, car.Floor);
+            Require(stop >= 0 && stops.Contains(car.TravelStartFloor),
+                "A high-capacity car must be at a served landing.");
+            if (car.State is CarState.Traveling or CarState.Boarding)
+            {
+                Require(car.Direction != 0 && stop + car.Direction >= 0 && stop + car.Direction < stops.Length
+                    && car.TargetFloor == stops[stop + car.Direction],
+                    "A high-capacity segment must end at the next served landing.");
+                Require(car.State != CarState.Boarding || car.Duration == definition.DoorTicks,
+                    "Invalid high-capacity departure dwell.");
+            }
+            else Require(car.State is CarState.Idle or CarState.OutOfService
+                && car.Direction == 0 && car.Timer == 0 && car.Duration == 0 && car.TargetFloor == car.Floor
+                && car.TravelStartFloor == car.Floor && car.Passengers!.Length == 0,
+                "Invalid parked high-capacity car.");
+        }
         var disabled = bank.OutOfService || car.IsOutOfService || car.PowerLost;
         Require(!disabled || car.State is CarState.Traveling or CarState.OutOfService, "Disabled car has an invalid state.");
         Require(car.State != CarState.OutOfService || (disabled && car.Passengers!.Length == 0), "Out-of-service car cannot retain passengers.");

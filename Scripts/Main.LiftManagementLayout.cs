@@ -1,0 +1,271 @@
+using Godot;
+
+namespace VerticalDistrict.Game;
+
+public partial class Main
+{
+    private LiftManagementWindow _lmWindow = null!;
+    private OptionButton _lmBanks = null!, _lmStandby = null!;
+    private readonly Dictionary<int, Button> _lmCars = new(), _lmFloors = new();
+    private Button _lmApply = null!, _lmReset = null!, _lmAll = null!, _lmEnds = null!, _lmClose = null!;
+    private Button _lmAdd = null!, _lmRemove = null!, _lmService = null!, _lmConfirm = null!, _lmCancel = null!;
+    private Label _lmHeading = null!, _lmNotice = null!, _lmCash = null!, _lmPrice = null!, _lmBankInfo = null!;
+    private Label _lmRouteInfo = null!, _lmCarTitle = null!, _lmStopCount = null!, _lmHelp = null!, _lmEmpty = null!;
+    private Control _lmCoveragePanel = null!;
+    private HBoxContainer _lmCoverageStrip = null!;
+    private Label _lmCoverageText = null!;
+    private TextureRect _lmImage = null!;
+    private GridContainer _lmWorkspace = null!, _lmGrid = null!, _lmFoot = null!, _lmActions = null!;
+    private ScrollContainer _lmScroll = null!, _lmGridScroll = null!, _lmCarScroll = null!;
+    private GridContainer _lmList = null!;
+    private Control _lmRouteBody = null!, _lmVacancy = null!;
+    private Control _lmFleetPanel = null!, _lmPill = null!, _lmPickerBar = null!;
+    private readonly StyleBoxFlat _lmStopBox = CompactStopBox("12304c", "426586"),
+        _lmServedBox = CompactStopBox("154f72", "5fc9f7"), _lmBaseBox = CompactStopBox("155451", "66d6ba");
+
+    private static StyleBoxFlat CompactStopBox(string background, string border)
+    {
+        var box = Box(background, border);
+        box.ContentMarginLeft = box.ContentMarginRight = 4;
+        box.ContentMarginTop = box.ContentMarginBottom = 5;
+        return box;
+    }
+
+    private Button FleetButton(string name, string label, Action click, bool primary = false)
+    {
+        var button = Button(label, click);
+        button.Name = name;
+        button.FocusMode = FocusModeEnum.All;
+        button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        if (primary)
+        {
+            button.AddThemeStyleboxOverride("normal", Box("195884", "68c6ff"));
+            button.AddThemeStyleboxOverride("hover", Box("246995", "94dfff"));
+        }
+        return button;
+    }
+
+    private static OptionButton FleetChoice(string name, string caption) => new()
+    {
+        Name = name, AccessibilityName = caption, FitToLongestItem = false, ClipText = true,
+        TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        CustomMinimumSize = new(0, 40), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All
+    };
+
+    private static ScrollContainer FleetScroll(int height = 0) => new()
+    {
+        CustomMinimumSize = new(0, height), SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
+        HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+    };
+
+    private void BuildLiftManagement()
+    {
+        _lmWindow = new LiftManagementWindow
+        {
+            Name = "LiftManagement", Title = "Elevator Management", Borderless = true,
+            Exclusive = true, Transient = true, Visible = false, Theme = Theme, Size = new(1160, 806),
+            OnShortcut = HandleFleetKey
+        };
+        var veil = new ColorRect { Color = new("010a18a0"), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(veil);
+        veil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_lmWindow);
+        _managementWindows.Add(_lmWindow);
+        _lmWindow.CloseRequested += _lmWindow.Hide;
+        _lmWindow.SizeChanged += FitLiftManagement;
+        _lmWindow.VisibilityChanged += () =>
+        {
+            veil.Visible = LiftManagementOpen;
+            if (LiftManagementOpen) FitLiftManagement();
+            else FinishLiftManagement();
+            RefreshOperationsHud();
+        };
+
+        var root = Column(12);
+        var shell = Surface(root, "091928", 16, 14);
+        _lmWindow.AddChild(shell);
+        shell.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var header = Row(10);
+        header.AddChild(Glyph("lift", 30, "80d5ff"));
+        _lmHeading = Heading("Elevator Management", 28);
+        _lmHeading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _lmHeading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(_lmHeading);
+        var pause = Row();
+        pause.AddChild(Glyph("pause", 15, "9ac6e7"));
+        pause.AddChild(Text("Paused", 15, Muted));
+        header.AddChild(_lmPill = pause);
+        _lmClose = FleetButton("Close", "Close  ·  Esc", _lmWindow.Hide);
+        _lmClose.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        _lmClose.AutowrapMode = TextServer.AutowrapMode.Off;
+        header.AddChild(_lmClose);
+        root.AddChild(header);
+
+        _lmScroll = FleetScroll();
+        root.AddChild(_lmScroll);
+        var content = Column(12);
+        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmScroll.AddChild(content);
+        _lmEmpty = Wrap("No elevator banks yet. Choose Build → Transport and drag an elevator between two floors.", 18, Muted);
+        content.AddChild(_lmEmpty);
+        var bankLine = Row(12);
+        bankLine.AddChild(Text("SHAFT", 14, Accent));
+        _lmBanks = FleetChoice("Shafts", "Elevator shaft");
+        _lmBanks.ItemSelected += index =>
+        {
+            if (!FleetLocked && index >= 0) LoadFleet((int)index, null);
+        };
+        bankLine.AddChild(_lmBanks);
+        _lmCash = Text("", 16, new("90ebbf"));
+        bankLine.AddChild(_lmCash);
+        content.AddChild(_lmPickerBar = bankLine);
+
+        _lmWorkspace = new GridContainer { Columns = 2, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _lmWorkspace.AddThemeConstantOverride("h_separation", 12);
+        _lmWorkspace.AddThemeConstantOverride("v_separation", 12);
+        content.AddChild(_lmWorkspace);
+        BuildFleetList();
+        BuildFleetStops();
+
+        var coverage = Column(6);
+        _lmCoverageText = Wrap("", 15, Ink);
+        coverage.AddChild(_lmCoverageText);
+        _lmCoverageStrip = Row(2);
+        _lmCoverageStrip.CustomMinimumSize = new(0, 10);
+        coverage.AddChild(_lmCoverageStrip);
+        content.AddChild(_lmCoveragePanel = Surface(coverage, "102338", 13, 10));
+
+        _lmFoot = new GridContainer { Columns = 2 };
+        _lmFoot.AddThemeConstantOverride("h_separation", 14);
+        _lmFoot.AddThemeConstantOverride("v_separation", 8);
+        _lmNotice = Wrap("", 16, Muted);
+        _lmNotice.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmNotice.VerticalAlignment = VerticalAlignment.Center;
+        _lmFoot.AddChild(_lmNotice);
+        var controls = Row(8);
+        controls.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        _lmReset = FleetButton("Reset", "Reset", ResetFleetCar);
+        _lmApply = FleetButton("Apply", "Apply", SubmitFleetDraft, true);
+        _lmCancel = FleetButton("Cancel", "Cancel", CancelFleetAction);
+        _lmConfirm = FleetButton("Confirm", "Confirm", () => RunFleetAction(_lmPending), true);
+        foreach (var b in new[] { _lmReset, _lmApply, _lmCancel, _lmConfirm })
+        {
+            b.AutowrapMode = TextServer.AutowrapMode.Off;
+            b.CustomMinimumSize = new(94, 40);
+            controls.AddChild(b);
+        }
+        _lmFoot.AddChild(controls);
+        root.AddChild(_lmFoot);
+    }
+
+    private void BuildFleetList()
+    {
+        var fleet = Column(9);
+        _lmFleetPanel = Surface(fleet, "102338", 13, 12);
+        _lmWorkspace.AddChild(_lmFleetPanel);
+        fleet.AddChild(Text("CARS IN THIS SHAFT", 14, Accent));
+        _lmBankInfo = Wrap("", 16, Ink);
+        fleet.AddChild(_lmBankInfo);
+        _lmCarScroll = FleetScroll(238);
+        _lmList = new GridContainer { Columns = 2 };
+        _lmList.AddThemeConstantOverride("h_separation", 6);
+        _lmList.AddThemeConstantOverride("v_separation", 6);
+        _lmList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmCarScroll.AddChild(_lmList);
+        fleet.AddChild(_lmCarScroll);
+        _lmActions = new GridContainer { Columns = 2 };
+        _lmActions.AddThemeConstantOverride("h_separation", 8);
+        _lmAdd = FleetButton("AddCar", "Add car", () => OfferFleetAction(FleetAction.Add));
+        _lmRemove = FleetButton("RemoveCar", "Remove car", () => OfferFleetAction(FleetAction.Remove));
+        _lmActions.AddChild(_lmAdd);
+        _lmActions.AddChild(_lmRemove);
+        fleet.AddChild(_lmActions);
+        _lmService = FleetButton("CarService", "Suspend car", () => OfferFleetAction(FleetAction.Service));
+        fleet.AddChild(_lmService);
+        _lmPrice = Wrap("", 14, Muted);
+        fleet.AddChild(_lmPrice);
+    }
+
+    private void BuildFleetStops()
+    {
+        var route = Column(8);
+        var sheet = Column(8);
+        var vacant = Column(12);
+        vacant.AddChild(Heading("Empty shaft", 22));
+        vacant.AddChild(Wrap("Add a car to restore this shaft’s original stops. Its standby setting will start at Hold position.", 16, Muted));
+        sheet.AddChild(_lmVacancy = vacant);
+        sheet.AddChild(_lmRouteBody = route);
+        route.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var routePanel = Surface(sheet, "102338", 14, 12);
+        routePanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmWorkspace.AddChild(routePanel);
+        var overview = Row(12);
+        _lmImage = new TextureRect
+        {
+            CustomMinimumSize = new(115, 58), TextureFilter = TextureFilterEnum.Nearest,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize
+        };
+        overview.AddChild(_lmImage);
+        var summary = Column(3);
+        summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmCarTitle = Heading("", 22);
+        _lmCarTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _lmRouteInfo = Wrap("", 15, Muted);
+        summary.AddChild(_lmCarTitle);
+        summary.AddChild(_lmRouteInfo);
+        overview.AddChild(summary);
+        route.AddChild(overview);
+        route.AddChild(new HSeparator());
+
+        var tools = Row(8);
+        _lmStopCount = Wrap("", 16, Accent);
+        _lmStopCount.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        tools.AddChild(_lmStopCount);
+        _lmAll = FleetButton("AllFloors", "All floors", () => SetFleetRange(false));
+        _lmEnds = FleetButton("Endpoints", "Endpoints", () => SetFleetRange(true));
+        foreach (var b in new[] { _lmAll, _lmEnds })
+        {
+            b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+            b.AutowrapMode = TextServer.AutowrapMode.Off;
+            tools.AddChild(b);
+        }
+        route.AddChild(tools);
+        _lmGridScroll = FleetScroll(174);
+        _lmGrid = new GridContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _lmGrid.Resized += FitFleetGrid;
+        _lmGrid.AddThemeConstantOverride("h_separation", 6);
+        _lmGrid.AddThemeConstantOverride("v_separation", 6);
+        _lmGridScroll.AddChild(_lmGrid);
+        route.AddChild(_lmGridScroll);
+        route.AddChild(Wrap("●  Served      S  Standby      Unmarked  Bypassed", 14, Accent));
+        BuildFleetStandby(route);
+        _lmHelp = Wrap("", 14, Muted);
+        route.AddChild(_lmHelp);
+    }
+
+    private void FitLiftManagement()
+    {
+        if (!LiftManagementOpen || _lmWorkspace == null) return;
+        var width = _lmWindow.Size.X / _lmWindow.ContentScaleFactor;
+        float unit = width / UiTextFactor;
+        _lmWorkspace.Columns = unit < 920 ? 1 : 2;
+        _lmList.Columns = unit < 430 ? 1 : 2;
+        _lmFleetPanel.CustomMinimumSize = new(_lmWorkspace.Columns == 1 ? 0 : 418 * UiTextFactor, 0);
+        _lmFoot.Columns = unit < 670 ? 1 : 2;
+        _lmActions.Columns = unit < 330 ? 1 : 2;
+        _lmCash.Visible = _lmPill.Visible = unit >= 560;
+        _lmClose.Text = unit < 510 ? "Close" : "Close  ·  Esc";
+        _lmHeading.Text = unit < 410 ? "Elevators" : "Elevator Management";
+        _lmImage.Visible = unit >= 440;
+        FitFleetStandby();
+        FitFleetGrid();
+    }
+
+    private void FitFleetGrid()
+    {
+        if (_lmGrid == null) return;
+        int columns = Math.Clamp((int)((_lmGrid.Size.X + 6) / (73 * UiTextFactor + 6)), 1, 10);
+        if (_lmGrid.Columns != columns) _lmGrid.Columns = columns;
+    }
+}

@@ -117,7 +117,11 @@ public sealed partial class GameSession
     {
         var floor = journey.DrawFloor.ToString("0.00", CultureInfo.InvariantCulture);
         if (journey.State == JourneyState.Riding)
-            return $"Bank #{journey.BankId}, car #{journey.CarId}, floor {floor}";
+        {
+            var car = Transport.Cars.FirstOrDefault(c => c.BankId == journey.BankId && c.CarId == journey.CarId);
+            var shaft = car is { ShaftId: > 1 } ? $", shaft #{car.ShaftId}" : "";
+            return $"Bank #{journey.BankId}{shaft}, car #{car?.Slot ?? journey.CarId}, floor {floor}";
+        }
         if (journey.State == JourneyState.Waiting)
             return $"Floor {journey.Floor}, waiting for elevator #{journey.BankId}";
         if (person.Activity is PersonActivity.Visiting or PersonActivity.Working)

@@ -11,7 +11,7 @@ public sealed partial class GameSession
         if (!quote.Check.Success || quote.Structure is not { } s) return quote;
         if (ConstructionIssue(3, s.Floor, s.Floor + s.Height - 1) is { } problem) return quote with { Check = new(false, problem) };
         string? reason = !HasGroundLobby ? LobbyRequired
-            : s.IsBridge && Transport.OverlapsInstallation(s.X, s.Floor, s.Width, s.Height)
+            : s.IsBridge && !Transport.CanOverlaySky(s)
                 ? "Clear the shaft, stairs or landing from the bridge span."
             : !s.IsBridge && !Transport.CanOverlaySky(s)
                 ? "Move the existing upper landing out of the open atrium first."
@@ -133,9 +133,7 @@ public sealed partial class GameSession
                 return new(false, "Wait for travellers to clear before undoing.");
             if (change.After is { IsBridge: false } hall && Transport.SkySupportRequired(hall, change.Before))
                 return new(false, "This hall supports transport. Move the installation before undoing.");
-            if (change.Before is { } old && (old.IsBridge
-                ? Transport.OverlapsInstallation(old.X, old.Floor, old.Width, old.Height)
-                : !Transport.CanOverlaySky(old)))
+            if (change.Before is { } old && !Transport.CanOverlaySky(old))
                 return new(false, "An incompatible installation now occupies this space.");
         }
         return World.UndoSky();

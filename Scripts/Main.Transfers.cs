@@ -16,7 +16,8 @@ public partial class Main
             throw new Exception("Transfer scenario did not use both coordinated cars for real workers.");
         var before = Session.Serialize();
         SelectBank(1, 2); Canvas.FocusBank(1, 2); OpenSelectedFacility();
-        if (!BlocksWorldInput || !_inspector.Text.Contains("CAR 2") || !_inspector.Text.Contains("Lane 2"))
+        if (!BlocksWorldInput || secondCar is not { ShaftId: 2, Slot: 1 } ||
+            !_inspector.Text.Contains("CAR 1") || !_inspector.Text.Contains("Shaft 2 · bay 29"))
             throw new Exception("Additional-car inspection did not identify its physical shaft.");
         await CaptureManagementView("transport-bank");
         if (Session.Serialize() != before) throw new Exception("Bank inspection changed paused authoritative state.");

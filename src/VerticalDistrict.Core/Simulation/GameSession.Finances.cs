@@ -1,3 +1,5 @@
+using VerticalDistrict.Core.Transport;
+
 namespace VerticalDistrict.Core.Simulation;
 
 public enum FinancialFlowKind { OperatingRevenue, OperatingExpense, CapitalReceipt, CapitalSpending, Financing, Other }
@@ -33,7 +35,7 @@ public static class FinanceClassification
         "Lease.Office" or "Lease.Home" or "Sales.Food" or "Sales.Shop" or "Sales.Hotel" or "Sales.Cinema"
             or "Sales.Leisure" or "Sales.Services" or "Sales.Event" or "Parking.Departure" or "Advertising.Contract"
             when amountMinor >= 0 => FinancialFlowKind.OperatingRevenue,
-        "Operations.Upkeep" or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Maintenance.Repair" or "Maintenance.Cleaning"
+        "Operations.ElevatorUpkeep" or "Operations.Upkeep" or "Operations.FacilityUpkeep" or "Operations.Wages" or "Operations.Overtime" or "Maintenance.Repair" or "Maintenance.Cleaning"
             or "Operations.Goods" or "Operations.Ingredients" or "Operations.Electricity" or "Operations.UtilitySupply" or "Event.Preparation" when amountMinor <= 0 => FinancialFlowKind.OperatingExpense,
         _ => FinancialFlowKind.Other
     };
@@ -102,6 +104,14 @@ public sealed partial class GameSession
             if (rule.Model == "Advertising" && Ready(room, op, rule, false) && PeakPopulation >= 4)
                 obligations.Add(new BillingObligation(room.Id, op.PriceMinor, "Advertising.Contract", $"Day {day}: billboard contract with occupied tower audience."));
         }
+        // Freeze installed cars, including paused and unpowered cars, at midnight.
+        // Equipment is bank-owned. Never charge the room sharing a landing.
+        var installed = Transport.Cars.ToLookup(c => c.BankId);
+        foreach (var bank in Transport.Banks)
+            if (HighCapacityLift.Find(bank.Definition.TypeId) is { } spec)
+                foreach (var car in installed[bank.Definition.Id])
+                    obligations.Add(new(null, -spec.DailyUpkeepMinor, "Operations.ElevatorUpkeep",
+                        $"Day {day}: bank {bank.Definition.Id}, shaft {car.ShaftId}, car {car.Slot} · {spec.Name}."));
         obligations.Add(new BillingObligation(null, 0, "Billing.Settlement", $"Day {day}: recurring billing settled."));
         return new PendingBillingBatch(day, dueTick, obligations.ToArray());
     }

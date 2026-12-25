@@ -4,9 +4,10 @@ public sealed partial class TransportSystem
 {
     // A car stays connected to the same feeder through the whole trip. An
     // escalator's physical key is its lower landing. Banks have positive IDs.
-    internal readonly record struct Drive(int Bank, int Car, int Floor, int X);
+    internal readonly record struct Drive(int Bank, int Car, int Floor, int X, int Kilowatts = 4);
+    internal bool HasLargeBanks => _banks.Values.Any(b => HighCapacityLift.IsLarge(b.Definition.TypeId));
     private static Drive Feed(Bank bank, Car car) =>
-        new(bank.Definition.Id, car.Id, bank.Definition.Stops[0], car.X);
+        new(bank.Definition.Id, car.Id, bank.Definition.Stops[0], car.X, HighCapacityLift.Find(bank.Definition.TypeId)?.Power ?? 4);
     private static Drive Feed(StairDefinition link) => new(0, 0, link.LowerFloor, link.X);
 
     internal IEnumerable<Drive> Drives()
@@ -24,15 +25,14 @@ public sealed partial class TransportSystem
     internal void ApplyPower(IReadOnlySet<Drive> outages)
     {
         bool changed = false;
+        List<(Bank, Car)>? changes = null;
         foreach (var bank in _banks.Values)
         foreach (var car in bank.Cars.Values)
         {
             bool lost = outages.Contains(Feed(bank, car));
             if (car.PowerLost == lost) continue;
             car.PowerLost = lost;
-            // Traveling cars finish their current segment. Existing boarding,
-            // evacuation and waiting-assignment rules handle the landing.
-            ApplyCarAvailability(bank, car);
+            (changes ??= []).Add((bank, car));
             changed = true;
         }
         for (int i = 0; i < _stairs.Count; i++)
@@ -45,5 +45,10 @@ public sealed partial class TransportSystem
             changed = true;
         }
         if (changed) Changed();
+        // Replanning a boarding rider must see the final state of every drive.
+        if (changes == null) return;
+        foreach (var (bank, car) in changes) ApplyCarAvailability(bank, car);
+        foreach (var bank in changes.Where(p => !IsUnavailable(p.Item1, p.Item2)).Select(p => p.Item1).Distinct())
+            ReleaseWaitingAssignments(bank);
     }
 }

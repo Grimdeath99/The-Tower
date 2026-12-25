@@ -62,6 +62,7 @@ public partial class Main
             ("Directory","Tenants & rooms","people","Leases, ownership"),
             ("Pricing","Pricing","cash","Rents, sales, rates"),
             ("Operations","Operations","service","Staff, businesses"),
+            ("Transport","Transport","lift","Cars, stops, standby"),
             ("Finance","Finances","dollar","Income, bills"),
             ("Health","Building health","wrench","Condition, jobs"),
             ("Analytics","Analytics","chart","Trends, alerts"),
@@ -386,13 +387,14 @@ public partial class Main
         ClearManageContent(_manageBody);
         _manageHeading.Text = _managePage switch
         {
-            "Finance" => "FINANCES", "District" => "DISTRICT", "Policies" => "ACCESS POLICIES",
+            "Transport" => "TRANSPORT", "Finance" => "FINANCES", "District" => "DISTRICT", "Policies" => "ACCESS POLICIES",
             _ when _manageSub == "Task" => "SERVICE JOB", _ when _manageSub == "Issues" => "CURRENT ISSUES",
             _ when _manageMode == "Staff" => "STAFF & WORKPLACE",
             _ when _manageMode == "Tenants" && _manageTenant != null => "TENANT DETAILS",
             _ when _managePage == "Health" => "BUILDING HEALTH", _ => "ROOM DETAILS"
         };
         if (_managePage == "Finance") ManageFinances();
+        else if (_managePage == "Transport") ManageTransport();
         else if (_managePage == "Policies") ManagePolicies();
         else if (_managePage == "District") ManageDistrict();
         else if (_manageSub == "Task") RenderServiceJob();

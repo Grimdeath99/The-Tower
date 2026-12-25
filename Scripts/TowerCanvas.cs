@@ -153,6 +153,15 @@ public partial class TowerCanvas : Control
                 if (Main.IsElevatorBuildTool(OwnerGame.ActiveTool) || OwnerGame.ActiveTool == "extend-elevator")
                 { BeginTransportDraft(button.Position); break; }
                 var cell = Cell(button.Position);
+                if (button.DoubleClick && OwnerGame.ActiveTool == "select" && IsWorldPoint(button.Position))
+                {
+                    if (CarAtPoint(button.Position) is { } hitCar)
+                    {
+                        OwnerGame.ManageCar(hitCar);
+                        break;
+                    }
+                    if (OwnerGame.ManageElevatorAt(cell.X, cell.Floor)) break;
+                }
                 if (OwnerGame.ActiveTool == "select" && !(OwnerGame.Managing && OwnerGame.RoomAt(cell.X, cell.Floor) != null)
                     && TryInspectAt(button.Position)) break;
                 OwnerGame.ClickAt(cell.X, cell.Floor);
@@ -164,7 +173,13 @@ public partial class TowerCanvas : Control
     public override void _Process(double delta)
     {
         if (!OwnerGame.SimulationPaused && !OwnerGame.BlocksWorldInput && RoomMotion) _decorSeconds += delta;
-        if (OwnerGame.BlocksWorldInput) { CancelTransportDraft(); CancelFloorDrag(); return; }
+        if (OwnerGame.BlocksWorldInput)
+        {
+            CancelTransportDraft();
+            CancelFloorDrag();
+            if (HighLiftActive) OwnerGame.SetTool("select");
+            return;
+        }
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || OwnerGame.AnalyticsFocused || OwnerGame.ManageFocused) return;
         bool useEdge = OwnerGame.Preferences.EdgeScroll && _hovering && GetWindow().HasFocus()
             && !Input.IsMouseButtonPressed(MouseButton.Middle);
@@ -452,19 +467,37 @@ public partial class TowerCanvas : Control
     }
     private void DrawTransport()
     {
-        foreach (var bank in OwnerGame.Session.Transport.Banks)
-        foreach (var shaft in OwnerGame.Session.Transport.Cars.Where(car => car.BankId == bank.Definition.Id).DistinctBy(car => car.X))
+        var banks = OwnerGame.Session.Transport.Banks.ToDictionary(b => b.Definition.Id);
+        var cars = OwnerGame.Session.Transport.Cars;
+        // Draw the automatic machinery behind active shafts. Existing stacked
+        // banks retain their actual landings, even when the shafts touch.
+        var occupants = cars.ToLookup(c => (c.BankId, c.X));
+        var lanes = banks.Values.Where(b => OwnerGame.ShowShaft(b.Definition.Id))
+            .SelectMany(b => TransportSystem.ShaftDefinitions(b.Definition).DistinctBy(s => s.X)
+                .Select(s => (Bank: b, s.X, Cars: occupants[(b.Definition.Id, s.X)]))).ToArray();
+        foreach (var (bank, column, installed) in lanes)
         {
-            if (!OwnerGame.ShowShaft(bank.Definition.Id)) continue;
-            var d = bank.Definition; var x = shaft.X * Bay;
-            var width = OwnerGame.PlacementWidth(d.ServiceOnly ? "elevator-service" : "elevator") * Bay;
+            var d = bank.Definition;
+            bool off = bank.IsOutOfService || installed.All(c => c.PowerLost || c.IsOutOfService);
+            int frame = off ? 4 : installed.Any(c => c.State == CarState.Traveling) ? (int)(OwnerGame.Session.Tick % 4) : 0;
+            DrawMachineRoom(d.TypeId, column, d.MachineryFloor, OwnerGame.Session.Transport.LaneWidth(d),
+                frame, off ? C("a1878a") : Colors.White);
+        }
+        foreach (var (bank, column, installed) in lanes)
+        {
+            var d = bank.Definition; var x = column * Bay;
+            var large = HighCapacityLift.Find(d.TypeId);
+            var width = OwnerGame.Session.Transport.LaneWidth(d) * Bay;
             if (!VisibleSpan(x, x + width)) continue;
             var equipment = OwnerGame.Session.Transport.MaintenanceFor(d.Id);
             for (var floor = d.MinFloor; floor <= d.MaxFloor; floor++)
             {
                 var y = -(floor + 1) * Story;
                 if (y * Zoom + Origin.Y > Size.Y || (y + Story) * Zoom + Origin.Y < 0) continue;
-                DrawLiftShaft(bank, shaft.X, floor, width);
+                bool door = installed.Any(c => Array.BinarySearch(c.Stops, floor) >= 0);
+                if (large != null)
+                    HighLiftTile(large, "shaft", door ? 0 : 1, new Rect2(x, y, width, Story));
+                else DrawLiftShaft(bank, column, floor, width, door);
                 if (equipment?.WarnedAt != null && floor == d.MinFloor)
                 {
                     Rect(x + width - 2, y + 4, 10, 12, equipment.Faulted ? "9c5541" : "96743c");
@@ -472,14 +505,27 @@ public partial class TowerCanvas : Control
                 }
             }
         }
-        foreach (var car in OwnerGame.Session.Transport.Cars)
+        foreach (var (owner, column, installed) in lanes)
         {
-            var area = CarDrawingRect(car); var y = area.Position.Y; var x = area.Position.X; var width = area.Size.X;
-            if (!VisibleSpan(x, x + width)) continue;
-            if (y * Zoom + Origin.Y > Size.Y || (y + 44) * Zoom + Origin.Y < 0) continue;
-            DrawLiftCar(car, area);
-            if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
-                DrawRect(new Rect2(x - 1, y - 3, width + 2, 48), C("b1f0cc"), false, 2);
+            if (!installed.Any() || !VisibleSpan(column * Bay, (column + OwnerGame.Session.Transport.LaneWidth(owner.Definition)) * Bay)) continue;
+            var large = HighCapacityLift.Find(owner.Definition.TypeId);
+            int depth = installed.Max(c => c.Slot);
+            foreach (var car in installed)
+            {
+                var area = CarDrawingRect(car, owner.Definition, depth);
+                if (area.Position.Y * Zoom + Origin.Y > Size.Y || area.End.Y * Zoom + Origin.Y < 0) continue;
+                if (large != null) DrawLargeCar(large, car, area, owner.IsOutOfService);
+                else DrawLiftCar(car, area);
+                if (depth > 1 && Zoom >= 1.65f && area.Size.X >= 4)
+                {
+                    float center = area.GetCenter().X;
+                    Rect(area.Position.X, area.Position.Y - 12, area.Size.X, 9, "091725");
+                    Caption(new Vector2(center - 2, area.Position.Y - 5), car.Slot.ToString(), 7, C("d5efff"));
+                }
+                if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId
+                    || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
+                    DrawRect(area.Grow(1), C("b1f0cc"), false, depth == 1 ? 2 : 1);
+            }
         }
         foreach (var stair in OwnerGame.Session.Transport.Stairs)
         {

@@ -11,7 +11,7 @@ namespace VerticalDistrict.Game;
 public partial class Main : Control
 {
     public GameSession Session { get; private set; } = null!;
-    internal bool SimulationPaused => _runner.Speed == 0 || SettingsActive || PrestigeOpen || Session?.CareerEnded == true || _cpu?.Status.TimeScale == 0 ||
+    internal bool SimulationPaused => _runner.Speed == 0 || SettingsActive || PrestigeOpen || LiftPickerOpen || LiftManagementOpen || Session?.CareerEnded == true || _cpu?.Status.TimeScale == 0 ||
         _smallPreview?.Visible == true || _leisurePreviewDialog?.Visible == true || _companyNamesDialog?.Visible == true;
     public ConstructionWorld World => Session.World;
     public ContentCatalog Catalog { get; private set; } = null!;
@@ -356,6 +356,8 @@ public partial class Main : Control
         if (tool != "piece") _movingPiece = null;
         MovingUtility = null;
         ActiveTool = tool;
+        _liftPlan = null;
+        if (HighCapacityLift.Find(tool) is { } selectedLift) _liftType = selectedLift;
         if (definition != null) ActiveDefinition = definition;
         if (IsLobbyTool && !_sidebarStructure.IsVisibleInTree()) ShowRoomsPalette();
         RefreshLobbyControls();
@@ -366,7 +368,8 @@ public partial class Main : Control
         _toolPanel.Visible = !IsLobbyTool && !IsSkyTool && tool is not ("select" or "floor" or "demolish");
         _toolLabel.Text = tool == "piece" ? (_movingPiece.HasValue ? "MOVE  /  " : "PLACE  /  ") + DecorCatalog.Get(PieceDefinition).Name.ToUpperInvariant()
             : tool == "pick-piece" ? "INSPECT DECOR" : tool == "room" ? "BUILD  /  " + (Catalog.Get(ActiveDefinition).Service?.Name ?? Catalog.Get(ActiveDefinition).Name).ToUpperInvariant()
-            : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant() : tool.ToUpperInvariant();
+            : tool == "remove-floor" ? "REMOVE FLOOR   /   ENTIRE LEVEL" : transportChoice >= 0 ? _toolButtons[tool].Text.ToUpperInvariant()
+            : (HighCapacityLift.Find(tool)?.Name ?? tool).ToUpperInvariant();
         if (tool == "select") _statusPanel.Hide();
         else if (tool == "floor" && !BuildingSession.HasGroundLobby) SetStatus(GameSession.LobbyRequired);
         else if (IsLobbyTool) SetStatus($"{LobbyHeight}-floor lobby   ·   Drag along G. Change height with {BoundKey("lobby_1")}, {BoundKey("lobby_2")} or {BoundKey("lobby_3")}. Escape cancels.");
@@ -395,6 +398,8 @@ public partial class Main : Control
             "stair" => "Click the lower left bay. Build the floor above an entrance or Sky Lobby for full-height stairs.",
             "escalator" => "Click the lower left bay for both lanes. Build the floor above a lobby for a full-height run.",
             "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through any room. Stops need built floors. Inspect the elevator to change its stops.",
+            HighCapacityLift.LargeId or HighCapacityLift.ExpressLargeId =>
+                $"Drag up or down through rooms and lobbies. Stops need built floors. {BoundKey("elevators")} for bank options.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
             "inspect-room" => "Transport hidden. Click a room to inspect it. Escape restores the transport view.",
@@ -527,6 +532,14 @@ public partial class Main : Control
             return;
         }
         if (BlocksWorldInput) return;
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.F1 and <= Key.F12 } bankKey &&
+            DistrictInput.Match(bankKey, false) is "elevators" or "lift_management")
+        {
+            GetViewport().SetInputAsHandled();
+            if (DistrictInput.Match(bankKey, false) == "lift_management") OpenLiftManagement();
+            else OpenLiftPicker();
+            return;
+        }
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.F1 and <= Key.F12 } shortcut &&
             DistrictInput.Match(shortcut, false) == "prestige")
         {
@@ -571,6 +584,18 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--lift-management-smoke"))
+            {
+                await RunLiftManagementSmoke();
+                GD.Print("LIFT_MANAGEMENT_SMOKE_PASS: bank selection, car controls, service plans, daily standby schedules, keyboard and pause.");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--high-lifts-smoke"))
+            {
+                await VerifyHighLifts();
+                GD.Print("HIGH_LIFTS_SMOKE_PASS: picker, keyboard, pricing, world input, room overlap, lobby crossings and save replay.");
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--transit-smoke"))
             {
                 await VerifyTransportDemolition();

@@ -200,6 +200,33 @@ public partial class Main
         }));
     }
 
+    private void ManageTransport()
+    {
+        var body = _manageBody;
+        var banks = Session.Transport.Banks;
+        body.AddChild(Heading("Elevators", 26));
+        body.AddChild(ManageButton("lift-management", $"Elevator Management  ·  {BoundKey("lift_management")}",
+            () => OpenLiftManagement()));
+        RoomNote(body, "Select a car to set stops and standby, change its service or expand the bank.");
+        if (banks.Count == 0)
+            RoomNote(body, $"Build your first elevator under Build → Transport or press {BoundKey("elevators")} for bank options.");
+        var occupants = Session.Transport.ManagedCars.ToLookup(c => (c.BankId, c.ShaftId));
+        foreach (var b in banks)
+        foreach (var shaft in Session.Transport.PhysicalShafts(b.Definition))
+        {
+            var d = b.Definition;
+            var cars = occupants[(d.Id, shaft.Id)];
+            var card = Column(6);
+            card.AddChild(Wrap(FleetBankName(d, shaft), 17, Ink));
+            RoomNote(card, cars.Any()
+                ? $"{cars.Count(c => !c.IsOutOfService)} / {cars.Count()} available  ·  {cars.Sum(c => c.AssignedCount)} assigned"
+                : "Empty shaft  ·  Ready for a car");
+            int handle = cars.MinBy(c => c.Slot)?.CarId ?? shaft.Id;
+            card.AddChild(ManageButton($"manage-lift-{d.Id}-{shaft.Id}", $"Manage shaft {shaft.Id}", () => OpenLiftManagement(d.Id, handle)));
+            body.AddChild(Surface(card, "10263b", 10, 8));
+        }
+    }
+
     private void ManagePolicies()
     {
         var body = _manageBody;

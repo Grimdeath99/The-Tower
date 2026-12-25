@@ -55,7 +55,8 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name == "stepFree")
                     && !(type.Type == typeof(StairDefinition) && p.Name is "legacyNarrow" or "powerLost")
-                    && !(type.Type == typeof(CarSnapshot) && p.Name == "powerLost")
+                    && !(type.Type == typeof(CarSnapshot) && p.Name is "powerLost" or "stops" or "standbyFloor" or "standbySchedule" or "returning" or "shaftId" or "slot")
+                    && !(type.Type == typeof(BankDefinition) && p.Name == "legacyCarCents")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name is "siteWidth" or "skyStructures" or "skyAccessVersion" or "inheritedLevels")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext" or "lastSubwayArrivals")
                     // Existing saves have no demolition departures. Missing means unassigned to this flow.
@@ -76,7 +77,7 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema"
                         or "legacyShop" or "legacyElectronics")
                     && !(type.Type == typeof(LiftMaintenance) && p.Name is "wearUnits" or "windowUsed" or "windowStart")
-                    && !(type.Type == typeof(BankSnapshot) && p.Name == "liftMaintenance");
+                    && !(type.Type == typeof(BankSnapshot) && p.Name is "liftMaintenance" or "emptyLanes");
         });
         return new JsonSerializerOptions(SimulationRules.JsonOptions) { TypeInfoResolver = resolver };
     }
@@ -162,7 +163,7 @@ public sealed partial class GameSession
                 migrated.World = legacyWorld;
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
-                migrated.Transport = new TransportSystem(legacyWorld, rules.Transport);
+                migrated.Transport = new TransportSystem(legacyWorld, rules.Transport, migrated.ClockOriginSeconds);
                 migrated.AttachTraffic();
                 migrated.SynchronizeConstruction();
                 migrated.Notice("Imported construction save. Historical construction times remain command ordinals; simulation starts at Day 1, 07:55.", "Migration");
@@ -317,7 +318,8 @@ public sealed partial class GameSession
             if (legacyClock) world.SetSimulationClock(save.Tick);
             Require(save.Transport!.SchemaVersion == 4, "Current sessions require the current transport schema.");
             TransportSystem transport;
-            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport, narrowStairs, narrowEscalators, addedReturns); }
+            try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport, narrowStairs, narrowEscalators, addedReturns,
+                ClockOriginFor(save.LocationId)); }
             catch (ArgumentException ex) { throw new SaveValidationException(ex.Message); }
             Require(save.Transport!.CurrentTick == save.Tick, "Transport and world clocks disagree.");
             var session = new GameSession(catalog, rules, locations, save.LocationId, save.SiteId, save.Sandbox)

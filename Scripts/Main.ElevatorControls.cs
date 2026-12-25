@@ -6,6 +6,7 @@ namespace VerticalDistrict.Game;
 public partial class Main
 {
     private VBoxContainer _elevatorControls = null!;
+    private Label _landingHint = null!;
     private Button _showShaft = null!, _editExtent = null!;
     private Button _maintainLift = null!, _findLiftCrew = null!;
     private Label _liftCondition = null!, _liftServiceInfo = null!;
@@ -24,6 +25,8 @@ public partial class Main
         _elevatorControls = Column(6);
         _elevatorControls.Visible = false;
         content.AddChild(_elevatorControls);
+        _elevatorControls.AddChild(PropertyButton("Elevator Management", "lift", () =>
+            OpenLiftManagement(SelectedBankId, SelectedCarId)));
         BuildLiftMaintenance();
         var tools = new HBoxContainer();
         _showShaft = PropertyButton("Hide shaft", "layers", () =>
@@ -37,7 +40,7 @@ public partial class Main
         tools.AddChild(_showShaft);
         tools.AddChild(_editExtent);
         _elevatorControls.AddChild(tools);
-        _elevatorControls.AddChild(Wrap("Click a floor to change stops. × means skipped.", 14, PropertyMuted));
+        _elevatorControls.AddChild(_landingHint = Wrap("Click a floor to change stops. × means skipped.", 14, PropertyMuted));
         _landingScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             FollowFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _landingGrid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -54,9 +57,16 @@ public partial class Main
         if (SelectedBankId is not { } id) { _shownBank = null; return; }
         var bank = Session.Transport.Banks.Single(b => b.Definition.Id == id).Definition;
         RefreshLiftMaintenance(bank);
-        _propertyTenant.Text = bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
+        var spec = HighCapacityLift.Find(bank.TypeId);
+        _editExtent.Disabled = spec != null;
+        bool individual = spec != null || Session.Transport.HasCustomStops(id);
+        var selected = Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == SelectedCarId);
+        _landingHint.Text = individual ? $"Car {selected?.Slot} · F10 to edit stops and standby schedules."
+            : "Click to change bank stops. × means skipped. F10 for standby schedules.";
+        _landingHint.Text += $"  ·  Machinery on {FloorName(bank.MachineryFloor)}";
+        _propertyTenant.Text = spec?.Name ?? bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
         _showShaft.Text = _hiddenShafts.Contains(id) ? "Show shaft" : "Hide shaft";
-        var floors = bank.Landings!;
+        var floors = individual && selected != null ? Session.Transport.AvailableCarLandings(id, selected.CarId) : bank.Landings!;
         if (id != _shownBank || !_landingButtons.Keys.SequenceEqual(floors))
         {
             _shownBank = id;
@@ -84,9 +94,11 @@ public partial class Main
         }
         foreach (var (floor, button) in _landingButtons)
         {
-            var enabled = bank.Stops.Contains(floor);
-            button.Text = (enabled ? "" : "× ") + FloorName(floor);
-            DistrictHints.Set(button, (enabled ? "Skip " : "Enable ") + FloorName(floor) + $" on elevator #{id}");
+            var enabled = (selected?.Stops ?? bank.Stops).Contains(floor);
+            button.Text = (selected?.StandbyFloor == floor ? "S " : enabled ? "" : "× ") + FloorName(floor);
+            button.Disabled = individual;
+            DistrictHints.Set(button, individual ? $"{FloorName(floor)} · {(enabled ? "Served" : "Bypassed")}"
+                : (enabled ? "Skip " : "Enable ") + FloorName(floor) + $" on elevator #{id}");
             button.SetPressedNoSignal(enabled);
         }
     }

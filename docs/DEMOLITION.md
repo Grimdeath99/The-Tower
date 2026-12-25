@@ -26,7 +26,7 @@ Transport removal leaves rooms, contracts and floors intact. It costs nothing an
 
 Use **Build → Transport → Inspect transport** and click a shaft or car. Read the condition bar and choose **Maintain elevator**. New equipment starts at 100%. The button becomes available after the first full point of wear.
 
-All cars in a bank share one wear limit. Each two-hour period starts with a trip and can cost at most one percentage point of condition. Sixteen short trips use that allowance. Longer trips count more. An active Lift Machinery Room reduces wear by 25%. Idle elevators have no wear, and unused time never builds up extra wear.
+All cars in a bank share one wear limit. Each two-hour period starts with a trip and can cost at most one percentage point of condition. Sixteen short trips use that allowance. Longer trips count more. An optional Lift Service Workshop reduces wear by 25% while active. Idle elevators have no wear, and unused time never builds up extra wear.
 
 A new bank under constant heavy use takes about five game days to reach automatic maintenance. Quieter banks last longer. Saving and loading preserves partial wear, the current two-hour period and outstanding orders.
 

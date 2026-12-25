@@ -21,7 +21,7 @@ public partial class Main
     internal TransportRemoval? TransportRemovalAt(int x, int floor)
     {
         if (ConnectionAt(x, floor) is { } flight) return QuoteFlight(flight);
-        return ElevatorAt(x, floor) is { } bank ? QuoteBank(bank) : null;
+        return ElevatorOrMachineryAt(x, floor) is { } bank ? QuoteBank(bank) : null;
     }
 
     private TransportRemoval QuoteFlight(StairDefinition flight)
@@ -40,11 +40,11 @@ public partial class Main
         var transport = Session.Transport;
         var d = bank.Definition;
         var check = transport.ValidateRemoveBank(d.Id);
-        string name = d.ServiceOnly ? "Service elevator" : d.TypeId == "express" ? "Express elevator" : "Local elevator";
+        string name = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.ServiceOnly ? "Service elevator" : d.TypeId == "express" ? "Express elevator" : "Local elevator");
         var parts = transport.FootprintsFor(d).Where(p => p.Channel == PlacementChannel.TransportInstallation).ToArray();
         string cars = bank.CarCount == 1 ? "1 car" : $"{bank.CarCount} cars";
         string shafts = parts.Length == 1 ? "1 shaft" : $"{parts.Length} shafts";
-        string detail = $"Remove {cars}, {shafts} and all stops in this bank.";
+        string detail = $"Remove {cars}, {shafts} and all stops in this bank. Machinery on {FloorName(d.MachineryFloor)} is included.";
         if (transport.MaintenanceFor(d.Id) is { WorkRemaining: > 0 }) detail += " The pending maintenance order will end.";
         return new(name, d.Id, d.X, d.MinFloor, d.MaxFloor, transport.TopologyVersion, parts, detail, check);
     }

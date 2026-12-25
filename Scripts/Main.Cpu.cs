@@ -13,7 +13,7 @@ public partial class Main
     private double _weightedWork, _usedMs, _budgetMs;
     private int _steps, _overdue;
 
-    private bool ClockHeld => SettingsActive || _draftWorld != null || _menu.Visible || _newGame.Visible ||
+    private bool ClockHeld => SettingsActive || LiftPickerOpen || LiftManagementOpen || _draftWorld != null || _menu.Visible || _newGame.Visible ||
         _reset.Visible || _returnPrompt.Visible || PrestigeOpen || _prestigeFromPause || Session?.CareerEnded == true || _cpu.Status.TimeScale == 0;
     private bool CpuPaused => !_initialized || ClockHeld || SimulationPaused ||
         _browser.Visible || _demolitionConfirm.Visible || _stayWindow != null || EditingOffers;

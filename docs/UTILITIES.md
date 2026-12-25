@@ -102,8 +102,10 @@ A full buffer leaves bags upstream. Digester output becomes available in the nex
 | Maintenance Department | 1 | 4 | $2,400 | $32 | Track care for up to 12 devices. Keep a repair depot staffed for dispatch. |
 | Leak Detection Station | 2 | 4 | $2,850 | $40 | Monitor up to 12 branches and cut ongoing losses by 60% while crews respond. |
 | Spare Parts Store | 2 | 4 | $2,250 | $36 | Hold 20 kits. Each eligible repair uses one kit on arrival and cuts on-site work by 25%. Travel time stays the same. |
-| Lift Machinery Room | 3 | 5 | $5,950 | $85 | Leave one clear bay beside the top of an unassigned lift bank. Reduce new wear on that bank by 25%. |
+| Lift Service Workshop | 3 | 5 | $5,950 | $85 | Optional. Reduces wear on one lift bank by 25% while active. Place it on the top stop’s floor with one clear bay between the workshop and the bank. |
 | Building Control Room | 5 | 6 | $13,500 | $188 | With a data link, reduce active draw on up to 20 pumps, fans or cooling devices by 8%. Budget for the controller's own power. |
+
+Each elevator includes its own machinery room one floor above the top stop. You can run the elevator without a workshop. Each bank can use one workshop.
 
 ![Utility equipment in the tower](utility-equipment.png)
 

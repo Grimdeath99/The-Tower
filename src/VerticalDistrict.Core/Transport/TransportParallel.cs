@@ -49,7 +49,7 @@ public sealed partial class TransportSystem
             }
             else if (journey.State == JourneyState.Waiting)
             {
-                if (!stale && CurrentTick - journey.WaitSinceTick < journey.PatienceTicks)
+                if (!stale && !WaitExpired(journey))
                 {
                     if (journey.AssignedCarId == null) calls++;
                     continue;
@@ -102,7 +102,7 @@ public sealed partial class TransportSystem
         else if (journey.State == JourneyState.Waiting)
         {
             if (journey.RouteVersion != _topologyVersion) Replan(journey);
-            if (journey.State == JourneyState.Waiting && CurrentTick - journey.WaitSinceTick >= journey.PatienceTicks)
+            if (journey.State == JourneyState.Waiting && WaitExpired(journey))
             {
                 journey.TotalWaitTicks += (int)(CurrentTick - journey.WaitSinceTick);
                 journey.State = JourneyState.Abandoned;
@@ -149,7 +149,8 @@ public sealed partial class TransportSystem
         // On those ticks interleave dispatch and alighting in the original order.
         foreach (var bank in _banks.Values)
         foreach (var car in bank.Cars.Values)
-            if (car.State == CarState.Unloading && car.Timer <= 1 && car.Passengers.Count > 0) return null;
+            if (car.Timer <= 1 && car.Passengers.Count > 0 && (car.State == CarState.Unloading
+                || car.State == CarState.Traveling && HighCapacityLift.IsLarge(bank.Definition.TypeId))) return null;
         return ScoreInParallel(chunks);
     }
 

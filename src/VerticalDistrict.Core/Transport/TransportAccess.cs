@@ -33,11 +33,12 @@ public sealed partial class TransportSystem
         }
         foreach (var bank in _banks.Values)
         {
-            if (!Allows(activity, bank) || !bank.Definition.Stops.Contains(floor)) continue;
-            foreach (var bay in HallBays(bank))
+            if (!Allows(activity, bank) || !bank.Cars.Values.Any(c => CarServes(c, floor))) continue;
+            var stops = BankStops(bank);
+            foreach (var bay in HallBays(bank, stops))
             {
                 if (!Closer(bay)) continue;
-                foreach (var stop in bank.Definition.Stops)
+                foreach (var stop in stops)
                 {
                     if (stop == floor || !HasServingCar(bank, bay, stop, floor)
                         || !CanAccessAny(fromFloor, fromX, bay, [stop], activity)) continue;
@@ -70,6 +71,5 @@ public sealed partial class TransportSystem
         => connection.Direction == 0 ? _ruleset.StairTravelTicks : _ruleset.EscalatorTravelTicks;
 
     private bool CanEnterElevator(Journey journey, RouteLeg leg, Bank bank)
-        => Allows(journey.Activity, bank) && bank.Definition.Stops.Contains(leg.FromFloor)
-            && bank.Definition.Stops.Contains(leg.ToFloor) && HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor);
+        => Allows(journey.Activity, bank) && HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor);
 }

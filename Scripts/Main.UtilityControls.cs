@@ -97,7 +97,9 @@ public partial class Main
             RoomNote(body, "Waiting for a utility reading.");
             return;
         }
+        device = UtilityDisplayInfo(device);
         var panel = Column(4);
+        if (device.Id == WorkshopId) RoomNote(panel, device.Role);
         panel.AddChild(Wrap(UtilityTrace(meter), 16, new Color(UtilityColor(meter.State))));
         panel.AddChild(Wrap(meter.Flow, 15, Ink));
         if (!string.IsNullOrWhiteSpace(meter.Reserve)) panel.AddChild(Wrap(meter.Reserve, 15, Accent));
@@ -156,7 +158,7 @@ public partial class Main
             if (local.Length == 0) RoomNote(body, $"No other {device.Group.ToLowerInvariant()} equipment in this zone.");
             foreach (var link in local)
             {
-                var name = Catalog.Get(link.Room.DefinitionId).Name;
+                var name = UtilityDisplay(Catalog.Get(link.Room.DefinitionId)).Name;
                 var button = ManageButton("linked-unit-" + link.Room.Id,
                     $"{FloorName(link.Room.Floor)}   ·   {name}   ·   {link.Meter!.State}",
                     () => { OpenUtilityControls(link.Room.Id); LocateManagedRoom(link.Room.Id); });

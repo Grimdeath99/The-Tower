@@ -15,6 +15,7 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
     [
         ("Genuine schema-eight separate shafts preserve moving cars, room geometry, queues and money", LegacyPlacement),
         ("Co-located rooms and complete connections save in either construction order", Coexistence),
+        ("Compact legacy save maps coincident car records onto one shaft without losing passengers", LegacySharedShaft),
         ("Compact coordinated cars preserve unique passengers and exact saved continuation", CompactContinuation),
         ("Saved live extensions retain installation identity, passengers, disabled new stops and exact charges", ExtensionContinuation),
         ("Placement save metadata rejects invalid landings, types, missing fields and incompatible geometry", CorruptPlacement),
@@ -94,6 +95,25 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         }
     }
 
+    private void LegacySharedShaft()
+    {
+        var game = CoLocated();
+        Until(game, () => game.Transport.Cars.All(car => car.PassengerCount > 0), 800);
+        var original = Node(game.Serialize());
+        var second = original["transport"]!["banks"]![0]!["additionalCars"]![0]!.AsObject();
+        Equal(2, second["slot"]!.GetValue<int>());
+        Equal(1, second["shaftId"]!.GetValue<int>());
+        second.Remove("slot");
+        second.Remove("shaftId");
+        Definition(original)["additionalShafts"]!.AsArray().Add(new JsonObject { ["x"] = 0, ["id"] = 2 });
+        var migrated = Read(original.ToJsonString());
+        Equal(1, migrated.Transport.PhysicalShafts(migrated.Transport.Banks.Single().Definition).Length);
+        Equal(game.Serialize(), migrated.Serialize());
+        game.Advance(300);
+        migrated.Advance(300);
+        Equal(game.Serialize(), migrated.Serialize());
+    }
+
     private void CompactContinuation()
     {
         var game = CoLocated(); Until(game, () => game.Transport.Cars.All(car => car.PassengerCount > 0), 800);
@@ -120,7 +140,10 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
             root => Definition(root)["landings"] = new JsonArray(0, 1, 2, 3, 4),
             root => Definition(root).Remove("typeId"), root => Definition(root)["typeId"] = null,
             root => Definition(root)["typeId"] = "unknown", root => Definition(root)["typeId"] = "service",
-            root => Definition(root)["additionalShafts"]![0]!["id"] = 1,
+            root => Definition(root)["additionalShafts"]!.AsArray().Add(new JsonObject { ["id"] = 1, ["x"] = 0 }),
+            root => root["transport"]!["banks"]![0]!["additionalCars"]![0]!["shaftId"] = 2,
+            root => root["transport"]!["banks"]![0]!["additionalCars"]![0]!["slot"] = 9,
+            root => root["transport"]!["banks"]![0]!["additionalCars"]![0]!["slot"] = 1,
             root => root["transport"]!["stairs"]![0]!["x"] = 0,
             root => root["transport"]!["stairs"]!.AsArray().Add(root["transport"]!["stairs"]![0]!.DeepClone()),
             root => root["transport"]!["schemaVersion"] = 3, root => root["schemaVersion"] = 8
@@ -392,7 +415,13 @@ internal sealed class PlacementPersistenceCases(ContentCatalog catalog, Simulati
         var saved = JsonSerializer.Serialize(restored.CaptureSnapshot());
         snapshot.Banks[0].Definition.Landings![0] = 99;
         snapshot.Banks[0].Definition.Stops[0] = 99;
-        snapshot.Banks[0].Definition.AdditionalShafts![0] = new(20, 31);
+        var cars = snapshot.Banks[0].AdditionalCars!;
+        cars[0].Passengers.AsSpan().Fill(99);
+        cars[0] = cars[0] with { ShaftId = 20, Slot = 31 };
+        snapshot.Banks[0] = snapshot.Banks[0] with
+        {
+            Definition = snapshot.Banks[0].Definition with { AdditionalShafts = [new(20, 31)] }
+        };
         var profile = game.Transport.Ruleset; var placements = profile.Placement; placements[0] = placements[0] with { WidthBays = 8 };
         var view = game.Transport.Banks.Single().Definition; view.Landings![0] = 98;
         Equal(before, game.Serialize()); Equal(saved, JsonSerializer.Serialize(restored.CaptureSnapshot()));

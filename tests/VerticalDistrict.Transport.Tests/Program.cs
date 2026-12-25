@@ -44,6 +44,12 @@ var cases = new List<(string, Action)>
 };
 TransportAccessCases.Register(cases, catalog);
 TransportPlacementCases.Register(cases, catalog);
+HighCapacityMotionCases.Register(cases, catalog);
+HighCapacityPlacementCases.Register(cases, catalog);
+ManagementMotionCases.Register(cases, catalog);
+StandbyScheduleCases.Register(cases, catalog);
+EightCarTrafficCases.Register(cases, catalog);
+ManagementFleetCases.Register(cases, catalog);
 TransportFloorSpanCases.Register(cases, catalog);
 TransportLobbyCases.Register(cases, catalog);
 TransportSkyCases.Register(cases, catalog);

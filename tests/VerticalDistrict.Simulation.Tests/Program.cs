@@ -837,6 +837,7 @@ RoomDisplacementCases.Register(cases, catalog, rules, locations);
 TransferCases.Register(cases, catalog, rules, locations);
 LiftMaintenanceCases.Register(cases, catalog, rules, locations);
 LiftPriorityCases.Register(cases, catalog, rules, locations);
+HighLiftCases.Register(cases, catalog, rules, locations);
 CivicCenterCases.Register(cases, catalog, rules, locations);
 TransportActivityCases.Register(cases, catalog, rules, locations);
 SimulationActivityEdgeCases.Register(cases, catalog, rules, locations);

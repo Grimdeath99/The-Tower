@@ -30,7 +30,8 @@ public sealed partial class GameSession
         Math.Max(0, _operations.Count - _plant.Count) / 20d;
     internal const int LegacyClockOrigin = 7 * 3600 + 55 * 60;
     public bool IsCivicCenter => LocationId == LocationCatalog.CivicCenterId;
-    public int ClockOriginSeconds => IsCivicCenter ? 6 * 3600 : LegacyClockOrigin;
+    private static int ClockOriginFor(string locationId) => locationId == LocationCatalog.CivicCenterId ? 6 * 3600 : LegacyClockOrigin;
+    public int ClockOriginSeconds => ClockOriginFor(LocationId);
     public long Day => (Tick + ClockOriginSeconds) / 86400 + 1;
     public int Hour => (int)((Tick + ClockOriginSeconds) / 3600 % 24);
     public int Minute => (int)((Tick + ClockOriginSeconds) / 60 % 60);
@@ -61,7 +62,7 @@ public sealed partial class GameSession
         World = new ConstructionWorld(catalog, sandbox ? 2_500_000_000 : budget, sandbox ? 7 : 1, site.BuildableBays);
         _billing = new(0, 0, FirstBillingTick);
         World.SetSimulationClock(Tick);
-        Transport = new TransportSystem(World, rules.Transport);
+        Transport = new TransportSystem(World, rules.Transport, ClockOriginSeconds);
         Transport.MachineryWearByBank=AdjustLiftWear;
         AttachTraffic();
         Notice("Welcome. Build a ground lobby, connect upper floors, and keep facilities staffed and clean.", "Tutorial");

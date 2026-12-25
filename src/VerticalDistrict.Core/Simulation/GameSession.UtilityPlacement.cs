@@ -16,7 +16,9 @@ public sealed partial class GameSession
 
     private int? MachineryBank(UtilityDefinition d,int x,int floor,long? ignore=null) =>
         Transport.Banks.Select(b=>b.Definition).Where(b=>b.MaxFloor==floor &&
-            (x==b.X+2 || x+d.Width==b.X-1) && !_plant.Values.Any(a=>a.RoomId!=ignore && a.Bank==b.Id))
+            (x==b.X + 1 + (HighCapacityLift.Find(b.TypeId) is { } large
+                ? large.Width * (1 + (b.AdditionalShafts?.Length ?? 0)) : 1) || x+d.Width==b.X-1)
+            && !_plant.Values.Any(a=>a.RoomId!=ignore && a.Bank==b.Id))
                 .OrderBy(b=>b.Id).Select(b=>(int?)b.Id).FirstOrDefault();
 
     private bool HasCollectionBelow(Branches map,int x,int floor)
@@ -38,7 +40,7 @@ public sealed partial class GameSession
         if (d.Id=="pneumatic-waste-hub" && floor>=0) return Block("Choose a basement loading level.");
         if (d.Id=="lift-machinery-room" && (MachineryBank(d,x,floor,moving)==null ||
             Transport.OverlapsInstallation(x,floor,d.Width,1)))
-            return Block("Leave one clear bay beside the top of an unassigned lift bank.");
+            return Block("Leave one clear bay between the optional workshop and a bank at its top stop. Only one workshop per bank.");
         if (d.Id=="waste-chute-inlet" && !HasCollectionBelow(new Branches(World,_serviceLinks),x,floor))
             return Block("Provide a continuous chute to a collection room below.");
         if (d.Staff>0 && (Entrance is not {} lobby ||

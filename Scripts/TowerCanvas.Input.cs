@@ -15,6 +15,7 @@ public partial class TowerCanvas
         var camera = OwnerGame.Preferences;
         var keys = new Vector2(Input.GetAxis("vd_move_right", "vd_move_left"),
             Input.GetAxis("vd_move_down", "vd_move_up"));
+        if (HighLiftActive && (Input.IsKeyPressed(Key.Left) || Input.IsKeyPressed(Key.Right))) keys.X = 0;
         if (!keys.IsZeroApprox()) Pan(keys.LimitLength() * (float)delta * camera.PanSpeed);
         else if (camera.EdgeScroll && edgePointer is Vector2 point)
         {

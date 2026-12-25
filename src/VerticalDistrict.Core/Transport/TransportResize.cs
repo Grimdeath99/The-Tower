@@ -6,17 +6,21 @@ public sealed partial class TransportSystem
     public BankDefinition? GetResizeDefinition(int bankId, int minFloor, int maxFloor)
     {
         if (!_banks.TryGetValue(bankId, out var bank) || minFloor < ConstructionWorld.MinFloor
-            || maxFloor > ConstructionWorld.MaxFloor || minFloor >= maxFloor) return null;
+            || maxFloor > ConstructionWorld.MaxFloor || minFloor >= maxFloor
+            || HighCapacityLift.IsLarge(bank.Definition.TypeId)) return null;
         return Clone(ResizedDefinition(bank.Definition, minFloor, maxFloor));
     }
 
     public CommandResult ValidateResizeBank(int bankId, int minFloor, int maxFloor, long unitExtensionCost)
     {
         if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
+        if (HighCapacityLift.IsLarge(bank.Definition.TypeId))
+            return Fail("High-capacity banks have a fixed rise. Rebuild the bank to relocate the machinery.");
         if (unitExtensionCost < 0) return Fail("Extension price cannot be negative.");
         if (minFloor < ConstructionWorld.MinFloor || maxFloor > ConstructionWorld.MaxFloor || minFloor >= maxFloor)
             return Fail("Elevator extent must cover at least two supported floors within the building limits.");
-        if (bank.Definition.Stops.Any(stop => stop < minFloor || stop > maxFloor))
+        if (bank.Definition.Stops.Any(stop => stop < minFloor || stop > maxFloor) ||
+            bank.Cars.Values.Any(car => car.Stops.Any(stop => stop < minFloor || stop > maxFloor)))
             return Fail("Disable stops outside the proposed extent before shortening the installation.");
         var shortening = minFloor > bank.Definition.MinFloor || maxFloor < bank.Definition.MaxFloor;
         if (shortening && (bank.Cars.Values.Any(car => car.State == CarState.Traveling || car.Passengers.Count != 0

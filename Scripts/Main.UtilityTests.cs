@@ -93,6 +93,7 @@ public partial class Main
             var art = Card(unit.Id).FindChild("Interior", true, false) as TextureRect;
             Check(art?.Texture.GetSize() == new Vector2(UtilityCatalog.BayPixels * unit.Width, UtilityCatalog.FloorPixels), "Native cutaway · " + unit.Id);
         }
+        Check(Card("lift-machinery-room").AccessibilityName == "Lift Service Workshop", "Optional lift workshop label");
         await Photo("build");
         await ClickPlacementControl(_utilityTabs["operations"]);
         var crews = ServiceCatalog.Rooms.Where(s => s.IsOperations).ToArray();

@@ -24,41 +24,62 @@ public sealed partial class TransportSystem
     private static TransportFamily Family(BankDefinition bank) => bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
     private static TransportFamily Family(int direction) => direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator;
     private static TransportFamily Family(StairDefinition connection) => Family(connection.Direction);
-    private int[] LandingsFor(BankDefinition bank) => bank.Landings ??
-        Enumerable.Range(bank.MinFloor, bank.MaxFloor - bank.MinFloor + 1)
-            .Where(floor => !CrossesLobbyVoid(bank, floor)).ToArray();
+    private int[] LandingsFor(BankDefinition bank) => bank.Landings ?? (HighCapacityLift.IsLarge(bank.TypeId)
+        ? bank.Stops : Enumerable.Range(bank.MinFloor, bank.MaxFloor - bank.MinFloor + 1)
+            .Where(floor => !CrossesLobbyVoid(bank, floor)).ToArray());
 
     // All cars in a bank share their possible stops. A sealed shaft can cross a tall hall,
     // but even a disabled landing needs a real surface for every car and its clearance.
     private bool CrossesLobbyVoid(BankDefinition bank, int floor)
     {
         if (_world.LobbyVoidMask(floor) == 0) return false;
-        return CrossesLobbyVoid(bank.X, floor, Family(bank)) ||
-            (bank.AdditionalShafts?.Any(s => s != null && CrossesLobbyVoid(s.X, floor, Family(bank))) ?? false);
+        var family = Family(bank);
+        var width = LaneWidth(bank);
+        bool Crosses(int x) => CrossesLobbyVoid(x, floor, family, width);
+        return Crosses(bank.X) || (bank.AdditionalShafts?.Any(s => s != null && Crosses(s.X)) ?? false);
     }
 
-    public bool CrossesLobbyVoid(int x, int floor, TransportFamily family)
+    public bool CrossesLobbyVoid(int x, int floor, TransportFamily family, int? widthBays = null)
     {
         var rule = _ruleset.PlacementFor(family);
         return (ConstructionWorld.SpanMask(x - rule.HorizontalClearanceBays,
-            x + rule.WidthBays + rule.HorizontalClearanceBays) & _world.LobbyVoidMask(floor)) != 0;
+            x + (widthBays ?? rule.WidthBays) + rule.HorizontalClearanceBays) & _world.LobbyVoidMask(floor)) != 0;
     }
 
     public int ConnectionWidth(StairDefinition connection) =>
         connection.LegacyNarrow ? 1 : _ruleset.PlacementFor(Family(connection)).WidthBays;
+
+    public int LaneWidth(BankDefinition bank) =>
+        HighCapacityLift.Find(bank.TypeId)?.Width ?? _ruleset.PlacementFor(Family(bank)).WidthBays;
+
+    private bool BankCoversBay(Bank bank, int x)
+    {
+        // A removed high-capacity car leaves its lane and roof drive in place.
+        var d = bank.Definition;
+        int width = LaneWidth(d);
+        if (x >= d.X && x < d.X + width) return true;
+        foreach (var shaft in d.AdditionalShafts ?? [])
+            if (x >= shaft.X && x < shaft.X + width) return true;
+        return false;
+    }
+
+    private bool BankOccupies(Bank bank, int x, int floor) =>
+        floor >= bank.Definition.MinFloor && floor <= bank.Definition.MaxFloor && BankCoversBay(bank, x);
+
+    /// <summary>Inspect the automatic drive above each shaft. It never occupies a room or a landing.</summary>
+    public BankView? MachineryAt(int x, int floor)
+    {
+        foreach (var bank in _banks.Values)
+            if (bank.Definition.MachineryFloor == floor && BankCoversBay(bank, x)) return DescribeBank(bank);
+        return null;
+    }
 
     // The hammer queries the pointer every frame. Avoid building unrelated car,
     // passenger and bank snapshots just to determine which layer is under it.
     public BankView? BankAt(int x, int floor)
     {
         foreach (var bank in _banks.Values)
-        {
-            var d = bank.Definition;
-            if (floor < d.MinFloor || floor > d.MaxFloor) continue;
-            int width = _ruleset.PlacementFor(Family(d)).WidthBays;
-            foreach (var car in bank.Cars.Values)
-                if (x >= car.X && x < car.X + width) return DescribeBank(bank);
-        }
+            if (BankOccupies(bank, x, floor)) return DescribeBank(bank);
         return null;
     }
 
@@ -88,12 +109,19 @@ public sealed partial class TransportSystem
     public IReadOnlyList<PlacementFootprint> FootprintsFor(BankDefinition bank)
     {
         var rule = _ruleset.PlacementFor(Family(bank));
+        int width = LaneWidth(bank);
+        int height = bank.MaxFloor - bank.MinFloor + 1;
+        var landings = LandingsFor(bank);
+        // A car may open a new door on a previously bypassed express level.
+        // Reserve that clearance only at the lane actually serving the stop.
+        _banks.TryGetValue(bank.Id, out var installed);
+        IEnumerable<int> Doors(int x) => installed == null ? landings :
+            landings.Union(installed.Cars.Values.Where(c => c.X == x).SelectMany(c => c.Stops));
         return ShaftDefinitions(bank).Select(lane => lane.X).Distinct().SelectMany(x =>
-            new[] { new PlacementFootprint(PlacementChannel.StructuralSupport, x, bank.MinFloor, rule.WidthBays, bank.MaxFloor - bank.MinFloor + 1),
-                new PlacementFootprint(PlacementChannel.TransportInstallation, x, bank.MinFloor, rule.WidthBays,
-                    bank.MaxFloor - bank.MinFloor + 1, rule.MinimumTransitGapBays) }
-            .Concat(LandingsFor(bank).Select(floor => new PlacementFootprint(PlacementChannel.Landing,
-                x - rule.HorizontalClearanceBays, floor, rule.WidthBays + 2 * rule.HorizontalClearanceBays, 1)))).ToArray();
+            new[] { new PlacementFootprint(PlacementChannel.StructuralSupport, x, bank.MinFloor, width, height),
+                new PlacementFootprint(PlacementChannel.TransportInstallation, x, bank.MinFloor, width, height, rule.MinimumTransitGapBays) }
+            .Concat(Doors(x).Select(floor => new PlacementFootprint(PlacementChannel.Landing,
+                x - rule.HorizontalClearanceBays, floor, width + 2 * rule.HorizontalClearanceBays, 1)))).ToArray();
     }
 
     /// <summary>Tenant/transport compatibility only; the world remains responsible for room/room and slab validation.</summary>
@@ -151,11 +179,28 @@ public sealed partial class TransportSystem
     public CommandResult ValidateInstallBank(BankDefinition definition, long costMinor = 0)
     {
         var valid = ValidateBank(definition);
-        return valid.Success ? ValidateConstructionCharge(costMinor, "Elevator installation is valid.") : valid;
+        if (!valid.Success) return valid;
+        if (HighCapacityLift.Find(definition.TypeId) is { } large)
+        {
+            if (CheckPermit == null && _world.Rank < 3)
+                return Fail("High-capacity elevators require rank 3.");
+            if (!large.Express && !definition.Stops.SequenceEqual(PrepareLargeBank(definition).Stops))
+                return Fail("The all-stop bank must serve every available floor.");
+            long price = large.CostMinor(definition.MinFloor, definition.MaxFloor, 1 + (definition.AdditionalShafts?.Length ?? 0), definition.CarsPerShaft);
+            if (costMinor != 0 && costMinor != price) return new(false, "The bank price has changed. Check the current quote.", price);
+            costMinor = price;
+        }
+        return ValidateConstructionCharge(costMinor, "Elevator installation is valid.");
     }
     public CommandResult ValidateRemoveBank(int bankId, bool recover = false)
     {
         if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
+        if (HighCapacityLift.IsLarge(bank.Definition.TypeId))
+        {
+            if (bank.Cars.Values.Any(c => c.State is not (CarState.Idle or CarState.OutOfService)))
+                return Fail("Wait for each car to finish its trip and stop before removing this bank.");
+            recover = false;
+        }
         if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)
             || !recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
             return Fail(bank.OutOfService
@@ -182,7 +227,7 @@ public sealed partial class TransportSystem
             if (_world.Rooms.Any(r => r.DefinitionId == "lift-machinery-room" &&
                 r.Floor >= part.Floor && r.Floor < part.Floor + part.Height &&
                 r.X < part.X + part.Width && r.X + _world.RoomWidth(r) > part.X))
-                return Fail("Keep the Lift Machinery Room clear of transport and landing space.");
+                return Fail("Keep the Lift Service Workshop clear of transport and landing space.");
             var needed = ConstructionWorld.SpanMask(part.X, part.X + part.Width);
             for (var floor = part.Floor; floor < part.Floor + part.Height; floor++)
             {

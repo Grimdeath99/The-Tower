@@ -192,6 +192,14 @@ public partial class Main
             stack.AddChild(Wrap($"{state}  ·  {bank.Waiting:N0} waiting" + (bank.LongestWait.HasValue ? $"  ·  longest {bank.LongestWait:N0} s" : ""),
                 15,IssueColor(bank.Unavailable ? 2 : bank.Overloaded ? 1 : 0)));
             stack.AddChild(Text($"Shared seats  ·  {bank.Riders} / {bank.Seats}   {Score(bank.Utilization * 100,"%")}",15,Muted));
+            if (Session.InspectLargeBank(bank.BankId) is { } large)
+            {
+                stack.AddChild(Wrap($"{large.Spec.Name} · {large.Onboard}/{large.Seats} aboard · {large.Waiting} waiting · " +
+                    $"{large.EnabledPower} kW · {Money(large.DailyUpkeepMinor)}/day", 15, Ink));
+                foreach (var lane in large.Cars)
+                    stack.AddChild(Wrap($"Shaft {lane.ShaftId} · Car {lane.Slot} · {lane.PassengerCount}/{lane.Capacity} · " +
+                        $"{(lane.PowerLost ? "No power" : lane.State.ToString())} · {lane.DrawFloor:0.0} → {FloorName(lane.TargetFloor)} · {lane.RemainingTicks}s", 14, Muted));
+            }
             _analyticsBody.AddChild(Surface(stack,"10253a",10,7));
         }
         Note("Overload means a selected stop has more people waiting than active seats in the bank. Seat use includes all riders.");

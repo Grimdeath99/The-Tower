@@ -22,7 +22,7 @@ public sealed partial class GameSession
     public bool WiredOnline { get; private set; } = true;
     public bool AppsOnline { get; private set; } = true;
     public long UtilityExpenseTodayMinor => _plantDay == Day ? _plantCosts : 0;
-    private bool Metered => _plant.Count > 0 || !GridOnline || !WiredOnline || !AppsOnline || _serviceLinks.Any(UtilityLink);
+    private bool Metered => _plant.Count > 0 || !GridOnline || !WiredOnline || !AppsOnline || _serviceLinks.Any(UtilityLink) || Transport.HasLargeBanks;
     private const int UtilityFit = 60;
     private static double FullStore(string kind) => kind switch
     {
@@ -102,7 +102,6 @@ public sealed partial class GameSession
 
     // The existing critical drive rating is in kW. Reserve one feed per
     // enabled car or escalator pair before admitting the next passenger.
-    private const double DriveKw = 4;
     private static readonly IReadOnlySet<TransportSystem.Drive> NoOutages = new HashSet<TransportSystem.Drive>();
     private IReadOnlySet<TransportSystem.Drive>? _lastOutages;
 
@@ -220,7 +219,7 @@ public sealed partial class GameSession
                 AppsOnline,sun,rain,Math.Max(500,World.SiteWidth*18*share),Math.Max(10,World.SiteWidth*.5*share),
                 Power:baseUnits*4,Water:baseUnits*.55,Pressure:connected?24:-11,
                 Air:baseUnits*12,Cooling:baseUnits*5,Heating:baseUnits*5,Fibre:baseUnits*.12,Waste:baseUnits*.65,
-                CriticalPower:drives[zone].Count() * DriveKw,
+                CriticalPower:drives[zone].Sum(d => d.Kilowatts),
                 WaterConnected:connected,DataConnected:connected);
             inputs[zone]=input;
         }
@@ -237,7 +236,7 @@ public sealed partial class GameSession
             double available = output[group.Key].CriticalPowerServed;
             foreach (var drive in group)
             {
-                if (available + 1e-8 >= DriveKw) available -= DriveKw;
+                if (available + 1e-8 >= drive.Kilowatts) available -= drive.Kilowatts;
                 else outages.Add(drive);
             }
         }

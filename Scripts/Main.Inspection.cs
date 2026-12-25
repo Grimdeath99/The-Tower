@@ -195,11 +195,18 @@ public partial class Main
         var car = view.Cars.FirstOrDefault(c => c.CarId == SelectedCarId) ?? view.Car; var definition = view.Bank.Definition;
         _locateSelection.Disabled = false;
         _manageSelection.Disabled = false; _manageSelection.Text = "Configure bank";
-        var stops = string.Join(", ", definition.Stops.Select(FloorName));
+        SelectedCarId = car.CarId;
+        var stops = string.Join(", ", car.Stops.Select(FloorName));
+        var standby = car.StandbyFloor is int floor ? FloorName(floor) : "Hold position";
+        if (car.StandbySchedule != null) standby = $"{Session.Transport.ActiveStandbyPeriod} · {standby}";
         var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : string.Join("\n", view.HallCalls.Select(q =>
             $"{FloorName(q.Floor)} {(q.Direction > 0 ? "↑" : "↓")}: {q.WaitingCount} waiting · oldest {q.OldestWaitTicks}s"));
-        _inspector.Text = $"BANK {bankId} · CAR {car.CarId}\nLane {car.ShaftId} · bay {car.X + 1}\n{car.State}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
-            $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", (definition.Landings ?? []).Select(FloorName))}\nEnabled stops: {stops}\n" +
+        string extra = Session.InspectLargeBank(bankId) is { } high ?
+            $"Bank load {high.Onboard}/{high.Seats} · {high.Waiting} queued · oldest {high.OldestWaitTicks}s\n" +
+            $"Phase remaining {car.RemainingTicks}s · {high.EnabledPower} kW supplied\n" +
+            $"Installed value {Money(high.ConstructionMinor)} · {Money(high.DailyUpkeepMinor)}/day\n" : "";
+        _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{(car.Returning ? "Returning" : car.State.ToString())} · Standby: {standby}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
+            $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", Session.Transport.AvailableCarLandings(bankId, car.CarId).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +
             "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => Session.Transport.Ruleset.Allows(activity,

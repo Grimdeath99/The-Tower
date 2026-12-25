@@ -69,6 +69,8 @@ Open **Operations → Businesses** and select a shop, restaurant or café. **Ord
 
 Use **Operations → Staff** to find understaffed workplaces. **Set staffing** previews daily wages. Midnight billing uses the staffing level then in effect. The depot’s **Crew** tab lists deployed workers and their jobs. Dispatch is automatic. Office workers belong to their employer.
 
+**Transport → [Elevator Management](ELEVATOR_MANAGEMENT.md)** opens up to eight independent car slots for the selected shaft. Use **F10** or double-click a shaft to go straight to the editor. Use **Standby floor → By time** for a [daily schedule](ELEVATOR_MANAGEMENT.md#daily-standby-schedules) or **All day** for a fixed floor or Hold. Check shaft coverage before applying a new route or suspending a car.
+
 **Policies → Review or change bank access** opens the elevator controls for one bank. Review passenger and duty routes before a change. The policy covers every car and stop in that bank. Set staffing separately for each facility.
 
 ### Restaurants and coffee shops

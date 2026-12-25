@@ -87,9 +87,23 @@ public partial class Main
         return _utilityTabBar;
     }
 
+    // The historical equipment labels contribute to the catalogue fingerprint in saves.
+    private const string WorkshopId = "lift-machinery-room";
+    private const string WorkshopTitle = "Lift Service Workshop";
+    private static UtilityDefinition UtilityDisplayInfo(UtilityDefinition unit) => unit.Id == WorkshopId
+        ? unit with
+        {
+            Name = WorkshopTitle,
+            Role = "Optional. Lift machinery is included one floor above the top stop.",
+            Connections = "At the top stop, leave one clear bay between the workshop and the bank."
+        } : unit;
+
+    private static FacilityDefinition UtilityDisplay(FacilityDefinition d) => d.Id == WorkshopId
+        ? d with { Name = WorkshopTitle } : d;
+
     private IEnumerable<FacilityDefinition> FilterUtilities(IEnumerable<FacilityDefinition> matches)
     {
-        var rooms = matches.ToArray();
+        var rooms = matches.Select(UtilityDisplay).ToArray();
         bool InGroup(FacilityDefinition d, string key) => key == "all" ||
             string.Equals(UtilityGroup(d.Id), key, StringComparison.OrdinalIgnoreCase);
         foreach (var (key, button) in _utilityTabs)
@@ -109,7 +123,7 @@ public partial class Main
 
     private static string UtilityTerms(UtilityDefinition unit) =>
         $"{unit.Group} {unit.Role} {unit.Capacity} {unit.Connections}" +
-        (unit.Group == "Climate" ? " HVAC" : "");
+        (unit.Group == "Climate" ? " HVAC" : unit.Id == WorkshopId ? " " + WorkshopTitle + " optional" : "");
 
     private void UtilityCard(VBoxContainer card, FacilityDefinition d, BusinessRule rule)
     {
@@ -124,6 +138,7 @@ public partial class Main
         Line($"{ExactMoney(d.CostMinor)}   ·   {ExactMoney(rule.UpkeepMinor)} / day", new Color("a5eac5"), 14);
         if (unit != null)
         {
+            unit = UtilityDisplayInfo(unit);
             Line(unit.Capacity, Ink, 14);
             Line(unit.Role, Muted);
             Line(unit.Connections, Accent);
@@ -142,8 +157,10 @@ public partial class Main
         }
     }
 
-    private static string UtilityGuide(UtilityDefinition unit, string gate) =>
-        $"{unit.Name}  ·  {unit.Group}\n{unit.Role}\n{unit.Capacity}\n\n" +
+    private static string UtilityGuide(UtilityDefinition unit, string gate)
+    {
+        unit = UtilityDisplayInfo(unit);
+        return $"{unit.Name}  ·  {unit.Group}\n{unit.Role}\n{unit.Capacity}\n\n" +
         $"PLACEMENT\n{unit.Width} × 1  ·  {ExactMoney(unit.CostMinor)}  ·  Rank {unit.Rank}\n" +
         (gate.Length == 0 ? "" : gate + "\n") + unit.Connections + "\n" +
         (unit.Roof ? "Keep the roof above this room clear. " : "") +
@@ -151,13 +168,14 @@ public partial class Main
         $"OPERATION\n{UtilityStaff(unit.Staff)}  ·  Peak draw {unit.Draw} kW  ·  Noise {unit.Noise}\n" +
         $"Upkeep {ExactMoney(unit.UpkeepMinor)} / day before wages and supplies.\n" +
         "Use Building health for priority, repairs and shutdowns. Inspect a room to check local service.";
+    }
 
     private void BeginUtilityMove(RoomInstance room)
     {
         if (IsPlanning) { SetStatus("Finish the blueprint before relocating equipment."); return; }
         SetTool("room", room.DefinitionId);
         MovingUtility = room.Id;
-        _toolLabel.Text = "MOVE  /  " + Catalog.Get(room.DefinitionId).Name.ToUpperInvariant();
+        _toolLabel.Text = "MOVE  /  " + UtilityDisplay(Catalog.Get(room.DefinitionId)).Name.ToUpperInvariant();
         SetStatus("Choose a clear destination. The existing room stays in place until you click. Escape cancels.");
     }
 

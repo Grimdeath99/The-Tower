@@ -1,3 +1,5 @@
+using VerticalDistrict.Core.Transport;
+
 namespace VerticalDistrict.Core.Simulation;
 
 public sealed partial class GameSession
@@ -52,17 +54,25 @@ public sealed partial class GameSession
             Require(batch != null && batch.Day == _billing.LastSettledDay + index + 1
                 && batch.DueTick == checked(FirstBillingTick + (batch.Day - 1) * 86400) && batch.DueTick <= Tick
                 && batch.Obligations != null && batch.Obligations.Length >= 1
-                && batch.Obligations.Length <= checked(World.Rooms.Count * 3 + 1), "Invalid outstanding billing period.");
+                && batch.Obligations.Length <= checked(World.Rooms.Count * 3 + 1 + World.SiteWidth * (ConstructionWorld.MaxFloor + 1) / 3), "Invalid outstanding billing period.");
             var identities = new HashSet<(long?, string)>();
+            var lanes = new HashSet<string>();
             for (var obligationIndex = 0; obligationIndex < batch.Obligations.Length; obligationIndex++)
             {
                 var obligation = batch.Obligations[obligationIndex];
                 Require(obligation != null && !string.IsNullOrWhiteSpace(obligation.Description)
-                    && identities.Add((obligation.RoomId, obligation.Category)), "Missing or repeated billing obligation.");
+                    && (obligation.Category == "Operations.ElevatorUpkeep" ? lanes.Add(obligation.Description)
+                        : identities.Add((obligation.RoomId, obligation.Category))), "Missing or repeated billing obligation.");
                 if (obligationIndex == batch.Obligations.Length - 1)
                 {
                     Require(obligation is { RoomId: null, AmountMinor: 0, Category: "Billing.Settlement" }
                         && obligation.Description == $"Day {batch.Day}: recurring billing settled.", "Missing pending settlement marker.");
+                    continue;
+                }
+                if (obligation.Category == "Operations.ElevatorUpkeep")
+                {
+                    Require(obligation.RoomId == null && obligation.TenantId == null &&
+                        ValidLaneBill(obligation.AmountMinor, obligation.Description, batch.Day), "Invalid frozen elevator bill.");
                     continue;
                 }
                 Require(obligation.RoomId.HasValue && Room(obligation.RoomId.Value) is { }, "A pending bill references a missing room.");
@@ -88,6 +98,11 @@ public sealed partial class GameSession
         }
     }
 
+    private static bool ValidLaneBill(long amount, string description, long day) =>
+        (amount == -HighCapacityLift.Large.DailyUpkeepMinor || amount == -HighCapacityLift.ExpressLarge.DailyUpkeepMinor)
+        && description.StartsWith($"Day {day}: bank ", StringComparison.Ordinal)
+        && description.EndsWith(" Elevator.", StringComparison.Ordinal);
+
     private void ValidateFinancialEntries()
     {
         var built = new HashSet<long>();
@@ -95,6 +110,10 @@ public sealed partial class GameSession
         foreach (var entry in World.Ledger)
         {
             if (entry.Category is "Construction.Room" or "Construction.Lobby" && entry.EntityId.HasValue) built.Add(entry.EntityId.Value);
+            if (entry.Category == "Operations.ElevatorUpkeep")
+                Require(entry.EntityId == null && entry.Sequence < _currentPeriodFirstSequence
+                    && (entry.AmountMinor == -HighCapacityLift.Large.DailyUpkeepMinor ||
+                        entry.AmountMinor == -HighCapacityLift.ExpressLarge.DailyUpkeepMinor), "Invalid elevator expense.");
             if (FinanceClassification.IsBusinessPosting(entry.Category))
             {
                 Require(entry.EntityId.HasValue && built.Contains(entry.EntityId.Value)
@@ -133,6 +152,11 @@ public sealed partial class GameSession
             foreach (var entry in Entries(period.FirstSequence, period.LastSequence))
                 Require(!World.UsesSimulationTimestamp(entry) || entry.TimestampTicks >= previousCloseTick && entry.TimestampTicks <= endTick,
                     "Financial period contains an entry outside its settlement boundaries.");
+            var laneBills = Entries(period.FirstSequence, period.LastSequence)
+                .Where(e => e.Category == "Operations.ElevatorUpkeep").ToArray();
+            Require(laneBills.All(e => e.TimestampTicks >= endTick && ValidLaneBill(e.AmountMinor, e.Description, period.Day))
+                && laneBills.Select(e => e.Description).Distinct().Count() == laneBills.Length,
+                "Invalid or repeated daily elevator bill.");
             var newBills = Entries(period.FirstSequence, period.LastSequence)
                 .Where(e => e.Category is "Operations.FacilityUpkeep" or "Operations.Wages").ToArray();
             Require(newBills.All(e => e.TimestampTicks >= endTick)

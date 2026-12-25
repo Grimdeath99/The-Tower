@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="VerticalDistrict.Transport.Tests" />
     <InternalsVisibleTo Include="VerticalDistrict.Management.Tests" />
     <InternalsVisibleTo Include="VerticalDistrict.Progression.Tests" />
     <InternalsVisibleTo Include="VerticalDistrict.Simulation.Tests" />

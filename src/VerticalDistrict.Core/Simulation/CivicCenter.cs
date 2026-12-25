@@ -33,8 +33,7 @@ public sealed partial class GameSession
             && OperationFor(r.Id) is { Open: true, Staff: > 0 });
         if (Entrance == null) return CivicMilestone.Lobby;
         if (!World.Floors.Any(f => f > 0)) return CivicMilestone.UpperFloor;
-        if (!Transport.Banks.Any(b => !b.IsOutOfService && !b.Definition.ServiceOnly
-            && b.Definition.Stops.Contains(0) && b.Definition.Stops.Any(f => f > 0))) return CivicMilestone.Elevator;
+        if (!Transport.HasActiveCar(false, stops => stops.Contains(0) && stops.Any(f => f > 0))) return CivicMilestone.Elevator;
         if (World.Rooms.Count(r => r.DefinitionId == "office" && r.Floor > 0 && IsAccessible(r.Id)) < 4)
             return CivicMilestone.Offices;
         if (!Staffed("utility-room")) return CivicMilestone.Utility;

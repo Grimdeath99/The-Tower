@@ -11,6 +11,7 @@ public partial class Main
     private void RefreshBindingHints()
     {
         _prestigeKey = BoundKey("prestige");
+        _liftPickerButton.Text = $"Bank options  ·  {BoundKey("elevators")}";
         DistrictHints.Set(_prestigeHud, $"Rankings · {_prestigeKey} · See all seven ranks, your progress and the next permit.");
         string BuildHint(string name, string action)
         {
@@ -64,6 +65,8 @@ public partial class Main
             case "floor_down": Canvas.Pan(new Vector2(0, -64 * Canvas.Zoom)); break;
             case "menu": OpenPauseMenu(); break;
             case "prestige": OpenPrestige(); break;
+            case "elevators": OpenLiftPicker(); break;
+            case "lift_management": OpenLiftManagement(); break;
             case "performance": OpenSettings(SettingsOrigin.Gameplay, performance: true); break;
             case "pause":
                 if (_runner.Speed != 0) SwitchSpeed(0);
