@@ -587,7 +587,9 @@ public partial class Main : Control
             if (OS.GetCmdlineUserArgs().Contains("--lift-management-smoke"))
             {
                 await RunLiftManagementSmoke();
-                GD.Print("LIFT_MANAGEMENT_SMOKE_PASS: bank selection, car controls, service plans, daily stop and standby schedules, keyboard and pause.");
+                GD.Print(OS.GetCmdlineUserArgs().Contains("--multi-shaft-only")
+                    ? "MULTI_SHAFT_SMOKE_PASS: selection, conflict, rollback, retry and scaled keyboard and pointer access."
+                    : "LIFT_MANAGEMENT_SMOKE_PASS: bank selection, car controls, service plans, daily stop and standby schedules, copy settings and operating hours, shaft matching and templates, multi-shaft selection and rollback, keyboard and pause.");
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--high-lifts-smoke"))

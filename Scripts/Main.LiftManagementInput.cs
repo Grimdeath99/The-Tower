@@ -50,7 +50,9 @@ public partial class Main
             MoveFleetFocus(focus, key.ShiftPressed ? -1 : 1);
             return true;
         }
-        if (_lmPending != FleetAction.None || _lmBanks.ItemCount == 0) return false;
+        if (_lmBanks.ItemCount == 0) return false;
+        if (_lmAcrossShafts && focus != null && _lmDestList.IsAncestorOf(focus)
+            && MoveDestinationKey(key.Keycode, focus)) return true;
         bool inGrid = focus != null && _lmGrid.IsAncestorOf(focus);
         bool inCars = focus != null && _lmList.IsAncestorOf(focus);
         if (key.Keycode is Key.Pageup or Key.Pagedown && !inGrid)
@@ -63,7 +65,7 @@ public partial class Main
                 return true;
             }
         }
-        if (_lmLandings.Length == 0) return false;
+        if (_lmPending != FleetAction.None || _lmLandings.Length == 0) return false;
         int columns = _lmGrid.Columns;
         int page = columns * Math.Max(1, (int)(_lmGridScroll.Size.Y / (_lmFloors[_lmLandings[0]].Size.Y + 6)));
         int next = key.Keycode switch
@@ -87,12 +89,64 @@ public partial class Main
         return true;
     }
 
+    // Each destination has two independent actions. Rove by row and column
+    // without forcing keyboard users to tab through dozens of shafts.
+    private bool MoveDestinationKey(Key key, Control focus)
+    {
+        bool status = focus == _lmDestStatus[_lmDestCursor];
+        int page = Math.Max(1, (int)(_lmDestScroll.Size.Y / (focus.Size.Y + 5)));
+        int next = key switch
+        {
+            Key.Home => 0,
+            Key.End => _lmDestinations.Count - 1,
+            Key.Pageup => _lmDestCursor - page,
+            Key.Pagedown => _lmDestCursor + page,
+            Key.Up => _lmDestCursor - 1,
+            Key.Down => _lmDestCursor + 1,
+            Key.Left or Key.Right => _lmDestCursor,
+            _ => int.MinValue
+        };
+        if (next == int.MinValue) return false;
+        if (key is Key.Left or Key.Right) status = key == Key.Right;
+        next = Math.Clamp(next, 0, _lmDestinations.Count - 1);
+        var target = status ? _lmDestStatus[next] : _lmDestChecks[next];
+        target.GrabFocus();
+        EnsureFleetFocus(target);
+        return true;
+    }
+
+    private void EnsureFleetFocus(Control next)
+    {
+        if (_lmAcrossShafts && _lmDestList.IsAncestorOf(next))
+        {
+            // Moving to a distant row changes its Y only after the nested
+            // scroll lays out. Keep the viewport, then the new row, in view.
+            _lmDestScroll.EnsureControlVisible(next);
+            if (_lmDestScroll.Size.Y <= _lmScroll.Size.Y)
+                _lmScroll.EnsureControlVisible(_lmDestScroll);
+            else Callable.From(() =>
+            {
+                if (_lmAcrossShafts && IsInstanceValid(next) && next.HasFocus())
+                    _lmScroll.EnsureControlVisible(next);
+            }).CallDeferred();
+        }
+        else if (_lmScroll.IsAncestorOf(next)) _lmScroll.EnsureControlVisible(next);
+    }
+
     // The entire floor matrix is one tab stop. With 250 floors the user
-    // should still be able to reach standby and Apply with two keystrokes.
+    // should still be able to reach standby in one keystroke.
     private void MoveFleetFocus(Control? focus, int step)
     {
-        List<Control> order = [_lmClose];
-        if (_lmBanks.ItemCount != 0)
+        List<Control> order = [_lmClose, _lmCopy, _lmCopyShaft];
+        if (_lmPending == FleetAction.Copy)
+        {
+            if (_lmAcrossShafts)
+                order.AddRange([_lmDestChecks[_lmDestCursor], _lmDestStatus[_lmDestCursor],
+                    _lmDestAll, _lmDestClear, _lmMatching, _lmOneToAll]);
+            order.AddRange(_lmCopyGroups.Values);
+            order.AddRange([_lmConfirm, _lmCancel]);
+        }
+        else if (_lmBanks.ItemCount != 0)
         {
             order.Add(_lmBanks);
             order.AddRange(_lmCars.Values);
@@ -102,12 +156,14 @@ public partial class Main
             if (_lmLandings.Length > 0) order.Add(_lmFloors[_lmLandings[_lmCursor]]);
             order.Add(_lmStandby);
             order.AddRange(_lmPeriods.Values);
-            order.AddRange([_lmAllDay, _lmByTime, _lmApply, _lmReset, _lmConfirm, _lmCancel]);
+            order.AddRange([_lmAllDay, _lmByTime]);
+            order.AddRange(_lmServicePeriods.Values);
+            order.AddRange([_lmApply, _lmReset, _lmConfirm, _lmCancel]);
         }
         order.RemoveAll(control => !control.IsVisibleInTree() || control is BaseButton { Disabled: true });
         int index = focus == null ? -1 : order.IndexOf(focus);
         var next = order[(Math.Max(index, 0) + step + order.Count) % order.Count];
         next.GrabFocus();
-        if (_lmScroll.IsAncestorOf(next)) _lmScroll.EnsureControlVisible(next);
+        EnsureFleetFocus(next);
     }
 }

@@ -6,10 +6,10 @@ public sealed partial class TransportSystem
     // an original stop or opens a new door on an express route.
     internal bool HasActiveCar(bool serviceOnly, Func<int[], bool> matches) =>
         _banks.Values.Any(b => b.Definition.ServiceOnly == serviceOnly &&
-            b.Cars.Values.Any(c => !c.Changing && !IsUnavailable(b, c) && matches(c.Stops)));
+            b.Cars.Values.Any(c => !c.RejectingCalls && !IsUnavailable(b, c) && matches(c.Stops)));
 
     public bool HasCustomStops(int bankId) => _banks.TryGetValue(bankId, out var bank)
-        && bank.Cars.Values.Any(c => c.StopSchedule != null || !c.Stops.SequenceEqual(bank.Definition.Stops));
+        && bank.Cars.Values.Any(c => c.StopSchedule != null || c.PendingStops != null || !c.Stops.SequenceEqual(bank.Definition.Stops));
 
     // Only the paused fleet report needs the cost of counting passengers still approaching a car.
     public IReadOnlyList<CarView> ManagedCars
@@ -36,11 +36,13 @@ public sealed partial class TransportSystem
     }
 
     public CommandResult PreviewCarConfiguration(int bankId, int carId, int[] stops, int? standbyFloor,
-        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false)
+        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false,
+        ServiceSchedule? serviceSchedule = null, bool allDayService = false)
     {
         if (!_banks.TryGetValue(bankId, out var bank) || !bank.Cars.TryGetValue(carId, out var car))
             return Fail("Select an installed car.");
         var d = bank.Definition;
+        if (allDayService && serviceSchedule != null) return Fail("Choose either all-day or timed service.");
         if (allDayStops && stopSchedule != null) return Fail("Choose either all-day or timed stops.");
         if (schedule != null && standbyFloor.HasValue) return Fail("Choose either all-day or timed standby.");
         var plan = allDayStops ? null : stopSchedule ?? car.StopSchedule;
@@ -70,7 +72,7 @@ public sealed partial class TransportSystem
             return Fail("Choose a served floor or Hold for each period, without an all-day destination.");
         var ordered = stops.Order().ToArray();
         // A standby edit never changes a current trip, queue assignment or route version.
-        if (!car.Changing && ordered.SequenceEqual(car.Stops)) return Ok("Standby setting is valid.");
+        if (ordered.SequenceEqual(car.PendingStops ?? car.Stops) && (!car.Changing || car.PendingStops != null)) return Ok("Standby setting is valid.");
         if (car.State is not (CarState.Idle or CarState.OutOfService) || car.Passengers.Count > 0 ||
             AssignedOrWaiting(bankId).Any(j => j.AssignedCarId == carId))
             return Fail("Wait for this car to stop and clear its riders and assigned calls before editing stops.");
@@ -90,30 +92,17 @@ public sealed partial class TransportSystem
     }
 
     public CommandResult ConfigureCar(int bankId, int carId, int[] stops, int? standbyFloor,
-        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false)
+        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false,
+        ServiceSchedule? serviceSchedule = null, bool allDayService = false)
     {
-        var result = PreviewCarConfiguration(bankId, carId, stops, standbyFloor, schedule, stopSchedule, allDayStops);
+        var result = PreviewCarConfiguration(bankId, carId, stops, standbyFloor, schedule, stopSchedule, allDayStops,
+            serviceSchedule, allDayService);
         if (!result.Success) return result;
         var bank = _banks[bankId];
         var car = bank.Cars[carId];
-        if (allDayStops || stopSchedule != null) _scheduledNetworks = null;
-        car.StopSchedule = allDayStops ? null : stopSchedule?.Sorted() ?? car.StopSchedule;
-        car.StandbySchedule = schedule;
-        car.StandbyFloor = schedule == null ? standbyFloor : schedule.For(ActiveStandbyPeriod);
-        if (car.StopSchedule is { } plan)
-        {
-            ReconcileService(bank, car, plan.For(ActiveStandbyPeriod));
-            return Ok($"Car {car.Slot} settings saved.");
-        }
-        var ordered = stops.Order().ToArray();
-        if (car.Changing || !ordered.SequenceEqual(car.Stops))
-        {
-            car.Changing = false;
-            car.Stops = ordered;
-            car.TravelStartFloor = car.TargetFloor = car.Floor;
-            car.Direction = 0;
-            Changed();
-        }
+        var routes = allDayStops ? null : stopSchedule?.Sorted() ?? car.StopSchedule;
+        var service = allDayService ? null : serviceSchedule ?? car.ServiceSchedule;
+        if (ApplyPreferences(bank, car, new(stops.Order().ToArray(), routes, standbyFloor, schedule, service))) Changed();
         return Ok($"Car {car.Slot} settings saved.");
     }
 }

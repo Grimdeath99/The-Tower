@@ -1,6 +1,6 @@
 # Elevator Management
 
-Give each car its own [daily passenger stops](#passenger-stops-by-time) and [standby schedule](#daily-standby-schedules). A shaft holds up to eight cars.
+Give each car its own [daily passenger stops](#passenger-stops-by-time) and [standby schedule](#daily-standby-schedules). A shaft holds up to eight cars. [Copy settings to one or more shafts](#copy-to-shafts), [copy settings within a shaft](#copy-settings-within-a-shaft) or give each car its own [service hours](#service-hours).
 
 **Build with F9.** Open **Build → Transport → Bank options**. Choose Large Capacity or Express Large Capacity and set the lowest and highest floors. **Shafts** sets the physical width of the bank. **Cars per shaft** sets how many cars each shaft contains, from one to eight. Check the price, seats, power and daily upkeep, then choose **Place shaft**. Dragging directly from the regular build tools starts with one shaft and one car.
 
@@ -11,6 +11,89 @@ Give each car its own [daily passenger stops](#passenger-stops-by-time) and [sta
 **Select on the map.** Cars share one visible shaft and run on separate paths in depth. They can pass each other and use the same landing at the same time. Zoom in to see the numbered car bands. Double-click a band to open that car, or double-click the surrounding shaft to select its fleet. A floor has doors if any installed car in the shaft serves it.
 
 ![Two adjacent shafts at G with eight numbered cars in each](lift-management-bands.png)
+
+## Copy to shafts
+
+1. Open **F10** and choose the source shaft. To use one car as a template, select it. **Apply** or **Reset** any pending edits.
+2. Choose **Copy to shafts**. The first destination starts checked. Check any combination of shafts or use **Select all** and **Clear**. You can include parallel shafts in the same bank and shafts in other wings. Empty shafts and the source stay out of the list.
+3. Choose **Match car numbers** to transfer each car's own plan or **Car 6 to all** to use the selected car for everyone. The template button shows the selected car's number.
+4. Choose **COPY** or **KEEP** for stopping floors, standby floors and the On/Off schedule. The same choices apply to every selected shaft. **KEEP** preserves each recipient’s individual settings.
+5. The header counts selected shafts, available shafts and receiving cars. Select any row’s **status** to see its four-period forecast without checking or unchecking it. Only a conflict in a checked shaft can block the copy.
+6. Confirm once with **Copy to 3 shafts** or the count shown. For one selected shaft the button shows the receiving car count instead. **Cancel** or **Esc** returns to the source with no changes.
+
+![Car 6 supplying all 18 cars in three of twelve shafts, with the third shaft's Night closure in the forecast](lift-management-multi-template.png)
+
+### Example with 18 recipients
+
+| Checked destination | Match car numbers | Car 6 to all |
+|---|---|---|
+| 8 installed cars | Cars 1–8 receive their counterparts' plans | All 8 receive Car 6's plan |
+| 6 installed cars | Cars 1–6 receive their counterparts' plans | All 6 receive Car 6's plan |
+| 4 installed cars | Cars 1–4 receive their counterparts' plans | All 4 receive Car 6's plan |
+
+In this example the source has eight cars. Selecting all three destinations gives 18 recipients, even though the last shaft has no Car 6. The forecast shows the inspected shaft only. Hover over lost coverage to see the affected floors.
+
+**Keyboard controls** let you reach a long list without tabbing through every row. Use Up, Down, Home, End, Page Up and Page Down to move through shafts. Right moves to the status column. Left returns to the checkbox. Press Enter to activate the focused control. Tab moves between the list, bulk controls, pairing, settings and confirmation.
+
+![Matching cars 1 and 3 while leaving cars 2 and 8 alone in the second shaft](lift-management-shaft-sparse.png)
+
+### How gaps in car numbers work
+
+Suppose the source has Cars 1, 3 and 6. The destination has Cars 1, 2, 3 and 8.
+
+| Destination | Match car numbers | Car 6 to all |
+|---|---|---|
+| Car 1 | Uses Car 1 | Uses Car 6 |
+| Car 2 | Keeps its settings | Uses Car 6 |
+| Car 3 | Uses Car 3 | Uses Car 6 |
+| Car 8 | Keeps its settings | Uses Car 6 |
+
+In matching mode, Car 6 has no match. **Car 6 to all** still works because it only needs Car 6 in the source shaft. No cars are bought, removed or renumbered.
+
+### Check the destination before confirming
+
+Each stop must exist at the same physical level in the destination. The game checks every period, including Off hours. Basements, G and upper floors retain their exact levels. Express Large Capacity can use consecutive supported stops. If any recipient has an invalid floor or standby choice, the entire copy is blocked. Correct the conflict or change which groups you copy.
+
+For an office shaft serving G–24 and a hotel shaft starting on 25, set **Stopping floors** and **Standby floors** to **KEEP** and **On/Off schedule** to **COPY**. The hotel cars adopt the office hours while keeping their own routes and standby floors.
+
+![Car 6 as a template with an intentional overnight closure in the destination shaft](lift-management-shaft-template.png)
+
+The forecast includes unchanged destination cars and excludes suspended cars. Other shafts may still serve the lost floors. A period with **No service** can be confirmed. Existing riders finish their journeys. If a closure leaves a queued passenger without an alternate route, the request keeps its original place through the closure and reload.
+
+After confirmation, the source stays selected. The copy is free and happens once. All shafts keep their equipment, power connections, manual suspensions and independent settings.
+
+![A shorter shaft is checked, blocking all transfers until the requested floors or the selection change](lift-management-multi-conflict.png)
+
+If a shaft loses a landing between preview and confirmation, the game checks again and leaves all cars unchanged. The review stays open. Uncheck the incompatible shaft or change groups and retry. A warning about lost coverage or a closure still allows confirmation.
+
+## Copy settings within a shaft
+
+1. Press **F10**, choose a shaft and select the car with the settings you want. A moving, scheduled-off or suspended car can be the source. **Apply** any edits or **Reset** them first.
+2. Select **Copy to all cars** beside Close. This requires at least two installed cars in the shaft. Check the names at the top. The list skips the source, empty slots and every other shaft.
+3. All three groups start on **COPY**. Click one to switch to **KEEP**. Each recipient keeps its own choices for that group.
+4. Review the four time periods. **Lost floors** lists floors this shaft would stop serving. **No service** means the entire shaft would close for that period. You can accept an intentional closure.
+5. Choose **Copy to 7 cars** for a full shaft. The button shows the actual number of recipients. **Cancel** or **Esc** returns to the source with no changes.
+
+![Car 6 in Shaft 1 with seven recipients, four coverage forecasts and a Night closure](lift-management-copy.png)
+
+| Group | COPY applies |
+|---|---|
+| Stopping floors | The all-day list or all four lists, including stops saved for Off periods |
+| Standby floors | The fixed choice or all four choices, including Hold |
+| On/Off schedule | The service switch for each period. A source with every switch On clears scheduled closures. |
+
+In this example, Car 6 serves six floors each morning, twelve at lunch and ten in the evening. Copying all three groups closes the shaft at night. To keep the other seven cars running at night, switch **On/Off schedule** to **KEEP**. To synchronize hours while preserving express and local routes, set both floor groups to **KEEP**.
+
+If a standby floor would become unreachable, the review names the car, period and floor. Choose **COPY** for both floor groups or cancel and edit the affected car first. The game checks every car and all four periods before changing any settings. Coverage counts distinct floors and excludes suspended cars. Temporary power cuts and trips in progress can delay actual service.
+
+Copying is free. Cars finish existing rides and [change routes safely](#changing-stops-during-a-trip), even when copying an all-day list. The source stays selected. Future edits affect only the car you edit.
+
+## Service hours
+
+Under **Car service**, select Morning, Lunch, Evening or Night to toggle that period, then choose **Apply**. The tower keeps its current time while you preview other periods. Passenger stops and standby choices remain saved for Off hours.
+
+- **Off** stops new calls immediately. Passengers aboard finish their trips. An empty car completes its current segment and waits. It draws no drive power while parked, and daily upkeep continues.
+- **On** lets the empty car reach its new route and accept calls when power and maintenance allow. A manual suspension stays in effect until you resume the car.
 
 ## Give each car a route
 
@@ -102,7 +185,7 @@ These choices fit the routes above. You can mix scheduled and all-day cars, incl
 
 ## When a change is blocked
 
-- **All-day route changes** require a stationary car with no riders or assigned queue. Keep at least two distinct landings, including the car's current floor. To drop the current floor, first apply a different standby floor, then run the tower until the car gets there.
+- **Direct edits to all-day stops** require a stationary car with no riders or assigned queue. Keep at least two distinct landings, including the car's current floor. To drop the current floor, first apply a different standby floor, then run the tower until the car gets there.
 - If a **floor is missing**, check that the shaft reaches it and has a supported landing there. You can [extend either high-capacity model](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops) and enable consecutive stops.
 - **Standby** can change during a trip. It preserves riders, assignments and elapsed travel time. A returning car finishes its current segment before responding to a new call. It skips empty door cycles. Hold position cancels further automatic returns.
 - **Suspend car** lets a high-capacity car clear safely. Confirm, close the panel and advance time. Riders get off at a safe landing and waiting passengers seek another route. Choose **Resume car** after editing. Suspension stops power demand and keeps daily upkeep. A power outage also lets a moving car finish its current segment.
@@ -110,7 +193,7 @@ These choices fit the routes above. You can mix scheduled and all-day cars, incl
 
 ## Add or replace cars
 
-Select the **shaft** first. Choose a car with the stops you want to copy and press **Add car**. Check the charge, then choose **Confirm**. The new car copies the saved stops, including all four lists for a timed car, and starts on **All day → Hold position**, even when the source car has a schedule. **Cancel** leaves funds and reservations unchanged. A full shaft disables Add car. A ninth purchase is rejected before billing.
+Select the **shaft** first. Choose a car with the stops you want to copy and press **Add car**. Check the charge, then choose **Confirm**. The new car copies the saved stops, including all four lists for a timed car, and starts with all service switches On and **All day → Hold position**, even when the source car has a schedule. **Cancel** leaves funds and reservations unchanged. A full shaft disables Add car. A ninth purchase is rejected before billing.
 
 ![Refilling slot 4 from car 6 in the same shaft](lift-management-add.png)
 
@@ -146,4 +229,4 @@ Existing Local, Express, Deluxe and Service elevators also support up to eight c
 | Esc | Cancel confirmation first, then close |
 | F6 | Open [interface settings](INTERFACE.md) |
 
-Use the regular tower save browser. Saves retain car numbers, all four stop lists, standby choices, empty shafts, passengers, queue times and partially completed route changes. Use this version or a later compatible version to open a save containing timed stops. Older saves keep the existing all-day floor or Hold. Cars without individual settings use their original bank stops and Hold. Drafts and pending purchases are temporary.
+Use the regular tower save browser. Saves retain car numbers, all four stop lists, service hours, standby choices, empty shafts, passengers, queue times and partially completed route changes. Use this version or a later compatible version to open a save containing service hours or an unfinished route change. Older saves start with every period On and keep the existing all-day floor or Hold. Cars without individual settings use their original bank stops and Hold. Drafts and pending purchases are temporary.

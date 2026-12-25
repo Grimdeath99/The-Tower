@@ -76,6 +76,7 @@ public partial class Main
 
     private void ResetFleetStops()
     {
+        _lmServicePreview = null;
         _lmViewedPeriod = Session.Transport.ActiveStandbyPeriod;
         _lmStopSchedule = _lmCurrent.StopSchedule is { } saved
             ? new StopSchedule([.. saved.Morning], [.. saved.Lunch], [.. saved.Evening], [.. saved.Night])
@@ -97,6 +98,7 @@ public partial class Main
     private void SetTimedStops(bool timed)
     {
         if (_lmPending != FleetAction.None || _lmFleet.Length == 0) return;
+        _lmServicePreview = null;
         if (timed != (_lmStopSchedule != null))
         {
             // Moving back to All day keeps the visible grid, including when
@@ -120,6 +122,7 @@ public partial class Main
 
     private void StoreFleetStops()
     {
+        _lmServicePreview = null;
         _lmStopSchedule = _lmStopSchedule?.WithStops(_lmViewedPeriod, [.. _lmStops]);
         RefreshFleetDraft();
     }
@@ -171,9 +174,10 @@ public partial class Main
         var losses = new Dictionary<string, List<StandbyPeriod>>();
         foreach (var period in _lmStopTabs.Keys)
         {
-            var remaining = _lmFleet.Where(c => c.CarId != _lmCarId && FleetInService(c))
+            if (!FleetInService(_lmCurrent, period)) continue;
+            var remaining = _lmFleet.Where(c => c.CarId != _lmCarId && FleetInService(c, period))
                 .SelectMany(c => ScheduledFloors(c, period)).ToHashSet();
-            if (action == FleetAction.Save) remaining.UnionWith(DraftStops(period));
+            if (action == FleetAction.Save && DraftService(period)) remaining.UnionWith(DraftStops(period));
             var lost = ScheduledFloors(_lmCurrent, period).Where(f => !remaining.Contains(f)).Order().ToArray();
             if (lost.Length == 0) continue;
             string floors = string.Join(", ", lost.Take(5).Select(FloorName)) + (lost.Length > 5 ? $" and {lost.Length - 5} more" : "");
@@ -187,6 +191,7 @@ public partial class Main
             + ". Other routes may still serve them.";
     }
 
-    private static bool FleetInService(CarView car) =>
-        !car.Suspended && !car.PowerLost && (!car.IsOutOfService || car.Changing);
+    // Planned coverage excludes suspensions but does not extrapolate a power outage.
+    private bool FleetInService(CarView car, StandbyPeriod period) =>
+        !_lmBank.IsOutOfService && !car.Suspended && (car.ServiceSchedule?.For(period) ?? true);
 }

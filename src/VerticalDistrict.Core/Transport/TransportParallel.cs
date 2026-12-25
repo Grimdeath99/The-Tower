@@ -42,6 +42,7 @@ public sealed partial class TransportSystem
                 JourneyState.Walking or JourneyState.Riding or JourneyState.Unreachable => 1,
                 _ => 0
             };
+            if (journey.HeldAtVersion == _topologyVersion) continue;
             bool stale = journey.RouteVersion != _topologyVersion;
             if (journey.State == JourneyState.Walking)
             {
@@ -105,6 +106,7 @@ public sealed partial class TransportSystem
             if (journey.State == JourneyState.Waiting && WaitExpired(journey))
             {
                 journey.TotalWaitTicks += (int)(CurrentTick - journey.WaitSinceTick);
+                journey.ResumedAtTick = null;
                 journey.State = JourneyState.Abandoned;
                 journey.AssignedCarId = null;
                 return new(Abandoned: true);
@@ -171,13 +173,13 @@ public sealed partial class TransportSystem
     private List<(Journey, Car)> ScoreBank(Bank bank, TransportSystem reader)
     {
         var proposals = new List<(Journey, Car)>();
-        var available = bank.Cars.Values.Where(car => !car.Changing && !IsUnavailable(bank, car)).ToArray();
+        var available = bank.Cars.Values.Where(car => !car.RejectingCalls && !IsUnavailable(bank, car)).ToArray();
         if (available.Length == 0) return proposals;
         var reserved = available.ToDictionary(c => c.Id, _ => 0);
         foreach (var j in AssignedOrWaiting(bank.Definition.Id))
             if (j.AssignedCarId is int id && reserved.ContainsKey(id)) reserved[id]++;
         foreach (var journey in Waiting(bank.Definition.Id)
-            .Where(j => j.AssignedCarId == null && reader.CanEnterElevator(j, j.CurrentLeg!, bank))
+            .Where(j => !j.HeldAtVersion.HasValue && j.AssignedCarId == null && reader.CanEnterElevator(j, j.CurrentLeg!, bank))
             .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
         {
             var leg = journey.CurrentLeg!;

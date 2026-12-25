@@ -2,8 +2,10 @@ namespace VerticalDistrict.Core.Transport;
 
 public sealed partial class TransportSystem
 {
-    // Schema 5 prevents an older dispatcher from reading only the physical route of a timed car.
-    private int SnapshotVersion => _banks.Values.Any(b => b.Cars.Values.Any(c => c.StopSchedule != null))
+    // Give older dispatchers only saves they can run without dropping service preferences.
+    private int SnapshotVersion => _journeys.Values.Any(j => j.HeldAtVersion.HasValue || j.ResumedAtTick.HasValue) ? 7
+        : _banks.Values.Any(b => b.Cars.Values.Any(c => c.ServiceSchedule != null || c.PendingStops != null)) ? 6
+        : _banks.Values.Any(b => b.Cars.Values.Any(c => c.StopSchedule != null))
         || _journeys.Values.Any(j => j.RejoiningQueue) ? 5 : 4;
 
     public TransportSnapshot CaptureSnapshot() => new(SnapshotVersion, CurrentTick, _topologyVersion, _observedWorldVersion,
@@ -20,7 +22,10 @@ public sealed partial class TransportSystem
         _journeys.Values.Select(j => new JourneySnapshot(j.PersonId, j.State, j.Floor, j.X,
             j.DestinationFloor, j.DestinationX, j.Service, j.PatienceTicks, j.Route.ToArray(), j.LegIndex,
             j.RemainingTicks, j.LegDuration, j.WaitSinceTick, j.TotalWaitTicks, j.RouteVersion,
-            j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission) { StepFree = j.StepFree, RejoiningQueue = j.RejoiningQueue }).ToArray(),
+            j.AssignedCarId, j.CompletedRides, j.Activity, j.LegacyTraversalAdmission) {
+                StepFree = j.StepFree, RejoiningQueue = j.RejoiningQueue,
+                HeldAtVersion = j.HeldAtVersion, ResumedAtTick = j.ResumedAtTick
+            }).ToArray(),
         _waitSamples.ToArray(), _abandoned, _occupiedCarTicks, _availableSeatTicks);
 
     private CarSnapshot CaptureCar(Bank bank, Car car)
@@ -30,11 +35,13 @@ public sealed partial class TransportSystem
         {
             ShaftId = car.Slot == 1 ? 0 : car.ShaftId, Slot = car.Slot == 1 ? 0 : car.Slot,
             PowerLost = car.PowerLost, StandbyFloor = car.StandbyFloor, Returning = car.Returning,
+            Changing = car.Changing, Positioning = car.Positioning,
             Stops = car.Stops.SequenceEqual(bank.Definition.Stops) ? null : car.Stops.ToArray()
         };
         if (car.StopSchedule is { } plan)
-            snapshot = snapshot with { StopSchedule = plan.Detached(), PlannedStops = plan.For(ActiveStandbyPeriod).ToArray(),
-                Changing = car.Changing, Positioning = car.Positioning };
+            snapshot = snapshot with { StopSchedule = plan.Detached(), PlannedStops = plan.For(ActiveStandbyPeriod).ToArray() };
+        if (car.ServiceSchedule is { } service) snapshot = snapshot with { ServiceSchedule = service };
+        if (car.PendingStops is { } pending) snapshot = snapshot with { PendingStops = pending.ToArray() };
         return car.StandbySchedule is { } schedule ? snapshot with { StandbySchedule = schedule } : snapshot;
     }
 
@@ -57,7 +64,7 @@ public sealed partial class TransportSystem
         if (snapshot.SchemaVersion == 1) snapshot = UpgradeLegacySnapshot(snapshot);
         if (snapshot.SchemaVersion == 2) snapshot = UpgradeLegacyActivities(snapshot, profile);
         if (snapshot.SchemaVersion == 3) snapshot = UpgradeLegacyPlacement(snapshot);
-        Require(snapshot.SchemaVersion is 4 or 5, "Unsupported transport schema.");
+        Require(snapshot.SchemaVersion is 4 or 5 or 6 or 7, "Unsupported transport schema.");
         Require(snapshot.CurrentTick >= 0 && snapshot.TopologyVersion >= 0 && snapshot.ObservedWorldTopologyVersion >= 0
             && snapshot.ObservedWorldTopologyVersion <= world.TopologyVersion, "Invalid transport clock or topology.");
         bool CoordinatesValid(int floor, int x) => floor is >= ConstructionWorld.MinFloor and <= ConstructionWorld.MaxFloor
@@ -125,7 +132,9 @@ public sealed partial class TransportSystem
                     bank.Cars.Add(car.CarId, new Car(car.CarId, shaft.X, car.Floor, shaft.Id, car.Slot));
                 }
                 Require(bank.Cars.ContainsKey(car.CarId), "Unknown car ID.");
-                Require(snapshot.SchemaVersion == 5 || car.StopSchedule == null, "Timed routes need a current transport save.");
+                Require(snapshot.SchemaVersion >= 6 || (car.ServiceSchedule == null && car.PendingStops == null),
+                    "Service hours and pending fixed routes need a current transport save.");
+                Require(snapshot.SchemaVersion >= 5 || car.StopSchedule == null, "Timed routes need a current transport save.");
                 RestoreCar(bank, bank.Cars[car.CarId], car, period);
             }
             Require(state.Car!.CarId == bank.Car.Id && restoredCars.Count == bank.Cars.Count,
@@ -146,7 +155,7 @@ public sealed partial class TransportSystem
         }
         foreach (var bank in result._banks.Values)
         foreach (var car in bank.Cars.Values)
-            if (car.StopSchedule != null || !car.Stops.SequenceEqual(bank.Definition.Stops))
+            if (car.StopSchedule != null || car.PendingStops != null || !car.Stops.SequenceEqual(bank.Definition.Stops))
                 Require(result.StoredCarLandingsValid(bank, car), "A saved car door has no supported landing.");
         foreach (var hall in world.SkyStructures)
             Require(!hall.PendingRemoval || !result.SkySupportRequired(hall),
@@ -203,7 +212,7 @@ public sealed partial class TransportSystem
                             && (leg.CarId == 0 ? routeBank.Cars.Values.Any(c => c.X == leg.FromX)
                                 && result.HasServingCar(routeBank, leg.FromX, leg.FromFloor, leg.ToFloor)
                                 : routeBank.Cars.TryGetValue(leg.CarId, out var routeCar) && routeCar.X == leg.FromX
-                                    && (!routeCar.Changing || state.State == JourneyState.Riding && index == state.LegIndex)
+                                    && (!routeCar.RejectingCalls || state.State == JourneyState.Riding && index == state.LegIndex)
                                     && routeCar.Stops.Contains(leg.FromFloor) && routeCar.Stops.Contains(leg.ToFloor)),
                             "Current route references an unknown stop, shaft, or denied service segment.");
                 }
@@ -216,6 +225,7 @@ public sealed partial class TransportSystem
                 state.DestinationX, state.Activity, state.PatienceTicks)
             {
                 StepFree = state.StepFree, RejoiningQueue = state.RejoiningQueue,
+                HeldAtVersion = state.HeldAtVersion, ResumedAtTick = state.ResumedAtTick,
                 State = state.State, Route = [.. state.Route], LegIndex = state.LegIndex,
                 RemainingTicks = state.RemainingTicks, LegDuration = state.LegDuration,
                 WaitSinceTick = state.WaitSinceTick, TotalWaitTicks = state.TotalWaitTicks, RouteVersion = state.RouteVersion,
@@ -248,7 +258,7 @@ public sealed partial class TransportSystem
                     if (state.State == JourneyState.Waiting)
                         Require(result._banks.TryGetValue(leg.BankId, out var bank)
                             && (leg.CarId == 0 ? result.HasServingCar(bank, leg.FromX, leg.FromFloor, leg.ToFloor) && bank.Cars.Values.Any(c => c.X == leg.FromX)
-                                : bank.Cars.TryGetValue(leg.CarId, out var car) && !car.Changing && !IsUnavailable(bank, car) && car.X == leg.FromX
+                                : bank.Cars.TryGetValue(leg.CarId, out var car) && !car.RejectingCalls && !IsUnavailable(bank, car) && car.X == leg.FromX
                                 && car.Stops.Contains(leg.FromFloor) && car.Stops.Contains(leg.ToFloor))
                             && result.Allows(state.Activity, bank),
                             "Waiting person references an unavailable bank.");
@@ -289,6 +299,15 @@ public sealed partial class TransportSystem
                         && bank.Cars.TryGetValue(assignedLeg.CarId, out var car) && car.X == assignedLeg.FromX),
                     "Car assignment does not match the current physical approach or ride.");
             }
+            if (state.HeldAtVersion is int held)
+                Require(state.State == JourneyState.Waiting && state.AssignedCarId == null && state.ResumedAtTick == null
+                    && state.RouteVersion < held && held <= snapshot.TopologyVersion
+                    && (held < snapshot.TopologyVersion || snapshot.ObservedWorldTopologyVersion != world.TopologyVersion
+                        || result.CanWaitForService(journey, journey.CurrentLeg!)), "Invalid held hall call.");
+            if (state.ResumedAtTick is long resumed)
+                Require(resumed >= state.WaitSinceTick && resumed <= snapshot.CurrentTick
+                    && (state.State == JourneyState.Waiting || state.State == JourneyState.Walking
+                        && (state.AssignedCarId.HasValue || state.RejoiningQueue)), "Invalid hall call resume tick.");
             if (state.RejoiningQueue)
                 Require(state.State == JourneyState.Walking && state.AssignedCarId == null &&
                     journey.CurrentLeg?.Kind == RouteKind.Walk &&
@@ -305,7 +324,7 @@ public sealed partial class TransportSystem
                     && journey.State == JourneyState.Riding && journey.CurrentLeg?.BankId == bank.Definition.Id
                     && journey.CurrentLeg.CarId == car.Id && journey.AssignedCarId == car.Id,
                     "Passenger is missing, duplicated, or owned by a different car.");
-        foreach (var sample in snapshot.WaitSamples!) { Require(sample >= 0 && sample <= 86400, "Invalid wait sample."); result._waitSamples.Enqueue(sample); }
+        foreach (var sample in snapshot.WaitSamples!) { Require(sample >= 0 && sample <= Math.Max(86400, snapshot.CurrentTick), "Invalid wait sample."); result._waitSamples.Enqueue(sample); }
         result._topologyVersion = snapshot.TopologyVersion;
         result._observedWorldVersion = snapshot.ObservedWorldTopologyVersion;
         result._abandoned = snapshot.AbandonedTrips;
@@ -330,13 +349,21 @@ public sealed partial class TransportSystem
                 var standby = car.StandbySchedule == null ? car.StandbyFloor : car.StandbySchedule.For(band);
                 Require(RouteIssue(definition, plan.For(band), standby) == null, $"Invalid {band} stops or standby.");
             }
-            Require(car.PlannedStops != null && car.PlannedStops.SequenceEqual(plan.For(period))
+            Require(car.PendingStops == null && car.PlannedStops != null && car.PlannedStops.SequenceEqual(plan.For(period))
                 && (car.Changing || stops.SequenceEqual(car.PlannedStops)), "The planned stops do not match tower time.");
             target.StopSchedule = plan.Detached();
         }
-        else Require(car.PlannedStops == null && !car.Changing && !car.Positioning &&
-            (car.StandbyFloor == null || stops.Contains(car.StandbyFloor.Value)) &&
-            (car.StandbySchedule == null || car.StandbySchedule.UsesOnly(stops)), "Invalid all-day route or standby.");
+        else
+        {
+            var intended = car.PendingStops ?? stops;
+            Require(car.PlannedStops == null && car.Changing == (car.PendingStops != null)
+                && (!car.Positioning || car.Changing) && (car.PendingStops == null || RouteIssue(definition, intended, null) == null)
+                && (car.StandbyFloor == null || intended.Contains(car.StandbyFloor.Value))
+                && (car.StandbySchedule == null || car.StandbySchedule.UsesOnly(intended)), "Invalid all-day route or standby.");
+            target.PendingStops = car.PendingStops?.ToArray();
+        }
+        target.ServiceSchedule = car.ServiceSchedule;
+        target.ScheduledOff = car.ServiceSchedule?.For(period) == false;
         target.Changing = car.Changing;
         target.Positioning = car.Positioning;
         target.StandbySchedule = car.StandbySchedule;
@@ -361,8 +388,8 @@ public sealed partial class TransportSystem
             Require(car.Changing && !car.Returning && car.Passengers!.Length == 0 && car.State == CarState.Traveling
                 && car.TargetFloor == ClosestStop(stops, car.Floor), "Invalid closed-door transfer.");
         if (car.Changing && car.Passengers!.Length == 0 && car.State != CarState.Traveling)
-            Require(car.State is CarState.Closing or CarState.Unloading ||
-                car.State is CarState.OutOfService or CarState.Idle && !car.PlannedStops!.Contains(car.Floor), "Invalid pending route change.");
+            Require(car.State is CarState.Opening or CarState.Unloading or CarState.Boarding or CarState.Closing ||
+                car.State is CarState.OutOfService or CarState.Idle && !(car.PlannedStops ?? car.PendingStops)!.Contains(car.Floor), "Invalid pending route change.");
         if (car.Returning)
         {
             // A legacy bank can disable the floor under an idle car.

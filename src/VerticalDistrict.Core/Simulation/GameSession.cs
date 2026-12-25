@@ -204,8 +204,7 @@ public sealed partial class GameSession
         World.SetSimulationClock(Tick);
         AdvanceSkyStructures();
         if (_plant.Count>0 && _plant.Values.Any(a=>a.Ready==Tick)) ResetGrid();
-        ApplyTransportPower();
-        Transport.Step(Tick);
+        Transport.Step(Tick, ApplyTransportPower);
         if ((Tick + ClockOriginSeconds) % 86400 == 0) { CloseHotelNight(); StartServiceDay(); }
         AdvanceOffices();
         ResolveServiceWorkers();

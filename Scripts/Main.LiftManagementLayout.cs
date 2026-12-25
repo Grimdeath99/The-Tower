@@ -12,6 +12,7 @@ public partial class Main
     private Label _lmHeading = null!, _lmNotice = null!, _lmCash = null!, _lmPrice = null!, _lmBankInfo = null!;
     private Label _lmRouteInfo = null!, _lmCarTitle = null!, _lmStopCount = null!, _lmHelp = null!, _lmEmpty = null!;
     private Control _lmCoveragePanel = null!;
+    private BoxContainer _lmHeader = null!;
     private HBoxContainer _lmCoverageStrip = null!;
     private Label _lmCoverageText = null!;
     private TextureRect _lmImage = null!;
@@ -86,7 +87,11 @@ public partial class Main
         var shell = Surface(root, "091928", 16, 14);
         _lmWindow.AddChild(shell);
         shell.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _lmHeader = new BoxContainer();
+        _lmHeader.AddThemeConstantOverride("separation", 8);
         var header = Row(10);
+        header.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _lmHeader.AddChild(header);
         header.AddChild(Glyph("lift", 30, "80d5ff"));
         _lmHeading = Heading("Elevator Management", 28);
         _lmHeading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -96,11 +101,17 @@ public partial class Main
         pause.AddChild(Glyph("pause", 15, "9ac6e7"));
         pause.AddChild(Text("Paused", 15, Muted));
         header.AddChild(_lmPill = pause);
+        var actions = Row(8);
+        _lmHeader.AddChild(actions);
+        _lmCopy = FleetButton("CopyToAllCars", "Copy to all cars", () => OpenFleetCopy(false), true);
+        _lmCopyShaft = FleetButton("CopyToShafts", "Copy to shafts", () => OpenFleetCopy(true), true);
+        actions.AddChild(_lmCopy);
+        actions.AddChild(_lmCopyShaft);
         _lmClose = FleetButton("Close", "Close  ·  Esc", _lmWindow.Hide);
         _lmClose.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _lmClose.AutowrapMode = TextServer.AutowrapMode.Off;
-        header.AddChild(_lmClose);
-        root.AddChild(header);
+        actions.AddChild(_lmClose);
+        root.AddChild(_lmHeader);
 
         _lmScroll = FleetScroll();
         root.AddChild(_lmScroll);
@@ -136,6 +147,7 @@ public partial class Main
         coverage.AddChild(_lmCoverageStrip);
         content.AddChild(_lmCoveragePanel = Surface(coverage, "102338", 13, 10));
 
+        BuildFleetCopyReview(content);
         _lmFoot = new GridContainer { Columns = 2 };
         _lmFoot.AddThemeConstantOverride("h_separation", 14);
         _lmFoot.AddThemeConstantOverride("v_separation", 8);
@@ -167,13 +179,14 @@ public partial class Main
         fleet.AddChild(Text("CARS IN THIS SHAFT", 14, Accent));
         _lmBankInfo = Wrap("", 16, Ink);
         fleet.AddChild(_lmBankInfo);
-        _lmCarScroll = FleetScroll(252);
+        _lmCarScroll = FleetScroll(264);
         _lmList = new GridContainer { Columns = 2 };
         _lmList.AddThemeConstantOverride("h_separation", 6);
         _lmList.AddThemeConstantOverride("v_separation", 6);
         _lmList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lmCarScroll.AddChild(_lmList);
         fleet.AddChild(_lmCarScroll);
+        BuildFleetHours(fleet);
         _lmActions = new GridContainer { Columns = 2 };
         _lmActions.AddThemeConstantOverride("h_separation", 8);
         _lmAdd = FleetButton("AddCar", "Add car", () => OfferFleetAction(FleetAction.Add));
@@ -253,9 +266,20 @@ public partial class Main
         _lmFleetPanel.CustomMinimumSize = new(_lmWorkspace.Columns == 1 ? 0 : 418 * UiTextFactor, 0);
         _lmFoot.Columns = unit < 670 ? 1 : 2;
         _lmActions.Columns = unit < 330 ? 1 : 2;
-        _lmCash.Visible = _lmPill.Visible = unit >= 560;
-        _lmClose.Text = unit < 510 ? "Close" : "Close  ·  Esc";
-        _lmHeading.Text = unit < 410 ? "Elevators" : "Elevator Management";
+        _lmCash.Visible = unit >= 560;
+        bool reviewing = _lmCopyReview.Visible;
+        _lmHeader.Vertical = unit < 675 && !reviewing;
+        _lmPill.Visible = unit >= 880 || reviewing && unit >= 540;
+        _lmCopy.Text = unit < 420 ? "Copy to cars" : "Copy to all cars";
+        _lmCopy.AccessibilityName = "Copy to all cars";
+        _lmCopyShaft.AccessibilityName = "Copy to shafts";
+        _lmCopy.AutowrapMode = _lmCopyShaft.AutowrapMode = _lmHeader.Vertical
+            ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+        _lmServiceHours.Columns = unit < 430 ? 2 : 4;
+        FitFleetCopy();
+        _lmClose.Text = reviewing || unit < 775 ? "Close" : "Close  ·  Esc";
+        _lmHeading.Text = reviewing && _lmAcrossShafts ? "Copy to shafts" :
+            unit < 395 || unit is >= 675 and < 760 ? "Elevators" : "Elevator Management";
         _lmImage.Visible = unit >= 440;
         FitFleetStandby();
         FitFleetGrid();

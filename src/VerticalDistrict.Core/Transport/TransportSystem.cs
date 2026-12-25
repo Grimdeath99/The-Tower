@@ -37,14 +37,15 @@ public sealed partial class TransportSystem
     public int TopologyVersion => _topologyVersion;
     public TransportRuleset Ruleset => _ruleset.DetachedCopy();
     private BankView DescribeBank(Bank b) => new(Clone(b.Definition), b.OutOfService,
-        Waiting(b.Definition.Id).Count(), b.Cars.Count, b.Cars.Values.Count(car => !car.Changing && !IsUnavailable(b, car)));
+        Waiting(b.Definition.Id).Count(), b.Cars.Count, b.Cars.Values.Count(car => !car.RejectingCalls && !IsUnavailable(b, car)));
     public IReadOnlyList<BankView> Banks => _banks.Values.Select(DescribeBank).ToArray();
     public IReadOnlyList<StairDefinition> Stairs => _stairs.ToArray();
     public IReadOnlyList<CarView> Cars => _banks.Values.SelectMany(b => b.Cars.Values.Select(car => new CarView(b.Definition.Id, car.State,
         car.Floor, DrawFloor(car), car.TargetFloor, car.Direction, car.Passengers.Count,
         b.Definition.Capacity, car.Passengers.ToArray(), car.Id, car.ShaftId, car.X, IsUnavailable(b, car), car.PowerLost, car.Timer)
         {
-            Stops = (car.StopSchedule?.For(ActiveStandbyPeriod) ?? car.Stops).ToArray(),
+            Stops = car.PlannedStops(ActiveStandbyPeriod).ToArray(),
+            ServiceSchedule = car.ServiceSchedule, ScheduledOff = car.ScheduledOff,
             RunningStops = car.Stops.ToArray(), StopSchedule = car.StopSchedule?.Detached(),
             Changing = car.Changing, Positioning = car.Positioning,
             StandbyFloor = car.StandbyFloor, StandbySchedule = car.StandbySchedule, Returning = car.Returning,
@@ -76,7 +77,7 @@ public sealed partial class TransportSystem
             int riders = 0, seats = 0;
             foreach (var car in bank.Cars.Values)
             {
-                if (IsUnavailable(bank, car) || floor.HasValue && !CarServes(car, floor.Value)) continue;
+                if (!car.NeedsDrive || IsUnavailable(bank, car) || floor.HasValue && !CarServes(car, floor.Value)) continue;
                 riders += car.Passengers.Count;
                 seats += definition.Capacity;
             }
@@ -92,7 +93,7 @@ public sealed partial class TransportSystem
             var queued = _journeys.Values.Where(j => j.State == JourneyState.Waiting).ToArray();
             var overloaded = queued.GroupBy(j => (BankId: j.CurrentLeg!.BankId, j.Floor))
                 .Where(g => g.Count() > (_banks.TryGetValue(g.Key.BankId, out var bank)
-                    ? bank.Cars.Values.Count(car => !car.Changing && !IsUnavailable(bank, car) && CarServes(car, g.Key.Floor)) * bank.Definition.Capacity : 0))
+                    ? bank.Cars.Values.Count(car => !car.RejectingCalls && !IsUnavailable(bank, car) && CarServes(car, g.Key.Floor)) * bank.Definition.Capacity : 0))
                 .Select(g => g.Key.Floor).Distinct().Order().ToArray();
             return new TransportMetrics(samples.Length == 0 ? 0 : samples.Average(),
                 samples.Length == 0 ? 0 : samples[(int)Math.Ceiling(samples.Length * .95) - 1], samples.Length,
@@ -241,7 +242,7 @@ public sealed partial class TransportSystem
         var topology = ValidateTopologyChange("Elevator configuration is valid."); if (!topology.Success) return topology;
         definition = definition with { LegacyCarCents = bank.Definition.LegacyCarCents };
         bool replaceStops = !bank.Definition.Stops.SequenceEqual(definition.Stops.Order());
-        if (replaceStops && bank.Cars.Values.Any(c => c.StopSchedule != null))
+        if (replaceStops && bank.Cars.Values.Any(c => c.StopSchedule != null || c.PendingStops != null))
             return Fail("Edit individual scheduled stops in Elevator Management first.");
         if (!replaceStops && bank.Cars.Values.Any(c => c.Stops.Except(LandingsFor(definition)).Any()))
             return Fail("A car serves a landing that would be removed.");
@@ -362,6 +363,8 @@ public sealed partial class TransportSystem
             journey.X = walk.FromX + Math.Sign(walk.ToX - walk.FromX)
                 * (Math.Abs(walk.ToX - walk.FromX) * (journey.LegDuration - journey.RemainingTicks) / journey.LegDuration);
         journey.State = JourneyState.Abandoned;
+        journey.HeldAtVersion = null;
+        journey.ResumedAtTick = null;
         journey.RejoiningQueue = false;
         ObserveOutcome(journey);
         journey.AssignedCarId = null;
@@ -392,20 +395,29 @@ public sealed partial class TransportSystem
         return Ok(outOfService ? "Bank disabled; moving car will unload safely at its next stop." : "Bank repaired and available.");
     }
 
-    public void Step(long tick)
+    public void Step(long tick) => Step(tick, null);
+
+    internal void Step(long tick, Action? applyPower)
     {
         if (tick != checked(CurrentTick + 1)) throw new ArgumentOutOfRangeException(nameof(tick), "Transport requires each logical second exactly once.");
         var previousPeriod = ActiveStandbyPeriod;
         CurrentTick = tick;
         var period = ActiveStandbyPeriod;
         ObserveWorld();
+        // Newly enabled drives must be metered before they can accept a request.
+        if (previousPeriod != period)
+            foreach (var bank in _banks.Values)
+            foreach (var car in bank.Cars.Values)
+                if (car.ServiceSchedule != null && UpdateServiceHours(bank, car, period)) Changed();
+        applyPower?.Invoke();
         // Resolve all changes before any route reader or hall-call scorer can see this tick.
         foreach (var bank in _banks.Values)
         foreach (var car in bank.Cars.Values)
         {
             if (car.StandbySchedule is { } standbyPlan) car.StandbyFloor = standbyPlan.For(period);
-            if (car.StopSchedule is { } plan && (previousPeriod != period || car.Changing && car.State == CarState.Idle))
-                ReconcileService(bank, car, plan.For(period));
+            bool switching = car.StopSchedule != null && previousPeriod != period ||
+                car.Changing && car.State == CarState.Idle && !car.ScheduledOff;
+            if (switching && ReconcileService(bank, car, car.PlannedStops(period))) Changed();
         }
         int calls = AdvanceJourneys();
         var proposals = ScoreIndependentBanks(calls);
@@ -418,11 +430,13 @@ public sealed partial class TransportSystem
             foreach (var car in bank.Cars.Values)
             {
                 bool idle = car.State == CarState.Idle;
-                if (car.Changing) TickChangingCar(bank, car, period);
+                bool finishing = car.ScheduledOff && car.NeedsDrive;
+                if (car.RejectingCalls) TickChangingCar(bank, car, period);
                 else TickCar(bank, car);
-                if (!IsUnavailable(bank, car))
+                if (finishing && !car.NeedsDrive) Changed();
+                if (car.NeedsDrive && !IsUnavailable(bank, car))
                 {
-                    if (!car.Changing && car.State == CarState.Idle && car.StandbyFloor is int home && home != car.Floor)
+                    if (!car.RejectingCalls && car.State == CarState.Idle && car.StandbyFloor is int home && home != car.Floor)
                         (standby ??= []).Add((bank, car, idle));
                     _occupiedCarTicks = checked(_occupiedCarTicks + car.Passengers.Count);
                     _availableSeatTicks = checked(_availableSeatTicks + bank.Definition.Capacity);
@@ -525,7 +539,7 @@ public sealed partial class TransportSystem
 
     private void BoardWaiting(Bank bank, Car car)
     {
-        if (car.Changing) return;
+        if (car.RejectingCalls) return;
         var queue = Waiting(bank.Definition.Id, car.Id).Where(j => j.Floor == car.Floor && j.X == car.X
             && CanEnterElevator(j, j.CurrentLeg!, bank))
             .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray();
@@ -546,6 +560,7 @@ public sealed partial class TransportSystem
             TrafficObserved?.Invoke(TrafficEvent.Boarded, journey.PersonId, journey.Floor, wait);
             if (_waitSamples.Count > 2048) _waitSamples.Dequeue();
             journey.State = JourneyState.Riding;
+            journey.ResumedAtTick = null;
             car.Passengers.Add(journey.PersonId);
         }
     }
@@ -602,12 +617,28 @@ public sealed partial class TransportSystem
         car.Passengers.Clear();
     }
 
+    private bool CanWaitForService(Journey journey, RouteLeg hall) =>
+        _banks.TryGetValue(hall.BankId, out var bank) && Allows(journey.Activity, bank)
+        && hall.FromX == journey.X && hall.FromFloor == journey.Floor
+        && EndpointsValid(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX)
+        && !ClosedSkyLanding(hall.FromFloor, hall.FromX) && !ClosedSkyLanding(hall.ToFloor, hall.ToX)
+        && bank.Cars.Values.Any(c => c.X == hall.FromX && !IsUnavailable(bank, c)
+            // A timetable or an individual route may withdraw an existing
+            // call. Rebuilding the bank itself invalidates the old route.
+            && (c.RejectingCalls || c.StopSchedule != null || !c.Stops.AsSpan().SequenceEqual(bank.Definition.Stops)))
+        && !HasServingCar(bank, hall.FromX, hall.FromFloor, hall.ToFloor);
+
     private void Replan(Journey journey)
     {
         var previousWait = journey.State == JourneyState.Waiting || journey.RejoiningQueue ? journey.WaitSinceTick : -1;
         var previousLeg = journey.RejoiningQueue
             ? journey.Route.Skip(journey.LegIndex).FirstOrDefault(l => l.Kind != RouteKind.Walk)
             : journey.State == JourneyState.Waiting ? journey.CurrentLeg : null;
+        // Keep priority tied to the original request. After a scheduled closure,
+        // allow a fresh pickup window so the call cannot time out on reopening.
+        long? resumed = journey.HeldAtVersion.HasValue ? CurrentTick : journey.ResumedAtTick;
+        journey.HeldAtVersion = null;
+        journey.ResumedAtTick = null;
         journey.RejoiningQueue = false;
         if (LeaveClosedSkyLobby(journey))
         {
@@ -623,14 +654,26 @@ public sealed partial class TransportSystem
             && FindRoute(queuedLeg.ToFloor, queuedLeg.ToX, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree) is { } onward)
         {
             if (journey.AssignedCarId is { } assigned && (!queuedBank.Cars.TryGetValue(assigned, out var queuedCar)
-                || queuedCar.Changing || IsUnavailable(queuedBank, queuedCar) || queuedCar.X != queuedLeg.FromX
+                || queuedCar.RejectingCalls || IsUnavailable(queuedBank, queuedCar) || queuedCar.X != queuedLeg.FromX
                 || !ServesHall(queuedCar, queuedLeg.FromX, queuedLeg.FromFloor, queuedLeg.ToFloor)))
             { journey.AssignedCarId = null; queuedLeg = queuedLeg with { CarId = 0 }; }
+            journey.ResumedAtTick = resumed;
             journey.Route = [queuedLeg, .. onward]; journey.LegIndex = 0; journey.RouteVersion = _topologyVersion;
             return;
         }
         journey.AssignedCarId = null;
         var route = FindRoute(journey.Floor, journey.X, journey.DestinationFloor, journey.DestinationX, journey.Activity, stepFree: journey.StepFree);
+        if (route == null && previousWait >= 0 && journey.CurrentLeg is { Kind: RouteKind.Elevator } hall
+            && journey.RouteVersion < _topologyVersion && CanWaitForService(journey, hall))
+        {
+            // Keep the old trip as a request only. An unavailable route is never
+            // offered to dispatch. Retry once when the network next changes.
+            journey.Route = journey.Route.SetItem(journey.LegIndex, hall with { CarId = 0 });
+            journey.State = JourneyState.Waiting;
+            journey.RemainingTicks = 0;
+            journey.HeldAtVersion = _topologyVersion;
+            return;
+        }
         journey.Route = route == null ? [] : [.. route];
         journey.LegIndex = 0;
         journey.RouteVersion = _topologyVersion;
@@ -650,6 +693,7 @@ public sealed partial class TransportSystem
                 replacement.FromFloor == previousLeg.FromFloor && replacement.ToFloor == previousLeg.ToFloor)
             {
                 journey.WaitSinceTick = previousWait;
+                journey.ResumedAtTick = resumed;
                 journey.RejoiningQueue = journey.State == JourneyState.Walking;
             }
             else journey.TotalWaitTicks += checked((int)(CurrentTick - previousWait));
@@ -761,7 +805,7 @@ public sealed partial class TransportSystem
         RefreshSkyPorts();
         foreach (var port in _skyPorts.Keys) points.Add(port);
         var usable = _banks.Values.Where(b => b.Definition.Id != excludedBankId
-            && (ignoreAvailability || b.Cars.Values.Any(car => !car.Changing && !IsUnavailable(b, car)))
+            && (ignoreAvailability || b.Cars.Values.Any(car => !car.RejectingCalls && !IsUnavailable(b, car)))
             && (ignorePermissions || Allows(activity, b))).ToArray();
         var halls = usable.SelectMany(bank =>
         {
@@ -950,6 +994,12 @@ public sealed partial class TransportSystem
         public readonly int Id = id, X = x, ShaftId = shaftId, Slot = slot;
         public bool OutOfService, PowerLost, Returning, Changing, Positioning;
         public StopSchedule? StopSchedule;
+        public ServiceSchedule? ServiceSchedule;
+        public int[]? PendingStops;
+        public bool ScheduledOff;
+        public bool RejectingCalls => Changing || ScheduledOff;
+        public bool NeedsDrive => !ScheduledOff || Passengers.Count > 0 || State == CarState.Traveling;
+        public int[] PlannedStops(StandbyPeriod period) => StopSchedule?.For(period) ?? PendingStops ?? Stops;
         public int[] Stops = [];
         public int? StandbyFloor;
         public StandbySchedule? StandbySchedule;
@@ -963,6 +1013,9 @@ public sealed partial class TransportSystem
             PowerLost = source.PowerLost;
             Stops = source.Stops;
             StopSchedule = source.StopSchedule;
+            ServiceSchedule = source.ServiceSchedule;
+            PendingStops = source.PendingStops;
+            ScheduledOff = source.ScheduledOff;
             Changing = source.Changing;
             Positioning = source.Positioning;
             StandbyFloor = source.StandbyFloor;
@@ -989,6 +1042,8 @@ public sealed partial class TransportSystem
         public int Floor = floor, X = x, LegIndex, RemainingTicks, LegDuration, TotalWaitTicks, RouteVersion;
         public long WaitSinceTick;
         public bool RejoiningQueue;
+        public int? HeldAtVersion;
+        public long? ResumedAtTick;
         public int? AssignedCarId;
         public int CompletedRides;
         public ImmutableArray<RouteLeg> Route = [];

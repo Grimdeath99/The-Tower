@@ -110,7 +110,7 @@ public sealed partial class TransportSystem
         var payment = Charge(price, description);
         if (!payment.Success) return payment;
         var timetable = source?.StopSchedule?.Detached();
-        InstallFleetCar(bank, id, shaft, slot, timetable?.For(ActiveStandbyPeriod) ?? source?.Stops ?? d.Stops, timetable);
+        InstallFleetCar(bank, id, shaft, slot, source?.PlannedStops(ActiveStandbyPeriod) ?? d.Stops, timetable);
         return quote;
     }
 

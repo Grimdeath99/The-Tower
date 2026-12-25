@@ -207,6 +207,8 @@ public partial class Main
             $"Bank load {high.Onboard}/{high.Seats} · {high.Waiting} queued · oldest {high.OldestWaitTicks}s\n" +
             $"Phase remaining {car.RemainingTicks}s · {high.EnabledPower} kW supplied\n" +
             $"Installed value {Money(high.ConstructionMinor)} · {Money(high.DailyUpkeepMinor)}/day\n" : "";
+        if (car.ServiceSchedule != null)
+            extra += $"{Session.Transport.ActiveStandbyPeriod} service · {(car.ScheduledOff ? "Scheduled off" : "On")}\n";
         _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{(car.Changing ? "Changing stops" : car.Returning ? "Returning" : car.State.ToString())} · Standby: {standby}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
             $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", Session.Transport.AvailableCarLandings(bankId, car.CarId).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +

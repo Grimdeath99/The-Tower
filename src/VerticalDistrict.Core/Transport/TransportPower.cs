@@ -16,7 +16,7 @@ public sealed partial class TransportSystem
         {
             if (bank.OutOfService) continue;
             foreach (var car in bank.Cars.Values)
-                if (!car.OutOfService) yield return Feed(bank, car);
+                if (!car.OutOfService && car.NeedsDrive) yield return Feed(bank, car);
         }
         foreach (var link in _stairs.Where(link => link.Direction != 0).OrderBy(link => link.LowerFloor).ThenBy(link => link.X))
             yield return Feed(link);

@@ -39,9 +39,10 @@ public sealed partial class TransportSystem
 
     private static IEnumerable<int> ReservedLandings(Car car)
     {
-        if (car.StopSchedule == null) return car.Stops;
         // A replaced timetable can still have an occupied car finishing an old leg.
-        var landings = Periods.SelectMany(car.StopSchedule.For).Concat(car.Stops);
+        IEnumerable<int> landings = car.Stops;
+        if (car.StopSchedule != null) landings = landings.Concat(Periods.SelectMany(car.StopSchedule.For));
+        if (car.PendingStops != null) landings = landings.Concat(car.PendingStops);
         return car.Positioning ? landings.Append(car.Floor) : landings;
     }
 
@@ -54,7 +55,7 @@ public sealed partial class TransportSystem
         if (!_journeys.TryGetValue(personId, out var j) || j.State != JourneyState.Unreachable) return false;
         if (_scheduledNetworks == null)
         {
-            if (!_banks.Values.Any(b => b.Cars.Values.Any(c => c.StopSchedule != null))) return false;
+            if (!_banks.Values.Any(b => b.Cars.Values.Any(c => c.StopSchedule != null || c.PendingStops != null || c.ServiceSchedule != null))) return false;
             _scheduledNetworks = Periods.Select(period =>
             {
                 var network = new TransportSystem(_world, _ruleset, _clockOriginSeconds, _ticksPerDay);
@@ -64,8 +65,8 @@ public sealed partial class TransportSystem
                     var copy = new Bank(bank);
                     foreach (var car in copy.Cars.Values)
                     {
-                        if (car.StopSchedule == null) continue;
-                        car.Stops = car.StopSchedule.For(period);
+                        car.Stops = car.PlannedStops(period);
+                        car.ScheduledOff = car.ServiceSchedule?.For(period) == false;
                         car.Changing = false;
                     }
                     network._banks.Add(id, copy);
@@ -89,45 +90,61 @@ public sealed partial class TransportSystem
         return floor - stops[i - 1] <= stops[i] - floor ? stops[i - 1] : stops[i];
     }
 
+    private void ReleaseCarCalls(Bank bank, Car car)
+    {
+        // Preserve the physical walk and request age, releasing only the reservation.
+        foreach (var j in AssignedOrWaiting(bank.Definition.Id).Where(j => j.AssignedCarId == car.Id))
+        {
+            int i = j.State == JourneyState.Walking ? j.LegIndex + 1 : j.LegIndex;
+            j.Route = j.Route.SetItem(i, j.Route[i] with { CarId = 0 });
+            j.RejoiningQueue = j.State == JourneyState.Walking;
+            j.AssignedCarId = null;
+        }
+    }
+
+    private bool UpdateServiceHours(Bank bank, Car car, StandbyPeriod period)
+    {
+        bool off = car.ServiceSchedule?.For(period) == false;
+        if (off == car.ScheduledOff) return false;
+        car.ScheduledOff = off;
+        if (off && !car.Changing) ReleaseCarCalls(bank, car);
+        return true;
+    }
+
     // Never change a moving target or the stops under a rider. Once the old ride
     // is clear we can publish at a common landing, or run one closed-door segment.
-    private void ReconcileService(Bank bank, Car car, int[] planned)
+    private bool ReconcileService(Bank bank, Car car, int[] planned)
     {
-        if (car.Positioning) return;
+        if (car.Positioning) return false;
         bool same = car.Stops.AsSpan().SequenceEqual(planned);
-        if (same && !car.Changing) return;
+        if (same && !car.Changing) return false;
         if (same && car.State != CarState.Traveling && car.Passengers.Count == 0 && CarServes(car, car.Floor))
         {
             car.Changing = false;
-            Changed();
-            return;
+            car.PendingStops = null;
+            return true;
         }
 
-        if (!car.Changing)
+        bool withdrawing = !car.Changing;
+        if (withdrawing)
         {
             car.Changing = true;
-            Changed();
-            // The approach is still a physical walk. Only the reservation is released.
-            foreach (var j in AssignedOrWaiting(bank.Definition.Id).Where(j => j.AssignedCarId == car.Id))
-            {
-                int i = j.State == JourneyState.Walking ? j.LegIndex + 1 : j.LegIndex;
-                j.Route = j.Route.SetItem(i, j.Route[i] with { CarId = 0 });
-                j.RejoiningQueue = j.State == JourneyState.Walking;
-                j.AssignedCarId = null;
-            }
+            if (!car.ScheduledOff) ReleaseCarCalls(bank, car);
         }
-        if (car.Passengers.Count != 0 || car.State == CarState.Traveling) return;
-        if (car.State is CarState.Closing or CarState.Unloading) return;
+        if (car.Passengers.Count != 0 || car.State == CarState.Traveling) return withdrawing;
+        // Empty pickup calls may have been withdrawn partway through a door cycle.
+        if (car.State is CarState.Opening or CarState.Unloading or CarState.Boarding or CarState.Closing) return withdrawing;
         bool offline = IsUnavailable(bank, car);
         ParkCar(car, offline ? CarState.OutOfService : CarState.Idle);
         int target = ClosestStop(planned, car.Floor);
         if (target == car.Floor)
         {
             car.Stops = planned;
+            car.PendingStops = null;
             car.Changing = false;
-            Changed();
+            return true;
         }
-        else if (!offline)
+        if (!offline && !car.ScheduledOff)
         {
             car.Stops = planned;
             car.Positioning = true;
@@ -135,10 +152,12 @@ public sealed partial class TransportSystem
             car.TargetFloor = target;
             Phase(car, CarState.Traveling, Math.Abs(target - car.Floor) * bank.Definition.TravelTicksPerFloor);
         }
+        return withdrawing;
     }
 
     private void TickChangingCar(Bank bank, Car car, StandbyPeriod period)
     {
+        if (car.ScheduledOff && car.State is CarState.Idle or CarState.OutOfService) return;
         if (car.State == CarState.Traveling && car.Passengers.Count == 0)
         {
             if (--car.Timer > 0) return;
@@ -147,6 +166,6 @@ public sealed partial class TransportSystem
             ParkCar(car, IsUnavailable(bank, car) ? CarState.OutOfService : CarState.Idle);
         }
         else TickCar(bank, car);
-        ReconcileService(bank, car, car.StopSchedule!.For(period));
+        if (car.Changing && ReconcileService(bank, car, car.PlannedStops(period))) Changed();
     }
 }

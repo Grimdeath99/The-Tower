@@ -62,8 +62,8 @@ public partial class Main
         var selected = Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == SelectedCarId);
         var period = selected?.StopSchedule == null ? "All day" : Session.Transport.ActiveStandbyPeriod.ToString();
         _landingHint.Text = spec != null ? $"Car {selected?.Slot} · {period} · Click a floor to change stops. × means skipped. F10 for schedules."
-            : individual ? $"Car {selected?.Slot} · F10 for daily stops and standby."
-            : "Click to change bank stops. × means skipped. F10 for standby schedules.";
+            : individual ? $"Car {selected?.Slot} · F10 for stops, standby and hours."
+            : "Click to change bank stops. × means skipped. F10 for standby and hours.";
         _landingHint.Text += $"  ·  Machinery on {FloorName(bank.MachineryFloor)}";
         _propertyTenant.Text = spec?.Name ?? bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
         _showShaft.Text = _hiddenShafts.Contains(id) ? "Show shaft" : "Hide shaft";

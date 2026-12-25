@@ -44,6 +44,9 @@ public sealed record CarView(int BankId, CarState State, int Floor, double DrawF
     public int[] Stops { get; init; } = [];
     public int[] RunningStops { get; init; } = [];
     public StopSchedule? StopSchedule { get; init; }
+    public ServiceSchedule? ServiceSchedule { get; init; }
+    public bool ScheduledOff { get; init; }
+    public bool DriveEnabled => !IsOutOfService && (!ScheduledOff || PassengerCount > 0 || State == CarState.Traveling);
     public bool Changing { get; init; }
     public bool Positioning { get; init; }
     public int? StandbyFloor { get; init; }
@@ -79,6 +82,20 @@ public sealed record CarSnapshot(int BankId, CarState State, int Floor, int Targ
     public int? StandbyFloor { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Returning { get; init; }
+    private readonly ServiceSchedule? _serviceSchedule;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ServiceSchedule? ServiceSchedule
+    {
+        get => _serviceSchedule;
+        init => _serviceSchedule = value ?? throw new System.Text.Json.JsonException("A saved service schedule must contain all four switches.");
+    }
+    private readonly int[]? _pendingStops;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? PendingStops
+    {
+        get => _pendingStops;
+        init => _pendingStops = value ?? throw new System.Text.Json.JsonException("A pending fixed route must contain valid landings.");
+    }
     private readonly StopSchedule? _stopSchedule;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public StopSchedule? StopSchedule
@@ -123,6 +140,10 @@ public sealed record JourneySnapshot(long PersonId, JourneyState State, int Floo
     public bool StepFree { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool RejoiningQueue { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? HeldAtVersion { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? ResumedAtTick { get; init; }
 }
 public sealed record TransportSnapshot(int SchemaVersion, long CurrentTick, int TopologyVersion,
     int ObservedWorldTopologyVersion, BankSnapshot[] Banks, StairDefinition[] Stairs,

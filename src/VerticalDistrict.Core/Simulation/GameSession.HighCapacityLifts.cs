@@ -31,7 +31,7 @@ public sealed partial class GameSession
         var d = view.Bank.Definition;
         int lanes = 1 + (d.AdditionalShafts?.Length ?? 0);
         int installed = view.Cars.Count;
-        int enabled = view.Bank.IsOutOfService ? 0 : view.Cars.Count(c => !c.IsOutOfService);
+        int enabled = view.Bank.IsOutOfService ? 0 : view.Cars.Count(c => c.DriveEnabled);
         return new(spec, lanes, installed * spec.Capacity, view.Cars.Sum(c => c.PassengerCount), view.Bank.WaitingCount,
             view.HallCalls.Select(q => (long)q.OldestWaitTicks).DefaultIfEmpty().Max(), enabled * spec.Power,
             spec.CostMinor(d.MinFloor, d.MaxFloor, lanes, 0) + installed * spec.CarMinor, installed * spec.DailyUpkeepMinor, view.Cars);

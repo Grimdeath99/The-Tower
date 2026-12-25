@@ -36,7 +36,7 @@ public sealed partial class TransportSystem
     }
 
     private bool ServesHall(Car car, int hallX, int fromFloor, int toFloor) =>
-        !car.Changing && CarServes(car, fromFloor) && CarServes(car, toFloor)
+        !car.RejectingCalls && CarServes(car, fromFloor) && CarServes(car, toFloor)
         && (car.X == hallX || SharesHall(fromFloor, hallX, car.X) && SharesHall(toFloor, car.X, hallX));
 
     private bool HasServingCar(Bank bank, int hallX, int fromFloor, int toFloor, bool ignoreAvailability = false)
@@ -110,6 +110,8 @@ public sealed partial class TransportSystem
         {
             if (HighCapacityLift.IsLarge(bank.Definition.TypeId)) ReleaseLargeCar(car);
             else { Evacuate(bank, car); car.State = CarState.OutOfService; car.Timer = 0; }
+            // An outage can end a pending door cycle on a shared landing.
+            if (car.Changing && ReconcileService(bank, car, car.PlannedStops(ActiveStandbyPeriod))) Changed();
         }
         else if (!IsUnavailable(bank, car) && car.State == CarState.OutOfService) car.State = CarState.Idle;
     }
@@ -147,9 +149,9 @@ public sealed partial class TransportSystem
             foreach (var (journey, car) in ScoreBank(bank, this)) CommitHallCall(journey, car);
             return;
         }
-        var available = bank.Cars.Values.Where(car => !car.Changing && !IsUnavailable(bank, car)).ToArray();
+        var available = bank.Cars.Values.Where(car => !car.RejectingCalls && !IsUnavailable(bank, car)).ToArray();
         if (available.Length == 0) return;
-        foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId == null && CanEnterElevator(j, j.CurrentLeg!, bank))
+        foreach (var journey in Waiting(bank.Definition.Id).Where(j => !j.HeldAtVersion.HasValue && j.AssignedCarId == null && CanEnterElevator(j, j.CurrentLeg!, bank))
             .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray())
         {
             // Commit once. Current queues never reshuffle merely because a nearer car appears.

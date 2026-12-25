@@ -72,8 +72,12 @@ public sealed partial class TransportSystem
         return Math.Max(journey.PatienceTicks, Math.Min(86_400, 2 * trip + d.DoorTicks + 1));
     }
 
-    private bool WaitExpired(Journey journey) => CurrentTick - journey.WaitSinceTick >= journey.PatienceTicks
-        && CurrentTick - journey.WaitSinceTick >= HallPatience(journey);
+    private bool WaitExpired(Journey journey)
+    {
+        if (journey.HeldAtVersion.HasValue) return false;
+        long elapsed = CurrentTick - (journey.ResumedAtTick ?? journey.WaitSinceTick);
+        return elapsed >= journey.PatienceTicks && elapsed >= HallPatience(journey);
+    }
 
     // A continuous ride remains one passenger leg even while the car visits
     // intermediate stops. Only a final alighting increments CompletedRides.

@@ -13,8 +13,21 @@ public sealed partial class GameSession
         Transport.ConfigureCar(bankId, carId, stops);
 
     public CommandResult ConfigureCar(int bankId, int carId, int[] stops, int? standbyFloor,
-        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false) =>
-        Transport.ConfigureCar(bankId, carId, stops, standbyFloor, schedule, stopSchedule, allDayStops);
+        StandbySchedule? schedule = null, StopSchedule? stopSchedule = null, bool allDayStops = false,
+        ServiceSchedule? serviceSchedule = null, bool allDayService = false) =>
+        Transport.ConfigureCar(bankId, carId, stops, standbyFloor, schedule, stopSchedule, allDayStops,
+            serviceSchedule, allDayService);
+
+    public CommandResult CopyCarSettings(int bankId, int carId, string[]? fields = null) =>
+        Transport.CopyCarSettings(bankId, carId, fields);
+
+    public CommandResult CopyShaftSettings(int sourceBankId, int sourceShaftId,
+        int destinationBankId, int destinationShaftId, string mode = "matching", int? carId = null, string[]? fields = null) =>
+        Transport.CopyShaftSettings(sourceBankId, sourceShaftId, destinationBankId, destinationShaftId, mode, carId, fields);
+
+    public CommandResult CopyShaftsSettings(int sourceBankId, int sourceShaftId,
+        (int BankId, int ShaftId)[]? destinations, string mode = "matching", int? carId = null, string[]? fields = null) =>
+        Transport.CopyShaftsSettings(sourceBankId, sourceShaftId, destinations, mode, carId, fields);
 
     public CommandResult AddManagedCar(int bankId, int sourceCarId) =>
         RefreshFleetPower(Transport.AddManagedCar(bankId, sourceCarId));

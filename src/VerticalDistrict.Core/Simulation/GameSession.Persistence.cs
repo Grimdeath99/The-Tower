@@ -53,9 +53,9 @@ public sealed partial class GameSession
                 if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
                     && !(type.Type == typeof(ServiceTask) && p.Name is "kitUsed" or "pausedWorkSeconds")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
-                    && !(type.Type == typeof(JourneySnapshot) && p.Name is "stepFree" or "rejoiningQueue")
+                    && !(type.Type == typeof(JourneySnapshot) && p.Name is "stepFree" or "rejoiningQueue" or "heldAtVersion" or "resumedAtTick")
                     && !(type.Type == typeof(StairDefinition) && p.Name is "legacyNarrow" or "powerLost")
-                    && !(type.Type == typeof(CarSnapshot) && p.Name is "powerLost" or "stops" or "standbyFloor" or "standbySchedule" or "stopSchedule" or "plannedStops" or "changing" or "positioning" or "returning" or "shaftId" or "slot")
+                    && !(type.Type == typeof(CarSnapshot) && p.Name is "powerLost" or "stops" or "standbyFloor" or "standbySchedule" or "stopSchedule" or "plannedStops" or "serviceSchedule" or "pendingStops" or "changing" or "positioning" or "returning" or "shaftId" or "slot")
                     && !(type.Type == typeof(BankDefinition) && p.Name == "legacyCarCents")
                     && !(type.Type == typeof(ConstructionSnapshot) && p.Name is "siteWidth" or "skyStructures" or "skyAccessVersion" or "inheritedLevels")
                     && !(type.Type == typeof(RoomOperation) && p.Name is "insulated" or "overtimeDay" or "kitchenNext" or "lastSubwayArrivals")
@@ -316,7 +316,7 @@ public sealed partial class GameSession
             var world = ConstructionWorld.FromSnapshot(catalog, save.World!, site.BuildableBays);
             Require(legacyClock || world.SimulationClockTicks == save.Tick, "Construction and session clocks disagree.");
             if (legacyClock) world.SetSimulationClock(save.Tick);
-            Require(save.Transport!.SchemaVersion is 4 or 5, "Current sessions require the current transport schema.");
+            Require(save.Transport!.SchemaVersion is 4 or 5 or 6 or 7, "Current sessions require the current transport schema.");
             TransportSystem transport;
             try { transport = TransportSystem.RestoreSnapshot(world, save.Transport, rules.Transport, narrowStairs, narrowEscalators, addedReturns,
                 ClockOriginFor(save.LocationId)); }
