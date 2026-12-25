@@ -45,7 +45,7 @@ Warnings have stable IDs and reflect actual causes such as unavailable staff, di
 
 Session schema 4 extends the existing save with tenants/member IDs, orders, bookings, tasks, room experience, complaints and trends. It preserves the original clock, random state, finances, frozen obligations and physical journeys. Supported earlier sessions migrate their implicit business/service state while retaining historical transactions and existing active travel; old prepaid food visits are not sold again. Save validation checks cross-references and uniqueness before replacing the live district. Manual saves, previous-good backups and rotating autosaves remain the existing system.
 
-Open **F7 → [Tower prestige](PROGRESSION.md)** to review qualifications across all wings. Established requires two consecutive profitable operating days with at least 60 committed people, 60 satisfaction and 98% completed service journeys. Midnight settlement awards ranks through Global Icon. Seven-Star Destination requires a whole-hotel assessment.
+Open **[Rankings](PROGRESSION.md)** with **F7** to review qualifications across all wings. Established requires two consecutive profitable operating days with at least 60 committed people, 60 satisfaction and 98% completed service journeys. Midnight settlement awards ranks through Global Icon. Seven-Star Destination requires a whole-hotel assessment.
 
 ## Verification
 

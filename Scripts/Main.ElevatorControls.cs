@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Game;
 
@@ -6,6 +7,9 @@ public partial class Main
 {
     private VBoxContainer _elevatorControls = null!;
     private Button _showShaft = null!, _editExtent = null!;
+    private Button _maintainLift = null!, _findLiftCrew = null!;
+    private Label _liftCondition = null!, _liftServiceInfo = null!;
+    private ProgressBar _liftConditionBar = null!;
     private ScrollContainer _landingScroll = null!;
     private GridContainer _landingGrid = null!;
     private readonly Dictionary<int, Button> _landingButtons = [];
@@ -13,13 +17,14 @@ public partial class Main
     private int? _shownBank;
 
     internal bool ShowShaft(int id) => !_hiddenShafts.Contains(id)
-        || ActiveTool is "extend-elevator" or "inspect-transport" or "remove-transport";
+        || ActiveTool is "extend-elevator" or "inspect-transport" or "remove-transport" or "demolish";
 
     private void BuildElevatorControls(VBoxContainer content)
     {
         _elevatorControls = Column(6);
         _elevatorControls.Visible = false;
         content.AddChild(_elevatorControls);
+        BuildLiftMaintenance();
         var tools = new HBoxContainer();
         _showShaft = PropertyButton("Hide shaft", "layers", () =>
         {
@@ -48,6 +53,7 @@ public partial class Main
         _elevatorControls.Visible = SelectedBankId.HasValue;
         if (SelectedBankId is not { } id) { _shownBank = null; return; }
         var bank = Session.Transport.Banks.Single(b => b.Definition.Id == id).Definition;
+        RefreshLiftMaintenance(bank);
         _propertyTenant.Text = bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
         _showShaft.Text = _hiddenShafts.Contains(id) ? "Show shaft" : "Hide shaft";
         var floors = bank.Landings!;
@@ -83,6 +89,67 @@ public partial class Main
             DistrictHints.Set(button, (enabled ? "Skip " : "Enable ") + FloorName(floor) + $" on elevator #{id}");
             button.SetPressedNoSignal(enabled);
         }
+    }
+
+    private void BuildLiftMaintenance()
+    {
+        var card = Column(6);
+        _elevatorControls.AddChild(PropertyFrame(card, "10283d", "355774", 3, 10, 8));
+        var header = Row(8);
+        header.AddChild(PropertyIcon("wrench", 19, "7dd6ff"));
+        var title = PropertyLabel("Maintenance", 21, PropertyInk, true);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(title);
+        _liftCondition = PropertyLabel("", 15, PropertyGreen);
+        header.AddChild(_liftCondition);
+        card.AddChild(header);
+        _liftConditionBar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new(0, 7),
+            MouseFilter = MouseFilterEnum.Ignore, AccessibilityName = "Elevator condition" };
+        _liftConditionBar.AddThemeStyleboxOverride("background", PropertyStyle("263f59", "263f59", 1));
+        _liftConditionBar.AddThemeStyleboxOverride("fill", PropertyStyle("ffffff", "ffffff", 1));
+        card.AddChild(_liftConditionBar);
+        _liftServiceInfo = Wrap("", 14, PropertyMuted);
+        card.AddChild(_liftServiceInfo);
+        _maintainLift = PropertyButton("", "wrench", () =>
+        {
+            if (IsPlanning || SelectedBankId is not { } id || _maintainLift.Disabled) return;
+            ApplyOperation(EditSession().RequestLiftService(id));
+        });
+        _maintainLift.Name = "MaintainElevator";
+        card.AddChild(_maintainLift);
+        _findLiftCrew = PropertyButton("Find Janitor Station", "service", () => FocusBuildEntry("Utilities", "service-room"));
+        _findLiftCrew.Name = "FindLiftCrew";
+        card.AddChild(_findLiftCrew);
+    }
+
+    private void RefreshLiftMaintenance(BankDefinition bank)
+    {
+        var state = Session.Transport.MaintenanceFor(bank.Id)!;
+        int condition = 100 - state.Wear;
+        Color tint = state.Faulted ? new("fa9991") : state.Wear >= LiftMaintenance.WarningWear ? new("ffcd81") : PropertyGreen;
+        _liftCondition.Text = $"{condition}%";
+        _liftCondition.AddThemeColorOverride("font_color", tint);
+        _liftConditionBar.Value = condition;
+        _liftConditionBar.Modulate = tint;
+        bool pending = state.WorkRemaining > 0;
+        bool needsCrew = pending && Session.AvailableLiftCrew(bank) == 0;
+        long price = Session.LiftServicePrice(state.Faulted);
+        _findLiftCrew.Visible = needsCrew && !IsPlanning;
+        _maintainLift.Disabled = IsPlanning || pending || state.Wear == 0;
+        _maintainLift.Text = pending ? (state.Faulted ? "Repair ordered" : "Maintenance ordered")
+            : state.Wear == 0 ? "No maintenance needed" : $"Maintain elevator · {Money(price)}";
+        string info;
+        if (pending)
+        {
+            info = $"{(state.Faulted ? "Fault · " : "")}{state.WorkRemaining} worker-min left · {Money(price)} on completion.";
+            if (needsCrew) info += $" A free crew needs access to {FloorName(bank.MinFloor)}, bay {bank.X + 1}.";
+            else if (SimulationPaused) info += " Resume time to continue work.";
+            if (World.CashMinor < price) info += " Insufficient cash for parts.";
+        }
+        else if (IsPlanning) info = "Finish your blueprint before ordering maintenance.";
+        else if (state.Wear == 0) info = "Condition is full. Service becomes available after travel.";
+        else info = $"{LiftMaintenance.ServiceMinutes} worker-min · Pay on completion. Automatic at {100 - LiftMaintenance.WarningWear}% condition.";
+        _liftServiceInfo.Text = info;
     }
 
     private void ToggleStop(int id, int floor)

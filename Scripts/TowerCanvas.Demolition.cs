@@ -6,19 +6,43 @@ namespace VerticalDistrict.Game;
 public partial class TowerCanvas
 {
     private Texture2D? _demolitionHammer;
-    internal long? DemolitionHoverId => DemolitionTarget()?.Id;
-
-    // The projected plot cell owns the hit, even when a person, a car or a decorative
-    // sprite covers it. Reproject on every draw so moving the camera never leaves a ghost.
-    private RoomInstance? DemolitionTarget()
+    // Transport is painted in front of tenants. A blocked flight must never
+    // fall through to a real room, even if the room can be removed immediately.
+    private (RoomInstance? Room, Main.TransportRemoval? Transport) DemolitionTarget()
     {
-        if (OwnerGame.ActiveTool != "demolish" || !_hovering || !IsWorldPoint(_hover)) return null;
+        if (OwnerGame.ActiveTool != "demolish" || !_hovering || !IsWorldPoint(_hover)) return default;
         var (x, floor) = Cell(_hover);
-        return OwnerGame.RoomAt(x, floor);
+        if (!Input.IsKeyPressed(Key.Shift) && OwnerGame.TransportRemovalAt(x, floor) is { } transport)
+            return (null, transport);
+        return (OwnerGame.RoomAt(x, floor), null);
     }
 
-    // Both passes use the same live quote. Only the ID is sent on a deliberate press.
-    // Draw in canvas coordinates so outlines and labels stay legible at minimum zoom.
+    internal long? DemolitionHoverId => DemolitionTarget().Room?.Id;
+
+    private void DrawDemolitionPreview()
+    {
+        var (room, transport) = DemolitionTarget();
+        if (transport == null)
+        {
+            if (room != null) DrawDemolition(room);
+            else OwnerGame.ClearHudPlacement();
+            return;
+        }
+
+        bool allowed = transport.Check.Success;
+        Rect2 bounds = default;
+        foreach (var part in transport.Parts)
+        {
+            var top = GridCorner(part.X, part.Floor + part.Height).Round();
+            var area = new Rect2(top, GridCorner(part.X + part.Width, part.Floor).Round() - top);
+            DrawRemovalMarker(area, allowed);
+            bounds = bounds.HasArea() ? bounds.Merge(area) : area;
+        }
+        var detail = (allowed ? transport.Detail : transport.Check.Message) + " Shift-click to target the room behind it.";
+        DrawRemovalHint(bounds, allowed, allowed ? "REVIEW" : "BLOCKED", $"{transport.Title}  ·  {transport.Levels}",
+            allowed ? "No charge" : "No change", detail);
+    }
+
     private void DrawDemolition(RoomInstance room)
     {
         var quote = OwnerGame.Session.QuoteDemolition(room.Id);
@@ -26,6 +50,22 @@ public partial class TowerCanvas
         var topLeft = GridCorner(room.X, room.Floor + height).Round();
         var area = new Rect2(topLeft, GridCorner(room.X + width, room.Floor).Round() - topLeft);
         bool allowed = quote.Check.Success;
+        DrawRemovalMarker(area, allowed);
+        var level = Main.FloorName(room.Floor);
+        if (height > 1) level += "–" + Main.FloorName(room.Floor + height - 1);
+        string bays = width == 1 ? $"Bay {room.X + 1}" : $"Bays {room.X + 1}–{room.X + width}";
+        string title = $"{quote.Name} #{room.Id}    ·    {level}    ·    {bays}";
+        string state = !allowed ? "BLOCKED" : quote.NeedsConfirmation ? "REVIEW" : "DEMOLISH";
+        string net = !allowed ? "No change" : quote.NetMinor < 0
+            ? "Net  −" + Main.ExactMoney(-quote.NetMinor)
+            : (quote.DepartureMinor > 0 ? "Net  +" : "Salvage  +") + Main.ExactMoney(quote.NetMinor);
+        string detail = !allowed ? quote.Check.Message : quote.DepartureMinor > 0
+            ? $"Recover {Main.ExactMoney(quote.SalvageMinor)} in salvage. {quote.Detail}" : quote.Detail;
+        DrawRemovalHint(area, allowed, state, title, net, detail);
+    }
+
+    private void DrawRemovalMarker(Rect2 area, bool allowed)
+    {
         var accent = C(allowed ? "ffce68" : "ff9288");
         var ink = C("071629");
         var hammer = _demolitionHammer ??= DemolitionArt.Hammer();
@@ -54,19 +94,15 @@ public partial class TowerCanvas
                 DrawLine(badge.Position + new Vector2(3, side - 3), badge.End - new Vector2(3, side - 3), accent, 3);
             }
         }
+    }
 
-        var level = Main.FloorName(room.Floor);
-        if (height > 1) level += "–" + Main.FloorName(room.Floor + height - 1);
-        string bays = width == 1 ? $"Bay {room.X + 1}" : $"Bays {room.X + 1}–{room.X + width}";
-        string title = $"{quote.Name} #{room.Id}    ·    {level}    ·    {bays}";
-        string state = !allowed ? "BLOCKED" : quote.NeedsConfirmation ? "REVIEW" : "DEMOLISH";
-        string net = !allowed ? "No change" : quote.NetMinor < 0
-            ? "Net  −" + Main.ExactMoney(-quote.NetMinor)
-            : (quote.DepartureMinor > 0 ? "Net  +" : "Salvage  +") + Main.ExactMoney(quote.NetMinor);
-        string detail = !allowed ? quote.Check.Message : quote.DepartureMinor > 0
-            ? $"Recover {Main.ExactMoney(quote.SalvageMinor)} in salvage. {quote.Detail}" : quote.Detail;
+    private void DrawRemovalHint(Rect2 area, bool allowed, string state, string title, string net, string detail)
+    {
+        if (OwnerGame.HudPlacement($"{state}  ·  {title}  ·  {net}", new(allowed, detail), detail)) return;
+        var accent = C(allowed ? "ffce68" : "ff9288");
+        var hammer = _demolitionHammer ??= DemolitionArt.Hammer();
         var font = OwnerGame.Theme.DefaultFont;
-        int size = OwnerGame.Preferences.TextSize + 1;
+        int size = 16;
         int heading = size + 12;
         float textWidth = ConstructionHintArea(0).Size.X - 42;
         float lineHeight = font.GetMultilineStringSize(detail, HorizontalAlignment.Left, textWidth, size).Y;
@@ -80,12 +116,12 @@ public partial class TowerCanvas
         DrawRect(panel, C("59738f"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(5, panel.Size.Y)), accent);
         DrawTexture(hammer, panel.Position + new Vector2(16, 8));
-        float stateWidth = Main.PixelHeading.GetStringSize(state, fontSize: heading).X;
-        float priceWidth = Main.PixelHeading.GetStringSize(net, fontSize: heading).X;
+        float stateWidth = Main.HeadingFont.GetStringSize(state, fontSize: heading).X;
+        float priceWidth = Main.HeadingFont.GetStringSize(net, fontSize: heading).X;
         var baseline = panel.Position + new Vector2(59, heading + 5);
-        DrawString(Main.PixelHeading, baseline, state, HorizontalAlignment.Left, -1, heading, accent);
-        DrawString(Main.PixelHeading, panel.Position + new Vector2(0, heading + 5), net,
-            HorizontalAlignment.Right, panel.Size.X - 19, heading, !allowed ? C("ced9e7") : quote.NetMinor < 0 ? accent : C("96e7c7"));
+        DrawString(Main.HeadingFont, baseline, state, HorizontalAlignment.Left, -1, heading, accent);
+        DrawString(Main.HeadingFont, panel.Position + new Vector2(0, heading + 5), net,
+            HorizontalAlignment.Right, panel.Size.X - 19, heading, !allowed ? C("ced9e7") : C("96e7c7"));
         Caption(baseline + new Vector2(stateWidth + 18, -2), title, size + 1, C("eef5ff"),
             panel.Size.X - stateWidth - priceWidth - 113);
         DrawMultilineString(font, panel.Position + new Vector2(21, top + font.GetAscent(size)), detail,

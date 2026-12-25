@@ -228,7 +228,7 @@ public partial class Main
         body.AddChild(Heading("Tower management",25));
         Link("people","People and journeys",OpenPeople);
         Link("transport","Transport",() => _transportPanel.OpenFor(Session));
-        Link("prestige","Tower prestige",() => OpenPrestige());
+        Link("prestige","Rankings",() => OpenPrestige());
         Link("management","District management",OpenManagementLoop);
         Link("guide","Facility guide",() => OpenCatalogueEntry(ActiveDefinition));
         Link("reports","Daily reports",OpenReports);

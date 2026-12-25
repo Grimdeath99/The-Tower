@@ -47,6 +47,34 @@ public sealed partial class TransportSystem
     public int ConnectionWidth(StairDefinition connection) =>
         connection.LegacyNarrow ? 1 : _ruleset.PlacementFor(Family(connection)).WidthBays;
 
+    // The hammer queries the pointer every frame. Avoid building unrelated car,
+    // passenger and bank snapshots just to determine which layer is under it.
+    public BankView? BankAt(int x, int floor)
+    {
+        foreach (var bank in _banks.Values)
+        {
+            var d = bank.Definition;
+            if (floor < d.MinFloor || floor > d.MaxFloor) continue;
+            int width = _ruleset.PlacementFor(Family(d)).WidthBays;
+            foreach (var car in bank.Cars.Values)
+                if (x >= car.X && x < car.X + width) return DescribeBank(bank);
+        }
+        return null;
+    }
+
+    public StairDefinition? ConnectionAt(int x, int floor)
+    {
+        StairDefinition? below = null;
+        foreach (var flight in _stairs)
+        {
+            if (floor < flight.LowerFloor || floor > flight.LowerFloor + 1 ||
+                x < flight.X || x >= flight.X + ConnectionWidth(flight)) continue;
+            if (floor == flight.LowerFloor) return flight;
+            below ??= flight;
+        }
+        return below;
+    }
+
     public IReadOnlyList<PlacementFootprint> FootprintsFor(StairDefinition connection)
     {
         var rule = _ruleset.PlacementFor(Family(connection));
@@ -128,9 +156,11 @@ public sealed partial class TransportSystem
     public CommandResult ValidateRemoveBank(int bankId, bool recover = false)
     {
         if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
-        if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)) return Fail("Wait for every car to reach a floor before removing the bank.");
-        if (!recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
-            return Fail("Bank has passengers; recover them explicitly before removing it.");
+        if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)
+            || !recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
+            return Fail(bank.OutOfService
+                ? "Resume the clock until all cars have landed and passengers have cleared the bank."
+                : "Bank in use. Choose Configure bank → Pause service, then let the cars land and passengers leave.");
         return TransferBlocker(bankId: bankId) ?? ValidateTopologyChange("Elevator installation can be removed.");
     }
 

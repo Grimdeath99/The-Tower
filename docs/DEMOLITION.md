@@ -1,15 +1,52 @@
-# Demolish a room
+# Demolish rooms and transport
 
-## Use the hammer
+## Remove an elevator, staircase or escalator
+
+1. Choose **Demolish** at the bottom of the Build sidebar, or press **X**. Hidden shafts appear while the hammer is active.
+2. Point at the shaft or flight. Check the striped outline, name and floors. If a room shares the bay, the hammer picks transport first. **Shift-click** picks the room behind it, including when removal of the transport is blocked.
+3. Click and review the scope. Choose **Remove bank** or **Remove flight** to confirm. **Cancel** keeps the installation. You can also use **Inspect transport** and the red removal button in the inspector.
+
+![The hammer highlights a local elevator inside a five-floor headquarters.](transit-hover.png)
+
+| Target | What comes out |
+|---|---|
+| Local, express or service elevator | The entire bank, including every shaft, car and stop. A pending maintenance order ends without a parts charge. To remove just one extra car, use **Configure bank → Remove empty car**. |
+| Stairs | One flight between the named floors. At a shared landing the hammer selects the flight that starts there. |
+| Escalator | Both lanes of one flight. Adjacent flights remain in place. |
+
+Transport removal leaves rooms, contracts and floors intact. It costs nothing and pays no salvage. A room can lose access when its last route disappears. Build a replacement first if people still need that route.
+
+![The elevator confirmation lists all affected cars, shafts and stops.](transit-confirm.png)
+
+**Bank in use** means a car is moving or a passenger is assigned, waiting or aboard. Exit the hammer with **Esc**, inspect the bank, choose **Configure bank → Pause service** and run the clock until cars land and passengers clear. Try removal again. For a busy stair or escalator, let people finish crossing. If someone depends on a transfer, wait for their trip to finish or provide another route.
+
+**Build → Transport → Remove transport** is still a one-click shortcut for an eligible installation. This tool ignores rooms.
+
+## Maintain an elevator
+
+Use **Build → Transport → Inspect transport** and click a shaft or car. Read the condition bar and choose **Maintain elevator**. New equipment starts at 100%. The button becomes available after travel causes wear.
+
+![A local elevator at 84% condition with a $125 maintenance action.](transit-maintenance.png)
+
+| Order | Trigger | Crew time | Parts |
+|---|---|---|---|
+| Preventive maintenance | On request, or automatically at 40% condition | 10 worker-minutes | $125 |
+| Fault repair | Automatic after equipment fails | 30 worker-minutes | $250 |
+
+Staff a **Janitor Station** under **Build → Utilities → Operations**. Its crew needs a route to the lowest landing of the bank. If nobody is available there, **Find Janitor Station** opens the construction menu. Follow the floor and bay shown in the inspector. Use stairs or a service elevator for travel between floors.
+
+Run the simulation to advance work. The inspector shows remaining crew time, access issues and any shortage of funds. Parts are billed once, when work finishes. Condition returns to 100%. A faulted bank resumes operation after repair.
+
+## Remove a room
 
 1. Select **Demolish** at the bottom of the left sidebar, or press **X** with the default bindings. You can do this while paused. Finish or discard a blueprint first.
-2. Point at the room. Check its name, number, levels, bays and cash change. The striped outline surrounds every part of that room, including a second storey. A lift, person or decoration inside the outline does not become the target.
+2. Point at an unobstructed bay of the room or hold **Shift** over transport. Check the name, number, floors, bays and salvage before clicking. The striped outline covers the whole room, including upper floors.
 3. Click once. **Demolish** removes an ordinary empty room immediately. **Review** opens the terms for that specific room and holds the clock. Choose **Cancel** to keep everything, or **Demolish room** to accept. **Blocked** shows a cross and explains what to fix.
 4. Click another room deliberately, or press **Escape** or right-click to go back to inspection. Dragging with the button held does not clear a row. Empty space does nothing. To rebuild, select a facility and place it on the cleared bays.
 
 ![The striped outline picks the complete two-storey atrium around a passenger shaft. The readout shows $15,000 salvage.](demolition-target.png)
 
-**What stays** — Slabs, neighboring rooms, shared stairs, elevator shafts and unrelated jobs keep their identities. Removing a tall room leaves existing openings intact. You still need the usual floor coverage, permits and access to build a replacement. For an empty outer level use **Build → Rooms → Remove floor**. Transport has its own removal control.
+**What stays** — Slabs, neighboring rooms, shared stairs, elevator shafts and unrelated jobs keep their identities. Removing a tall room leaves existing openings intact. You still need the usual floor coverage, permits and access to build a replacement. For an empty outer level use **Build → Rooms → Remove floor**. Use the same hammer on the shaft or flight to remove transport separately.
 
 ## Read the terms
 
@@ -76,7 +113,7 @@ The paths above match the development machine. On a fresh checkout restore the s
 
 ## Implementation and file list
 
-The canvas sends one stable room ID. Both the hammer and the inspector use `GameSession.QuoteDemolition` and `GameSession.DemolishRoom`. Confirmation captures the session and offer. Commit checks the room, agreements, people, routes and finances again. The existing `ConstructionWorld.DemolishRoom` owns the footprint and single salvage entry. Its topology change invalidates cached paths. No extra floor or room object is created.
+For room removal, the canvas sends one stable room ID. Both the hammer and the inspector use `GameSession.QuoteDemolition` and `GameSession.DemolishRoom`. Confirmation captures the session and offer. Commit checks the room, agreements, people, routes and finances again. The existing `ConstructionWorld.DemolishRoom` owns the footprint and single salvage entry. Its topology change invalidates cached paths. No extra floor or room object is created.
 
 Version 9 saves accept an optional historical `DisplacedFromRoomId`. Omission means ordinary activity, as in older saves. During a departure the active destination is a surviving lobby and the saved historical ID must match a demolition in the ledger. This additive field needs no rewrite of existing saves. A job returning to a surviving depot uses the existing return state. Unconfirmed offers are transient.
 

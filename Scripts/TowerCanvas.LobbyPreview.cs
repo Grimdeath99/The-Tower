@@ -39,7 +39,7 @@ public partial class TowerCanvas
             var mark = old ? C("a5d6ff") : ink;
             DrawRect(new Rect2(x * Bay + 1, top + 3, Bay - 2, -top - 6), new Color(mark, old ? .12f : .23f));
             DrawRect(new Rect2(x * Bay + 1, -8, Bay - 2, 6), mark);
-            DrawString(Main.PixelHeading, new Vector2(x * Bay, -23), old ? "=" : valid ? "+" : "X",
+            DrawString(Main.HeadingFont, new Vector2(x * Bay, -23), old ? "=" : valid ? "+" : "X",
                 HorizontalAlignment.Center, Bay, 27, mark);
         }
         DrawRect(bounds, ink, false, 2);
@@ -78,11 +78,11 @@ public partial class TowerCanvas
         DrawRect(panel, C("426283"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), color);
         var label = panel.Position + new Vector2(17, 27);
-        DrawString(Main.PixelHeading, label, state, HorizontalAlignment.Left, 110, 26, color);
+        DrawString(Main.HeadingFont, label, state, HorizontalAlignment.Left, 110, 26, color);
         var heading = $"{q.Height}F Lobby    Width {q.Width}    + {q.NewCount} new    = {q.ExistingCount} existing    Above {Main.FloorName(q.Height)}";
         Caption(label + new Vector2(118, -1), heading, 16, C("e9f4ff"), panel.Size.X - 310);
         bool offPlot = q.First < 0 || q.LastExclusive > OwnerGame.World.SiteWidth;
-        DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 175, 28),
+        DrawString(Main.HeadingFont, panel.Position + new Vector2(panel.Size.X - 175, 28),
             offPlot ? "—" : Main.ExactMoney(q.Check.CostMinor), HorizontalAlignment.Right, 156, 27, color);
         string help = !inWorld ? "Release here to cancel." : !q.Check.Success ? q.Check.Message :
             closed ? "Access warning. This lobby is closed. Extending it will keep it closed." :

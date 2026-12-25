@@ -88,7 +88,7 @@ public partial class Main
         {
             caption("BROADCAST OFFICE", margin, 6, 54, "fff5df");
             const string brand = "VERTICAL DISTRICT";
-            caption(brand, width - margin - Mathf.CeilToInt(PixelHeading.GetStringSize(brand, fontSize: 36).X),
+            caption(brand, width - margin - Mathf.CeilToInt(HeadingFont.GetStringSize(brand, fontSize: 36).X),
                 17, 36, "75deef");
             caption("TOWER   /   WITHOUT STAFF", margin, 78, 28, "a9c7e4");
             caption("BUILD MENU   /   FULL STAFF", right, 78, 28, "a9c7e4");

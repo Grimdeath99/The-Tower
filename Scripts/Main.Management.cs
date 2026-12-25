@@ -79,7 +79,7 @@ public partial class Main
         _facility = Dialog("Facility operations", new Vector2I(650, 650), out _facilityBody);
         _reportsDialog = Dialog("District reports & progression", new Vector2I(820, 700), out var reports);
         _reportText = new RichTextLabel { CustomMinimumSize = new Vector2(0, 580), FitContent = true, BbcodeEnabled = false, MouseFilter = MouseFilterEnum.Stop };
-        reports.AddChild(Button("Tower prestige", () => { _reportsDialog.Hide(); OpenPrestige(); }));
+        reports.AddChild(Button("Rankings", () => { _reportsDialog.Hide(); OpenPrestige(); }));
         reports.AddChild(Button("Open detailed finances", () => { _reportsDialog.Hide(); OpenFinances(); }));
         _reportOffer = Button("Renewal offers", () => { _reportsDialog.Hide(); OpenPricing(_reportOfferId); });
         reports.AddChild(_reportOffer);
@@ -103,7 +103,7 @@ public partial class Main
         };
         _menu.GetOkButton().Text = "Resume";
         menu.AddChild(Heading("District paused", 30));
-        _pausePrestige = Button("Tower prestige", () => OpenPrestige());
+        _pausePrestige = Button("Rankings", () => OpenPrestige());
         menu.AddChild(_pausePrestige);
         menu.AddChild(Button("Civic Center tutorial", () => { _menu.Hide(); RequestCivicCenter(); }));
         menu.AddChild(Button("New district", () => { _menu.Hide(); OpenNewGame(); }));

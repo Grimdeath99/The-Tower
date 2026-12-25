@@ -19,7 +19,7 @@ public partial class Main
         void Caption(string text, int x, int y, int size, string ink)
         {
             var label = new Label { Text = text, Position = new(x,y) };
-            label.AddThemeFontOverride("font",PixelHeading);
+            label.AddThemeFontOverride("font",HeadingFont);
             label.AddThemeFontSizeOverride("font_size",size);
             label.AddThemeColorOverride("font_color",new Color(ink));
             sheet.AddChild(label);

@@ -255,6 +255,36 @@ cases.Add(("Occupied rooms and active shafts cannot be demolished", () =>
     Until(game, () => game.People.All(p => p.RoomId != office), 3600, "Office failed to empty");
     Succeed(game.DemolishRoom(office)); ValidateLedger(game);
 }));
+cases.Add(("Transport demolition preserves a working office and cancels uncompleted bank maintenance", () =>
+{
+    var game = Tower(sandbox: true);
+    var office = Build(game, "office", 26, 1);
+    Until(game, () => game.Occupancy(office) > 0 && game.Transport.ValidateRemoveBank(1).Success,
+        3600, "The office never received workers from the elevator");
+    Succeed(game.RequestLiftService(1));
+    Succeed(game.Transport.BuildStair(0, 25));
+    Succeed(game.Transport.BuildEscalator(0, 20, 1));
+    var occupancy = game.Occupancy(office);
+    var cash = game.World.CashMinor;
+    var rooms = JsonSerializer.Serialize(game.World.Rooms);
+    Succeed(game.Transport.RemoveBank(1));
+    Check(game.Transport.MaintenanceFor(1) == null && !game.RequestLiftService(1).Success,
+        "Removed elevator retained a maintenance order.");
+    Succeed(game.Transport.RemoveStair(0, 25));
+    Check(game.IsAccessible(office), "Removing stairs also removed the escalator.");
+    Succeed(game.Transport.RemoveStair(0, 20));
+    Check(!game.IsAccessible(office) && game.Occupancy(office) == occupancy &&
+        JsonSerializer.Serialize(game.World.Rooms) == rooms && game.World.CashMinor == cash,
+        "Transport removal affected tenants, rooms or finances.");
+    game = GameSession.Deserialize(catalog, rules, locations, game.Serialize());
+    Check(game.Occupancy(office) == occupancy && game.Transport.Banks.Count == 0 && game.Transport.Stairs.Count == 0,
+        "Transport demolition did not survive reloading.");
+    Succeed(game.Transport.InstallBank(new(1, 29, 0, 3, [0, 1, 2, 3]), rules.ElevatorCostMinor));
+    Check(game.Transport.MaintenanceFor(1) is { Wear: 0, WorkRemaining: 0 } && game.IsAccessible(office),
+        "Replacement bank inherited an old work order or failed to restore access.");
+    ValidateOwnership(game);
+    ValidateLedger(game);
+}));
 cases.Add(("Room and transport placement preserve separate occupancy channels and symmetric family exclusions", () =>
 {
     foreach (var transportFirst in new[] { false, true })

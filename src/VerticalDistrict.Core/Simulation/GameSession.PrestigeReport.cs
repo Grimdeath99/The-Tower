@@ -16,7 +16,7 @@ public sealed partial class GameSession
         if (World.AuthoringLayout) return null;
         if (CareerEnded) return "This career has ended.";
         if (ExpansionRestricted) return "Restore a nonnegative cash balance before expanding.";
-        if (World.Rank < minimumRank) return $"Requires rank {minimumRank} · {World.Catalog.GetRank(minimumRank).Name}. Open Prestige (F7).";
+        if (World.Rank < minimumRank) return $"Requires rank {minimumRank} · {World.Catalog.GetRank(minimumRank).Name}. Open Rankings.";
         if (top >= PermitLevels) return $"Your permit covers {PermitLevels} levels including G.";
         if (bottom < -BasementLevels) return "Below the permitted basement depth.";
         return null;
@@ -101,6 +101,10 @@ public sealed partial class GameSession
             international,
             p.Days.AsEnumerable().Reverse().Select(d => $"Day {d.Day} · {d.Population:0.##} people · {PrestigeDay.Ratio(d.RatingTotal,d.RatingCount)} satisfaction · {PrestigeDay.Ratio(d.Arrived,d.Requests,100,"%")} served · ${d.Profit / 100m:N2}").ToArray(),
             Enumerable.Range(1,EarnedRank).SelectMany(RankRewards).ToArray(),
-            Enumerable.Range(1,7).Select(RankCard).ToArray());
+            Enumerable.Range(1,7).Select(RankCard).ToArray())
+        {
+            CommittedPopulation = members + beds / 7m,
+            LastSatisfaction = last is { RatingCount: > 0 } ? last.RatingTotal / (decimal)last.RatingCount : null
+        };
     }
 }

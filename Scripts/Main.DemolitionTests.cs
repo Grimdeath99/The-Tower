@@ -118,7 +118,8 @@ public partial class Main
         FramePlacement(13, 1);
         await Aim(11, 1, atrium.Id);
         await Aim(16, 2, atrium.Id);
-        await Aim(13, 2, atrium.Id);
+        await Aim(13, 2, null); // The elevator takes priority here.
+        await Aim(12, 2, atrium.Id);
         await Capture("target");
         var quote = Session.QuoteDemolition(atrium.Id);
         Check(quote.Check.Success && !quote.NeedsConfirmation && Session.Serialize() == baseline, "Hover or UI mutated the world.");
@@ -128,8 +129,11 @@ public partial class Main
         Canvas.ChangeZoom(.75f);
         Canvas.Pan(new Vector2(38, -20));
         Check(zoom != Canvas.Zoom, "Zoom never changed.");
-        await Aim(13, 1, atrium.Id);
-        await PointerButton(13, 1, true);
+        await Aim(13, 1, null);
+        // Shift-click explicitly removes the room behind a shaft.
+        GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
+            ShiftPressed = true, Position = Canvas.GetGlobalTransformWithCanvas() * Canvas.CellCenter(13, 1) }, true);
+        await Frames();
         await PointerMove(17, 1);
         await PointerButton(17, 1, false);
         Check(!_demolitionConfirm.Visible && ActiveTool == "demolish" && SelectedId == null &&
@@ -140,7 +144,7 @@ public partial class Main
             "A held press removed the wrong room, geometry, transport, neighbor or cash.");
         var cleared = Session.Serialize();
         await Aim(16, 2, null);
-        await PointerClick(13, 2);
+        await PointerClick(12, 2);
         await PointerClick(15, 3);
         Check(Session.Serialize() == cleared, "Empty click changed the tower.");
         await Capture("cleared");

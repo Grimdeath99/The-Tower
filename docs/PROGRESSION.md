@@ -1,6 +1,10 @@
-# Vertical District · Tower prestige
+# Vertical District · Rankings
 
-Press **F7** or select the **tower icon** on the HUD. **Objective** lists the conditions for the next rank. Select any rank to preview its permit and rewards. **History** shows the last 14 closed days. Open the panel from Pause to return to Pause, or open it during play to resume at the previous speed when it closes. If another command already uses F7, keep using the icon or change the binding in Settings.
+Select **Rankings** on the top bar or press **F7**. The seven segments fill with gold as you earn ranks. The five stars beside **Tower Rating** measure satisfaction separately. In sandbox, all building permits are open from the start and your earned rank still begins at Local.
+
+**Objective** opens on your next rank. Compare committed population, satisfaction from the last settled day and consecutive qualifying days with the targets. Select any of the seven ranks to see its permit, requirements and rewards. Later ranks show how your current figures compare. Their qualifying streaks start after you earn the preceding rank.
+
+**History** shows the last 14 closed days. Closing Rankings returns you to the pause menu or resumes play at the previous speed, depending on where you opened it.
 
 ![Career objective and permit cards](prestige-objective.png)
 

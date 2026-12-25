@@ -134,12 +134,14 @@ public partial class TowerCanvas : Control
             case MouseButton.WheelDown: ZoomStep(-1, button.Position); break;
             case MouseButton.Right: OwnerGame.SetTool("select"); break;
             case MouseButton.Left:
-                // Room demolition never enters the inspection, floor or transport handlers.
-                // Capture one ID on press. Drag motion and release only move the highlight.
+                // Use the same layer as the preview. A held press cannot remove a second target.
                 if (OwnerGame.ActiveTool == "demolish")
                 {
-                    if ((button.ButtonMask & MouseButtonMask.Middle) == 0 && DemolitionHoverId is { } id)
-                        OwnerGame.RequestDemolition(id);
+                    if ((button.ButtonMask & MouseButtonMask.Middle) == 0 && IsWorldPoint(button.Position))
+                    {
+                        var hit = Cell(button.Position);
+                        OwnerGame.DemolishAt(hit.X, hit.Floor, button.ShiftPressed);
+                    }
                     break;
                 }
                 if (Main.IsTransportTool(OwnerGame.ActiveTool) && !IsWorldPoint(button.Position)) break;
@@ -224,7 +226,7 @@ public partial class TowerCanvas : Control
         if (OwnerGame.ActiveTool == "demolish")
         {
             DrawSetTransform(Vector2.Zero);
-            if (DemolitionTarget() is { } target) DrawDemolition(target);
+            DrawDemolitionPreview();
             return;
         }
         if (OwnerGame.IsSkyTool) DrawSkyDraft();
@@ -273,7 +275,7 @@ public partial class TowerCanvas : Control
             Rect(x,y,36,h,active ? "1d4e72" : "0b1c2fed");
             Rect(x,y,36,1,active ? "68dcff" : "36506a");
             if (active) Rect(x+33,y,3,h,"64dfff");
-            DrawString(Main.PixelHeading,new Vector2(x, y+h*.5f+6),floor == 0 ? "G" : floor < 0 ? "B"+(-floor) : floor.ToString(),
+            DrawString(Main.HeadingFont,new Vector2(x, y+h*.5f+6),floor == 0 ? "G" : floor < 0 ? "B"+(-floor) : floor.ToString(),
                 HorizontalAlignment.Center,36,21,C(active ? "70e6ff" : "d1e4f6"));
         }
     }

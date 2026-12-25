@@ -6,7 +6,11 @@ public sealed record PrestigeCard(int Rank, string Name, int Permit, int Populat
     int Days, string[] Requirements, string[] Rewards);
 public sealed record PrestigeReport(int Rank, int Goal, int Permit, int Streak, int RequiredDays, int Attempts,
     bool GoalMet, bool CanAssess, bool Sandbox, bool Ended, bool Restricted, string Difficulty, string Standing,
-    string[] Issues, string[] Summary, string[] Hotel, string[] International, string[] History, string[] Rewards, PrestigeCard[] Ranks);
+    string[] Issues, string[] Summary, string[] Hotel, string[] International, string[] History, string[] Rewards, PrestigeCard[] Ranks)
+{
+    public decimal CommittedPopulation { get; init; }
+    public decimal? LastSatisfaction { get; init; }
+}
 
 public sealed record PrestigeTrip(int InitialWait, int InitialRides);
 public sealed record PrestigeAward(int Rank, int Day);

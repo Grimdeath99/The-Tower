@@ -73,17 +73,23 @@ public partial class Main
             b.Name = "Manage" + key;
             b.CustomMinimumSize = new(0,69);
             b.SizeFlagsVertical = SizeFlags.ExpandFill;
-            var line = Row(9);
+            var line = Row(7);
             var tile = Surface(Glyph(icon,31,"aad3f5"),"1b354e",6,6);
             tile.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(tile);
             var labels = Column(2); labels.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             labels.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var title = Heading(name,20);
+            var title = Heading(name,17);
+            title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            title.AddThemeConstantOverride("line_spacing", 0);
             labels.AddChild(title);
             labels.AddChild(Wrap(note,14,Muted));
             line.AddChild(labels); _manageCaptions.Add(labels);
             ButtonContent(b,line,6,2);
+            // Button children use anchors. Include wrapped captions in the
+            // minimum height so each entry stays inside its own border.
+            line.MinimumSizeChanged += () => b.CustomMinimumSize =
+                new(0, labels.Visible ? Math.Max(69, line.GetCombinedMinimumSize().Y + 10) : 61);
             _sidebarManage.AddChild(b);
             _manageNav[key] = b;
         }
@@ -192,7 +198,7 @@ public partial class Main
 
     private void StyleManageRail(bool compact)
     {
-        var width = compact ? 94 : 218;
+        var width = compact ? 94 : Math.Max(218, MathF.Ceiling(172 * UiTextFactor));
         _analyticsSidebar.CustomMinimumSize = new(width,0);
         _analyticsSidebar.OffsetRight = width;
         _sidebarBuildTab.Text = compact ? "" : "BUILD";
@@ -204,10 +210,6 @@ public partial class Main
         foreach (var caption in _manageCaptions)
         {
             caption.Visible = !compact;
-            var title = caption.GetChild<Label>(0);
-            if (!title.HasMeta("full_heading")) title.SetMeta("full_heading",title.Text);
-            var full = title.GetMeta("full_heading").AsString();
-            title.Text = _interfaceTextSize > 16 ? full switch { "Tenants & rooms" => "Directory", "Building health" => "Health", _ => full } : full;
             caption.GetChild<Control>(1).Visible = _interfaceTextSize < 18;
         }
         foreach (var (page,button) in _manageNav)
@@ -216,7 +218,6 @@ public partial class Main
             var style = SidebarStyle(current ? "173855" : "101f33",current ? "65d9ff" : "27405a",2);
             style.BorderWidthLeft = current ? 4 : 1;
             button.AddThemeStyleboxOverride("normal",style);
-            button.CustomMinimumSize = new(0,compact ? 61 : 69);
         }
     }
 
@@ -235,7 +236,7 @@ public partial class Main
         _analyticsSidebar.Visible = !AnalyticsOpen || !NarrowReports;
         _manageRailButton.Visible = !NarrowReports;
         StyleManageRail(compact);
-        float rail = compact ? 94 : 218;
+        float rail = _analyticsSidebar.OffsetRight;
         float listWidth = 377 + _manageListSize * 32 + Math.Max(0,_interfaceTextSize - 15) * 23;
         float detailWidth = 543 + _managePaneSize * 32 + Math.Max(0,_interfaceTextSize - 15) * 34;
         _manageDrawer = CompactReport || UiSize.X < rail + listWidth + detailWidth + 385;

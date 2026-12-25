@@ -8,7 +8,8 @@ public partial class Main
 {
     private ConfirmationDialog _demolitionConfirm = null!;
     private Button _leisureUndo = null!;
-    private Label _removalTitle = null!, _removalDetail = null!, _removalCash = null!;
+    private Label _removalTitle = null!, _removalDetail = null!, _removalCash = null!, _removalNote = null!;
+    private ScrollContainer _removalScroll = null!;
     private (GameSession Session, RoomDemolitionQuote Offer)? _pendingDemolition;
 
     // Always reachable, including while browsing the long room and transport palettes.
@@ -21,7 +22,7 @@ public partial class Main
         _leisureUndo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _leisureUndo.Visible = false;
         bar.AddChild(_leisureUndo);
-        AddTool(bar, "demolish", "Demolish", "Point at a room to see its complete footprint and salvage.");
+        AddTool(bar, "demolish", "Demolish", "Remove transport or a room. Shift-click targets the room behind transport.");
         var tool = _toolButtons["demolish"];
         tool.Name = "DemolishRoom";
         tool.Icon = DemolitionArt.Hammer();
@@ -46,7 +47,7 @@ public partial class Main
             MinSize = new Vector2I(500, 220), Size = new Vector2I(546, 248), Exclusive = true, OkButtonText = "Demolish room" };
         // Constrain wrapped labels before Godot measures the native dialog's minimum size.
         // Leave the two confirmation buttons outside the scrolling content.
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = _removalScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         var body = Column(12);
         body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(body);
@@ -54,13 +55,15 @@ public partial class Main
         title.AddThemeConstantOverride("separation", 10);
         title.AddChild(new TextureRect { Texture = DemolitionArt.Hammer(), SizeFlagsVertical = SizeFlags.ShrinkCenter });
         _removalTitle = Heading("", 30);
+        _removalTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _removalTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         title.AddChild(_removalTitle);
         body.AddChild(title);
         _removalDetail = Wrap("", 17, Ink);
         _removalCash = Wrap("", 17, new Color("9cebc2"));
         body.AddChild(_removalDetail);
         body.AddChild(_removalCash);
-        body.AddChild(Wrap("The floor stays. You can build here again.", 15, Muted));
+        body.AddChild(_removalNote = Wrap("", 15, Muted));
         _demolitionConfirm.AddChild(scroll);
         AddChild(_demolitionConfirm);
         _managementWindows.Add(_demolitionConfirm);
@@ -68,14 +71,22 @@ public partial class Main
         confirm.AddThemeStyleboxOverride("normal", Box("583527", "eeab61"));
         confirm.AddThemeStyleboxOverride("hover", Box("78472a", "ffca78"));
         confirm.AddThemeColorOverride("font_color", new Color("ffe6bc"));
-        _demolitionConfirm.Canceled += () => _pendingDemolition = null;
+        _demolitionConfirm.Canceled += ClearRemoval;
         _demolitionConfirm.Confirmed += () =>
         {
-            var pending = _pendingDemolition;
-            _pendingDemolition = null;
-            if (pending is not { } target || target.Session != Session || IsPlanning) return;
-            CommitDemolition(target.Offer);
+            var room = _pendingDemolition;
+            var transport = _pendingTransportDemolition;
+            ClearRemoval();
+            if (IsPlanning) return;
+            if (transport is { } t && t.Session == Session) CommitTransportDemolition(t.Offer);
+            else if (room is { } r && r.Session == Session) CommitDemolition(r.Offer);
         };
+
+        void ClearRemoval()
+        {
+            _pendingDemolition = null;
+            _pendingTransportDemolition = null;
+        }
     }
 
     internal void RequestDemolition(long id)
@@ -88,6 +99,7 @@ public partial class Main
         if (!offer.NeedsConfirmation && office == null) { CommitDemolition(offer); return; }
 
         _statusPanel.Hide();
+        _pendingTransportDemolition = null;
         _pendingDemolition = (Session, offer);
         _removalTitle.Text = $"Remove {offer.Name} #{id}?";
         _removalDetail.Text = World.Rooms.FirstOrDefault(r => r.Id == id && r.DefinitionId == "subway") is { } station
@@ -108,6 +120,15 @@ public partial class Main
         _removalCash.Text = offer.DepartureMinor == 0
             ? $"Net cash from salvage   +{ExactMoney(offer.NetMinor)}"
             : $"Salvage   +{ExactMoney(offer.SalvageMinor)}    {(office == null ? "Parking" : "Final rent")}   +{ExactMoney(offer.DepartureMinor)}\nNet cash   +{ExactMoney(offer.NetMinor)}";
+        _removalNote.Text = "The floor stays. You can build here again.";
+        ShowDemolitionDialog("Room demolition", "Demolish room");
+    }
+
+    private void ShowDemolitionDialog(string title, string action)
+    {
+        _demolitionConfirm.Title = title;
+        _demolitionConfirm.OkButtonText = action;
+        _removalScroll.ScrollVertical = 0;
         _demolitionConfirm.PopupCentered();
         _demolitionConfirm.GetCancelButton().GrabFocus();
     }

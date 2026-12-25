@@ -195,9 +195,6 @@ public partial class Main
         _propertyLedger = PropertyButton("View transactions", "chart", () => OpenFinances(SelectedId));
         _propertyRoom.AddChild(_propertyLedger);
 
-        _inspector = Wrap("", 15, PropertyInk);
-        content.AddChild(_inspector);
-        BuildSkyInspector(content);
         _propertyOtherActions = new BoxContainer();
         _locateSelection = PropertyButton("Locate selection", "lift", LocateSelection);
         _demolishSelection = PropertyButton("Demolish room", "trash", DemolishSelection, true);
@@ -205,6 +202,9 @@ public partial class Main
         _propertyOtherActions.AddChild(_demolishSelection);
         content.AddChild(_propertyOtherActions);
 
+        _inspector = Wrap("", 15, PropertyInk);
+        content.AddChild(_inspector);
+        BuildSkyInspector(content);
         _propertyRoom.AddChild(PropertyLabel("Actions", 23, PropertyInk, true));
         var actions = _propertyActions = new GridContainer { Columns = 2 };
         actions.AddThemeConstantOverride("h_separation", 7);
@@ -340,7 +340,7 @@ public partial class Main
         _propertyDefault.Visible = !inspecting;
         _tutorialEntry.Visible = !Session.IsCivicCenter;
         _inspector.Visible = room == null || _propertyTab == 3;
-        _demolishSelection.Visible = (room != null && _propertyTab == 3) || SelectedConnection.HasValue;
+        _demolishSelection.Visible = (room != null && _propertyTab == 3) || SelectedConnection.HasValue || SelectedBankId.HasValue;
         _locateSelection.Visible = SelectedPersonId.HasValue || SelectedBankId.HasValue;
         _propertyOtherActions.Visible = _locateSelection.Visible || _demolishSelection.Visible;
         if (room == null)

@@ -31,7 +31,7 @@ try {
         $flags = @("--$Scenario-smoke")
         if ($Scenario -in @('thread','cpu')) { $flags += '--title-smoke' }
         if ($SingleCore) { $flags += '--single-core' }
-        if ($Scenario -in @('interface','prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('interface','transit','prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -65,6 +65,7 @@ try {
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'transit' -LogName 'transit-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'interface' -LogName 'interface-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'prestige' -LogName 'prestige-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'title' -LogName 'title-smoke.log'

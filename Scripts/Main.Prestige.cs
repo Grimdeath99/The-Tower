@@ -16,9 +16,42 @@ public partial class Main
     private string _prestigeKey = "F7";
     private static readonly Color PrestigeGold = new("ffc667"), PrestigeGreen = new("82efb6"), PrestigeAmber = new("ffad89");
 
+    private Button RankingsButton()
+    {
+        var button = Button("Rankings", () => OpenPrestige());
+        button.Name = "Rankings";
+        button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        button.CustomMinimumSize = new(0, 45);
+        button.AddThemeFontOverride("font", HeadingFont);
+        button.AddThemeColorOverride("font_color", PrestigeGold);
+        foreach (var (state, fill, border) in new[] {
+            ("normal", "232534", "78623e"), ("hover", "373140", "f7c878"),
+            ("pressed", "423946", "ffc667"), ("focus", "302d3b", "ffe3ac") })
+        {
+            var style = Box(fill, border);
+            style.ContentMarginTop = 5;
+            style.ContentMarginBottom = 13;
+            button.AddThemeStyleboxOverride(state, style);
+        }
+        // A segment represents an earned rank. The five stars nearby measure satisfaction.
+        button.Draw += () =>
+        {
+            const float gap = 3;
+            float width = (button.Size.X - 24 - 6 * gap) / 7f;
+            for (int i = 0; i < 7; i++)
+            {
+                float x = Mathf.Round(12 + i * (width + gap));
+                float end = Mathf.Round(12 + i * (width + gap) + width);
+                button.DrawRect(new Rect2(x, button.Size.Y - 9, end - x, 3),
+                    i < Session.EarnedRank ? PrestigeGold : new Color("535464"));
+            }
+        };
+        return button;
+    }
+
     private void BuildPrestige()
     {
-        _prestige = Dialog("Tower prestige", new Vector2I(1160, 756), out _prestigePage);
+        _prestige = Dialog("Rankings", new Vector2I(1160, 756), out _prestigePage);
         _prestige.Name = "TowerPrestige";
         _prestigePage.GetParent<ScrollContainer>().FollowFocus = true;
         _prestige.WindowInput += input =>
@@ -56,7 +89,7 @@ public partial class Main
     private void ApplyPrestigeTrim()
     {
         bool elite = Session.EarnedRank == 7;
-        _prestigeHud.Icon = HudIcon(elite ? "star" : "district", 43, elite ? "ffc667" : "86c6ff");
+        _brandBadge.Icon = HudIcon(elite ? "star" : "district", 40, elite ? "ffc667" : "86c6ff");
         var trim = (StyleBoxFlat)_topBar.GetParent<PanelContainer>().GetThemeStylebox("panel");
         trim.BorderColor = elite ? PrestigeGold : new Color("35516f");
         trim.BorderWidthBottom = elite ? 3 : 1;
@@ -79,10 +112,12 @@ public partial class Main
     {
         if (Session == null || _summary == null) return;
         var rank = Session.EarnedRank;
-        var prefix = Session.CareerEnded ? "CAREER ENDED" : Session.ExpansionRestricted ? "CASH DEFICIT"
-            : Session.Sandbox ? $"SANDBOX  ·  R{rank}" : rank == 7 ? "SEVEN-STAR" : $"RANK {rank}";
-        var permit = _interfaceTextSize > 16 ? $"{Session.PermitLevels}F" : $"{Session.PermitLevels} FLOORS";
-        _summary.Text = $"{prefix}  ·  {permit}  [{_prestigeKey}]";
+        string name = Catalog.GetRank(rank).Name;
+        _prestigeHud.Text = _tightFigures && UiSize.X < 780 * UiTextFactor ? $"Rank {rank}/7" : $"Rankings   {rank}/7";
+        _prestigeHud.AccessibilityName = $"Rankings, rank {rank} of 7, {name}, {Session.PermitLevels} floors";
+        var prefix = Session.CareerEnded ? "Career ended" : Session.ExpansionRestricted ? "Cash deficit"
+            : Session.Sandbox ? "Sandbox" : rank == 7 ? "Seven-Star" : name;
+        _summary.Text = $"{prefix}  ·  {Session.PermitLevels} floors";
         _summary.AddThemeColorOverride("font_color", Session.CareerEnded || Session.ExpansionRestricted
             ? PrestigeAmber : rank == 7 ? PrestigeGold : Accent);
     }
@@ -94,7 +129,7 @@ public partial class Main
         var lines = new List<string>
         {
             $"RANK {rank} / 7 · {Catalog.GetRank(rank).Name}  ·  {Session.PermitLevels} floors including G",
-            $"{target}  ·  Tower prestige [{_prestigeKey}]"
+            $"{target}  ·  Rankings [{_prestigeKey}]"
         };
         if (Session.CareerEnded) lines.Add("Career ended. Load an earlier checkpoint or start a new district.");
         else if (rank == 7) lines.Add("Seven-Star Destination earned. Keep operating your district.");
@@ -172,21 +207,21 @@ public partial class Main
         var header = new HFlowContainer();
         header.AddThemeConstantOverride("h_separation", 14);
         var title = Column(2);
-        title.AddChild(Text(report.Sandbox ? "SANDBOX   /   EARNED RANK" : $"CAREER   /   {report.Difficulty.ToUpperInvariant()}", 14, Accent));
-        title.AddChild(Heading($"{report.Rank}   {rank.Name}", 30));
+        title.AddChild(Text($"YOUR RANK   {report.Rank} OF 7   ·   " +
+            (report.Sandbox ? "SANDBOX" : report.Difficulty.ToUpperInvariant()), 14, Accent));
+        title.AddChild(Heading(rank.Name, 25));
         header.AddChild(Glyph(report.Rank == 7 ? "star" : "district", 46, report.Rank == 7 ? "ffc667" : "8ecbff"));
         header.AddChild(title);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         void Fact(string label, string value, Color color)
         {
-
             var pair = Column(3);
             pair.AddChild(Text(label, 14, Muted));
             pair.AddChild(Text(value, 17, color));
             header.AddChild(pair);
         }
         Fact("PERMIT", $"{report.Permit} floors", Accent);
-        Fact("QUALIFYING DAYS", report.Rank == 7 ? "Complete" : $"{report.Streak} / {report.RequiredDays}", PrestigeGreen);
+        Fact("NEXT RANK", report.Rank == 7 ? "All ranks earned" : report.Ranks[report.Rank].Name, PrestigeGreen);
         Fact(report.GoalMet && !report.Sandbox ? "GOAL ACHIEVED" : "GOAL",
             report.Sandbox ? "Free play" : report.Ranks[report.Goal - 1].Name, PrestigeGold);
         _prestigePage.AddChild(Surface(header, "101f33", 16, 11));
@@ -227,20 +262,28 @@ public partial class Main
         content.AddThemeConstantOverride("separation", 14);
         _prestigePage.AddChild(content);
         var rail = Column(6);
-        rail.AddChild(Text("RANKS   /   PERMANENT PERMITS", 14, Muted));
+        rail.AddChild(Text("ALL SEVEN RANKS", 14, Muted));
         _rankGrid = new GridContainer();
         rail.AddChild(_rankGrid);
         foreach (var card in report.Ranks)
         {
             bool earned = card.Rank <= report.Rank;
             bool next = card.Rank == report.Rank + 1;
-            var button = PrestigeButton($"{card.Rank}   {card.Name}\n{card.Permit} floors   ·   {(earned ? "Earned" : next ? "Next rank" : "Future")}", () =>
+            bool current = card.Rank == report.Rank;
+            string status = current ? "Current rank" : earned ? "Earned" : next ? "Next rank" : "Locked";
+            var button = PrestigeButton($"{card.Rank}   {card.Name}\n{status}   ·   {card.Permit} floors", () =>
             {
                 _selectedRank = card.Rank;
                 _prestigeTab = 0;
                 RefreshPrestigeDetails(report);
             });
             button.Name = "Rank" + card.Rank;
+            button.AccessibilityName = $"Rank {card.Rank}, {card.Name}, {status}, {card.Permit} floors";
+            if (current)
+            {
+                button.AddThemeColorOverride("font_color", PrestigeGold);
+                button.AddThemeStyleboxOverride("normal", Box("272838", "9d804c"));
+            }
             button.Alignment = HorizontalAlignment.Left;
             button.Icon = HudIcon("star", 20, earned ? "ffc667" : next ? "6cd8ff" : "526784");
             button.ToggleMode = true;
@@ -275,6 +318,49 @@ public partial class Main
         _prestigePage.AddChild(Wrap($"Clock held   ·   Whole site   ·   Service standing   /   {report.Standing}   ·   {_prestigeKey} or Esc to close", 14, Muted));
     }
 
+    private void ShowRankProgress(PrestigeReport report, PrestigeCard card)
+    {
+        var group = Column(7);
+        group.Name = "RankProgress";
+        if (card.Rank <= report.Rank)
+        {
+            string status = card.Rank == report.Rank ? "Current rank" : "Rank earned";
+            group.AddChild(Wrap(status + (card.Rank == 7 ? "   ·   All seven ranks earned" : "   ·   Permanent permit"), 16, PrestigeGold));
+        }
+        else
+        {
+            bool next = card.Rank == report.Rank + 1;
+            if (!next)
+                group.AddChild(Wrap($"Reach {report.Ranks[card.Rank - 2].Name} to start qualifying. Your current figures are shown for comparison.", 14, Muted));
+
+            void Meter(string title, decimal? value, int target)
+            {
+                if (target <= 0) return;
+                var line = Row();
+                line.AddChild(Text(title, 14, Muted));
+                line.AddChild(Space());
+                string amount = value is decimal current ? $"{current:#,0.##} / {target:N0}" : $"No ratings yet · Target {target:N0}";
+                bool met = value >= target;
+                line.AddChild(Text(amount, 14, met ? PrestigeGreen : Ink));
+                group.AddChild(line);
+                var bar = new ProgressBar
+                {
+                    AccessibilityName = $"{title}, {amount}",
+                    MaxValue = target, Step = 0, ShowPercentage = false, Value = (double)(value ?? 0),
+                    CustomMinimumSize = new(0, 5), MouseFilter = MouseFilterEnum.Ignore
+                };
+                bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new("2e4760") });
+                bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = met ? PrestigeGreen : Accent });
+                group.AddChild(bar);
+            }
+
+            Meter("Committed population", report.CommittedPopulation, card.Population);
+            Meter("Last daily satisfaction", report.LastSatisfaction, card.Satisfaction);
+            if (next) Meter("Consecutive qualifying days", report.Streak, card.Days);
+        }
+        _prestigeDetails.AddChild(Surface(group, "11283c", 14, 11));
+    }
+
     private void RefreshPrestigeDetails(PrestigeReport report)
     {
         Clear(_prestigeDetails);
@@ -304,16 +390,19 @@ public partial class Main
         {
             case 0:
                 var card = report.Ranks[_selectedRank - 1];
-                _prestigeDetails.AddChild(Heading($"Rank {card.Rank}   /   {card.Name}", 26));
+                var selectedTitle = Heading($"Rank {card.Rank}   /   {card.Name}", 23);
+                selectedTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _prestigeDetails.AddChild(selectedTitle);
+                ShowRankProgress(report, card);
                 if (card.Rank == 7) Assessment();
                 if (card.Rank == report.Rank + 1)
                 {
                     if (report.Issues.Length > 0) Group("STILL NEEDED", report.Issues, PrestigeAmber);
                     else if (report.Rank < 6) _prestigeDetails.AddChild(Wrap("Next review at midnight.", 15, PrestigeGreen));
-                    Group("WHOLE SITE   /   DAILY RESULTS", report.Summary);
                 }
                 Group("REQUIREMENTS", card.Requirements);
                 Group("PERMANENT REWARDS", card.Rewards, PrestigeGold);
+                if (card.Rank == report.Rank + 1) Group("WHOLE SITE   /   DAILY RESULTS", report.Summary);
                 if (card.Rank >= 5 && !report.Sandbox && !report.Ended && report.Goal != card.Rank && Session.Day == 1)
                     _prestigeDetails.AddChild(PrestigeButton($"Set {card.Name} as career goal",
                         () => PrestigeCommand(session => session.SetCareerGoal(card.Rank))));

@@ -11,6 +11,7 @@ public partial class TitleScreen
     private float _textFactor = 1;
 
     private int TextSize(int size) => Mathf.RoundToInt(size * _textFactor);
+    private int FontSize(int size) => Main.FontPixels(size, _textFactor);
 
     internal void FitInterface(Vector2 extent, float scale, float type)
     {
@@ -36,7 +37,7 @@ public partial class TitleScreen
         picker.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         var popup = picker.GetPopup();
         popup.ContentScaleFactor = Scale.X;
-        popup.AddThemeFontSizeOverride("font_size", TextSize(21));
+        popup.AddThemeFontSizeOverride("font_size", FontSize(21));
         popup.MaxSize = (Vector2I)(GetViewportRect().Size * .85f);
     }
 
@@ -53,7 +54,8 @@ public partial class TitleScreen
         _home = new Control { Name = "Home" };
         AddChild(_home);
         _home.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _brand = new Control { Name = "Wordmark", MouseFilter = MouseFilterEnum.Ignore };
+        _brand = new Control { Name = "Wordmark", MouseFilter = MouseFilterEnum.Ignore,
+            TextureFilter = TextureFilterEnum.Linear };
         _brand.Draw += PaintBrand;
         _home.AddChild(_brand);
         _tagline = Caption("Build a city. One floor at a time.", Soft, 24);
@@ -114,24 +116,29 @@ public partial class TitleScreen
 
     private void PaintBrand()
     {
-        // Align the outside edges of both lines regardless of the different glyph widths.
-        var font = Main.PixelHeading;
-        foreach (var (word, y, color, shadow) in new[] {
-                     ("VERTICAL", 82, White, new Color("597897")),
-                     ("DISTRICT", 174, Mint, new Color("25606c")) })
+        // Fit the wider line first, then track both words to the same width.
+        // Measuring individual letters matches the advances used by DrawString below.
+        var font = Main.HeadingFont;
+        (string Word, Color Ink, Color Shadow)[] lines =
+            [("VERTICAL", White, new("597897")), ("DISTRICT", Mint, new("25606c"))];
+        float Width(string word, int atSize) => word.Sum(c => font.GetStringSize(c.ToString(), fontSize: atSize).X);
+        float pitch = _brand.Size.Y / lines.Length;
+        float widest = lines.Max(line => Width(line.Word, 100));
+        int size = Mathf.FloorToInt(Math.Min(pitch * 1.1f, 100 * (_brand.Size.X - 14) / widest));
+        float baseline = (pitch + font.GetAscent(size) - font.GetDescent(size)) / 2;
+        foreach (var (word, color, shadow) in lines)
         {
-            const int size = 143;
-            var letters = word.Select(c => c.ToString()).ToArray();
-            float Width(string letter) => font.GetStringSize(letter, fontSize: size).X;
-            float tracking = (_brand.Size.X - letters.Sum(Width)) / (letters.Length - 1);
+            float tracking = (_brand.Size.X - Width(word, size)) / (word.Length - 1);
             float x = 0;
-            foreach (var letter in letters)
+            foreach (char c in word)
             {
-                Vector2 pos = new(Mathf.Round(x), y);
-                _brand.DrawString(font, pos + new Vector2(0, 5), letter, fontSize: size, modulate: shadow);
+                string letter = c.ToString();
+                Vector2 pos = new(Mathf.Round(x), Mathf.Round(baseline));
+                _brand.DrawString(font, pos + new Vector2(0, 3), letter, fontSize: size, modulate: shadow);
                 _brand.DrawString(font, pos, letter, fontSize: size, modulate: color);
-                x += Width(letter) + tracking;
+                x += font.GetStringSize(letter, fontSize: size).X + tracking;
             }
+            baseline += pitch;
         }
     }
 
@@ -165,27 +172,27 @@ public partial class TitleScreen
         float brandScale = shortMenu ? Math.Clamp((space - 12) / 192, .29f, .85f) : 1;
         float top = shortMenu ? Mathf.Max(8, Mathf.Round((space - brandScale * 192) / 2)) : Mathf.Round((Size.Y - 940) / 2) + 92;
         _brand.Scale = Vector2.One * brandScale;
-        _brand.Position = new(left - 6 * brandScale, top);
-        _brand.Size = new(494, 185);
+        _brand.Position = new(left, top);
+        _brand.Size = new(488, 185);
         _brand.QueueRedraw();
-        _tagline.AddThemeFontSizeOverride("font_size", TextSize(23));
+        _tagline.AddThemeFontSizeOverride("font_size", FontSize(23));
         _tagline.Position = new(left, top + 201);
         _tagline.Visible = !shortMenu;
         _version.Visible = !shortMenu;
-        _version.AddThemeFontSizeOverride("font_size", TextSize(17));
+        _version.AddThemeFontSizeOverride("font_size", FontSize(17));
         if (_page == Page.Home)
         {
             _shade.Visible = narrow;
             _shade.Size = new(Math.Min(Size.X, left + width + 142), Size.Y);
         }
-        _summary.AddThemeFontSizeOverride("font_size", TextSize(17));
-        _warning.AddThemeFontSizeOverride("font_size", TextSize(17));
+        _summary.AddThemeFontSizeOverride("font_size", FontSize(17));
+        _warning.AddThemeFontSizeOverride("font_size", FontSize(17));
         float y = top + (shortMenu ? Mathf.Round(brandScale * 192) + 8 : 281);
         float rowHeight = stride - (shortMenu ? 3 : 8);
         for (int i = 0; i < _buttons.Length; i++)
         {
             var button = _buttons[i];
-            button.AddThemeFontSizeOverride("font_size", TextSize(27));
+            button.AddThemeFontSizeOverride("font_size", FontSize(27));
             button.Position = new(left, y);
             button.Size = new(width, rowHeight);
             if (i == 0)
@@ -193,7 +200,7 @@ public partial class TitleScreen
                 if (button.Disabled)
                 {
                     _summary.AddThemeColorOverride("font_color", new Color("95a9c2"));
-                    float indent = 228 + (TextSize(27) - 27) * 5;
+                    float indent = button.GetCombinedMinimumSize().X;
                     _summary.Position = new(left + indent, y + 1);
                     _summary.Size = new(width - indent, rowHeight);
                     _summary.VerticalAlignment = VerticalAlignment.Center;
@@ -213,7 +220,7 @@ public partial class TitleScreen
                         for (int n = runes.Length; n >= 0; n--)
                         {
                             _summary.Text = tower.Length > 0 ? tower + "  ·  " + suffix : suffix;
-                            if (font.GetStringSize(_summary.Text, fontSize: TextSize(17)).X <= summaryWidth) break;
+                            if (font.GetStringSize(_summary.Text, fontSize: FontSize(17)).X <= summaryWidth) break;
                             tower = n <= 1 ? "" : string.Concat(runes.Take(n - 1)) + "…";
                         }
                     }
@@ -238,15 +245,15 @@ public partial class TitleScreen
             _pageView.AddThemeConstantOverride("separation", shortMenu ? 8 : 20);
             if (_page == Page.Loading)
             {
-                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", TextSize(28));
-                _progress.AddThemeFontSizeOverride("font_size", TextSize(46));
+                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", FontSize(28));
+                _progress.AddThemeFontSizeOverride("font_size", FontSize(46));
             }
             else
             {
-                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", TextSize(shortMenu ? 48 : 74));
-                _formTheme.DefaultFontSize = TextSize(21);
+                _pageView.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", FontSize(shortMenu ? 48 : 74));
+                _formTheme.DefaultFontSize = FontSize(21);
                 foreach (string type in new[] { "Label", "Button", "OptionButton", "LineEdit", "CheckButton" })
-                    _formTheme.SetFontSize("font_size", type, TextSize(21));
+                    _formTheme.SetFontSize("font_size", type, FontSize(21));
             }
             _shade.Size = new(left + _pageView.Size.X + 94, Size.Y);
         }

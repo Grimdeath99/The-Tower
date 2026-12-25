@@ -71,7 +71,7 @@ public partial class Main
         {
             caption("STANDARD OFFICE", margin, 6, 54, "fff5df");
             const string brand = "VERTICAL DISTRICT";
-            caption(brand, width - margin - Mathf.CeilToInt(PixelHeading.GetStringSize(brand, fontSize: 36).X),
+            caption(brand, width - margin - Mathf.CeilToInt(HeadingFont.GetStringSize(brand, fontSize: 36).X),
                 17, 36, "75deef");
             for (int i = 0; i < columns * rows; i++)
             {

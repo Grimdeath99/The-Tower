@@ -54,8 +54,19 @@ public partial class Main
             await Click(_directoryVisible[entry.Key].Control);
             Check(SelectedId == id && _manageRoom == id && _manageKey == entry.Key,"Row selection is inconsistent.");
         }
+        void CheckCaptions()
+        {
+            foreach (var button in _manageNav.Values)
+                foreach (var label in button.FindChildren("*", "Label", true, false).OfType<Label>().Where(l => l.IsVisibleInTree()))
+                {
+                    var bounds = button.GetGlobalRect().Grow(-2);
+                    Check(bounds.Encloses(label.GetGlobalRect()),
+                        $"Manage caption '{label.Text}' exceeds {button.Name} at {UiTextFactor:P0}: {label.GetGlobalRect()} vs {bounds}");
+                }
+        }
         void Fits()
         {
+            CheckCaptions();
             var limit = GetViewportRect().End;
             if (_manageDirectory.Visible)
                 Check(_manageDirectory.GetGlobalRect().End.X < limit.X && _manageDirectory.GetGlobalRect().End.Y <= limit.Y
@@ -161,6 +172,17 @@ public partial class Main
         await Press("nav-Policies"); Fits();
         Check(_manageControls.ContainsKey("bank-policy-1"),"Access profile missing.");
         await Press("nav-Health"); Fits();
+        await CaptureManagementView("manage-health");
+        var healthSizing = CurrentSizing;
+        foreach (int percent in new[] { 110, 120, 130, 140, 150 })
+        {
+            PreviewSizing(new(100, percent));
+            await Layout();
+            CheckCaptions();
+        }
+        await CaptureManagementView("manage-health-large");
+        PreviewSizing(healthSizing);
+        await Layout();
         await Press("secondary");
         await CaptureManagementView("manage-jobs-empty");
         await Press("nav-Directory"); await Press("primary");

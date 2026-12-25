@@ -150,7 +150,7 @@ public partial class Main
         captions.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         captions.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(captions);
-        var heading = Heading(category, 22);
+        var heading = Heading(category, 19);
         heading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         heading.AddThemeConstantOverride("line_spacing", 0);
         captions.AddChild(heading);

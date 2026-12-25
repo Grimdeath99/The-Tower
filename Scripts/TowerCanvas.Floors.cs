@@ -155,7 +155,7 @@ public partial class TowerCanvas
             var tile = new Rect2(i * Bay + 1, y + 2, Bay - 2, Story - 4);
             DrawRect(tile, new Color(color, old ? .12f : .25f));
             DrawRect(new Rect2(i * Bay + 1, y + Story - 7, Bay - 2, 5), color);
-            DrawString(Main.PixelHeading, new Vector2(i * Bay, y + 39), old ? "=" : blocked ? "X" : "+",
+            DrawString(Main.HeadingFont, new Vector2(i * Bay, y + 39), old ? "=" : blocked ? "X" : "+",
                 HorizontalAlignment.Center, Bay, 27, color);
         }
         if (_floorAnchor is { } anchor)
@@ -184,12 +184,12 @@ public partial class TowerCanvas
         DrawRect(panel, C("426283"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), ink);
         var label = panel.Position + new Vector2(17, 26);
-        DrawString(Main.PixelHeading, label, state, HorizontalAlignment.Left, 110, 26, ink);
+        DrawString(Main.HeadingFont, label, state, HorizontalAlignment.Left, 110, 26, ink);
         bool outside = quote.First < 0 || quote.LastExclusive > OwnerGame.World.SiteWidth;
         var span = $"Floor {Main.FloorName(quote.Floor)}     Bays {quote.First + 1}–{quote.LastExclusive}     Width {quote.Width}";
         var counts = outside ? "" : $"     + {quote.NewCount} new     = {quote.ExistingCount} existing";
         Caption(label + new Vector2(118, -1), span + counts, 16, C("e9f4ff"), panel.Size.X - 310);
-        DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 175, 27),
+        DrawString(Main.HeadingFont, panel.Position + new Vector2(panel.Size.X - 175, 27),
             outside ? "—" : Main.ExactMoney(quote.Check.CostMinor), HorizontalAlignment.Right, 156, 27, ink);
         var help = !inWorld ? "Release here to cancel." : _floorNote;
         var action = HasFloorDrag ? "Esc cancels" : "Drag to build";

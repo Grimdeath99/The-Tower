@@ -15,7 +15,8 @@ public partial class Main
     private readonly Dictionary<string, Button> _views = new();
     private OptionButton _speedPicker = null!;
     private HBoxContainer _topBar = null!, _bottomBar = null!;
-    private Label _brandTitle = null!;
+    private Button _brandBadge = null!;
+    private TextureRect _moneyIcon = null!;
     private VBoxContainer _speedDetails = null!;
 
     private LineEdit _roomFinder = null!;
@@ -23,7 +24,11 @@ public partial class Main
     private Control _finderPanel = null!, _statusPanel = null!, _toolPanel = null!;
     private double _statusSeconds;
     private static Font? _headingFont;
-    internal static Font PixelHeading => _headingFont ??= GD.Load<Font>("res://Assets/Type/Jersey10-Regular.ttf");
+    internal static Font HeadingFont => _headingFont ??= new FontVariation
+    {
+        BaseFont = ThemeDB.FallbackFont,
+        VariationEmbolden = 0.6f
+    };
     private readonly Dictionary<string, Texture2D> _propertyPhotos = new();
 
     private Texture2D PropertyPhoto(string id)
@@ -57,7 +62,7 @@ public partial class Main
     private static Label Heading(string caption, int size)
     {
         var label = Text(caption, size, Ink);
-        label.AddThemeFontOverride("font", PixelHeading);
+        label.AddThemeFontOverride("font", HeadingFont);
         return label;
     }
 
@@ -106,17 +111,15 @@ public partial class Main
 
     private Control BuildMasthead()
     {
-        var row = _topBar = Row(14);
-        _prestigeHud = IconAction("district", () => OpenPrestige(), "Tower prestige", 43, "86c6ff");
-        _prestigeHud.Name = "PrestigeButton";
-        _prestigeHud.Flat = true;
-        _prestigeHud.AddThemeColorOverride("font_color", Accent);
-        _prestigeHud.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
-        row.AddChild(_prestigeHud);
+        var row = _topBar = Row(10);
+        _brandBadge = IconAction("district", () => OpenPrestige(), "Rankings", 40, "86c6ff");
+        _brandBadge.Flat = true;
+        _brandBadge.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+        row.AddChild(_brandBadge);
         var brand = Column(0);
         brand.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        brand.AddChild(_brandTitle = Heading("V E R T I C A L   D I S T R I C T", 25));
-        _summary = Text("",12,Accent);
+        brand.AddChild(Heading("Vertical District", 22));
+        _summary = Text("",14,Accent);
         _summary.MouseFilter = MouseFilterEnum.Stop;
         _summary.MouseDefaultCursorShape = CursorShape.PointingHand;
         _summary.GuiInput += input =>
@@ -142,7 +145,10 @@ public partial class Main
         time.AddChild(_calendar);
         time.AddChild(_clockLabel);
         Divide();
-        row.AddChild(Glyph("cash",34,"7cefa7"));
+        _moneyIcon = Glyph("cash", 34, "7cefa7");
+        _moneyIcon.Name = "MoneyIcon";
+        _moneyIcon.TextureFilter = TextureFilterEnum.Linear;
+        row.AddChild(_moneyIcon);
         var finance = _hudFinance = Numbers();
         _funds = Heading("",25);
         _operatingValue = Text("",15,new Color("78e6a3"));
@@ -172,13 +178,14 @@ public partial class Main
         rating.AddChild(stars);
         Divide();
         foreach (var child in row.GetChildren().OfType<Control>())
-            if (child != _prestigeHud && child != time && child != finance) _hudSecondary.Add(child);
+            if (child != _moneyIcon && child != time && child != finance) _hudSecondary.Add(child);
         _hudStats = Button("Stats", OpenHudStats, "District details · population, tower rating and operating result");
         _hudStats.Name = "DistrictDetails";
         _hudStats.FocusMode = FocusModeEnum.All;
         _hudStats.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _hudStats.Visible = false;
         row.AddChild(_hudStats);
+        row.AddChild(_prestigeHud = RankingsButton());
         _alerts = Button("ALERTS", OpenAlerts);
         DistrictHints.Set(_alerts, "All active alerts across the tower · open Analytics to investigate.");
         _alerts.Icon = HudIcon("bell",24,"ffa293");

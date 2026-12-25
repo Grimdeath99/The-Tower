@@ -24,7 +24,7 @@ public partial class Main
         _managementView = new OptionButton();
         foreach (var name in new[] { "Staff and services", "Demand and satisfaction", "Progression", "Activity diagnostics" }) _managementView.AddItem(name);
         _managementView.ItemSelected += _ => RefreshManagementLoop(); body.AddChild(_managementView);
-        body.AddChild(Button("Tower prestige", () => { _managementDialog.Hide(); OpenPrestige(); }));
+        body.AddChild(Button("Rankings", () => { _managementDialog.Hide(); OpenPrestige(); }));
         _staffActions = new HBoxContainer();
         _staffDepot = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _staffActions.AddChild(_staffDepot);

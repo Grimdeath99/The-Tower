@@ -116,7 +116,7 @@ public partial class Main : Control
     public static string Money(long value) => "$" + (value / 100m).ToString("N0", CultureInfo.InvariantCulture);
     private void CreateTheme()
     {
-        Theme = new Theme { DefaultFontSize = 15, DefaultFont = GD.Load<Font>("res://Assets/Type/PixelifySans.ttf") };
+        Theme = new Theme { DefaultFontSize = FontPixels(DesignTextSize), DefaultFont = ThemeDB.FallbackFont };
         Theme.SetColor("font_color", "Label", Ink);
         Theme.SetColor("font_color", "Button", Ink);
         Theme.SetColor("font_hover_color", "Button", Colors.White);
@@ -151,7 +151,7 @@ public partial class Main : Control
     }
     private static Label Text(string text, int size = 15, Color? color = null)
     {
-        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
+        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear };
         label.AddThemeFontSizeOverride("font_size", size);
         if (color.HasValue) label.AddThemeColorOverride("font_color", color.Value);
         return label;
@@ -399,7 +399,7 @@ public partial class Main : Control
             "inspect-transport" => "Click a connection or elevator to inspect transport over a room. Use Inspect room to select the room beneath it.",
             "inspect-room" => "Transport hidden. Click a room to inspect it. Escape restores the transport view.",
             "remove-transport" => "Click transport to remove only that installation. Rooms are preserved; occupied connections cannot be removed.",
-            "demolish" => "Point at a room and click once to remove it. The floor stays. Escape cancels.",
+            "demolish" => "Click a room, elevator, stair or escalator. Shift-click for the room behind transport.",
             "remove-floor" => "Click an empty outer level to remove all its floor sections. No salvage. Escape cancels.",
             _ => $"Select a room, person or elevator to inspect it. People lists riders and off-screen workers. {BoundKey("pause")} pauses time." });
         RefreshPlacementHud();
@@ -422,7 +422,8 @@ public partial class Main : Control
             "room" => RoomBuildPreview(x, floor),
             "inspect-room" => RoomAt(x, floor) is { } room ? new(true, $"Inspect {Catalog.Get(room.DefinitionId).Name} #{room.Id}.")
                 : new(false, "No room at this location."),
-            "demolish" => RoomAt(x, floor) is { } r ? Session.QuoteDemolition(r.Id).Check : new(false, "No room here."),
+            "demolish" => TransportRemovalAt(x, floor)?.Check ??
+                (RoomAt(x, floor) is { } r ? Session.QuoteDemolition(r.Id).Check : new(false, "No room or transport here.")),
             "remove-floor" => World.HasFloor(floor, x) ? Session.ValidateDemolishFloor(floor) : new(false, "No floor here."),
             _ => new CommandResult(true, "Click to inspect this bay.")
         };
@@ -431,7 +432,7 @@ public partial class Main : Control
     {
         if (ActiveTool == "demolish")
         {
-            if (RoomAt(x, floor) is { } target) RequestDemolition(target.Id);
+            DemolishAt(x, floor);
             return;
         }
         _search.ReleaseFocus();
@@ -474,13 +475,11 @@ public partial class Main : Control
     }
     private void DemolishSelection()
     {
-        if (SelectedConnection is { } connection)
-        {
-            var removal = EditSession().Transport.RemoveStair(connection.Floor, connection.X);
-            if (removal.Success) SelectedConnection = null;
-            Refresh(); SetStatus(removal.Message); return;
-        }
-        if (SelectedId is { } id) RequestDemolition(id);
+        if (SelectedBankId is int bankId && Session.Transport.Banks.FirstOrDefault(b => b.Definition.Id == bankId) is { } bank)
+            RequestTransportDemolition(QuoteBank(bank));
+        else if (SelectedConnection is { } c && ConnectionAt(c.X, c.Floor) is { } flight && flight.LowerFloor == c.Floor)
+            RequestTransportDemolition(QuoteFlight(flight));
+        else if (SelectedId is { } id) RequestDemolition(id);
     }
     public void SetStatus(string value)
     {
@@ -500,8 +499,8 @@ public partial class Main : Control
         _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
         var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
-        _demolishSelection.Text = "Demolish room";
-        _demolishSelection.Disabled = room == null;
+        _demolishSelection.Text = SelectedBankId.HasValue ? "Remove bank" : "Demolish room";
+        _demolishSelection.Disabled = room == null && !SelectedBankId.HasValue;
         _manageSelection.Disabled = room == null;
         _manageSelection.Text = "Manage selected facility";
         var inspectingEntity = RefreshEntityInspector();
@@ -572,6 +571,13 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--transit-smoke"))
+            {
+                await VerifyTransportDemolition();
+                await VerifyElevatorMaintenance();
+                GD.Print("TRANSIT_SMOKE_PASS: transport demolition and elevator service.");
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--interface-smoke"))
             {
                 await VerifyInterface();

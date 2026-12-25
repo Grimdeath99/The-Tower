@@ -126,7 +126,7 @@ internal partial class SaveBrowser
         body.AddThemeConstantOverride("separation", 14);
         var header = Add(body, new HBoxContainer());
         _heading = Caption(header, "", Ink, 48);
-        _heading.AddThemeFontOverride("font", Main.PixelHeading);
+        _heading.AddThemeFontOverride("font", Main.HeadingFont);
         _heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _count = Caption(header, "", Cyan, 17);
         _close = Command(header, "SaveClose", "Back   ·   Esc", Cancel);

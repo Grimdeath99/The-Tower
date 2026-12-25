@@ -26,7 +26,7 @@ public partial class TitleScreen
         _home.Hide();
         _shade.Show();
         _formTheme = (Theme)GetParent<Control>().Theme.Duplicate();
-        _formTheme.DefaultFontSize = TextSize(21);
+        _formTheme.DefaultFontSize = FontSize(21);
         var focus = new StyleBoxFlat
         {
             BgColor = new("183b4e"), BorderColor = Warm, BorderWidthLeft = 4,
@@ -41,7 +41,7 @@ public partial class TitleScreen
         _pageView.AddThemeConstantOverride("separation", 20);
         AddChild(_pageView);
         var header = Caption(heading, White, 74);
-        header.AddThemeFontOverride("font", Main.PixelHeading);
+        header.AddThemeFontOverride("font", Main.HeadingFont);
         _pageView.AddChild(header);
         _pageView.AddChild(new ColorRect { Color = new("37576f"), CustomMinimumSize = new(0, 2) });
         var scroll = new ScrollContainer
@@ -137,8 +137,8 @@ public partial class TitleScreen
         Paragraph("ART AND MUSIC", Mint);
         Paragraph("Original cutaway interiors, street scenes and pixel pictograms for Vertical District. The title theme, “After Five”, plays on synthesized piano, strings and bass.", Soft);
         Paragraph("TYPEFACES", Mint);
+        Paragraph("The interface uses Godot’s built-in sans serif. The game also includes these typefaces under the SIL Open Font License 1.1.", Soft);
         Paragraph("Jersey 10 © 2023 The Soft Type Project Authors\nPixelify Sans © 2021 The Pixelify Sans Project Authors", White);
-        Paragraph("Both fonts are distributed under the SIL Open Font License 1.1.", Soft);
         Paragraph("ENGINE", Mint);
         Paragraph(Engine.GetLicenseText(), Soft);
         Paragraph("FONT LICENSES", Mint);
@@ -179,7 +179,7 @@ public partial class TitleScreen
         _shade.Show();
         _pageView = new VBoxContainer { Name = "Loading", Alignment = BoxContainer.AlignmentMode.Center };
         AddChild(_pageView);
-        var status = Caption(text, White, TextSize(28));
+        var status = Caption(text, White, FontSize(28));
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _pageView.AddChild(status);
         _progress = Caption("···", Mint, 46);

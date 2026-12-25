@@ -56,7 +56,7 @@ public partial class DistrictHints : CanvasLayer
         var message = item is TowerCanvas canvas ? main.RoomHint(canvas.GetLocalMousePosition()) : item.GetMeta(HintKey).AsString();
         if (message.Length == 0) { _hint.Hide(); return; }
         float factor = view == GetViewport() ? main.UiScale : 1;
-        int fontSize = Mathf.RoundToInt(main.UiTextFactor * 15);
+        int fontSize = main.Theme.DefaultFontSize;
         if (_hint.Visible && _hint.Text == message && _hint.Scale.X == factor && _hint.GetThemeFontSize("font_size") == fontSize) return;
         _hint.Scale = Vector2.One * factor;
         _hint.Theme = main.Theme;

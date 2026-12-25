@@ -50,15 +50,8 @@ public partial class Main
         : tool == "elevator-service" ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
     public int PlacementWidth(string tool) => Session.Rules.Transport.PlacementFor(DraftFamily(tool)).WidthBays;
 
-    public StairDefinition? ConnectionAt(int x, int floor) => Session.Transport.Stairs
-        .Where(connection => x >= connection.X && x < connection.X + Session.Transport.ConnectionWidth(connection)
-            && (connection.LowerFloor == floor || connection.LowerFloor + 1 == floor))
-        .OrderBy(connection => connection.LowerFloor == floor ? 0 : 1).FirstOrDefault();
-
-    public BankView? ElevatorAt(int x, int floor) => Session.Transport.Banks.FirstOrDefault(bank =>
-        floor >= bank.Definition.MinFloor && floor <= bank.Definition.MaxFloor
-        && Session.Transport.Cars.Any(car => car.BankId == bank.Definition.Id && x >= car.X
-            && x < car.X + PlacementWidth(bank.Definition.ServiceOnly ? "elevator-service" : "elevator")));
+    public StairDefinition? ConnectionAt(int x, int floor) => Session.Transport.ConnectionAt(x, floor);
+    public BankView? ElevatorAt(int x, int floor) => Session.Transport.BankAt(x, floor);
 
     internal BankDefinition DraftBank(TransportDraft draft)
     {
@@ -181,7 +174,7 @@ public partial class Main
         string span = width == 1 ? $"bay {connection.X + 1}" : $"bays {connection.X + 1}–{connection.X + width}";
         var removal = Session.Transport.ValidateRemoveStair(connection.LowerFloor, connection.X);
         _demolishSelection.Disabled = !removal.Success;
-        _demolishSelection.Text = "Remove selected connection"; _manageSelection.Disabled = true; _locateSelection.Disabled = true;
+        _demolishSelection.Text = connection.Direction == 0 ? "Remove stairs" : "Remove escalator"; _manageSelection.Disabled = true; _locateSelection.Disabled = true;
         _inspector.Text = $"{name}\nLower landing {FloorName(connection.LowerFloor)} · {span}\nUpper landing {FloorName(connection.LowerFloor + 1)}\n"
             + (connection.Direction != 0 && Canvas.UsesLobbyEscalator(connection.X, connection.LowerFloor, Session.Transport.ConnectionWidth(connection))
                 ? "Left lane up · Right lane down" : "Travel: both directions")

@@ -150,8 +150,14 @@ public partial class Main
             PreviewSizing(choice);
             await Layout(8);
             GD.Print($"INTERFACE_HUD {tag} · requested {dimensions} · window {window.Size} · logical {GetViewportRect().Size} · available {UiSize}");
+            Check(Theme.DefaultFontSize == (choice.Text == 100 ? 14 : 21) &&
+                _funds.GetThemeFontSize("font_size") == (choice.Text == 100 ? 23 : 35), "HUD text size " + tag);
             Check(_uiRoot.Size.X <= UiSize.X + 1 && _uiStage.Size.Y > 100, "HUD " + tag);
             Check(_uiStage.Size.X <= UiSize.X + 2, $"HUD overflow {tag} {_uiStage.Size} / {UiSize}");
+            Check(_prestigeHud.IsVisibleInTree() && _moneyIcon.IsVisibleInTree() &&
+                _prestigeHud.GetGlobalRect().End.X <= _uiRoot.GetGlobalRect().End.X + 1 &&
+                _pauseMenuButton.GetGlobalRect().End.X <= _uiRoot.GetGlobalRect().End.X + 1,
+                "Rankings, money or settings outside HUD " + tag);
             await Capture(tag);
         }
         window.Size = original;

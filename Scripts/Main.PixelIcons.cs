@@ -6,11 +6,38 @@ public partial class Main
 {
     private static readonly Dictionary<(string, int, string), Texture2D> HudTextures = new();
 
+    // Keep the dollar shape independent of typeface and scale it with the note.
+    private const string CashIconSvg = """
+        <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
+          <defs>
+            <linearGradient id="mint" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0" stop-color="#65f5ac"/>
+              <stop offset="1" stop-color="#86efcd"/>
+            </linearGradient>
+          </defs>
+          <rect x="3.4" y="4.9" width="27.2" height="24.2" rx="3.1"
+                fill="url(#mint)" stroke="#a2ffd4" stroke-width=".8"/>
+          <path fill="#092335" d="M15.8 7.6H18.2V10C19.5 10.1 20.7 10.5 21.8 11.3L20.4 13.5
+            C19.3 12.8 18.1 12.4 16.9 12.4C15.5 12.4 14.7 13 14.7 13.9
+            C14.7 16.3 22.2 14.9 22.2 20C22.2 22.1 20.6 23.7 18.2 24V26.4H15.8V24
+            C14.1 23.8 12.6 23.2 11.5 22.2L13 20.1C14.3 21.1 15.6 21.6 17 21.6
+            C18.5 21.6 19.4 21 19.4 20.1C19.4 17.5 11.9 19 11.9 13.9
+            C11.9 11.9 13.4 10.4 15.8 10Z"/>
+        </svg>
+        """;
+
     // Work on a small integer grid. Icons stay crisp on the inspector and at double size on the build rail.
     private static Texture2D HudIcon(string name, int size, string color = "e1ebff")
     {
-        var key = (name, size, color);
+        var key = (name, size, name == "cash" ? "" : color);
         if (HudTextures.TryGetValue(key, out var cached)) return cached;
+        if (name == "cash")
+        {
+            using var note = new Image();
+            if (note.LoadSvgFromString(CashIconSvg, size / 34f) == Error.Ok)
+                return HudTextures[key] = ImageTexture.CreateFromImage(note);
+            // Custom engine builds without SVG support can use the existing grid glyph.
+        }
         using var pixels = Image.CreateEmpty(20, 20, false, Image.Format.Rgba8);
         pixels.Fill(Colors.Transparent);
         Color ink = new(color), shade = ink.Darkened(.32f), bright = ink.Lightened(.32f);

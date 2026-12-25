@@ -153,6 +153,7 @@ foreach (bool sandbox in new[] { false, true })
 
 // End-to-end career. All income, travel, wages, ratings and occupancy use production ticks.
 var game = new GameSession(catalog, rules, locations);
+Check(game.ProgressReport() is { CommittedPopulation: 0, LastSatisfaction: null }, "Empty tower has no satisfaction sample");
 Must(game.BuildLobby(0, 0, 40, 1));
 Must(game.BuildFloorSpan(1, 0, 40));
 Must(game.Transport.InstallBank(new BankDefinition(1, 3, 0, 1, [0,1], Capacity:64), rules.ElevatorCostMinor));
@@ -177,7 +178,10 @@ for (int day = 1; day <= 5 && game.EarnedRank == 1; day++)
     AdvanceWorkers((int)(game.Tick - fork.Tick));
     Check(game.Serialize() == restored.Serialize() && game.Serialize() == fork.Serialize(),
         "Settlement drifted during reload or four-worker replay");
-    Console.WriteLine(string.Join(" / ", game.ProgressReport().History.Take(1)) + " · " + string.Join(", ", game.UnmetRankRequirements()));
+    var report = game.ProgressReport();
+    Check(report is { CommittedPopulation: 64, LastSatisfaction: >= 60 and <= 100 } &&
+        report.LastSatisfaction == restored.ProgressReport().LastSatisfaction, "Rank progress after office settlement and reload");
+    Console.WriteLine(string.Join(" / ", report.History.Take(1)) + " · " + string.Join(", ", game.UnmetRankRequirements()));
 }
 Check(game.EarnedRank == 2 && game.World.Rank == 2 && game.PermitLevels == 20 && game.ProgressReport().Streak == 0, "Earned rank 2 naturally");
 Check(Reload(game).Notices.Count(n => n.Kind == "Promotion") == 1, "Repeated award");

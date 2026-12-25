@@ -32,7 +32,7 @@ public partial class SettingsControls
     private void TypeSize(Control control, int size)
     {
         control.SetMeta("settings_type_size", size);
-        control.AddThemeFontSizeOverride("font_size", ScaleText(size));
+        control.AddThemeFontSizeOverride("font_size", Main.FontPixels(size, _type));
     }
 
     internal void FitInterface(Vector2 extent, float scale, float type)
@@ -45,7 +45,7 @@ public partial class SettingsControls
         if (retype)
             foreach (var control in FindChildren("*", "Control", true, false).OfType<Control>())
                 if (control.HasMeta("settings_type_size"))
-                    control.AddThemeFontSizeOverride("font_size", ScaleText(control.GetMeta("settings_type_size").AsInt32()));
+                    control.AddThemeFontSizeOverride("font_size", Main.FontPixels(control.GetMeta("settings_type_size").AsInt32(), _type));
         Arrange();
         // A category change can replace the focused row before containers finish sorting.
         Callable.From(RevealCurrentField).CallDeferred();
@@ -93,7 +93,7 @@ public partial class SettingsControls
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
-        if (heading) label.AddThemeFontOverride("font", Main.PixelHeading);
+        if (heading) label.AddThemeFontOverride("font", Main.HeadingFont);
         TypeSize(label, size);
         label.AddThemeColorOverride("font_color", tint);
         return label;
@@ -202,6 +202,9 @@ public partial class SettingsControls
         body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var area = Stack(body, new VBoxContainer(), 9);
         _heading = TextLine(area, "", 42, Ink, true, true);
+        // The column can be one pixel wide during the first layout pass. Keep
+        // words intact so the header cannot push the panel off the screen.
+        _heading.AutowrapMode = TextServer.AutowrapMode.Word;
         Line(area);
         _scroll = Add(area, new ScrollContainer { Name = "Options", FollowFocus = true,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill });

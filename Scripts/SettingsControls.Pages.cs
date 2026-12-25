@@ -32,7 +32,7 @@ public partial class SettingsControls
                 menu.CustomMinimumSize = new(ScaleText(319), 49);
                 var popup = menu.GetPopup();
                 popup.ContentScaleFactor = Scale.X;
-                popup.AddThemeFontSizeOverride("font_size", ScaleText(20));
+                popup.AddThemeFontSizeOverride("font_size", Main.FontPixels(20, _type));
                 var max = (Vector2I)(GetViewportRect().Size * .85f);
                 if (menu == _reserve) max.Y = Math.Min(max.Y, (int)(360 * Scale.X));
                 popup.MaxSize = max;
@@ -59,7 +59,7 @@ public partial class SettingsControls
         foreach (var choice in choices) menu.AddItem(choice);
         menu.Selected = Math.Max(0, current);
         var popup = menu.GetPopup();
-        popup.AddThemeFontSizeOverride("font_size", ScaleText(20));
+        popup.AddThemeFontSizeOverride("font_size", Main.FontPixels(20, _type));
         popup.AddThemeConstantOverride("v_separation", 13);
         menu.ItemSelected += choice => change((int)choice);
         _fields.Add(menu);

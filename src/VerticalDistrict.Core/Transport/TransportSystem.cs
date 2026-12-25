@@ -36,8 +36,9 @@ public sealed partial class TransportSystem
     public long CurrentTick { get; private set; }
     public int TopologyVersion => _topologyVersion;
     public TransportRuleset Ruleset => _ruleset.DetachedCopy();
-    public IReadOnlyList<BankView> Banks => _banks.Values.Select(b => new BankView(Clone(b.Definition), b.OutOfService,
-        Waiting(b.Definition.Id).Count(), b.Cars.Count, b.Cars.Values.Count(car => !IsUnavailable(b, car)))).ToArray();
+    private BankView DescribeBank(Bank b) => new(Clone(b.Definition), b.OutOfService,
+        Waiting(b.Definition.Id).Count(), b.Cars.Count, b.Cars.Values.Count(car => !IsUnavailable(b, car)));
+    public IReadOnlyList<BankView> Banks => _banks.Values.Select(DescribeBank).ToArray();
     public IReadOnlyList<StairDefinition> Stairs => _stairs.ToArray();
     public IReadOnlyList<CarView> Cars => _banks.Values.SelectMany(b => b.Cars.Values.Select(car => new CarView(b.Definition.Id, car.State,
         car.Floor, DrawFloor(car), car.TargetFloor, car.Direction, car.Passengers.Count,

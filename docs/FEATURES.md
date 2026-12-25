@@ -49,7 +49,7 @@ Use **Manage → District → District management → Activity diagnostics** to 
 
 ## Read the tower
 
-The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Open **F7 → [Tower prestige](PROGRESSION.md)** for the next permit, service standing, international contracts and the hotel assessment.
+The top strip shows the game date and clock, available cash, today’s operating result, people physically inside and registered members of leases and owner households. The five-star **Tower Rating** reflects satisfaction. **Alerts** counts active issues across the tower and opens [Analytics](ANALYTICS.md) so you can inspect the evidence, affected rooms and elevator banks. Select **[Rankings](PROGRESSION.md)** on the top bar or press **F7** to see your earned rank out of seven. Choose a rank to compare your population and satisfaction with its requirements. The next rank also shows your consecutive qualifying days.
 
 Click a room with the selection tool to open its inspector. In Manage, select **Inspect** in the room details. The inspector’s **Overview** tab shows current occupants, rent or revenue, satisfaction, maintenance and operating status. Hover over the status value for the reason a room needs attention.
 
@@ -141,7 +141,8 @@ Build a lobby on **G** first. Extend an existing lobby at the same height and dr
 | Plan several purchases | Choose **Blueprint** in the bottom toolbar or sidebar. Select slabs and rooms as usual. The plan holds the clock and shows the total. **Undo** removes the last item. **Discard** releases the whole draft. **Build plan** checks the entire order against the current tower and charges only when the whole plan fits. |
 | Find an unlock or cost | Open **Manage → District → Facility guide**, or expand **Catalogue filters** inside a build category. The guide shows dimensions, staff, price, upkeep, opening hours and site requirements. |
 | Inspect overlapping objects | Use **Inspect room** or **Inspect transport** in the transport tool list. Rooms, shafts and stair landings retain separate selections. |
-| [Demolish a room](DEMOLITION.md) | Select the hammer or press **X**. Hover to see the entire target and cash change. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
+| [Remove transport](DEMOLITION.md) | Press **X**, click a shaft or flight and confirm. Removing a bank takes all its cars and stops. Stairs and escalators come out one flight at a time. Rooms and floors stay. |
+| [Demolish a room](DEMOLITION.md#remove-a-room) | Select the hammer or press **X**. Hover to see the entire target and cash change. Shift-click for a room behind transport. Click once for an empty room. Review leases, guests or jobs before confirming a busy one. Floors, shared lifts and neighbors stay. The tool stays on until you switch or cancel. |
 | Remove a floor | **Build → Rooms → Remove floor** clears all sections on an empty outer level. Clear transport and active journeys first. Clicking a gap does nothing. Floor removal pays no salvage. |
 
 Open [**Build → Restaurants & Cafés**](DINING.md) just below **Shops** or press **N**. Browse **All (32)**, **Restaurants (20)** or **Cafés (12)**. Switching tabs keeps your search. The counts reflect your search and rank filter. A dining result in **Rooms** opens the matching tab and highlights the venue. Click its unlocked card to start a placement preview.
@@ -210,7 +211,7 @@ Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind
 
 The **Traffic** overlay shows where people move through your tower. The bank inspector shows calls, people aboard, destinations and waits. **Manage → District → People and journeys** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
 
-Travel wears elevator equipment. The bank panel shows condition, remaining work and whether a crew can reach the shaft base. **Order preventive service** lets you act early. A preventive work order opens at 40% condition. If equipment reaches zero after the warning period, the bank goes out of service and discharges its riders safely. Provide a free depot worker, a maintenance route to the lowest landing and money for parts. Preventive work takes 10 worker-minutes and a fault repair takes 30. A repaired bank resumes service.
+Select a shaft and choose **[Maintain elevator](DEMOLITION.md#maintain-an-elevator)** after it shows wear. The inspector shows condition, remaining work and crew access. Parts cost $125 for preventive maintenance or $250 for a fault repair, billed on completion. A preventive work order opens at 40% condition. If equipment reaches zero after the warning period, the bank goes out of service and discharges its riders safely. Provide a free Janitor Station worker, a maintenance route to the lowest landing and money for parts. Preventive work takes 10 worker-minutes and a fault repair takes 30. A repaired bank resumes service.
 
 ## Operate a mixed-use district
 
@@ -244,7 +245,7 @@ Effects reach across up to five intervening bays and one adjacent floor. Influen
 | Mouse wheel, + or − | Zoom the cutaway. |
 | Home | Return the camera to its street view. |
 | F11 or the fullscreen button | Preview a display change in a standalone game. Choose Keep within 15 seconds or the window returns to its previous state. |
-| F, V, X | Select Floor, inspect or demolish a single room. Escape or right click cancels the active tool. |
+| F, V, X | Select Floor, inspect or demolish a room or transport. Escape or right click cancels the active tool. |
 | Ctrl+S, Ctrl+O | Open Save game or Load game. Use Cmd in place of Ctrl on macOS. |
 | F5 | Update the active tower's quick save. |
 | Ctrl+F, Up/Down, Esc | Focus search, browse files or close the frontmost dialog. |

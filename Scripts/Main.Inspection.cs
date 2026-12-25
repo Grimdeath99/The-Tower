@@ -201,7 +201,6 @@ public partial class Main
         _inspector.Text = $"BANK {bankId} · CAR {car.CarId}\nLane {car.ShaftId} · bay {car.X + 1}\n{car.State}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
             $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", (definition.Landings ?? []).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
-            Session.LiftServiceStatus(bankId) + "\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +
             "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => Session.Transport.Ruleset.Allows(activity,
                 definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator)).Select(TransportRuleset.ActivityName)) +
@@ -273,6 +272,7 @@ public partial class Main
         ResetFloorReports();
         _financeSession = null;
         _pendingDemolition = null;
+        _pendingTransportDemolition = null;
         _removingPiece = null;
         _transportPanel.ForgetSession();
         Canvas.ForgetSession();

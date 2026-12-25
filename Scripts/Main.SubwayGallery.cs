@@ -86,9 +86,9 @@ public partial class Main
                 banner.Draw += () =>
                 {
                     banner.DrawRect(new Rect2(0,0,width,height),new Color("081422"));
-                    banner.DrawString(PixelHeading, new(margin,51), tokyo ? "TOKYO   /   GINZA LINE" : "SUBWAY STATIONS",
+                    banner.DrawString(HeadingFont, new(margin,51), tokyo ? "TOKYO   /   GINZA LINE" : "SUBWAY STATIONS",
                         HorizontalAlignment.Left, width-2*margin, 51, new Color("fff5df"));
-                    banner.DrawString(PixelHeading, new(margin,47), "VERTICAL DISTRICT",
+                    banner.DrawString(HeadingFont, new(margin,47), "VERTICAL DISTRICT",
                         HorizontalAlignment.Right, width-2*margin, 36, new Color("75deef"));
                     banner.DrawRect(new Rect2(margin,65,width-2*margin,2),new Color("35536c"));
                 };
@@ -118,9 +118,9 @@ public partial class Main
                     {
                         header.DrawRect(new Rect2(0,0,artWidth,heading),new Color("182e46"));
                         header.DrawRect(new Rect2(0,0,7,heading),stripe);
-                        header.DrawString(PixelHeading,new(19,30),title,HorizontalAlignment.Left,
+                        header.DrawString(HeadingFont,new(19,30),title,HorizontalAlignment.Left,
                             artWidth-36,34,Colors.White);
-                        header.DrawString(PixelHeading,new(19,29),label,HorizontalAlignment.Right,
+                        header.DrawString(HeadingFont,new(19,29),label,HorizontalAlignment.Right,
                             artWidth-36,28,new Color("bdd8eb"));
                     };
                     sheet.AddChild(header);

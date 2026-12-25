@@ -24,7 +24,6 @@ public partial class Main
     {
         if (_topBar == null || _bottomBar == null) return;
         bool enlarged = _interfaceTextSize > 16;
-        _brandTitle.Text = enlarged ? "VERTICAL DISTRICT" : "V E R T I C A L   D I S T R I C T";
         _speedDetails.Visible = !enlarged;
         RefreshPrestigeHud();
     }
@@ -92,7 +91,7 @@ public partial class Main
     {
         _compactFigures = NeedCompactFigures;
         _tightFigures = UiSize.X < 1020 * UiTextFactor;
-        _topBar.AddThemeConstantOverride("separation", _tightFigures ? 6 : _compactFigures ? 12 : 14);
+        _topBar.AddThemeConstantOverride("separation", _tightFigures ? 5 : _compactFigures ? 9 : 10);
         foreach (var child in _hudSecondary) child.Visible = !_compactFigures;
         if (!_tightFigures)
         {
@@ -112,13 +111,7 @@ public partial class Main
             ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
         _operatingValue.AutowrapMode = _compactFigures && _operatingValue.Text.Length > 34
             ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
-        _prestigeHud.Icon = HudIcon("district", _compactFigures ? 30 : 43, "86c6ff");
-        _prestigeHud.IconAlignment = _compactFigures ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        if (!_compactFigures)
-        {
-            _prestigeHud.Text = "";
-            _prestigeHud.AccessibilityName = "Tower prestige";
-        }
+        RefreshPrestigeHud();
     }
 
     private void UpdateHudFigures(DateTime date, int alerts)
@@ -129,8 +122,6 @@ public partial class Main
             FitHudFigures();
         if (_compactFigures)
         {
-            _prestigeHud.Text = _tightFigures ? $"R{Session.EarnedRank}" : $"Rank {Session.EarnedRank}";
-            _prestigeHud.AccessibilityName = $"Prestige rank {Session.EarnedRank} · {Session.PermitLevels} levels";
             _calendar.Text = $"Y{(Session.Day - 1) / 365 + 1}  {date.ToString("MMM d", CultureInfo.InvariantCulture)}";
             _clockLabel.Text = date.AddHours(Session.Hour).AddMinutes(Session.Minute).ToString("ddd HH:mm", CultureInfo.InvariantCulture);
             if (_tightFigures && Session.Billing.LastSettledDay == Session.Day-1)
@@ -164,7 +155,7 @@ public partial class Main
             $"Cash   {_funds.Text}\nOperating today   {FinanceMoney(Session.TodayProfitMinor)}\n\n" +
             $"Inside / registered   {_populationValue.Text}\nTower rating   {_satisfactionValue.Text} / 5\n" +
             $"Active alerts   {Session.AnalyticsAlerts.Count}\n\n" +
-            $"Prestige   {Session.EarnedRank} · {Catalog.GetRank(Session.EarnedRank).Name}\n" +
+            $"Rankings   {Session.EarnedRank} / 7 · {Catalog.GetRank(Session.EarnedRank).Name}\n" +
             $"Building permit   {Session.PermitLevels} levels including G";
     }
 
@@ -229,7 +220,7 @@ public partial class Main
     {
         if (_hudHint == null || !UsesHudFeedback || Managing || AnalyticsOpen) return false;
         string status = result.Success ? IsPlanning ? "Plan" : "Ready" : "Blocked";
-        string text = $"{status}  ·  {title}";
+        string text = ActiveTool == "demolish" ? title : $"{status}  ·  {title}";
         // Fixed-size rooms already have the catalogue price in the tool strip.
         // Lobby width and utility relocation charges come from the live quote.
         if (result.CostMinor != 0 && (ActiveTool != "room" || IsLobbyTool || MovingUtility != null))

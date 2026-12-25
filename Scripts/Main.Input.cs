@@ -11,7 +11,7 @@ public partial class Main
     private void RefreshBindingHints()
     {
         _prestigeKey = BoundKey("prestige");
-        DistrictHints.Set(_prestigeHud, $"Tower prestige · {_prestigeKey} · Review rank, permanent permits and the next objective.");
+        DistrictHints.Set(_prestigeHud, $"Rankings · {_prestigeKey} · See all seven ranks, your progress and the next permit.");
         string BuildHint(string name, string action)
         {
             var key = BoundKey(action);
@@ -20,7 +20,7 @@ public partial class Main
         _toolButtons["floor"].Text = BuildHint("Floor", "floor");
         _lobbyTool.Text = BuildHint("Lobby", "lobby");
         DistrictHints.Set(_toolButtons["select"], $"{BoundKey("inspect")} · Inspect a room or slab.");
-        DistrictHints.Set(_toolButtons["demolish"], $"{BoundKey("demolish")} · Demolish a single room. Floors and transport stay.");
+        DistrictHints.Set(_toolButtons["demolish"], $"{BoundKey("demolish")} · Remove an elevator, stair, escalator or room. Shift-click for the room behind transport.");
         foreach (var (speed, button) in _speedControls)
         {
             DistrictHints.Set(button, speed == 0 ? $"Pause · {BoundKey("pause")}"

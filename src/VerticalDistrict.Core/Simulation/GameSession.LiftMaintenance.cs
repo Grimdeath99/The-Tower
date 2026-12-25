@@ -8,6 +8,9 @@ public sealed partial class GameSession
 
     public long LiftServicePrice(bool faulted) => faulted ? Rules.RepairCostMinor : Rules.RepairCostMinor / 2;
 
+    public int AvailableLiftCrew(BankDefinition bank) => StaffSummaries
+        .Where(d => d.Available > 0 && DepotCanServiceBank(d.DepotRoomId, bank)).Sum(d => d.Available);
+
     private bool DepotCanServiceBank(long depotId, BankDefinition bank)
     {
         var room = Room(depotId);
@@ -57,7 +60,7 @@ public sealed partial class GameSession
         string condition = $"Equipment condition {100 - state.Wear}%.";
         if (state.WorkRemaining == 0) return condition + " Travel wears the equipment. A preventive order opens automatically at 40% condition.";
         var bank = Transport.Banks.First(b => b.Definition.Id == id).Definition;
-        int crew = StaffSummaries.Where(d => d.Available > 0 && DepotCanServiceBank(d.DepotRoomId, bank)).Sum(d => d.Available);
+        int crew = AvailableLiftCrew(bank);
         string title = state.Faulted ? "Equipment fault" : "Preventive service";
         string people = crew == 0 ? $"A free depot worker needs a maintenance route to floor {bank.MinFloor}, bay {bank.X + 1}."
             : $"{crew} reachable depot worker(s) available.";

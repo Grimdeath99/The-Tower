@@ -285,7 +285,7 @@ public partial class TowerCanvas
         DrawRect(plate, C(built ? "18212a" : "303e4a"));
         Rect(plate.Position.X, y + 1, plate.Size.X, 2, "60666a");
         Rect(plate.Position.X + plate.Size.X - 2, y + 4, 2, plate.Size.Y - 5, "0b121a");
-        DrawString(Main.PixelHeading, plate.Position + new Vector2(0, 39), label, HorizontalAlignment.Center,
+        DrawString(Main.HeadingFont, plate.Position + new Vector2(0, 39), label, HorizontalAlignment.Center,
             plate.Size.X, 29, C(built ? "e2e8ec" : "9bacb9"));
     }
 

@@ -141,7 +141,12 @@ public partial class TransportPanel : AcceptDialog
         foreach (var button in new[] { _install, _update, _remove, _disable, _restore }) actions.AddChild(button);
         content.AddChild(actions);
         _equipment = Wrap(""); content.AddChild(_equipment);
-        _serviceEquipment = ActionButton("Order preventive service", () => MutateSelected(id => _session!.RequestLiftService(id)));
+        _serviceEquipment = ActionButton("Maintain elevator", () =>
+        {
+            if (GetParent() is not Main { IsPlanning: true })
+                MutateSelected(id => _session!.RequestLiftService(id));
+        });
+        _serviceEquipment.Name = "MaintainElevator";
         content.AddChild(_serviceEquipment);
         content.AddChild(Wrap("Settings require every car to be stopped and empty. Pausing a car preserves riders until its next safe stop; other cars keep serving the bank. Removing a car or bank is rejected while its passengers or assignments remain."));
         content.AddChild(new HSeparator());
@@ -401,7 +406,17 @@ public partial class TransportPanel : AcceptDialog
         _equipment.Text = _session.LiftServiceStatus(SelectedBankId);
         if (maintenance != null)
             _equipment.Text += $" Parts on completion {Main.Money(_session.LiftServicePrice(maintenance.Faulted))}.";
-        _serviceEquipment.Disabled = maintenance == null || maintenance.Wear == 0 || maintenance.WorkRemaining > 0;
+        bool planning = GetParent() is Main { IsPlanning: true };
+        _serviceEquipment.Disabled = planning || maintenance == null || maintenance.Wear == 0 || maintenance.WorkRemaining > 0;
+        _serviceEquipment.Text = planning ? "Finish blueprint to maintain elevators"
+            : maintenance switch
+            {
+                null => "Select an elevator to maintain",
+                { Faulted: true } => "Repair ordered",
+                { WorkRemaining: > 0 } => "Maintenance ordered",
+                { Wear: 0 } => "No maintenance needed",
+                _ => $"Maintain elevator · {Main.Money(_session.LiftServicePrice(false))}"
+            };
         _disable.Disabled = selected == null || selected.IsOutOfService;
         _restore.Disabled = selected == null || !selected.IsOutOfService || maintenance?.Faulted == true;
         var chosen = _session.Transport.Cars.FirstOrDefault(c => c.BankId == SelectedBankId && c.CarId == SelectedCarId);

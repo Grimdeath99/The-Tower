@@ -148,10 +148,10 @@ public partial class TowerCanvas
         DrawRect(panel, C("0c1b2f")); DrawRect(panel, C("426283"), false, 1);
         DrawRect(new Rect2(panel.Position, new Vector2(4, panel.Size.Y)), color);
         var label = panel.Position + new Vector2(17, 28);
-        DrawString(Main.PixelHeading, label, action, HorizontalAlignment.Left, 110, 26, color);
+        DrawString(Main.HeadingFont, label, action, HorizontalAlignment.Left, 110, 26, color);
         Caption(label + new Vector2(120, -2), title, 16, C("e9f4ff"), panel.Size.X - 313);
         if (check.CostMinor > 0)
-            DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 175, 28),
+            DrawString(Main.HeadingFont, panel.Position + new Vector2(panel.Size.X - 175, 28),
                 Main.ExactMoney(check.CostMinor), HorizontalAlignment.Right, 156, 27, color);
         Caption(label + new Vector2(0, 27), warning.Length > 0 ? warning : hint, 15,
             C(warning.Length > 0 ? "ffcb78" : check.Success || anchoring ? "bbd1e8" : "ffb5a5"), panel.Size.X - 32);

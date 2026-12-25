@@ -44,7 +44,7 @@ public partial class TowerCanvas
         {
             sign.Text?.Dispose();
             var text = new TextLine { Width = available, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-            text.AddString(company.Length == 0 ? "Vacant" : company, Main.PixelHeading, 15);
+            text.AddString(company.Length == 0 ? "Vacant" : company, Main.HeadingFont, 15);
             sign = (company, available, text, Math.Min(available, Mathf.CeilToInt(text.GetLineWidth())));
             _companySigns[roomId] = sign;
         }

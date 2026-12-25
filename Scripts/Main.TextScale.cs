@@ -4,7 +4,12 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
+    // Keep the 15-unit design grid for layout and legacy preferences. Scale
+    // only glyphs and round once, after applying the player's percentage.
     private const int DesignTextSize = 15;
+    internal static int FontPixels(int designSize, double scale = 1) =>
+        Math.Max(1, (int)Math.Round(designSize * 14d * scale / DesignTextSize, MidpointRounding.AwayFromZero));
+
     private const string OriginalFontSize = "district_original_font_size";
     private const string OriginalDialogSize = "district_original_dialog_size";
     private const string OriginalDialogMinimum = "district_original_dialog_minimum";
@@ -26,12 +31,13 @@ public partial class Main
         // Keep exact 10% increments even when the 15-unit base rounds to a half pixel.
         _textFactor = size == ScaledBaseSize() ? UiTextFactor : size / (float)DesignTextSize;
         _interfaceTextSize = size;
-        Theme.DefaultFontSize = size;
+        int fontSize = FontPixels(DesignTextSize, TextScale);
+        Theme.DefaultFontSize = fontSize;
         foreach (var type in new[] { "Label", "Button", "LineEdit", "TextEdit", "CodeEdit", "OptionButton",
                      "CheckBox", "CheckButton", "LinkButton", "PopupMenu", "ItemList", "Tree", "TooltipLabel" })
-            Theme.SetFontSize("font_size", type, size);
-        foreach (var key in TextOverrides[1..^1]) Theme.SetFontSize(key, "RichTextLabel", size);
-        Theme.SetFontSize("title_font_size", "Window", size);
+            Theme.SetFontSize("font_size", type, fontSize);
+        foreach (var key in TextOverrides[1..^1]) Theme.SetFontSize(key, "RichTextLabel", fontSize);
+        Theme.SetFontSize("title_font_size", "Window", fontSize);
         foreach (var child in GetChildren()) ScaleInterfaceBranch(child);
         if (_uiRoot == null) return;
         _diningTabBar.Vertical = size > DesignTextSize;
@@ -47,7 +53,7 @@ public partial class Main
 
     private void ScaleAddedInterfaceNode(Node node)
     {
-        if (node is not (Control or Window) || node is Control && _textFactor == 1) return;
+        if (node is not (Control or Window)) return;
         for (Node? ancestor = node; ancestor != this; ancestor = ancestor.GetParent())
             if (ancestor == null || IndependentSizing(ancestor)) return;
         if (node is Window window)
@@ -79,7 +85,7 @@ public partial class Main
             if (!control.HasThemeFontSizeOverride(key)) continue;
             var meta = key == "font_size" ? OriginalFontSize : OriginalFontSize + "_" + key;
             if (!control.HasMeta(meta)) control.SetMeta(meta, control.GetThemeFontSize(key));
-            int scaled = ScaledTextSize(control.GetMeta(meta).AsInt32());
+            int scaled = FontPixels(control.GetMeta(meta).AsInt32(), TextScale);
             if (control.GetThemeFontSize(key) != scaled) control.AddThemeFontSizeOverride(key, scaled);
         }
         if (control is Label { LabelSettings: { } settings } label)
@@ -90,7 +96,7 @@ public partial class Main
                 label.SetMeta(original, settings.FontSize);
                 label.LabelSettings = (LabelSettings)settings.Duplicate();
             }
-            label.LabelSettings.FontSize = ScaledTextSize(label.GetMeta(original).AsInt32());
+            label.LabelSettings.FontSize = FontPixels(label.GetMeta(original).AsInt32(), TextScale);
         }
     }
 
@@ -102,8 +108,10 @@ public partial class Main
         foreach (var child in node.GetChildren(includeInternal: true)) ScaleInterfaceBranch(child);
     }
 
+    private double TextScale => _textFactor == UiTextFactor ? _previewSizing.Text / 100d : _textFactor;
+
     private int ScaledTextSize(int original) => Math.Max(1,
-        (int)Math.Round(original * (_textFactor == UiTextFactor ? _previewSizing.Text / 100d : (double)_textFactor), MidpointRounding.AwayFromZero));
+        (int)Math.Round(original * TextScale, MidpointRounding.AwayFromZero));
 
     // Embedded windows are sibling viewports. Each gets the scale once, including
     // popups opened from the save browser. Window size also reserves space for its title.
@@ -149,15 +157,15 @@ public partial class Main
     {
         var previous = _interfaceTextSize;
         ApplyInterfaceTextSize(20);
-        if (Theme.DefaultFontSize != 20 || _funds.GetThemeFontSize("font_size") != 33
-            || _summary.GetThemeFontSize("font_size") != 16)
+        if (Theme.DefaultFontSize != 19 || _funds.GetThemeFontSize("font_size") != 31
+            || _summary.GetThemeFontSize("font_size") != 17)
             throw new InvalidOperationException("Text scaling did not resize existing overrides and preserve heading hierarchy.");
         var dynamicLabel = Text("Dynamic text scaling check", 14);
         _facilityBody.AddChild(dynamicLabel);
-        if (dynamicLabel.GetThemeFontSize("font_size") != 19)
+        if (dynamicLabel.GetThemeFontSize("font_size") != 17)
             throw new InvalidOperationException("Dynamically created interface text did not inherit the selected scale.");
         ApplyInterfaceTextSize(14);
-        if (dynamicLabel.GetThemeFontSize("font_size") != 13 || _funds.GetThemeFontSize("font_size") != 23)
+        if (dynamicLabel.GetThemeFontSize("font_size") != 12 || _funds.GetThemeFontSize("font_size") != 22)
             throw new InvalidOperationException("Text scaling compounded rounding instead of preserving original sizes.");
         _facilityBody.RemoveChild(dynamicLabel);
         dynamicLabel.QueueFree();

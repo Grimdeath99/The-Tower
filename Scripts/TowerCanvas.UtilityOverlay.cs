@@ -110,10 +110,10 @@ public partial class TowerCanvas
         string title = result.Success ? move ? "MOVE" : "BUILD" : "BLOCKED";
         string floorRange = draft is { Floors.Length: > 0 } ? $"    ·    +{draft.Floors.Length} levels" : "";
         string price = result.Success ? Main.ExactMoney(result.CostMinor) : "";
-        float costWidth = Main.PixelHeading.GetStringSize(price, fontSize: 24).X;
+        float costWidth = Main.HeadingFont.GetStringSize(price, fontSize: 24).X;
         Caption(panel.Position + new Vector2(15, 24),
             $"{title}   ·   Floor {Main.FloorName(floor)}   ·   Bay {x + 1}{floorRange}", 15, ink, width - costWidth - 8);
-        DrawString(Main.PixelHeading, panel.Position + new Vector2(15, 25), price,
+        DrawString(Main.HeadingFont, panel.Position + new Vector2(15, 25), price,
             HorizontalAlignment.Right, width, 24, ink);
         DrawMultilineString(font, panel.Position + new Vector2(15, 39 + font.GetAscent(14)), message,
             HorizontalAlignment.Left, width, 14, -1, result.Success ? C("e9f4ff") : ink);

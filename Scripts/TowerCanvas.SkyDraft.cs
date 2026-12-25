@@ -198,7 +198,7 @@ public partial class TowerCanvas
         string total = q.Structure == null ? "" : (q.Check.CostMinor < 0 ? "Refund " : "") + Main.ExactMoney(Math.Abs(q.Check.CostMinor));
         Caption(panel.Position + new Vector2(16, 26), $"{name}   ·   {count} bays   ·   Floor {floor}", 16,
             C("e9f4ff"), panel.Size.X - 198);
-        DrawString(Main.PixelHeading, panel.Position + new Vector2(panel.Size.X - 189, 28), total,
+        DrawString(Main.HeadingFont, panel.Position + new Vector2(panel.Size.X - 189, 28), total,
             HorizontalAlignment.Right, 172, 25, ink);
         DrawMultilineString(font, panel.Position + new Vector2(16, 42 + font.GetAscent(14)), state,
             HorizontalAlignment.Left, textWidth, 14, -1, hint == null ? ink : C("ffcf71"));
