@@ -340,6 +340,7 @@ try {
     $roomsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-rooms-process.log') -Result $rooms
     if ($rooms.ExitCode -ne 0 -or $roomsOutput -notmatch '(?m)^ROOMS_SMOKE_PASS:' -or
         $roomsOutput -notmatch '(?m)^LOCAL_ART_PASS: 450 interiors' -or
+        $roomsOutput -notmatch '(?m)^ROOM_MOTION_PASS: 736 designs, 233 vacancy rows' -or
         $roomsOutput -notmatch '(?m)^LIVE_ROOM_ART_PASS ' -or
         $roomsOutput -notmatch '(?m)^HOTEL_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^STANDARD_OFFICE_SPRITES_PASS:' -or

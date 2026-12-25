@@ -4,6 +4,8 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
+[Watch five room states](artifacts/Room-Animations.gif) · [Windows x64 game](artifacts/VerticalDistrict-Animated-Rooms-Windows-x64.zip) · [Editable animations and offline browser](artifacts/VerticalDistrict-Animated-Room-Sprites.zip)
+
 Choose **New Game**, a city and **Sandbox · furnished tower** to see 18 of that city's designs in use. **Build → Local** offers 90 domestic designs. **Build → Worldwide** adds 240 imports at Rank 6 · Global Icon, or immediately in Sandbox. [Local and Worldwide guide](docs/WORLDWIDE_ROOMS.md) · [Build menu](docs/local-rooms-collections.png) · [Cloud Cake Café in Tokyo](docs/local-rooms-cloud-cake.png)
 
 Press **F4** for [Tower Activity](docs/TOWER_ACTIVITY.md) to follow live visitors, room occupancy, sales, lift queues and shaft power. Select **Manage** on a shaft to edit it in F10.
@@ -20,7 +22,7 @@ Press **U** and select [Operations](docs/UTILITIES.md#operations) for the six cr
 
 [Sky Lobbies and Skybridges](docs/SKY_TRANSFERS.md) are in **Build → Structure**. Open `Scenes/SkyTransfer.tscn` in Godot or start the extracted Windows game with `VerticalDistrict.exe -- --sky-example` to try the floor 25 interchange in separate save slots.
 
-Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Live-Simulation-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Escalators in offices and lobbies](artifacts/VerticalDistrict-Escalator-Views.gif) · [Animated steps](artifacts/VerticalDistrict-Two-Way-Escalators.gif) · [Escalator sprites and previews](artifacts/VerticalDistrict-Escalator-Sprites-Complete.zip) · [Stair sprites and previews](artifacts/VerticalDistrict-Stair-Sprites.zip) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
+Extract the Windows x64 ZIP and run **VerticalDistrict.exe** from the extracted folder. Keep the PCK and runtime files beside it. Choose **New Game → Empty foundation** to build a lobby from scratch. Choose **Tokyo Central · Morning rush** to inspect a working tower. [Download the Windows x64 ZIP](artifacts/VerticalDistrict-Animated-Rooms-Windows-x64.zip) · [Player guide](docs/FEATURES.md) · [Escalators in offices and lobbies](artifacts/VerticalDistrict-Escalator-Views.gif) · [Animated steps](artifacts/VerticalDistrict-Two-Way-Escalators.gif) · [Escalator sprites and previews](artifacts/VerticalDistrict-Escalator-Sprites-Complete.zip) · [Stair sprites and previews](artifacts/VerticalDistrict-Stair-Sprites.zip) · [Company names](docs/COMPANY_NAMES.md) · [Large offices](docs/OFFICES.md) · [Office gallery](docs/offices-gallery.png) · [Decor gallery](docs/decor-gallery.png) · [Residential](docs/RESIDENTIAL.md) · [Hotel](docs/HOTEL.md) · [Restaurants & Cafés](docs/DINING.md) · [Venue gallery](docs/dining-gallery.png) · [32 shops and prices](docs/SHOPS.md) · [Las Vegas skyline](docs/BACKGROUNDS.md#las-vegas-strip) · [Animated welcome sign](docs/scenery-vegas-sign.png) · [Sign through the day](docs/scenery-vegas-sign-day.png) · [Fontainebleau across the day](docs/scenery-fontainebleau.png) · [Resort heights](docs/scenery-las-vegas-scale.png) · [Guitar Tower animation](docs/scenery-hard-rock.png) · [Sphere animation](docs/scenery-sphere.png) · [Resorts World animation](docs/scenery-resorts-world.png) · [Animated locations](docs/BACKGROUNDS.md) · [Interactive skyline gallery](artifacts/VerticalDistrict-Skylines.html) · [Manage rooms, leases and services](docs/MANAGE.md) · [Analytics and chart definitions](docs/ANALYTICS.md)
 
 **Continue** opens the newest compatible primary save at its saved speed. **Load Game** lets you choose a tower and checkpoint by name, location or preview. To leave construction, choose **Manage → District → Return to title** and save, discard or cancel. [Title screen guide](docs/TITLE_SCREEN.md)
 
@@ -32,7 +34,7 @@ Choose a connected transit site and build a **24 × 3 Subway Concourse** for **1
 
 ## Small Decor rooms
 
-Press **O** and choose **Rooms → 1 × 1 Rooms** or **2 × 1 Rooms**. Turn a gap into a miniature garden, a reading seat or a glowing jellyfish tank. Inspect either bay to copy a room or preview its animation. [See the rooms in play](docs/decor-small-page-1.png) · [Watch the animations](artifacts/Small-Decor.gif) · [Designs and prices](docs/DECOR.md#small-rooms) · [Editable sprites](artifacts/VerticalDistrict-Room-Sprites.zip)
+Press **O** and choose **Rooms → 1 × 1 Rooms** or **2 × 1 Rooms**. Turn a gap into a miniature garden, a reading seat or a glowing jellyfish tank. Inspect either bay to copy a room or preview its animation. [See the rooms in play](docs/decor-small-page-1.png) · [Watch the animations](artifacts/Small-Decor.gif) · [Designs and prices](docs/DECOR.md#small-rooms) · [Editable sprites](artifacts/VerticalDistrict-Animated-Room-Sprites.zip)
 
 Open the [standalone studio](artifacts/Small-Decor-Studio.html) or extract the [studio, artwork and guide](artifacts/Small-Decor-Studio.zip) to try the one-bay gap on floor 1. **Place all 12** fills the floor with different designs. Use **Copy**, **Remove** and **Undo** to experiment without changing a tower. The game handles billing and travel. Run `node tools/export-small-decor-studio.cjs` to recreate the studio from the catalogue and PNGs.
 
@@ -58,7 +60,7 @@ Open **Manage → Tenants & rooms → Tenants → Renewal offers**. Enter the da
 
 ## Edit room sprites
 
-[Ten Engineering Firm layouts](docs/office-variants.png) · [Multi-storey offices](docs/office-interiors.png) · [Browse the sprites](artifacts/RoomSpriteBrowser.html)
+[Ten Engineering Firm layouts](docs/office-variants.png) · [Multi-storey offices](docs/office-interiors.png) · [Browse the sprites](artifacts/AnimatedRoomSpriteBrowser.html)
 
 In **Build → Offices**, 23 office types now have ten interiors each. The glass panels match across the tower. Hover over a card to compare layouts, then move the placement preview one office width to see the next layout. [How office layouts work](docs/OFFICES.md#choosing-an-office-layout)
 
@@ -70,11 +72,13 @@ In **Build → Offices → Duplex**, choose **Broadcast Office**. Move the previ
 
 Each Standard Office has six modern window panels. Move the placement preview five bays to see the next layout. The desks, chairs, plants and equipment change with the layout. The office keeps the same look when you reload a save.
 
-[Download the editable PNGs and offline browser](artifacts/VerticalDistrict-Room-Sprites.zip) · [Editing guide](docs/ROOM_SPRITES.md) · [Room states](docs/sprite-tower.png)
+[Download the editable PNGs and offline browser](artifacts/VerticalDistrict-Animated-Room-Sprites.zip) · [Editing guide](docs/ROOM_SPRITES.md) · [Room states](docs/sprite-tower.png)
 
-The [room artwork](Assets/Rooms) includes 450 individual Local and Worldwide interiors alongside the original sprite sheets. Open the companion pack’s **Assets/Rooms/index.html** to find a frame. Windows players can replace an individual PNG beside the game without rebuilding.
+All 736 room designs have [individual animation sheets](Assets/Rooms/Motion) for **Some people**, **Busy**, **Closed** and **Construction**. The 233 designs that support vacancy also have a **Vacant** loop. The tower and inspector draw the people who actually arrived over the moving interiors. Open **Assets/Rooms/index.html** in the extracted companion pack to compare states or isolate a layer. Windows players can replace an individual PNG beside the game without rebuilding.
 
-In the project, open the [local sprite browser](artifacts/RoomSpriteBrowser.html) to preview the source PNGs. Run `tools/export-room-sprites.ps1` to rebuild the browser and the companion ZIP.
+In the project, open the [local sprite browser](artifacts/AnimatedRoomSpriteBrowser.html) to preview the source PNGs. Run `tools/export-room-sprites.ps1` to rebuild the browser and the companion ZIP.
+
+To reproduce the [animation preview](artifacts/Room-Animations.gif), run the Godot project in graphical mode with `-- --construction-smoke --room-motion-capture`, then run `node tools/export-room-animation.cjs`. The capture holds the occupants in place for three seconds so you can see what moves in the room itself.
 
 ## Follow a working day
 

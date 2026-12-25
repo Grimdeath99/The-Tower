@@ -1,12 +1,28 @@
 # Editing room sprites
 
-The editable room pack contains 1,103 PNG sheets with 14,359 indexed cells. Some states share artwork, so the frame index has 15,568 names. The browser lists 763 entries including props and overlays.
+All 736 room designs have an individual animation sheet. The editable pack includes the interiors, transparent animation layers and an offline browser. Extract the ZIP, open **Assets/Rooms/index.html**, search for a room and choose a state. Switch to the isolated layer to see which pixels move.
 
 ![An office, a legacy shop and a café from vacancy or closing through the morning rush](sprite-tower.png)
 
+## Room animations
+
+Open **Assets/Rooms/Motion** and find the PNG named for the room ID. Each row has six frames, read left to right. The cell width is 27 pixels per bay minus 3. The height is 64 pixels per floor minus 8. Keep the transparent parts clear for furniture and the people drawn by the game.
+
+| Row | State | Frames per second | First frame in frames.json |
+| --- | --- | ---: | --- |
+| 1 | Some people | 4 | `motion-some-0` |
+| 2 | Busy | 6 | `motion-busy-0` |
+| 3 | Closed | 2 | `motion-closed-0` |
+| 4 | Construction | 6 | `motion-construction-0` |
+| 5 | Vacant | 3 | `motion-vacant-0` |
+
+Only the 233 designs that support vacancy have a fifth row. The 3,177 loops contain 19,062 frames. The tower and inspector share the same playback clock. Nearby rooms start at different points in the loop. Pausing holds the current frame. Reduced motion shows a still frame. A room that opens immediately after purchase gets a brief installation animation without changing its opening time.
+
+To regenerate these sheets from source, run `dotnet run --project tools/RoomMotionCatalog -c Release` followed by `node tools/draw-room-motion.cjs` from the project root. The generator replaces the motion PNGs, updates the frame index and Windows export list, and checks for blank frames, repeated frames and duplicate loops. Back up hand edits first. Reimport the PNGs in Godot.
+
 ## Local and Worldwide rooms
 
-Each of the 450 themed designs has one image in **Assets/Rooms/Local**. Look up the room ID in **Data/local-rooms.json** to find its PNG. The art follows the room's origin, so a Seoul design uses the same interior in Seoul and abroad. The build card, inspector and tower share the `day-0` frame.
+Each of the 450 themed designs has a base image in **Assets/Rooms/Local** and a matching animation sheet in **Assets/Rooms/Motion**. Look up the room ID in **Data/local-rooms.json** to find both PNGs. The art follows the room's origin, so a Seoul design uses the same interior in Seoul and abroad. The build card, inspector and tower share the `day-0` base frame.
 
 Keep the height at 56 pixels. Multiply the width in bays by 27 and subtract 3 for the width in pixels. Leave room for people along the floor line at y = 53. Desks align with the monitors, dining tables start at x = 66 and beds occupy the rightmost bays. The game draws visitors, assembly effects, plaques, service carts and lighting separately.
 
@@ -44,6 +60,7 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 | Sheet folder | Contents |
 | --- | --- |
 | Classic | Original office, hotel, utilities, parking, terminal and lobby sections |
+| Motion | One sheet per room with four or five six-frame animations |
 | Local | 90 cutaways per country, with ten designs in each of nine categories |
 | Hotel | 16 guest rooms, 8 suites and 8 hotel facilities |
 | Homes, Shops and Dining | Housing layouts, retail interiors, restaurants and cafés |

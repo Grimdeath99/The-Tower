@@ -315,8 +315,8 @@ public partial class Main
             { _lastNoticeTick = notice.Tick; if (notice.Kind is "Warning" or "Promotion" or "Victory") { SetStatus(notice.Text); PlayCue(notice.Kind == "Warning" ? 240 : 960); } }
         }
         Canvas.QueueRedraw();
-        // Keep the selected portrait in step with the shutter between HUD updates.
-        if (_propertyView?.Room.DefinitionId == "electronics" && !SimulationPaused && Canvas.ElectronicsMoving(_propertyView.Room.Id))
+        // Keep the cutaway and selected portrait on the same animation phase.
+        if (_propertyView != null && !SimulationPaused && _propertyPhoto.IsVisibleInTree())
             _propertyPhoto.QueueRedraw();
         if (!_smokeSession && _runner.Speed > 0 && !ClockHeld && (!BlocksWorldInput || ActivityOpen))
             AdvanceAutosaves(delta);

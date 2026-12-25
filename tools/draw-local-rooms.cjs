@@ -1353,12 +1353,18 @@ if(new Set(sprites.map(s=>crc32(s.data))).size!==rooms.length)throw Error('Repea
 fs.mkdirSync(root+'Local',{recursive:true});
 const indexPath=root+'frames.json';
 const current=fs.readFileSync(indexPath,'utf8');
+const previous=JSON.parse(current);
 const entries=[];
 for(let i=0;i<sprites.length;i++){
   const {id}=rooms[i], frame=sprites[i], path='Local/'+id+'.png';
   const image=frame.png();
   if(!fs.existsSync(root+path)||!fs.readFileSync(root+path).equals(image))fs.writeFileSync(root+path,image);
-  entries.push('  "'+id+'": {\n    "sheets": ["'+path+'"],\n    "frames": {\n      "day-0": [0,0,0,'+frame.w+',56]\n    }\n  }');
+  // Respect previously generated state sheets when redrawing the base interiors.
+  const prior=previous[id];
+  const sheets=prior?.sheets||[path];
+  const frames={...prior?.frames, 'day-0':[0,0,0,frame.w,56]};
+  const rows=Object.entries(frames).map(([name,value])=>'      "'+name+'": '+JSON.stringify(value));
+  entries.push('  "'+id+'": {\n    "sheets": '+JSON.stringify(sheets)+',\n    "frames": {\n'+rows.join(',\n')+'\n    }\n  }');
 }
 // Preserve the hand-edited metadata in the rest of the sprite pack.
 const clean=current.replace(/  "local-[\w-]+": \{\r?\n    "sheets": \["Local\/.*?\n  \},\r?\n/gs,'');

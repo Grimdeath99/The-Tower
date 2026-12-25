@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace VerticalDistrict.Game;
 
 /// <summary>Shared, unscaled regions of the editable sheets under Assets/Rooms.</summary>
-internal static class RoomSprites
+internal static partial class RoomSprites
 {
     private const string Root = "res://Assets/Rooms/";
     private sealed record SpriteSet(string[] Sheets, Dictionary<string, int[]> Frames);
@@ -20,9 +20,11 @@ internal static class RoomSprites
     {
         foreach (var d in UtilityCatalog.All)
         {
-            var frames=new Dictionary<string,int[]>();
-            for(int i=0;i<12;i++) frames["utility-"+i]=[0,0,i*56,d.Width*27-3,56];
-            Index.Add(d.Id,new([d.Sprite],frames));
+            var set = Index[d.Id];
+            int page = set.Sheets.Length;
+            for (int i = 0; i < 12; i++)
+                set.Frames["utility-" + i] = [page, 0, i * 56, d.Width * 27 - 3, 56];
+            Index[d.Id] = set with { Sheets = [.. set.Sheets, d.Sprite] };
         }
     }
 
@@ -35,9 +37,12 @@ internal static class RoomSprites
         return Sheets[name] = ReadSheet(name);
     }
 
-    private static Texture2D ReadSheet(string name)
+    private static Texture2D ReadSheet(string name, bool owned = false)
     {
-        if (name.StartsWith("res://vd_utilities/")) return GD.Load<Texture2D>(name)
+        // A temporary validator or an evictable motion page must never
+        // dispose the shared Godot resource used by another draw list.
+        var cache = owned ? ResourceLoader.CacheMode.Ignore : ResourceLoader.CacheMode.Reuse;
+        if (name.StartsWith("res://vd_utilities/")) return ResourceLoader.Load<Texture2D>(name, "", cache)
             ?? throw new InvalidDataException($"Missing utility sheet {name}.");
         // A Windows player can replace an individual PNG beside the executable.
         // Project runs use the editor's lossless import, as do unmodified exports.
@@ -56,7 +61,7 @@ internal static class RoomSprites
                 GD.PushWarning($"Room sheet {name} has invalid PNG data or dimensions. Using the packaged version.");
             }
         }
-        return GD.Load<Texture2D>(Root + name)
+        return ResourceLoader.Load<Texture2D>(Root + name, "", cache)
             ?? throw new InvalidDataException($"Missing room sheet {name}.");
     }
 
@@ -101,7 +106,7 @@ internal static class RoomSprites
             var sizes = set.Sheets.Select(path =>
             {
                 if (Sheets.TryGetValue(path, out var loaded)) return loaded.GetSize();
-                using var page = ReadSheet(path);
+                using var page = ReadSheet(path, owned: true);
                 return page.GetSize();
             }).ToArray();
             sheets += sizes.Length;

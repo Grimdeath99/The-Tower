@@ -37,7 +37,7 @@ public partial class TowerCanvas
         var origin = new Vector2(room.X * Bay + (room.LobbyHeight.HasValue ? 0 : 2),
             -room.Floor * Story - size.Y - (room.LobbyHeight.HasValue ? 6 : 5));
         DrawPieces(surface, view, origin, true);
-        DrawRoomDetails(surface, 0, 0, art.GetWidth(), art.GetHeight(), view);
+        DrawRoomDetails(surface, 0, 0, (int)size.X, (int)size.Y, view);
         void DrawActor(PersonState person)
         {
             if (OwnerGame.Session.Transport.JourneyFor(person.Id) is not { } journey) return;

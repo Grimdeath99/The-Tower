@@ -35,8 +35,7 @@ public partial class TowerCanvas
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
         if (room.DefinitionId is "shop" or "electronics") return StoreArt(room, false);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
-        // Local interiors use the same furnishings for every placement. The
-        // shared state, lighting, service and occupant passes run on top.
+        // The per-design motion sheet sits over the original furnishings.
         if (definition.Local != null) return RoomPreview(definition);
         if (definition.Utility!=null) return UtilityFrame(view);
         if (HotelCatalog.Find(definition.Id) is { } hotel) return HotelInterior(hotel, view);
@@ -82,10 +81,6 @@ public partial class TowerCanvas
         int w = OwnerGame.World.RoomWidth(room) * Bay - 3, h = height * Story - 8;
         var frame = new Rect2(x, y, w, h);
         DrawTexture(RoomArtwork(view), frame.Position, RoomLight(view));
-        if (definition.Local != null || definition.Dining != null || definition.Residential != null ||
-            HotelCatalog.Find(definition.Id) != null)
-            for (int level = 0; level < definition.Height; level++)
-                DrawDiningAssembly(view, x, y + Story * level, w, Story - 8);
         DrawPieces(this, view, Vector2.Zero);
         DrawRoomDetails(this, x, y, w, h, view);
         DrawRect(new Rect2(x, y, w, 2), new Color("12171b90"));

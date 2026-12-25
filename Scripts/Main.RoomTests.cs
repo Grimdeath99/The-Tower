@@ -159,6 +159,7 @@ public partial class Main
     private void VerifyRoomSprites(Action<bool, string> check)
     {
         var summary = RoomSprites.ValidateCatalog(Catalog);
+        GD.Print("ROOM_MOTION_PASS: " + RoomSprites.ValidateMotion(Catalog));
         Canvas.VerifyHotelFrames(check);
         var sheets = new HashSet<Texture2D>();
         int suites = 0, leisureRooms = 0, serviceRooms = 0, decorRooms = 0;

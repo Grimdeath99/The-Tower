@@ -21,6 +21,7 @@ public partial class TowerCanvas
             _lastEntrances.Clear();
             ClearCompanySigns();
         }
+        RoomSprites.TrimMotionCache();
         ObserveFurnishing();
         _roomSession = OwnerGame.Session.RuntimeIdentity;
     }
@@ -142,8 +143,9 @@ public partial class TowerCanvas
             surface.DrawTexture(closed, new(x, y), new Color(tint, (position - landed) / (1 - landed)));
     }
 
-    private void DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
+    private void DrawRoomFixtures(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view, out Vector2? padlock)
     {
+        padlock = null;
         var room = view.Room;
         if (UtilityCatalog.Find(room.DefinitionId) is {} utility) { PlantTechnicians(surface,x,y,w,view,utility); return; }
         if (room.DefinitionId == "subway") { DrawSubway(surface, x, y, view); return; }
@@ -238,7 +240,7 @@ public partial class TowerCanvas
                 if (depth > 0)
                     surface.DrawTextureRectRegion(front, new(x + 2, b - 49, w - 4, depth), new(0, 0, w - 4, depth));
             }
-            if (closed) surface.DrawTexture(RoomPlaque("lock"), new(x + (gate ? (w - 18) / 2 : 5), b - 33));
+            if (closed) padlock = new(x + (gate ? (w - 18) / 2 : 5), b - 33);
         }
         if (state == RoomVisualState.Vacant && view.Profile.Vacancy != RoomVacancyPolicy.HotelInventory)
         {

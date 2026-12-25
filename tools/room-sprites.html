@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
-<title>Room sprites • Vertical District</title>
+<title>Animated room sprites • Vertical District</title>
 <style>
 :root{--ink:#eef7ff;--dim:#a4bed9;--line:#304963;--sky:#6ad7ff;--mint:#82efbe;
   --mono:Consolas,"Liberation Mono",monospace;font:15px/1.4 "Segoe UI",system-ui,sans-serif;
@@ -66,8 +66,13 @@ main{min-width:0;overflow:auto;display:grid;padding:20px;gap:15px;
 .row button{font:18px var(--mono);width:38px}
 .row select{width:110px}
 .panel{background:#101f33;border:1px solid var(--line);border-radius:6px;min-width:0}
-.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
-#viewport{overflow:auto;background:repeating-conic-gradient(#102238 0 25%,#0d1b2e 0 50%) 0 0/24px 24px}
+.stage{display:flex;flex-direction:column;overflow:hidden}
+#motion{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 14px;border-bottom:1px solid var(--line)}
+#motion button{font-size:14px;padding:4px 10px;height:32px}
+#motion button[aria-pressed=true]{background:#194469;border-color:var(--sky);color:#fff}
+#motion label{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:14px;cursor:pointer}
+#motion input{width:16px;height:16px;accent-color:var(--mint);margin:0;cursor:pointer}
+#viewport{flex:1;overflow:auto;background:repeating-conic-gradient(#102238 0 25%,#0d1b2e 0 50%) 0 0/24px 24px}
 #center{min-width:100%;min-height:100%;width:max-content;display:grid;place-items:center;padding:16px}
 canvas{image-rendering:pixelated;box-shadow:0 0 0 1px #426384,0 6px 17px #0005}
 #error{padding:15px;max-width:32ch;color:#ffb79b}
@@ -108,6 +113,8 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
   .filters{grid-template-columns:1fr 1fr;padding:12px 14px;align-items:end}
   main{grid-template-rows:auto clamp(275px,45vh,430px) auto auto}
   .controls{padding:8px;gap:5px;flex-wrap:wrap}
+  #motion{padding:8px;gap:4px}
+  #motion button{padding:3px 6px;font-size:13px}
   input[type="range"]{order:-1;flex-basis:100%;height:24px}
   #rate{margin-left:auto}
   .fields{grid-template-columns:1fr}
@@ -121,11 +128,11 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
     <path fill="#92dfff" d="M12 34V7h3V1h2v6h3v27zM0 34h32v2H0z"/>
     <path fill="#163461" d="M14 11h4v3h-4zm0 6h4v3h-4zm0 6h4v3h-4zm0 6h4v5h-4z"/>
   </svg>
-  <div class="brand">VERTICAL DISTRICT</div><h1>Room sprites</h1><div id="totals"></div>
+  <div class="brand">VERTICAL DISTRICT</div><h1>Animated room sprites</h1><div id="totals"></div>
 </header>
 <aside>
   <div class="filters">
-    <label><span class="tag">Find a sprite</span><input id="search" type="search" placeholder="Room or ID" autocomplete="off"></label>
+    <label><span class="tag">Find a sprite</span><input id="search" type="search" placeholder="Room, ID, city or country" autocomplete="off"></label>
     <div>
       <div class="group-heading">
         <label class="tag" for="group">Group</label>
@@ -155,6 +162,14 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
     </div>
   </div>
   <section class="panel stage" aria-label="Sprite preview">
+    <div id="motion" role="group" aria-label="Room animations" hidden>
+      <button data-state="some">Some people</button>
+      <button data-state="busy">Busy</button>
+      <button data-state="closed">Closed</button>
+      <button data-state="construction">Construction</button>
+      <button data-state="vacant">Vacant</button>
+      <label title="Show the unmodified transparent PNG frame without its room"><input id="isolated" type="checkbox">Layer only</label>
+    </div>
     <div id="viewport" tabindex="0" aria-label="Scrollable preview"><div id="center">
       <canvas id="preview" role="img"></canvas><span id="error" role="alert" hidden></span>
     </div></div>
@@ -165,7 +180,7 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
       <input id="seek" type="range" min="0" value="0" aria-label="Frame within sequence">
       <span id="position"></span>
       <select id="rate" aria-label="Frames per second">
-        <option value="2">2 fps</option><option value="4">4 fps</option><option value="6" selected>6 fps</option>
+        <option value="2">2 fps</option><option value="3">3 fps</option><option value="4">4 fps</option><option value="6" selected>6 fps</option>
         <option value="8">8 fps</option><option value="9">9 fps</option><option value="12">12 fps</option>
       </select>
     </div>
@@ -185,35 +200,57 @@ input[type="range"]{flex:1;accent-color:var(--sky);padding:0;margin:0 4px;border
       <p>Sheet <output id="size"></output></p>
       <p>Top left <output id="origin"></output></p>
       <p>Frame <output id="dimensions"></output></p>
+      <p id="interior" hidden><a id="baseLink" target="_blank" rel="noopener">Interior PNG ↗</a></p>
     </div>
   </section>
 </main>
 <script>
 "use strict";
 const groups = /*ROOM_FRAME_INDEX*/{};
+const labels = /*ROOM_LABELS*/{};
 const movies = /*CINEMA_FILMS*/[];
 const $ = id => document.getElementById(id);
 const canvas = $("preview"), ctx = canvas.getContext("2d"), sheet = $("sheet");
 const order = new Intl.Collator("en", {numeric:true});
 const levels = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+const motionRate = {some:4,busy:6,closed:2,construction:6,vacant:3};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const motionButtons = [...document.querySelectorAll("#motion button")];
+const stateOf = key => key?.match(/^motion-(some|busy|closed|construction|vacant)-\d+$/)?.[1];
+const motionKey = state => "motion-"+state+"-0";
 const rooms = Object.keys(groups).map(id => ({
-  id, group:groups[id].sheets[0].split("/")[0],
-  name:groups[id].name || (id === "electronics" ? "Electronics Store" : id === "shop" ? "Convenience Store" : id === "office" ? "Standard Office" : id === "office-media-duplex" ? "Broadcast Office" :
+  id, group:groups[id].sheets[0].startsWith("Motion/") ? "Utilities" : groups[id].sheets[0].split("/")[0],
+  animated:!!groups[id].frames[motionKey("some")],
+  name:groups[id].name || labels[id]?.name || (id === "electronics" ? "Electronics Store" : id === "shop" ? "Convenience Store" : id === "office" ? "Standard Office" : id === "office-media-duplex" ? "Broadcast Office" :
     id.split("-").map(word => word === "hq" ? "HQ" : word[0].toUpperCase()+word.slice(1)).join(" "))
 })).sort((a,b) => order.compare(a.group,b.group) || order.compare(a.name,b.name));
 
 let current, frame, sequences, frameNames, layout, timer, zoom = 1;
+const images = new Map();
 const layoutPattern = /^(tower|catalog)-(\d{2})-/;
 const layoutOf = key => key.match(layoutPattern)?.[2];
 const keys = () => sequences.get($("sequence").value);
 const region = () => groups[current.id].frames[frame];
 
+// Match the native interior chosen by draw-room-motion.cjs. Utilities keep
+// their animation strips in a separate folder. Their top row is the interior.
+function interior() {
+  const {sheets,frames} = groups[current.id];
+  if (current.group === "Utilities") return ["../../vd_utilities/sprites/"+current.id+".png",0,0];
+  const key = ["day-0","tokyo-station","tower-0","tower-"+layout+"-quiet-0"].find(k => frames[k]) ||
+    Object.keys(frames).find(k => k.startsWith("tower-") && k.includes("quiet") && k.endsWith("-0"));
+  const [page,x,y] = frames[key];
+  return [sheets[page],x,y];
+}
+
 function filter() {
   for (const button of document.querySelectorAll(".filters-shortcuts button"))
     button.setAttribute("aria-pressed", String($("group").value === button.textContent));
-  const query = $("search").value.toLowerCase().trim().replace(/[-_]/g," ");
-  const matches = rooms.filter(item => (!$("group").value || item.group === $("group").value) &&
-    (item.group + " " + item.name + " " + item.id).toLowerCase().replace(/[-_]/g," ").includes(query));
+  const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[-_]/g," ");
+  const query = normalize($("search").value).trim();
+  const group = $("group").value;
+  const matches = rooms.filter(item => (!group || item.group === group || group === "motion" && item.animated) &&
+    normalize([item.group,item.name,item.id,...Object.values(labels[item.id] || {})].join(" ")).includes(query));
   $("list").replaceChildren();
   $("picker").replaceChildren();
   $("empty").hidden = matches.length > 0;
@@ -252,21 +289,28 @@ function highlightRoom() {
 
 // Keep individual station overlays in separate loops.
 function family(key) {
+  if (stateOf(key)) return "motion-"+stateOf(key);
   if (current.group === "Hotel" && groups[current.id].frames["stay-day"]) return "Stay cycle";
   return key.replace(/-(\d+)(-slot\d+)?$/, "$2");
 }
 
 function selectRoom(item) {
   pause();
-  if (item.id === "cinema-films" || item.id === "multiplex-cinema") $("rate").value = "8";
+  images.clear();
+  const previous = stateOf(frame);
+  frame = null;
+  $("rate").value = item.id === "cinema-films" || item.id === "multiplex-cinema" ? "8" : "6";
   current = item;
   highlightRoom();
-  $("category").textContent = item.group;
+  $("category").textContent = [item.group,labels[item.id]?.origin,labels[item.id]?.role].filter(Boolean).join(" · ");
   $("title").textContent = item.name;
   $("room").textContent = item.id;
   const records = groups[item.id].frames;
+  $("motion").hidden = !item.animated;
+  for (const button of motionButtons) button.hidden = !records[motionKey(button.dataset.state)];
   frameNames = Object.keys(records).sort(item.group === "Hotel"
-    ? (a,b) => records[a][2] - records[b][2] : order.compare);
+    ? (a,b) => Number(!!stateOf(a))-Number(!!stateOf(b)) || records[a][2]-records[b][2] || order.compare(a,b)
+    : order.compare);
   const choices = [...new Set(frameNames.map(layoutOf).filter(Boolean))].sort(order.compare);
   $("layouts").hidden = !choices.length;
   $("layoutOptions").replaceChildren();
@@ -276,7 +320,10 @@ function selectRoom(item) {
     input.type = "radio";
     input.name = "layout";
     input.value = number;
-    input.onchange = () => show(frame.replace(layoutPattern, "$1-"+number+"-"));
+    input.onchange = () => {
+      if (stateOf(frame)) listSequences(number);
+      show(stateOf(frame) ? frame : frame.replace(layoutPattern, "$1-"+number+"-"));
+    };
     const caption = document.createElement("span");
     caption.textContent = number;
     label.append(input,caption);
@@ -286,7 +333,9 @@ function selectRoom(item) {
   const largest = frameNames.reduce((a,b) => records[a][3]*records[a][4] >= records[b][3]*records[b][4] ? a : b);
   $("zoom").value = "0";
   sequences = null;
-  show(first || largest);
+  if (choices.length) listSequences(choices[0]);
+  show(item.animated ? motionKey(records[motionKey(previous)] ? previous : "some") : first || largest);
+  if (item.animated && !reducedMotion.matches) play();
 }
 
 function listSequences(number) {
@@ -296,7 +345,7 @@ function listSequences(number) {
   $("frame").replaceChildren();
   $("sequence").replaceChildren();
   for (const key of frameNames) {
-    if (layout && layoutOf(key) !== layout) continue;
+    if (layout && layoutOf(key) !== layout && !stateOf(key)) continue;
     const name = family(key);
     if (!sequences.has(name)) sequences.set(name, []);
     sequences.get(name).push(key);
@@ -310,7 +359,15 @@ function listSequences(number) {
 }
 
 function show(key) {
-  if (!sequences || layoutOf(key) !== layout) listSequences(layoutOf(key));
+  const state = stateOf(key);
+  if (!sequences || !state && layoutOf(key) !== layout) listSequences(layoutOf(key));
+  if (stateOf(frame) !== state) {
+    $("rate").value = String(motionRate[state] || (current.id === "multiplex-cinema" ? 8 : 6));
+    for (const button of motionButtons) button.setAttribute("aria-pressed",String(button.dataset.state === state));
+  }
+  $("isolated").disabled = !state;
+  $("interior").hidden = !state;
+  if (state) $("baseLink").setAttribute("href",interior()[0]);
   frame = key;
   $("frame").value = key;
   $("sequence").value = family(key);
@@ -338,12 +395,39 @@ function show(key) {
 }
 
 function draw() {
+  if (!sheet.complete || !sheet.naturalWidth) return;
   const [page,x,y,w,h] = region();
   const W = sheet.naturalWidth, H = sheet.naturalHeight;
   if (W < x+w || H < y+h) return fail("Frame exceeds the bounds of this PNG.");
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
   ctx.clearRect(0,0,w,h);
+  const state = stateOf(frame);
+  if (state && !$("isolated").checked) {
+    const [path,left,top] = interior();
+    if (!images.has(path)) {
+      const base = new Image();
+      images.set(path,base);
+      base.onload = base.onerror = () => { if (images.get(path) === base) draw(); };
+      base.src = path;
+    }
+    const base = images.get(path);
+    if (!base.complete) return;
+    if (left+w > base.naturalWidth || top+h > base.naturalHeight)
+      return fail("Missing or incomplete interior PNG. Check "+path);
+    ctx.drawImage(base,left,top,w,h,0,0,w,h);
+    if (state === "closed" || state === "vacant") {
+      // Tint the room and restore the alpha mask before adding the animation.
+      // Blending works on file:// pages without reading back canvas pixels.
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = state === "closed" ? "rgb(150,168,194)" : "rgb(204,217,230)";
+      ctx.fillRect(0,0,w,h);
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.drawImage(base,left,top,w,h,0,0,w,h);
+      ctx.restore();
+    }
+  }
   ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
   canvas.hidden = $("highlight").hidden = false;
   $("error").hidden = true;
@@ -412,6 +496,12 @@ for (const button of document.querySelectorAll(".filters-shortcuts button")) {
   };
 }
 $("group").onchange = $("search").oninput = filter;
+for (const button of motionButtons) button.onclick = () => {
+  pause();
+  show(motionKey(button.dataset.state));
+  if (!reducedMotion.matches) play();
+};
+$("isolated").onchange = draw;
 $("picker").onchange = () => selectRoom(rooms.find(item => item.id === $("picker").value));
 $("list").onkeydown = event => {
   const buttons = Array.from($("list").querySelectorAll("button"));
@@ -439,9 +529,12 @@ document.addEventListener("visibilitychange",() => { if (document.hidden) pause(
 if (rooms.length) {
   for (const z of levels) $("zoom").add(new Option(z+"×",z));
   $("group").add(new Option("All groups",""));
+  const animated = rooms.filter(item => item.animated).length;
+  $("group").add(new Option("Animated rooms ("+animated+")","motion"));
   for (const name of new Set(rooms.map(item => item.group))) $("group").add(new Option(name,name));
-  const count = Object.values(groups).reduce((sum,item) => sum+item.sheets.length,0);
-  $("totals").textContent = rooms.length+" entries  /  "+count+" PNGs";
+  const count = Object.values(groups).reduce((sum,item) => sum+item.sheets.length,0) +
+    rooms.filter(item => item.group === "Utilities").length;
+  $("totals").textContent = animated+" animated rooms  /  "+count+" PNGs";
   current = rooms.find(item => item.id === location.hash.slice(1)) ||
     rooms.find(item => item.id === "office-software") || rooms[0];
   filter();

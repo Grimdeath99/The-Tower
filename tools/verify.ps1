@@ -60,6 +60,7 @@ try {
         if ($Scenario -eq 'leisure' -and ($processOutput -cnotmatch '(?m)^CINEMA_PASS:' -or $processOutput -cnotmatch '(?m)^CINEMA_PROGRAMME_PASS:' -or $processOutput -cnotmatch '(?m)^CINEMA_CONSTRUCTION_PASS:')) { throw "Cinema checks failed. Log: $logPath" }
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^ROOM_PRICING_PASS:') { throw "Room pricing controls did not pass. Log: $logPath" }
         if ($Scenario -eq 'hotel' -and $processOutput -cnotmatch '(?m)^HOTEL_EXPANSION_PASS:') { throw "Hotel calendar did not pass. Log: $logPath" }
+        if ($Scenario -eq 'rooms' -and $processOutput -cnotmatch '(?m)^ROOM_MOTION_PASS:') { throw "Room animation checks did not pass. Log: $logPath" }
         if ($Scenario -eq 'rooms' -and $processOutput -cnotmatch '(?m)^HOTEL_SPRITES_PASS:') { throw "Hotel sprite checks did not pass. Log: $logPath" }
         $marker = if ($Scenario -eq 'prestige') { 'PRESTIGE_UI_PASS:' } else { $Scenario.ToUpperInvariant().Replace('-', '_') + '_SMOKE_PASS:' }
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }

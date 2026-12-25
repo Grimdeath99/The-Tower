@@ -5,45 +5,6 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    // Instant construction has no gameplay timer. Observe only new commands on the
-    // current world. A loaded tower, or a camera moved back to it, never replays them.
-    private int _observedLedger;
-    private readonly Dictionary<long, long> _fitting = new();
-    private void ObserveFurnishing()
-    {
-        var world = OwnerGame.Session.World;
-        var entries = world.Ledger;
-        if (_roomSession != OwnerGame.Session.RuntimeIdentity || _observedLedger > entries.Count)
-        {
-            _fitting.Clear();
-            _observedLedger = entries.Count;
-        }
-        long tick = OwnerGame.Session.Tick;
-        foreach (var (room, start) in _fitting)
-            if (tick >= start + 18) _fitting.Remove(room);
-        while (_observedLedger < entries.Count)
-        {
-            var entry = entries[_observedLedger++];
-            if (entry.Category == "Construction.Room" && entry.EntityId is long id &&
-                world.UsesSimulationTimestamp(entry) && tick - entry.TimestampTicks < 18)
-                _fitting[id] = entry.TimestampTicks;
-        }
-    }
-
-    private void DrawDiningAssembly(RoomPresentation view, int x, int y, int w, int h)
-    {
-        if (!RoomMotion || view.Inside > 0 || !_fitting.TryGetValue(view.Room.Id, out long start)) return;
-        int progress = (int)(OwnerGame.Session.Tick - start);
-        int edge = 22 + (w - 22) * progress / 18;
-        // A blueprint sweep reveals the counter then the table modules.
-        DrawTextureRect(RoomSprites.Get("props-states", "sweep"), new Rect2(x + edge, y + 11, w - edge, h - 12), false);
-        var crate = RoomSprites.Get("props-states", "crate");
-        for (int i = w - 10; i > edge; i -= 22)
-            DrawTexture(crate, new(x + i - 6, y + h - 14));
-        DrawTextureRect(RoomSprites.Get("props-states", "beam"), new Rect2(x + edge, y + 11, 1, h - 12), false);
-        DrawTexture(RoomSprites.Get("props-states", "spark"), new(x + edge - 1, y + 17 + progress % 6 * 4));
-    }
-
     private void DrawDiningService(CanvasItem surface, RoomPresentation view, int x, int b, int w, string mode)
     {
         void Prop(string variant, int px, int py) =>

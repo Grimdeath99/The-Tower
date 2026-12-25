@@ -145,7 +145,11 @@ public sealed record RoomPresentation(RoomInstance Room, RoomVisualProfile Profi
 
     // Specialist art retains its own frames for housekeeping, equipment load
     // and circulation. Rooms without dedicated cleaning art use closed lights.
-    public RoomVisualState SpriteState => Profile.Activity is RoomActivityPolicy.Plant
+    // Installation precedes opening hours. Daycare occupancy follows the
+    // children in the room even after their guardians leave for work.
+    public RoomVisualState SpriteState => Fitting ? RoomVisualState.Construction
+        : Room.DefinitionId == "daycare" && State is RoomVisualState.Busy or RoomVisualState.SomePeople ? State
+        : Profile.Activity is RoomActivityPolicy.Plant
         or RoomActivityPolicy.Dispatch or RoomActivityPolicy.Circulation or RoomActivityPolicy.Parking
         || State is RoomVisualState.Dirty or RoomVisualState.Maintenance or RoomVisualState.Reserved
         ? State : LiveActivity.State switch

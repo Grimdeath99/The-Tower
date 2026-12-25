@@ -34,6 +34,9 @@ public static partial class Program
     private static void HubCapacity()
     {
         var g=VenueSite("tower-service-center",out var hub);
+        Check(g.PresentationFor(hub).SpriteState == RoomVisualState.Construction &&
+            Restore(g).PresentationFor(hub).SpriteState == RoomVisualState.Construction,
+            "The dispatch center lost its installation animation.");
         var targets=Enumerable.Range(0,10).Select(i=>Build(g,"public-restroom",16+i*4,0)).ToArray();
         g.Advance(20);
         var save=g.CaptureSnapshot();
@@ -256,6 +259,8 @@ public static partial class Program
         Build(g,"office",16,0);
         Build(g,"office",23,0);
         Until(g,()=>g.DaycareSlots(care).Length>0,2100,"No guardian handoff");
+        Check(g.PresentationFor(care).SpriteState is RoomVisualState.SomePeople or RoomVisualState.Busy,
+            "Daycare should animate occupied places after drop-off.");
         Succeed(g.PauseService(care,true));
         g.Advance(60);
         var early=Restore(g);

@@ -650,6 +650,11 @@ public partial class Main : Control
                 await UtilitySmoke();
                 GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs().Contains("--room-motion-capture") && DisplayServer.GetName() != "headless")
+            {
+                await CaptureRoomMotion();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--rooms-smoke"))
             {
                 await VerifyRoomPresentations();

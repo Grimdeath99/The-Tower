@@ -43,9 +43,10 @@ public partial class TowerCanvas
         {
             var texture = LobbyArtwork(room, Math.Min(LobbySection, end - section), section == first);
             DrawTexture(texture, new Vector2(section * Bay, y), RoomLight(view));
-            if (section == first) DrawRoomDetails(this, x, y, w, texture.GetHeight(), view);
         }
         DrawPieces(this, view, Vector2.Zero);
+        // Paint after all extensions, even when the entrance is off screen.
+        DrawRoomDetails(this, x, y, w, LobbyArtwork(room).GetHeight(), view);
         if (OwnerGame.SelectedId == room.Id)
             DrawRect(new Rect2(x + 1, y + 1, w - 2, -room.Floor * Story - y - 8), C(OwnerGame.Managing ? "5be4ff" : "ffcd77"), false, OwnerGame.Managing ? 3 / Zoom : 2);
     }
