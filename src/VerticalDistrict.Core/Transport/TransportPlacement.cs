@@ -116,7 +116,7 @@ public sealed partial class TransportSystem
         // Reserve that clearance only at the lane actually serving the stop.
         _banks.TryGetValue(bank.Id, out var installed);
         IEnumerable<int> Doors(int x) => installed == null ? landings :
-            landings.Union(installed.Cars.Values.Where(c => c.X == x).SelectMany(c => c.Stops));
+            landings.Union(installed.Cars.Values.Where(c => c.X == x).SelectMany(ReservedLandings));
         return ShaftDefinitions(bank).Select(lane => lane.X).Distinct().SelectMany(x =>
             new[] { new PlacementFootprint(PlacementChannel.StructuralSupport, x, bank.MinFloor, width, height),
                 new PlacementFootprint(PlacementChannel.TransportInstallation, x, bank.MinFloor, width, height, rule.MinimumTransitGapBays) }
@@ -184,6 +184,10 @@ public sealed partial class TransportSystem
         {
             if (CheckPermit == null && _world.Rank < 3)
                 return Fail("High-capacity elevators require rank 3.");
+            // Only a new bank must serve both ends. Extensions add disabled landings.
+            if (definition.Stops[0] != definition.MinFloor || definition.Stops[^1] != definition.MaxFloor ||
+                definition.Landings != null && !definition.Landings.SequenceEqual(definition.Stops))
+                return Fail("Provide both end stops and landing doors only on served levels.");
             if (!large.Express && !definition.Stops.SequenceEqual(PrepareLargeBank(definition).Stops))
                 return Fail("The all-stop bank must serve every available floor.");
             long price = large.CostMinor(definition.MinFloor, definition.MaxFloor, 1 + (definition.AdditionalShafts?.Length ?? 0), definition.CarsPerShaft);

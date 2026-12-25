@@ -126,7 +126,7 @@ public sealed partial class GameSession
         var plan = b.Plan!;
         if (plan.DeskArrivedAt == 0)
         {
-            if (b.Members.Any(id => Transport.JourneyFor(id)?.State is JourneyState.Abandoned or JourneyState.Unreachable))
+            if (b.Members.Any(id => TripFailed(Transport.JourneyFor(id))))
             { ReleaseKeyDesk(b); return; }
             if (!b.Members.All(id => Transport.JourneyFor(id)?.State == JourneyState.Arrived)) return;
             CompletedTrips += b.PartySize;
@@ -171,7 +171,7 @@ public sealed partial class GameSession
             }
             if (b.Plan == null) continue;
             if (b.DeskRoomId.HasValue) { ProcessKeyDesk(b); continue; }
-            if (b.Members.Any(person => Transport.JourneyFor(person)?.State is JourneyState.Abandoned or JourneyState.Unreachable))
+            if (b.Members.Any(person => TripFailed(Transport.JourneyFor(person))))
             {
                 if (!MoveHotelBooking(b.Id,0).Success) CancelBooking(b,b.StepFree ? "No step-free route" : "No arrival route");
                 continue;

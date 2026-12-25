@@ -96,7 +96,9 @@ public partial class Main
         {
             order.Add(_lmBanks);
             order.AddRange(_lmCars.Values);
-            order.AddRange([_lmAdd, _lmRemove, _lmService, _lmAll, _lmEnds]);
+            order.AddRange([_lmAdd, _lmRemove, _lmService, _lmStopsAllDay, _lmStopsByTime]);
+            order.AddRange(_lmStopTabs.Values);
+            order.AddRange([_lmAll, _lmEnds]);
             if (_lmLandings.Length > 0) order.Add(_lmFloors[_lmLandings[_lmCursor]]);
             order.Add(_lmStandby);
             order.AddRange(_lmPeriods.Values);

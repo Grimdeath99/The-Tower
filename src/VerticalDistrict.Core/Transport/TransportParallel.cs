@@ -171,7 +171,7 @@ public sealed partial class TransportSystem
     private List<(Journey, Car)> ScoreBank(Bank bank, TransportSystem reader)
     {
         var proposals = new List<(Journey, Car)>();
-        var available = bank.Cars.Values.Where(car => !IsUnavailable(bank, car)).ToArray();
+        var available = bank.Cars.Values.Where(car => !car.Changing && !IsUnavailable(bank, car)).ToArray();
         if (available.Length == 0) return proposals;
         var reserved = available.ToDictionary(c => c.Id, _ => 0);
         foreach (var j in AssignedOrWaiting(bank.Definition.Id))

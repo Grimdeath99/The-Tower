@@ -64,7 +64,7 @@ public partial class Main
         _lmWindow = new LiftManagementWindow
         {
             Name = "LiftManagement", Title = "Elevator Management", Borderless = true,
-            Exclusive = true, Transient = true, Visible = false, Theme = Theme, Size = new(1160, 806),
+            Exclusive = true, Transient = true, Visible = false, Theme = Theme, Size = new(1160, 838),
             OnShortcut = HandleFleetKey
         };
         var veil = new ColorRect { Color = new("010a18a0"), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
@@ -167,7 +167,7 @@ public partial class Main
         fleet.AddChild(Text("CARS IN THIS SHAFT", 14, Accent));
         _lmBankInfo = Wrap("", 16, Ink);
         fleet.AddChild(_lmBankInfo);
-        _lmCarScroll = FleetScroll(238);
+        _lmCarScroll = FleetScroll(252);
         _lmList = new GridContainer { Columns = 2 };
         _lmList.AddThemeConstantOverride("h_separation", 6);
         _lmList.AddThemeConstantOverride("v_separation", 6);
@@ -215,8 +215,7 @@ public partial class Main
         summary.AddChild(_lmCarTitle);
         summary.AddChild(_lmRouteInfo);
         overview.AddChild(summary);
-        route.AddChild(overview);
-        route.AddChild(new HSeparator());
+        BuildFleetStopModes(route, overview);
 
         var tools = Row(8);
         _lmStopCount = Wrap("", 16, Accent);

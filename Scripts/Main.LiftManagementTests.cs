@@ -358,6 +358,108 @@ public partial class Main
         Activate(_lmApply);
         Check(_lmCurrent.StandbySchedule == null && _lmCurrent.StandbyFloor == null, "Return legacy car to all-day Hold");
         await Press(Key.Escape);
+        // Passenger timetables are independent of the four standby menus.
+        OpenLiftManagement(1, Car(6).CarId);
+        await Layout();
+        saved = Session.Serialize();
+        _lmScroll.EnsureControlVisible(_lmStopsByTime);
+        await Click(_lmStopsByTime);
+        Check(_lmViewedPeriod == StandbyPeriod.Lunch && _lmStopTabs[StandbyPeriod.Lunch].Text.Contains("Now")
+            && _lmStopSchedule != null && _lmStopTabs.Keys.All(p => _lmStopSchedule.For(p).SequenceEqual(routes[5])),
+            "By time must open on the saved clock with four copies");
+        Activate(_lmStopTabs[StandbyPeriod.Night]);
+        Activate(_lmAll);
+        Check(_lmStops.Count == 28 && _lmStopSchedule!.Lunch.Length == 12, "All floors touched another period");
+        Activate(_lmEnds);
+        Activate(_lmFloors[27]);
+        Activate(_lmStopTabs[StandbyPeriod.Lunch]);
+        Check(_lmApply.Disabled && _lmNotice.Text.Contains("Night") && Session.Serialize() == saved,
+            "An invalid hidden period should block Apply");
+        Activate(_lmReset);
+        Check(!FleetDirty && _lmStopSchedule == null, "Reset should restore all day");
+
+        var service = new StopSchedule([0, 6, 12, 18, 24, 27], routes[5],
+            [0, 12, 18, 21, 22, 23, 24, 25, 26, 27], [0, 12, 24, 27]);
+        Activate(_lmStopsByTime);
+        foreach (var period in _lmStopTabs.Keys)
+        {
+            Activate(_lmStopTabs[period]);
+            foreach (var f in _lmLandings)
+                if (_lmStops.Contains(f) != service.For(period).Contains(f)) Activate(_lmFloors[f]);
+            Check(_lmStops.SetEquals(service.For(period)) && _lmPeriods[period].ItemCount == _lmStops.Count + 1
+                && _lmStopTabs[period].Text.Contains(_lmStops.Count.ToString()), $"Draft grid or standby options for {period}");
+        }
+        Check(_lmViewedPeriod == StandbyPeriod.Night && _lmSchedule == lunchExample && Session.Tick == lunchTick,
+            "Viewing Night changed the clock or daytime standby");
+        await Press(Key.Enter, ctrl: true);
+        Check(_lmConfirm.Visible && _lmNotice.Text.Contains("Night") && !_lmNotice.Text.Contains("Lunch") &&
+            Session.Serialize() == saved, "Last service warning should name affected periods");
+        await Press(Key.Enter, ctrl: true);
+        Check(_lmViewedPeriod == StandbyPeriod.Lunch && _lmStopTabs.Keys.All(p =>
+            Car(6).StopSchedule!.For(p).SequenceEqual(service.For(p))) && Car(6).Stops.SequenceEqual(routes[5])
+            && Car(6).StandbySchedule == lunchExample && Car(7).StopSchedule == null && World.CashMinor == cash,
+            "Applying from Night must publish the lunch service");
+        await Layout();
+        _lmScroll.ScrollVertical = 0;
+        await Capture("-stops");
+        saved = Session.Serialize();
+        Activate(_lmStopTabs[StandbyPeriod.Evening]);
+        Activate(_lmFloors[24]);
+        Check(_lmSchedule == (lunchExample with { Evening = null }) && _lmHold == 18, "Isolated standby reset");
+        Activate(_lmReset);
+        Activate(_lmAllDay);
+        Check(_lmHold == null && _lmStandby.ItemCount == 5, "Fixed standby must use intersection");
+        await Press(Key.Escape);
+        Check(Session.Serialize() == saved, "Unapplied stop changes escaped the panel");
+        Session = GameSession.Deserialize(Catalog, _rules, _locations, saved);
+        ResetSessionView();
+        _runner.SetSpeed(0);
+        PreviewSizing(new InterfaceChoice(175, 130));
+        await Layout();
+        OpenLiftManagement(1, Car(6).CarId);
+        await Layout();
+        Check(_lmStopsByTime.ButtonPressed && _lmStopTabs[StandbyPeriod.Lunch].ButtonPressed &&
+            _lmFloors[18].Text.StartsWith("S") && _lmTime.Text.Contains("12:30"), "Restore clock, tab and marker");
+        _lmScroll.EnsureControlVisible(_lmStopsByTime);
+        _lmStopsByTime.GrabFocus();
+        await Layout();
+        foreach (var tab in _lmStopTabs.Values)
+        {
+            await Press(Key.Tab);
+            if (!tab.HasFocus() || !_lmScroll.GetGlobalRect().Encloses(tab.GetGlobalRect())) await Capture("-focus");
+            Check(tab.HasFocus() && _lmScroll.GetGlobalRect().Encloses(tab.GetGlobalRect()),
+                $"Scaled stop tab {tab.Text} {tab.GetGlobalRect()} in {_lmScroll.GetGlobalRect()}, focus {_lmWindow.GuiGetFocusOwner()?.Name}");
+            await Press(Key.Enter);
+        }
+        Check(_lmViewedPeriod == StandbyPeriod.Night && _lmStopCount.Text.Contains("21:00"), "Keyboard Night tab");
+        Activate(_lmStopsAllDay);
+        Check(_lmStopSchedule == null && _lmStops.SetEquals(service.Night) && _lmSchedule?.Lunch == null,
+            "All day uses the visible stop list");
+        await Press(Key.Enter, ctrl: true);
+        if (_lmConfirm.Visible) await Press(Key.Enter, ctrl: true);
+        Check(Car(6).StopSchedule == null && Car(6).Stops.SequenceEqual(service.Night) && Car(7).StandbySchedule == plans[6],
+            "Returning to fixed stops affected another car");
+        await Press(Key.Escape);
+        PreviewSizing(_appliedSizing);
+        await Layout();
+        // Express cars may visit neighboring supported floors, even when
+        // their original construction plan only provided express endpoints.
+        Build(Session.BuildLargeBank(HighCapacityLift.ExpressLarge.Definition(3, 18, 0, 10, 1, [5])));
+        OpenLiftManagement(3, 1);
+        await Layout();
+        Activate(_lmStopsByTime);
+        Activate(_lmFloors[6]);
+        Activate(_lmStopTabs[StandbyPeriod.Night]);
+        Activate(_lmAll);
+        Check(!_lmApply.Disabled, "Consecutive express landings rejected " + _lmNotice.Text);
+        Activate(_lmApply);
+        Check(_lmCurrent.Stops.SequenceEqual([0, 5, 6, 10]) && _lmCurrent.StopSchedule?.Night.Length == 11,
+            "Neighboring express stops missing from the lunch or night route");
+        Activate(_lmAdd);
+        Activate(_lmConfirm);
+        Check(_lmCurrent.Slot == 2 && _lmCurrent.StopSchedule?.Night.Length == 11 &&
+            _lmCurrent.StandbyFloor == null && _lmCurrent.StandbySchedule == null, "Copy express stop schedule");
+        await Press(Key.Escape);
         saved = Session.Serialize();
         Check(GameSession.Deserialize(Catalog, _rules, _locations, saved).Serialize() == saved, "Save round trip");
     }

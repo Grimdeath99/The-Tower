@@ -45,7 +45,7 @@ public sealed partial class TransportSystem
         var onward = FindRoute(fromFloor, fromX, destinationFloor, destinationX, current.Activity, stepFree: stepFree);
         if (onward == null || onward.Length + (retained == null ? 0 : 1) > 10000) return null;
         long waited = current.TotalWaitTicks;
-        if (current.State == JourneyState.Waiting || current.State == JourneyState.Walking && current.AssignedCarId != null)
+        if (current.State == JourneyState.Waiting || current.RejoiningQueue || current.State == JourneyState.Walking && current.AssignedCarId != null)
             waited += CurrentTick - current.WaitSinceTick;
         if (waited > int.MaxValue) return null;
         var next = new Journey(personId, floor, x, destinationFloor, destinationX, current.Activity, 1200)

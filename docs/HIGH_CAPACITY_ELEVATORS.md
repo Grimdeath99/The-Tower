@@ -41,6 +41,14 @@ Both models use the same placement rules as ordinary public elevators.
 - Other shafts, stairs, escalators and protected spaces such as bridge decks still need clearance. Check the preview across the entire width.
 - You can build a disconnected shaft and connect it later. If the preview warns about access, provide a route from the street lobby to a served landing before expecting riders.
 
+## Extend a shaft and add stops
+
+Select a car and choose **Edit extent**, or open **Build → Transport → Edit shaft extent**. Drag the **TOP** or **BOTTOM** handle to a supported floor. All shafts in the bank extend together. Each added level costs **$2,400 per Large Capacity shaft** or **$3,400 per Express Large Capacity shaft**. The machinery moves automatically.
+
+Existing cars keep their routes. Click a floor marked **×** in the inspector to add it to the selected car's stops. Click again to skip it. Both models can serve consecutive floors. If the car runs **By time**, a click changes only the period shown. Use **F10** to edit the other periods or cars.
+
+To shorten the bank, remove stops beyond the new end from every car and schedule. Wait until the cars are stopped and empty inside the remaining shaft and no riders are waiting or approaching. Drag the handle inward. Shortening gives no refund.
+
 ## Optional bank settings
 
 ![Bank options showing the cost, stops and power for an express bank](high-lift-picker.png)

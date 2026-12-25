@@ -22,9 +22,7 @@ public sealed partial class TransportSystem
         if (d.ServiceOnly || d.Capacity != model.Capacity || d.DoorTicks != model.DoorTicks ||
             d.TravelTicksPerFloor != model.TravelTicksPerFloor)
             return Fail("Capacity, speed, door time and public access must match this elevator design.");
-        if (d.Stops is not { Length: >= 2 } || d.Stops[0] != d.MinFloor || d.Stops[^1] != d.MaxFloor ||
-            d.Landings != null && !d.Landings.SequenceEqual(d.Stops))
-            return Fail("Provide both end stops and landing doors only on served levels.");
+        if (d.Stops is not { Length: >= 2 }) return Fail("Choose at least two stops.");
         for (int i = 1; i < d.Stops.Length; i++)
             if (d.Stops[i] <= d.Stops[i - 1]) return Fail("Choose distinct stops in ascending order.");
         if (d.AdditionalShafts is { Length: > 3 }) return Fail("Choose between one and four parallel lanes.");

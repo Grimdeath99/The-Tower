@@ -15,7 +15,7 @@ public partial class Main
     private GridContainer _lmPeriodGrid = null!, _lmModeBar = null!;
     private Button _lmAllDay = null!, _lmByTime = null!;
     private Label _lmTime = null!;
-    private int[] _lmDisplayedStops = [];
+    private readonly Dictionary<OptionButton, int[]> _lmChoiceFloors = [];
     private StyleBoxFlat _lmPeriodNormal = null!, _lmPeriodNow = null!;
 
     private void BuildFleetStandby(VBoxContainer route)
@@ -31,26 +31,17 @@ public partial class Main
         _lmTime.VerticalAlignment = VerticalAlignment.Center;
         caption.AddChild(_lmTime);
         _lmModeBar.AddChild(caption);
-        var modes = Row(3);
         _lmAllDay = FleetButton("AllDay", "All day", () => SetTimedStandby(false));
         _lmByTime = FleetButton("ByTime", "By time", () => SetTimedStandby(true));
-        foreach (var b in new[] { _lmAllDay, _lmByTime })
-        {
-            b.ToggleMode = true;
-            b.AutowrapMode = TextServer.AutowrapMode.Off;
-            b.CustomMinimumSize = new(94, 34);
-            b.AddThemeStyleboxOverride("normal", CompactStopBox("0b1c2e", "426586"));
-            b.AddThemeStyleboxOverride("pressed", CompactStopBox("194972", "65ccff"));
-            b.AddThemeStyleboxOverride("hover_pressed", CompactStopBox("215a84", "81dcff"));
-            modes.AddChild(b);
-        }
-        _lmModeBar.AddChild(modes);
+        _lmAllDay.AccessibilityName = "All-day standby";
+        _lmByTime.AccessibilityName = "Standby by time";
+        _lmModeBar.AddChild(FleetModeButtons(_lmAllDay, _lmByTime));
         route.AddChild(_lmModeBar);
         _lmStandby = FleetChoice("Standby", "All-day standby floor");
         _lmStandby.ItemSelected += index =>
         {
             if (_lmPending != FleetAction.None || _lmSchedule != null) return;
-            _lmHold = FloorAtStandbyIndex(index);
+            _lmHold = FloorAtStandbyIndex(_lmStandby, index);
             RefreshFleetDraft();
         };
         route.AddChild(_lmStandby);
@@ -69,20 +60,14 @@ public partial class Main
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _lmPeriodLabels.Add(period, label);
             fields.AddChild(label);
-            string hours = period switch
-            {
-                StandbyPeriod.Morning => "06:00 – 11:00",
-                StandbyPeriod.Lunch => "11:00 – 15:00",
-                StandbyPeriod.Evening => "15:00 – 21:00",
-                _ => "21:00 – 06:00"
-            };
+            string hours = FleetPeriodHours(period);
             fields.AddChild(Wrap(hours, 14, Muted));
             var pick = FleetChoice("Standby" + period, $"{period} standby floor, {hours}");
             pick.CustomMinimumSize = new(0, 34);
             pick.ItemSelected += index =>
             {
                 if (_lmPending != FleetAction.None || _lmSchedule == null) return;
-                int? value = FloorAtStandbyIndex(index);
+                int? value = FloorAtStandbyIndex(pick, index);
                 _lmSchedule = period switch
                 {
                     StandbyPeriod.Morning => _lmSchedule with { Morning = value },
@@ -107,12 +92,15 @@ public partial class Main
     {
         if (_lmModeBar == null) return;
         float width = _lmRouteBody.Size.X / UiTextFactor;
+        _lmStopHeader.Columns = width >= 560 ? 2 : 1;
+        _lmStopBar.Columns = width >= 550 ? 4 : width >= 275 ? 2 : 1;
         _lmModeBar.Columns = width >= 455 ? 2 : 1;
         _lmPeriodGrid.Columns = width >= 550 ? 4 : width >= 275 ? 2 : 1;
     }
 
-    private int? FloorAtStandbyIndex(long index) => index > 0 && index <= _lmDisplayedStops.Length
-        ? _lmDisplayedStops[(int)index - 1] : null;
+    private int? FloorAtStandbyIndex(OptionButton option, long index) =>
+        _lmChoiceFloors.TryGetValue(option, out var floors) && index > 0 && index <= floors.Length
+            ? floors[(int)index - 1] : null;
 
     private void SetTimedStandby(bool timed)
     {
@@ -127,14 +115,18 @@ public partial class Main
     {
         if (_lmSchedule == null)
         {
-            if (!_lmHold.HasValue || _lmStops.Contains(_lmHold.Value)) return "";
+            if (!_lmHold.HasValue || AllDayStandbyChoices().Contains(_lmHold.Value)) return "";
             _lmHold = null;
             return "Standby reset to Hold position. ";
         }
         // A removed landing clears only its own periods. Keep the remaining
         // choices, even if they are not in use at the current tower time.
         var before = _lmSchedule;
-        var after = before.RetainStops(_lmStops);
+        int? Keep(StandbyPeriod period) => before.For(period) is int f && DraftStops(period).Contains(f) ? f : null;
+        var after = _lmStopSchedule == null
+            ? before.RetainStops(_lmStops)
+            : new StandbySchedule(Keep(StandbyPeriod.Morning), Keep(StandbyPeriod.Lunch),
+                Keep(StandbyPeriod.Evening), Keep(StandbyPeriod.Night));
         _lmSchedule = after;
         _lmHold = after.For(Session.Transport.ActiveStandbyPeriod);
         if (after == before) return "";
@@ -154,27 +146,26 @@ public partial class Main
 
         // Only a route change needs to rebuild popup contents. Index 0 is
         // always Hold; negative basements are real floors, just like G.
-        bool rebuild = _lmStandby.ItemCount == 0 || !_lmStops.SequenceEqual(_lmDisplayedStops);
-        if (rebuild) _lmDisplayedStops = [.. _lmStops];
-        void SetChoice(OptionButton option, int? floor, string hold)
+        void SetChoice(OptionButton option, int[] floors, int? floor, string hold)
         {
             option.Disabled = pending;
-            if (rebuild)
+            if (!_lmChoiceFloors.TryGetValue(option, out var previous) || !previous.SequenceEqual(floors))
             {
+                _lmChoiceFloors[option] = floors;
                 option.Clear();
                 option.AddItem(hold);
-                foreach (var f in _lmDisplayedStops) option.AddItem(FloorName(f));
+                foreach (var f in floors) option.AddItem(FloorName(f));
             }
-            option.Select(floor.HasValue ? Array.IndexOf(_lmDisplayedStops, floor.Value) + 1 : 0);
+            option.Select(floor.HasValue ? Array.IndexOf(floors, floor.Value) + 1 : 0);
         }
-        SetChoice(_lmStandby, _lmHold, "Hold position");
+        SetChoice(_lmStandby, AllDayStandbyChoices(), _lmHold, "Hold position");
         foreach (var (period, option) in _lmPeriods)
         {
             bool now = period == Session.Transport.ActiveStandbyPeriod;
             _lmPeriodLabels[period].Text = now ? $"{period}  ·  Now" : period.ToString();
             _lmPeriodLabels[period].AddThemeColorOverride("font_color", now ? new Color("81f4ca") : Ink);
             _lmPeriodCards[period].AddThemeStyleboxOverride("panel", now ? _lmPeriodNow : _lmPeriodNormal);
-            SetChoice(option, _lmSchedule?.For(period), "Hold");
+            SetChoice(option, DraftStops(period), _lmSchedule?.For(period), "Hold");
         }
     }
 }

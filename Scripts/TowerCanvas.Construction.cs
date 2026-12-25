@@ -243,18 +243,21 @@ public partial class TowerCanvas
                 foreach (var x in definition.AdditionalShafts.Select(s => s.X).Distinct())
                     if (x != definition.X) ShowDrive(x);
         }
-        if (HighCapacityLift.Find(selectedBank?.TypeId ?? draft.Tool) is { } large)
+        if (draft.Tool != "extend-elevator" && HighCapacityLift.Find(selectedBank?.TypeId ?? draft.Tool) is { } large)
         {
             DrawLargeBankDraft(draft, selectedBank ?? OwnerGame.DraftBank(draft), large, color);
             return true;
         }
         var family = selectedBank == null ? Main.DraftFamily(draft.Tool) : selectedBank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
         var geometry = OwnerGame.Session.Rules.Transport.PlacementFor(family);
-        var width = (existing == null ? geometry.WidthBays : OwnerGame.Session.Transport.ConnectionWidth(existing)) * Bay;
+        var width = (selectedBank != null ? ExtentWidth(selectedBank)
+            : existing == null ? geometry.WidthBays : OwnerGame.Session.Transport.ConnectionWidth(existing)) * Bay;
         var area = new Rect2(draft.X * Bay, -(draft.MaxFloor + 1) * Story, width, Math.Max(1, draft.MaxFloor - draft.MinFloor + 1) * Story);
         var footprints = existing == null ? OwnerGame.TransportDraftFootprints(draft) : OwnerGame.Session.Transport.FootprintsFor(existing);
         var stops = selectedBank?.Stops ?? (Main.IsElevatorBuildTool(draft.Tool) && footprints.Count > 0
             ? OwnerGame.DraftBank(draft).Stops : null);
+        var cars = HighCapacityLift.IsLarge(selectedBank?.TypeId)
+            ? OwnerGame.Session.Transport.Cars.Where(c => c.BankId == draft.BankId).ToLookup(c => c.X) : null;
         if (footprints.Count == 0) { DrawRect(area, new Color(color, .18f)); DrawRect(area, color, false, 2); }
         foreach (var footprint in footprints.Where(part => part.Channel != PlacementChannel.StructuralSupport))
         {
@@ -262,10 +265,13 @@ public partial class TowerCanvas
                 footprint.Width * Bay, footprint.Height * Story);
             if (footprint.Channel == PlacementChannel.TransportInstallation)
             {
-                if (footprint.MinimumTransitGapBays > 0 && OwnerGame.ActiveTool is not ("inspect-transport" or "remove-transport"))
+                // Parallel large shafts share the clearance around the outside of the bank.
+                var span = cars == null ? bounds : area;
+                if (footprint.MinimumTransitGapBays > 0 && bounds.Position.X == span.Position.X
+                    && OwnerGame.ActiveTool is not ("inspect-transport" or "remove-transport"))
                 {
                     var gap = footprint.MinimumTransitGapBays * Bay;
-                    foreach (float side in new[] { bounds.Position.X - gap, bounds.End.X })
+                    foreach (float side in new[] { span.Position.X - gap, span.End.X })
                     {
                         float left = Math.Max(0, side), right = Math.Min(OwnerGame.World.SiteWidth * Bay, side + gap);
                         if (right <= left) continue;
@@ -289,7 +295,9 @@ public partial class TowerCanvas
                     {
                         var marker = new Rect2(bounds.GetCenter().X - 5, -(floor + .5f) * Story - 5, 10, 10);
                         DrawRect(marker.Grow(3), C("0d1b2e"));
-                        DrawRect(marker, color, stops.Contains(floor), stops.Contains(floor) ? -1 : 2);
+                        bool served = cars == null ? stops.Contains(floor)
+                            : cars[footprint.X + geometry.HorizontalClearanceBays].Any(c => c.RunningStops.Contains(floor));
+                        DrawRect(marker, color, served, served ? -1 : 2);
                     }
                 }
             }
@@ -353,13 +361,16 @@ public partial class TowerCanvas
         DrawSetTransform(Origin, 0, new(Zoom, Zoom));
     }
 
+    private int ExtentWidth(BankDefinition bank) => HighCapacityLift.Find(bank.TypeId) is { } large
+        ? large.Width * (1 + (bank.AdditionalShafts?.Length ?? 0)) : OwnerGame.Session.Transport.LaneWidth(bank);
+
     private void DrawElevatorHandles()
     {
         if (HasTransportDraft) return;
-        foreach (var bank in OwnerGame.Session.Transport.Banks.Where(b => !HighCapacityLift.IsLarge(b.Definition.TypeId)))
+        foreach (var bank in OwnerGame.Session.Transport.Banks)
         foreach (var floor in new[] { bank.Definition.MinFloor, bank.Definition.MaxFloor })
         {
-            int width = OwnerGame.PlacementWidth(bank.Definition.ServiceOnly ? "elevator-service" : "elevator");
+            int width = ExtentWidth(bank.Definition);
             var center = new Vector2((bank.Definition.X + width * .5f) * Bay, -(floor + .5f) * Story);
             var ink = C("ffcd77");
             var handle = new Rect2(center - new Vector2(11, 11), new Vector2(22, 22));

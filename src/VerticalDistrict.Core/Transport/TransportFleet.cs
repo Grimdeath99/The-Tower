@@ -32,7 +32,8 @@ public sealed partial class TransportSystem
     private bool StoredCarLandingsValid(Bank bank, Car car)
     {
         var others = NearbyInstallations(bank.Definition, car.X);
-        return car.Stops.Except(LandingsFor(bank.Definition)).All(f => LandingFits(bank.Definition, car.X, f, others));
+        var extras = ReservedLandings(car).Except(LandingsFor(bank.Definition));
+        return extras.All(f => HighCapacityLift.IsLarge(bank.Definition.TypeId) && LandingFits(bank.Definition, car.X, f, others));
     }
 
     public int[] AvailableCarLandings(int bankId, int carId)
@@ -41,8 +42,9 @@ public sealed partial class TransportSystem
         var d = bank.Definition;
         var others = NearbyInstallations(d, car.X);
         int edge = car.X + LaneWidth(d) - 1;
-        return Enumerable.Range(d.MinFloor, d.MaxFloor - d.MinFloor + 1)
-            .Where(f => (CarServes(car, f) || SharesHall(f, car.X, edge)) && LandingFits(d, car.X, f, others))
+        var candidates = HighCapacityLift.IsLarge(d.TypeId)
+            ? Enumerable.Range(d.MinFloor, d.MaxFloor - d.MinFloor + 1) : LandingsFor(d);
+        return candidates.Where(f => (CarServes(car, f) || SharesHall(f, car.X, edge)) && LandingFits(d, car.X, f, others))
             .ToArray();
     }
 
@@ -107,13 +109,14 @@ public sealed partial class TransportSystem
         if (!quote.Success || !commit) return quote;
         var payment = Charge(price, description);
         if (!payment.Success) return payment;
-        InstallFleetCar(bank, id, shaft, slot, source?.Stops ?? d.Stops);
+        var timetable = source?.StopSchedule?.Detached();
+        InstallFleetCar(bank, id, shaft, slot, timetable?.For(ActiveStandbyPeriod) ?? source?.Stops ?? d.Stops, timetable);
         return quote;
     }
 
-    private void InstallFleetCar(Bank bank, int id, ShaftDefinition shaft, int slot, int[] stops)
+    private void InstallFleetCar(Bank bank, int id, ShaftDefinition shaft, int slot, int[] stops, StopSchedule? timetable = null)
     {
-        var car = new Car(id, shaft.X, stops[0], shaft.Id, slot) { Stops = stops.ToArray() };
+        var car = new Car(id, shaft.X, stops[0], shaft.Id, slot) { Stops = stops.ToArray(), StopSchedule = timetable };
         bank.Cars.Add(id, car);
         ApplyCarAvailability(bank, car);
         if (!IsUnavailable(bank, car)) ReleaseWaitingAssignments(bank);

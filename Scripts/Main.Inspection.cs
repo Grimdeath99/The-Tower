@@ -197,6 +197,8 @@ public partial class Main
         _manageSelection.Disabled = false; _manageSelection.Text = "Configure bank";
         SelectedCarId = car.CarId;
         var stops = string.Join(", ", car.Stops.Select(FloorName));
+        if (car.StopSchedule != null) stops = $"{Session.Transport.ActiveStandbyPeriod} · {stops}";
+        if (car.Changing) stops += $"\nRunning stops: {string.Join(", ", car.RunningStops.Select(FloorName))}";
         var standby = car.StandbyFloor is int floor ? FloorName(floor) : "Hold position";
         if (car.StandbySchedule != null) standby = $"{Session.Transport.ActiveStandbyPeriod} · {standby}";
         var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : string.Join("\n", view.HallCalls.Select(q =>
@@ -205,7 +207,7 @@ public partial class Main
             $"Bank load {high.Onboard}/{high.Seats} · {high.Waiting} queued · oldest {high.OldestWaitTicks}s\n" +
             $"Phase remaining {car.RemainingTicks}s · {high.EnabledPower} kW supplied\n" +
             $"Installed value {Money(high.ConstructionMinor)} · {Money(high.DailyUpkeepMinor)}/day\n" : "";
-        _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{(car.Returning ? "Returning" : car.State.ToString())} · Standby: {standby}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
+        _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{(car.Changing ? "Changing stops" : car.Returning ? "Returning" : car.State.ToString())} · Standby: {standby}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
             $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", Session.Transport.AvailableCarLandings(bankId, car.CarId).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +

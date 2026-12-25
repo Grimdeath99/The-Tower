@@ -36,7 +36,7 @@ public sealed partial class TransportSystem
     }
 
     private bool ServesHall(Car car, int hallX, int fromFloor, int toFloor) =>
-        CarServes(car, fromFloor) && CarServes(car, toFloor)
+        !car.Changing && CarServes(car, fromFloor) && CarServes(car, toFloor)
         && (car.X == hallX || SharesHall(fromFloor, hallX, car.X) && SharesHall(toFloor, car.X, hallX));
 
     private bool HasServingCar(Bank bank, int hallX, int fromFloor, int toFloor, bool ignoreAvailability = false)
@@ -147,7 +147,7 @@ public sealed partial class TransportSystem
             foreach (var (journey, car) in ScoreBank(bank, this)) CommitHallCall(journey, car);
             return;
         }
-        var available = bank.Cars.Values.Where(car => !IsUnavailable(bank, car)).ToArray();
+        var available = bank.Cars.Values.Where(car => !car.Changing && !IsUnavailable(bank, car)).ToArray();
         if (available.Length == 0) return;
         foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId == null && CanEnterElevator(j, j.CurrentLeg!, bank))
             .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray())

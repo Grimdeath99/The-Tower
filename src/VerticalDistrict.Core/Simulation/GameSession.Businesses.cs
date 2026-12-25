@@ -139,7 +139,7 @@ public sealed partial class GameSession
                 continue;
             }
             if (!journeys.TryGetValue(person.Id, out var journey)) continue;
-            if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
+            if (TripFailed(journey))
             {
                 if (person.Activity == PersonActivity.Arriving && OfficeTrip(person.Id) is { } failed) failed.Missed++;
                 NoteBlock(person.RoomId, journey.State.ToString());

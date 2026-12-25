@@ -83,7 +83,7 @@ public sealed partial class TransportSystem
             && _world.SkyAt(inner, hall.Floor)?.Id == hall.Id) return true;
         bool Inside(int x) => x >= hall.X && x < hall.End;
         return _banks.Values.Any(bank => Allows(TransportActivity.Public, bank)
-            && bank.Cars.Values.Any(car => Inside(car.X) && CarServes(car, hall.Floor) && !IsUnavailable(bank, car)))
+            && bank.Cars.Values.Any(car => Inside(car.X) && !car.Changing && CarServes(car, hall.Floor) && !IsUnavailable(bank, car)))
             || _stairs.Any(s => Inside(s.X) && (s.LowerFloor == hall.Floor || s.LowerFloor + 1 == hall.Floor)
                 && Allows(TransportActivity.Public, s));
     }

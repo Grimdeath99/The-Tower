@@ -23,7 +23,7 @@ public partial class Main
     private CommandResult _lmPurchase = null!, _lmRemoval = null!;
     private bool LiftManagementOpen => _lmWindow?.Visible == true;
     private bool FleetDirty => _lmCurrent != null &&
-        (_lmSchedule != _lmCurrent.StandbySchedule || _lmHold != _lmCurrent.StandbyFloor || !_lmStops.SetEquals(_lmCurrent.Stops));
+        (_lmSchedule != _lmCurrent.StandbySchedule || _lmHold != _lmCurrent.StandbyFloor || StopDraftChanged());
     private bool FleetLocked => _lmPending != FleetAction.None || FleetDirty;
 
     private void OpenLiftManagement(int? bankId = null, int? carId = null)
@@ -71,6 +71,7 @@ public partial class Main
         _lmStops.Clear();
         _lmHold = null;
         _lmSchedule = null;
+        _lmStopSchedule = null;
         _lmCurrent = null!;
         _lmActionFocus = null;
         var target = _lmReturnFocus;
@@ -106,7 +107,8 @@ public partial class Main
     }
 
     private static string FleetState(CarView car) =>
-        car.Suspended ? "Suspended" : car.PowerLost ? "No power" : car.IsOutOfService ? "Out of service" :
+        car.Suspended ? "Suspended" : car.PowerLost ? "No power" : car.Changing ? "Changing stops" :
+        car.IsOutOfService ? "Out of service" :
         car.Returning ? "Returning" : car.State.ToString();
 
     private void LoadFleet(int index, int? requestedCar)
@@ -175,6 +177,7 @@ public partial class Main
             _lmStops.Clear();
             _lmHold = null;
             _lmSchedule = null;
+            _lmStopSchedule = null;
             Clear(_lmGrid);
             _lmFloors.Clear();
             _lmService.Visible = false;
@@ -199,8 +202,8 @@ public partial class Main
         _lmLandings = Session.Transport.AvailableCarLandings(_lmBankId, car.CarId);
         var d = _lmBank.Definition;
         var model = HighCapacityLift.Find(d.TypeId);
-        _lmCarTitle.Text = $"Car {car.Slot}   ·   Bay {car.X + 1}   ·   {FleetState(car)}";
-        _lmRouteInfo.Text = $"{FloorName(d.MinFloor)} – {FloorName(d.MaxFloor)}   ·   {car.Capacity} seats" +
+        _lmCarTitle.Text = $"Car {car.Slot} stops   ·   {FleetState(car)}";
+        _lmRouteInfo.Text = $"Bay {car.X + 1}   ·   {FloorName(d.MinFloor)} – {FloorName(d.MaxFloor)}   ·   {car.Capacity} seats" +
             (model == null ? "" : $"   ·   {Money(model.DailyUpkeepMinor)}/day");
         if (model != null) _lmImage.Texture = HighLiftArt.Preview(model.Express);
         else
@@ -208,15 +211,10 @@ public partial class Main
             var sheet = HighLiftArt.Machinery(d.TypeId);
             _lmImage.Texture = new AtlasTexture { Atlas = sheet, Region = new Rect2(0, 0, sheet.GetWidth() / 5, sheet.GetHeight()) };
         }
-        _lmAll.Visible = model?.Express != true;
         _lmService.Visible = model != null;
         _lmService.Text = car.Suspended ? "Resume car" : "Suspend car";
         _lmPrice.Text = _lmPurchase.Success ? $"Add car   ·   {Money(_lmPurchase.CostMinor)}" : _lmPurchase.Message;
         if (!_lmRemoval.Success) _lmPrice.Text += "\n" + _lmRemoval.Message;
-        _lmHelp.Text = model?.Express == true
-            ? "Leave five levels between express stops. Hold position keeps the car at its last landing."
-            : "Keep the current landing when editing stops. Hold position leaves an idle car where it stopped.";
-
         _lmCursor = 0;
         _lmGridScroll.ScrollVertical = 0;
         Clear(_lmGrid);
@@ -239,8 +237,7 @@ public partial class Main
 
     private void ResetFleetCar()
     {
-        _lmStops.Clear();
-        _lmStops.UnionWith(_lmCurrent.Stops);
+        ResetFleetStops();
         _lmSchedule = _lmCurrent.StandbySchedule;
         _lmHold = _lmCurrent.StandbyFloor;
         RefreshFleetDraft();
@@ -250,7 +247,7 @@ public partial class Main
     {
         if (_lmPending != FleetAction.None) return;
         if (!_lmStops.Remove(floor)) _lmStops.Add(floor);
-        RefreshFleetDraft();
+        StoreFleetStops();
     }
 
     private void SetFleetRange(bool endpointsOnly)
@@ -263,7 +260,7 @@ public partial class Main
             _lmStops.Add(_lmLandings[^1]);
         }
         else _lmStops.UnionWith(_lmLandings);
-        RefreshFleetDraft();
+        StoreFleetStops();
     }
 
     private void FleetNotice(string text, bool warning = false)
@@ -295,16 +292,17 @@ public partial class Main
         }
         RefreshStandbyControls(pending);
         RefreshFleetCoverage();
-        _lmStopCount.Text = $"{_lmStops.Count} / {_lmLandings.Length} stops";
+        RefreshFleetStopModes(pending);
+        int? marker = ViewedStandby;
         _lmAll.Disabled = _lmEnds.Disabled = pending || _lmLandings.Length < 2;
         foreach (var (floor, button) in _lmFloors)
         {
             bool served = _lmStops.Contains(floor);
-            string state = floor == _lmHold ? "Standby" : served ? "Served" : "Bypassed";
-            button.Text = (floor == _lmHold ? "S  " : served ? "●  " : "") + FloorName(floor);
+            string state = floor == marker ? "Standby" : served ? "Served" : "Bypassed";
+            button.Text = (floor == marker ? "S  " : served ? "●  " : "") + FloorName(floor);
             button.AccessibilityName = $"Floor {FloorName(floor)}, {state}";
             button.SetPressedNoSignal(served);
-            var active = floor == _lmHold ? _lmBaseBox : _lmServedBox;
+            var active = floor == marker ? _lmBaseBox : _lmServedBox;
             button.AddThemeStyleboxOverride("pressed", active);
             button.AddThemeStyleboxOverride("hover_pressed", active);
             button.Disabled = pending;
@@ -314,30 +312,33 @@ public partial class Main
         if (!dirty) FleetNotice("Arrow keys move between floors. Enter toggles a stop.");
         else
         {
-            var validation = Session.Transport.PreviewCarConfiguration(_lmBankId, _lmCarId, [.. _lmStops], FixedStandby, _lmSchedule);
+            var validation = Session.Transport.PreviewCarConfiguration(_lmBankId, _lmCarId, CurrentDraftStops,
+                FixedStandby, _lmSchedule, _lmStopSchedule, allDayStops: UseAllDayStops);
             _lmApply.Disabled = !validation.Success;
             FleetNotice(validation.Success
                 ? cleared + "Apply or reset your draft before selecting another car."
-                : validation.Message, !validation.Success);
+                : cleared + validation.Message, !validation.Success);
         }
     }
 
     private void RefreshFleetCoverage()
     {
-        var served = _lmFleet.Where(c => c.CarId != _lmCarId && !c.IsOutOfService).SelectMany(c => c.Stops);
+        var served = _lmFleet.Where(c => c.CarId != _lmCarId && FleetInService(c))
+            .SelectMany(c => ScheduledFloors(c, _lmViewedPeriod));
         bool enabled = _lmPending switch
         {
             FleetAction.Remove => false,
             FleetAction.Service => _lmCurrent.Suspended && !_lmBank.IsOutOfService && !_lmCurrent.PowerLost,
-            _ => !_lmCurrent.IsOutOfService
+            _ => FleetInService(_lmCurrent)
         };
         if (enabled) served = served.Concat(_lmStops);
-        if (_lmPending == FleetAction.Add && !_lmBank.IsOutOfService) served = served.Concat(_lmCurrent.Stops);
+        if (_lmPending == FleetAction.Add && !_lmBank.IsOutOfService)
+            served = served.Concat(ScheduledFloors(_lmCurrent, _lmViewedPeriod));
         var counts = served.GroupBy(f => f).ToDictionary(g => g.Key, g => g.Count());
         int shared = counts.Values.Count(n => n > 1);
         int total = _lmCoverageStrip.GetChildCount();
         int missing = total - counts.Count;
-        _lmCoverageText.Text = $"SHAFT COVERAGE   ·   {counts.Count} / {total} floors served   ·   {shared} shared   ·   {missing} unserved";
+        _lmCoverageText.Text = $"SHAFT COVERAGE   ·   {_lmViewedPeriod}   ·   {counts.Count} / {total} floors served   ·   {shared} shared   ·   {missing} unserved";
         foreach (ColorRect mark in _lmCoverageStrip.GetChildren())
         {
             int floor = mark.GetMeta("level").AsInt32();
@@ -345,17 +346,6 @@ public partial class Main
             mark.Color = new(cars == 0 ? "f7877a" : cars == 1 ? "51bfe9" : "75e4b7");
             DistrictHints.Set(mark, $"{FloorName(floor)}  ·  {cars} {(cars == 1 ? "car" : "cars")} serving this floor");
         }
-    }
-
-    private string FleetLoss(FleetAction action)
-    {
-        var remaining = _lmFleet.Where(c => c.CarId != _lmCarId && !c.Suspended && !c.IsOutOfService && !c.PowerLost)
-            .SelectMany(c => c.Stops).ToHashSet();
-        if (action == FleetAction.Save) remaining.UnionWith(_lmStops);
-        var lost = _lmCurrent.Stops.Where(f => !remaining.Contains(f)).Order().ToArray();
-        if (lost.Length == 0) return "";
-        return $"Shaft {_lmShaftId} loses service on " + string.Join(", ", lost.Take(9).Select(FloorName)) +
-            (lost.Length > 9 ? $" and {lost.Length - 9} more floors." : ".") + " Other routes may still serve these floors.";
     }
 
     private void SubmitFleetDraft()
@@ -400,7 +390,8 @@ public partial class Main
         var game = EditSession();
         var result = action switch
         {
-            FleetAction.Save => game.ConfigureCar(bank, car, [.. _lmStops], FixedStandby, _lmSchedule),
+            FleetAction.Save => game.ConfigureCar(bank, car, CurrentDraftStops,
+                FixedStandby, _lmSchedule, _lmStopSchedule, allDayStops: UseAllDayStops),
             FleetAction.Add => game.AddManagedCar(bank, car),
             FleetAction.Remove => game.RemoveManagedCar(bank, car),
             FleetAction.Service => game.SetManagedCarEnabled(bank, car, _lmCurrent.Suspended),

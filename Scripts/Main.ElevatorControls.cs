@@ -58,10 +58,11 @@ public partial class Main
         var bank = Session.Transport.Banks.Single(b => b.Definition.Id == id).Definition;
         RefreshLiftMaintenance(bank);
         var spec = HighCapacityLift.Find(bank.TypeId);
-        _editExtent.Disabled = spec != null;
         bool individual = spec != null || Session.Transport.HasCustomStops(id);
         var selected = Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == SelectedCarId);
-        _landingHint.Text = individual ? $"Car {selected?.Slot} · F10 to edit stops and standby schedules."
+        var period = selected?.StopSchedule == null ? "All day" : Session.Transport.ActiveStandbyPeriod.ToString();
+        _landingHint.Text = spec != null ? $"Car {selected?.Slot} · {period} · Click a floor to change stops. × means skipped. F10 for schedules."
+            : individual ? $"Car {selected?.Slot} · F10 for daily stops and standby."
             : "Click to change bank stops. × means skipped. F10 for standby schedules.";
         _landingHint.Text += $"  ·  Machinery on {FloorName(bank.MachineryFloor)}";
         _propertyTenant.Text = spec?.Name ?? bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
@@ -96,9 +97,10 @@ public partial class Main
         {
             var enabled = (selected?.Stops ?? bank.Stops).Contains(floor);
             button.Text = (selected?.StandbyFloor == floor ? "S " : enabled ? "" : "× ") + FloorName(floor);
-            button.Disabled = individual;
-            DistrictHints.Set(button, individual ? $"{FloorName(floor)} · {(enabled ? "Served" : "Bypassed")}"
-                : (enabled ? "Skip " : "Enable ") + FloorName(floor) + $" on elevator #{id}");
+            button.Disabled = individual && (spec == null || selected == null);
+            var target = spec == null ? $"elevator #{id}" : $"shaft {selected?.ShaftId}, car {selected?.Slot} · {period}";
+            DistrictHints.Set(button, button.Disabled ? $"{FloorName(floor)} · {(enabled ? "Served" : "Bypassed")}"
+                : (enabled ? "Skip " : "Enable ") + FloorName(floor) + " on " + target);
             button.SetPressedNoSignal(enabled);
         }
     }
@@ -169,11 +171,18 @@ public partial class Main
     private void ToggleStop(int id, int floor)
     {
         var bank = Session.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id)?.Definition;
-        if (SelectedBankId != id || bank?.Landings?.Contains(floor) != true) return;
-        var stops = bank.Stops.ToHashSet();
-        if (!stops.Add(floor)) stops.Remove(floor);
-        var result = EditSession().Transport.ConfigureBank(bank with { Stops = stops.Order().ToArray() });
+        if (SelectedBankId != id || bank == null || !_landingButtons.TryGetValue(floor, out var button) || button.Disabled) return;
+        var car = HighCapacityLift.IsLarge(bank.TypeId)
+            ? Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == SelectedCarId) : null;
+        var stops = new SortedSet<int>(car?.Stops ?? bank.Stops);
+        bool enable = stops.Add(floor);
+        if (!enable) stops.Remove(floor);
+        int[] route = [.. stops];
+        var result = car == null ? EditSession().Transport.ConfigureBank(bank with { Stops = route })
+            : EditSession().ConfigureCar(id, car.CarId, route, car.StandbySchedule == null ? car.StandbyFloor : null,
+                car.StandbySchedule, car.StopSchedule?.WithStops(Session.Transport.ActiveStandbyPeriod, route));
         Refresh();
-        SetStatus(result.Success ? $"Elevator #{id} now {(stops.Contains(floor) ? "serves" : "skips")} {FloorName(floor)}." : result.Message);
+        var target = car == null ? $"Elevator #{id}" : $"Shaft {car.ShaftId}, car {car.Slot}";
+        SetStatus(result.Success ? $"{target} now {(enable ? "serves" : "skips")} {FloorName(floor)}." : result.Message);
     }
 }

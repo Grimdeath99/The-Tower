@@ -150,7 +150,7 @@ public sealed partial class GameSession
                 BlockUnclaimedTask(task, "Shift ended. Awaiting a compatible worker.");
                 ReturnServiceWorker(worker); continue;
             }
-            if (journey == null || journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
+            if (journey == null || TripFailed(journey))
             {
                 BlockUnclaimedTask(task, "Worker could not reach the task; awaiting an available service route.");
                 RecordManagementOutcome(task.RoomId, false);
@@ -249,7 +249,7 @@ public sealed partial class GameSession
     private void ReturnServiceWorker(PersonState worker)
     {
         var journey = Transport.JourneyFor(worker.Id); var depot = Room(worker.RoomId);
-        if (worker.Activity == PersonActivity.Returning && journey is { State: not (JourneyState.Abandoned or JourneyState.Unreachable or JourneyState.Arrived) }) return;
+        if (worker.Activity == PersonActivity.Returning && journey is { State: not JourneyState.Arrived } && !TripFailed(journey)) return;
         if (journey?.State == JourneyState.Riding || Transport.CrossingSkybridge(worker.Id) || journey is { State: JourneyState.Walking }
             && journey.RemainingRoute?.FirstOrDefault()?.Kind == RouteKind.Stair)
         {

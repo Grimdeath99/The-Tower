@@ -340,6 +340,36 @@ public partial class Main
                 && ElevatorAt(31, 10)?.Definition.Id == 1 && ElevatorAt(32, 10) == null,
                 "Eight-car edge purchase " + _status.Text);
             CheckMachinery(1, x, width, 10);
+
+            // Edit from the far edge of the bank. Every shaft moves, but a
+            // floor click changes only the selected car's passenger service.
+            Check(InspectTransportAt(31, 10) && SelectedCarId == shafts && !_editExtent.Disabled, "Edit extent unavailable");
+            await ClickPlacementControl(_editExtent);
+            Check(ActiveTool == "extend-elevator", "Inspector did not start shaft editing");
+            FramePlacement(30, 10);
+            before = World.CashMinor;
+            await PointerDrag(31, 10, 30, 11);
+            CheckMachinery(1, x, width, 11);
+            Check(before - World.CashMinor == shafts * model.ShaftLevelMinor
+                && _landingButtons[11] is { Disabled: false, ButtonPressed: false }, "New top landing " + _status.Text);
+            await ClickPlacementControl(_landingButtons[11]);
+            Check(_landingButtons[11].ButtonPressed && Session.Transport.Cars.All(c => c.Stops.Contains(11) == (c.CarId == shafts)),
+                "Top stop did not apply to the selected car " + _status.Text);
+
+            var timetable = new StopSchedule([0, 5], [0, 5], [0, 5], [0, 5]);
+            Build(Session.ConfigureCar(1, shafts, [0, 5], 5, stopSchedule: timetable));
+            await ChooseTransportTool("extend-elevator");
+            FramePlacement(30, 0);
+            await PointerDrag(31, 0, 31, -1);
+            Check(ElevatorAt(x, -1)?.Definition.Id == 1 && !_landingButtons[-1].ButtonPressed, "New bottom landing " + _status.Text);
+            await ClickPlacementControl(_landingButtons[-1]);
+            var edited = Session.Transport.Cars.Single(c => c.CarId == shafts);
+            Check(edited.StandbyFloor == 5 && edited.Stops.SequenceEqual([-1, 0, 5])
+                && Enum.GetValues<StandbyPeriod>().Where(p => p != Session.Transport.ActiveStandbyPeriod)
+                    .All(p => edited.StopSchedule!.For(p).SequenceEqual([0, 5])), "Timed floor edit " + _status.Text);
+            var extended = Session.Serialize();
+            Check(GameSession.Deserialize(Catalog, _rules, _locations, extended).Serialize() == extended, "Edited shaft reload");
+            await Press(Key.Escape);
         }
         await Press(Key.F9);
         var zoom = Canvas.Zoom;

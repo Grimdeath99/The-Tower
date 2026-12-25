@@ -198,7 +198,7 @@ public sealed partial class GameSession
                 EndLeisure(t);
                 continue;
             }
-            if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable ||
+            if (TripFailed(journey) ||
                 BusinessActorMustLeave(p) || OwnershipActorMustLeave(p) ||
                 OutingFor(p.Id) is { } o && (!_operations[o.OriginRoomId].Open || Tick >= o.ResumeUntil))
             {

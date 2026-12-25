@@ -57,3 +57,20 @@ godot --headless --path . -- --construction-smoke --lift-management-smoke
 ```
 
 For the illustrated example, replace `--headless` in the last command with `--windowed --resolution 1920x1080` and append `--lift-management-captures`. The game writes the images under `artifacts/`.
+
+## Verification
+
+The .NET Debug and Windows ExportRelease builds each completed with zero warnings and zero errors. The Godot 4.7.2 headless import passed. The graphical F10 scenario passed at 1920 × 1080 and 1280 × 720, including 175% interface size with 130% text. It checked the 12:30 lunch preview, individual menu changes, the S marker, dropping a stop, Reset, closing without saving, an older elevator, all eight cars, keyboard focus and the saved tower.
+
+All eight .NET Release projects passed. The 786 cases comprise 139 transport, 128 simulation, 144 persistence, 274 management, 18 finance, 23 geography and 60 core cases. Progression passed 1,839 additional checks.
+
+Nine new transport cases and four new full-session persistence cases cover the following behavior.
+
+- The clock switches correctly on 86,400, 997 and 1,441 ticks per day, including midnight and the following morning.
+- A full 32-seat express car keeps its riders and boarding timer. The 33rd passenger retains the original queue time across schedule edits and period changes.
+- A moving return survives save and load across the lunch switch. Hold and a waiting pickup both take effect at the next served landing.
+- An outage and a suspension leave the latest preference available on resumption. Newly purchased cars inherit the stops alone.
+- Two eight-car shafts with 128 passenger journeys produce identical snapshots in serial execution and with the pool changing between one and four workers.
+- Tokyo and Civic Center retain their own clock origins. Old all-day saves, mixed modes, future-only edits, worker forks, fast-forward and invalid records have dedicated coverage.
+
+All 25 exported scene checks passed in a separate profile. The 112 internal references in the elevator, high-capacity, management, feature and save guides resolved. Every one of the 409 files in the [Windows ZIP](../artifacts/VerticalDistrict-Standby-Schedules-Windows-x64.zip) matched the published build by SHA-256.

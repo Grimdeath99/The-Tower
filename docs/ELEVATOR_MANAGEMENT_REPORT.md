@@ -6,7 +6,7 @@ The production Godot scene remains `res://Scenes/Main.tscn`. Its VerticalDistric
 
 This repository uses C# and the existing Godot .NET session. The standalone `vd_world`, `vd_sim` and `vd_saves` packages and their test scripts were absent. The native implementation uses the same authoritative transport system for the world, previews, commands, routing, worker execution and save browser. Its bank and car IDs are stable and one-based. The car's settings and motion live in the simulation. The window holds only a draft and a pending action. The existing transport save format accepts older records that omit the new fields.
 
-The game's current placement rules take precedence. Large and Express Large shafts use two and three bays respectively. Automatic drives sit one level above the physical shaft, including above the roof. Existing short routes can keep their stops. New Express Large stop edits require five levels between adjacent stops. This game's sandbox has a cash balance and pays the quoted prices.
+The game's current placement rules take precedence. Large and Express Large shafts use two and three bays respectively. Automatic drives sit one level above the physical shaft, including above the roof. Both models support shaft extensions and consecutive stops. This game's sandbox has a cash balance and pays the quoted prices.
 
 ## Changed files
 

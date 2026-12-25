@@ -78,7 +78,7 @@ public sealed partial class GameSession
             else RemovePerson(person, false);
             return;
         }
-        if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
+        if (TripFailed(journey))
         {
             if (person.Activity == PersonActivity.Stranded && Tick < person.ActionAt) return;
             var retry = Transport.PrepareDiversion(person.Id, journey.DestinationFloor, journey.DestinationX);

@@ -144,7 +144,7 @@ public sealed partial class GameSession
                 Activity = person.Role == "Driver" ? PersonActivity.Visiting : person.Activity });
             return;
         }
-        if (person.Activity == PersonActivity.Stranded || journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
+        if (person.Activity == PersonActivity.Stranded || TripFailed(journey))
         {
             ReturnFromOuting(person, outing);
             return;

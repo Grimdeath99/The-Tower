@@ -494,7 +494,7 @@ public partial class TowerCanvas : Control
             {
                 var y = -(floor + 1) * Story;
                 if (y * Zoom + Origin.Y > Size.Y || (y + Story) * Zoom + Origin.Y < 0) continue;
-                bool door = installed.Any(c => Array.BinarySearch(c.Stops, floor) >= 0);
+                bool door = installed.Any(c => Array.BinarySearch(c.RunningStops, floor) >= 0);
                 if (large != null)
                     HighLiftTile(large, "shaft", door ? 0 : 1, new Rect2(x, y, width, Story));
                 else DrawLiftShaft(bank, column, floor, width, door);

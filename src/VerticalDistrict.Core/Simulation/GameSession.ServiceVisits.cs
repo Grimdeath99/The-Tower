@@ -44,7 +44,7 @@ public sealed partial class GameSession
 
     private void UpdateGuardian(ServiceVisit t, PersonState p, JourneyView journey)
     {
-        if (journey.State is JourneyState.Abandoned or JourneyState.Unreachable)
+        if (TripFailed(journey))
         {
             if (!t.Cancelled) EndServiceVisit(t, RouteLost);
             else if (Tick >= t.PickupAt) CollectDependent(t);
@@ -164,7 +164,7 @@ public sealed partial class GameSession
                 if (!_serviceVisits.ContainsKey(p.Id)) changed.Add(t.RoomId);
                 continue;
             }
-            if (route.State is JourneyState.Abandoned or JourneyState.Unreachable)
+            if (TripFailed(route))
             { EndServiceVisit(t, RouteLost); changed.Add(t.RoomId); continue; }
             if (ending)
             {
