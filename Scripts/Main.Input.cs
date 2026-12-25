@@ -66,6 +66,7 @@ public partial class Main
             case "menu": OpenPauseMenu(); break;
             case "prestige": OpenPrestige(); break;
             case "elevators": OpenLiftPicker(); break;
+            case "tower_activity": OpenTowerActivity(); break;
             case "lift_management": OpenLiftManagement(); break;
             case "performance": OpenSettings(SettingsOrigin.Gameplay, performance: true); break;
             case "pause":

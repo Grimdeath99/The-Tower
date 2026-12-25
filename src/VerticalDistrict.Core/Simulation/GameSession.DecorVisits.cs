@@ -94,11 +94,11 @@ public sealed partial class GameSession
         HashSet<DecorMarker>? held = null;
         foreach (var p in _people.Values.ToArray())
         {
-            if (p.Role is not ("Worker" or "Resident" or "Guest" or "Owner") ||
+            if (!AutoVisits(p.RoomId) || p.Role is not ("Worker" or "Resident" or "Guest" or "Owner") ||
                 Minute != 10 + p.Id % 12 || p.Activity != PersonActivity.Visiting ||
                 (_outings.ContainsKey(p.Id) || _serviceVisits.ContainsKey(p.Id)) || ScheduledNeed(p.Role) != null || BreakNeed(p.Role) != null ||
                 p.ActionAt <= Tick + SeatBreakSeconds || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
-            destinations ??= OpenBreakPlaces().ToArray();
+            destinations ??= OpenBreakPlaces().Where(place => AutoVisits(place.Host.Id)).ToArray();
             if (destinations.Length == 0) return;
             held ??= _outings.Values.Select(o => o.Decor).OfType<DecorMarker>().ToHashSet();
             var origin = WorkerOrigin(Room(p.RoomId)!, p.Id);

@@ -1,5 +1,7 @@
 # Playing Vertical District 0.4.0
 
+Press **F4** for [Tower Activity](TOWER_ACTIVITY.md). Check the morning rush, daily sales, room presence and power demand, then choose a physical shaft to manage in F10.
+
 You run the whole building. Room placement determines who has a reason to visit. Transport, maintenance, prices and opening hours determine whether they arrive, stay and pay.
 
 Press **U** to open **Build → Utilities** for power, water, climate, telecom, waste, maintenance and [operations crews](UTILITIES.md#operations). [Restore water to a 36F hotel](UTILITIES.md) and learn to read the service map, size backup equipment and manage repairs.

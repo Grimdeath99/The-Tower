@@ -25,7 +25,9 @@ public sealed partial class GameSession
 
     private void AdmitScheduled(HotelBooking b)
     {
-        if (b.ArrivalDay != Day || Hour < 11 || Room(b.RoomId) is not { } room || Entrance is not { } lobby) return;
+        if (b.ArrivalDay != Day || Hour < 11 || !AutoVisits(b.RoomId) || Room(b.RoomId) is not { } room ||
+            Entrance is not { } lobby || _people.Count + b.PartySize > TrafficSlotLimit ||
+            b.Members.Any(id => Transport.JourneyFor(id) != null)) return;
         var plan = b.Plan!;
         int opens = Rules.For(room.DefinitionId)!.OpenHour;
         string obstacle = StayObstacle(room,plan,b.Nights,b.Id,true);
@@ -68,6 +70,7 @@ public sealed partial class GameSession
         foreach (var guest in b.Members)
         {
             CountCandidate();
+            _trafficExits[guest] = lobby.Id;
             _people.Add(guest,new(guest,b.RoomId,"Guest",PersonActivity.Arriving,86400L * b.Nights,Tick,Reputation));
             long funds = leadFunds;
             if (guest != b.PersonId)
@@ -107,7 +110,7 @@ public sealed partial class GameSession
     private void ReleaseKeyDesk(HotelBooking b)
     {
         bool departing = b.Status == HotelBookingStatus.CheckedOut;
-        var target = departing ? Entrance : Room(b.RoomId);
+        var target = departing ? TrafficExitFor(b.PersonId) : Room(b.RoomId);
         if (target != null && RedirectGuests(b,target))
             _hotelBookings[b.Id] = b with { Plan = ReleaseDesk(b.Plan!) };
         else if (!departing) { CancelBooking(b,"No onward route from reception."); return; }
@@ -197,7 +200,7 @@ public sealed partial class GameSession
 
     private bool TryHotelMeal(PersonState person, RoomInstance target)
     {
-        if (BookingForPerson(person.Id) is not { Status: HotelBookingStatus.CheckedIn } b || OutingFor(person.Id) != null ||
+        if (!AutoVisits(target.Id) || BookingForPerson(person.Id) is not { Status: HotelBookingStatus.CheckedIn } b || OutingFor(person.Id) != null ||
             HotelTrayFor(person.Id) != null ||
             Room(b.RoomId) is not { } origin || person.RoomId != origin.Id || person.Activity != PersonActivity.Visiting ||
             Rules.For(target.DefinitionId) is not { Model: "Food" } rule || !Ready(target,_operations[target.Id],rule) ||

@@ -1,5 +1,7 @@
 # Save browser
 
+[Tower Activity](TOWER_ACTIVITY.md) saves today’s counters, passenger exits, visitor settings and queues. Historical towers keep their previous traffic model until you select **Enable daily traffic** in F4 → Rooms.
+
 The two Tokyo checkpoints below show the tower before and after the floor 25 bridge opened. The game draws each preview from the saved floors, rooms, lifts and connections. It uses the saved city and time of day for the background. The image travels with the layout, so importing a file or opening a backup needs no separate image file.
 
 ![Load game in Godot showing the tower before and after the floor 25 connection](save-browser.png)

@@ -50,9 +50,11 @@ public sealed partial class GameSession
             if (room == null || op == null) continue;
             if (original.Status == CondoOwnershipStatus.PendingSale && (Tick >= original.OfferExpiresAtTick || !op.Open))
             { CancelOwnershipOffer(original, "The purchase was not completed before the agreed morning deadline or the room closed."); continue; }
-            if (Hour != 18 || original.LastArrivalDay == Day || !Ready(room, op, Rules.For(room.DefinitionId)!, false)) continue;
+            if (Hour != 18 || !AutoVisits(room.Id) || original.LastArrivalDay == Day || !Ready(room, op, Rules.For(room.DefinitionId)!, false)) continue;
             foreach (var member in original.ResidentIds)
-                if (!_people.ContainsKey(member)) Spawn(room, "Owner", NextOwnershipDeparture(Tick) - Tick, memberId: member);
+                if (!_people.ContainsKey(member) && (_legacyTiming || Minute >= member % 22))
+                    Spawn(room, "Owner", _workerByResident.ContainsKey(member)
+                        ? HomeVisitSeconds(member) : NextOwnershipDeparture(Tick) - Tick, memberId: member);
             if (original.ResidentIds.All(_people.ContainsKey)) _ownerships[original.Id] = original with { LastArrivalDay = Day };
         }
         if (Hour == 18 && Minute % 15 == 0) MatchHouseholds("Condo");
@@ -61,7 +63,8 @@ public sealed partial class GameSession
 
     private void OfferPurchase(RoomInstance room, RoomOperation op, int size, long budget)
     {
-        if (_nextPersonId > long.MaxValue - size || _nextOwnershipId == long.MaxValue) return;
+        if (!AutoVisits(room.Id) || AllocatedSlots() + size > TrafficSlotLimit ||
+            _nextPersonId > long.MaxValue - size || _nextOwnershipId == long.MaxValue) return;
         var nextPerson = checked(_nextPersonId + size); var nextOwnership = checked(_nextOwnershipId + 1);
         var residents = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
         var ownership = new CondoOwnership(_nextOwnershipId, room.Id, residents[0], residents, op.PriceMinor,

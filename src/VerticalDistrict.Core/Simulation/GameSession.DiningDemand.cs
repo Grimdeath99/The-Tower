@@ -73,7 +73,7 @@ public sealed partial class GameSession
     }
 
     private long BreakBudget(PersonState person) => person.Role == "Worker"
-        ? Math.Min(30 * 60, person.ActionAt - Tick) : person.ActionAt - Tick;
+        ? Math.Min((!_legacyTiming && Hour is 11 or 12 ? 45 : 30) * 60, person.ActionAt - Tick) : person.ActionAt - Tick;
 
     // Extra walk-ins form a single shared pool. The number of built kitchens
     // cannot multiply demand. No additional random draws in pre-expansion towers.
@@ -81,7 +81,7 @@ public sealed partial class GameSession
     {
         int interval = Hour is 8 or 12 or 13 or 18 or 19 ? 2 : 4;
         if (Minute % interval != 0 || Minute % 10 == 0) return;
-        var venues = World.Rooms.Where(r => World.Catalog.Get(r.DefinitionId).Dining != null).ToArray();
+        var venues = World.Rooms.Where(r => ExternalDemand(r.Id) && World.Catalog.Get(r.DefinitionId).Dining != null).ToArray();
         if (venues.Length == 0) return;
         var need = Hour switch
         {

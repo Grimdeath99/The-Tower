@@ -420,13 +420,10 @@ public sealed partial class TransportSystem
             if (switching && ReconcileService(bank, car, car.PlannedStops(period))) Changed();
         }
         int calls = AdvanceJourneys();
-        var proposals = ScoreIndependentBanks(calls);
+        AssignHallCalls(calls);
         List<(Bank Bank, Car Car, bool TickAvailable)>? standby = null;
-        int index = 0;
         foreach (var bank in _banks.Values)
         {
-            if (proposals == null) AssignHallCalls(bank);
-            else foreach (var (journey, car) in proposals[index++]) CommitHallCall(journey, car);
             foreach (var car in bank.Cars.Values)
             {
                 bool idle = car.State == CarState.Idle;

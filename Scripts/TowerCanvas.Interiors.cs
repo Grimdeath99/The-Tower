@@ -42,11 +42,11 @@ public partial class TowerCanvas
         if (definition.Office != null) return OfficeInterior(definition, view);
         if (DecorCatalog.IsSmallRoom(definition.Id)) return SmallDecorInterior(view, DecorCatalog.Get(definition.Id));
         if (DecorCatalog.IsRoom(definition.Id)) return DecorInterior(definition.Id,
-            view.State == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
+            view.SpriteState == RoomVisualState.Closed ? 0 : DecorFrame(DecorCatalog.Get(definition.Id)));
         int style = room.DefinitionId == "office" ? StandardOfficeStyle(room.X, room.Floor)
             : definition.Residential != null || room.DefinitionId == "hotel-room"
             ? (int)((room.Id + room.Floor * 7 + 300) % 3) : 0;
-        bool bare = view.State == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
+        bool bare = view.SpriteState == RoomVisualState.Vacant && room.DefinitionId != "hotel-room";
         bool bedDown = definition.Residential != null && HomePlanFor(definition).Foldaway && !bare && HomeBedtime;
         return Interior(definition, bare, style, bedDown);
     }
@@ -101,7 +101,7 @@ public partial class TowerCanvas
                 Caption(new Vector2(band.X + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
             }
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.State != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id is not ("subway" or "shop" or "electronics")
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.SpriteState != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id is not ("subway" or "shop" or "electronics")
             && !DecorCatalog.IsSmallRoom(definition.Id))
         {
             string name = definition.Id switch

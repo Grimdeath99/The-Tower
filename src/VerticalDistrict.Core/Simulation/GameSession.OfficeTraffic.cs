@@ -18,12 +18,14 @@ public sealed partial class GameSession
     {
         foreach (var s in _offices.Values)
         {
-            if (s.TenantId == 0 || _tenants[s.TenantId] is not { Status: TenancyStatus.Active } t) continue;
+            if (!AutoVisits(s.RoomId) || s.TenantId == 0 || _tenants[s.TenantId] is not { Status: TenancyStatus.Active } t) continue;
             var d = s.Design;
             if (Hour != d.OpenHour || !d.WorksOn(Day) || !_operations[s.RoomId].Open) continue;
             var room = Room(s.RoomId)!;
-            int first = (Minute * d.Capacity + 59) / 60;
-            int end = ((Minute + 1) * d.Capacity + 59) / 60;
+            int window = _legacyTiming ? 60 : 46;
+            if (Minute >= window) continue;
+            int first = (Minute * d.Capacity + window - 1) / window;
+            int end = ((Minute + 1) * d.Capacity + window - 1) / window;
             for (int i = first; i < end; i++)
             {
                 long id = t.MemberIds[i];

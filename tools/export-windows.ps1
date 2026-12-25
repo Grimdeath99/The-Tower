@@ -194,6 +194,7 @@ try {
         'dining-cafes.png', 'dining-closeup.png', 'dining-compact.png', 'dining-gallery.png', 'dining-orders.png', 'dining-report.png', 'dining-restaurants.png', 'dining-street.png',
         'HOTEL.md', 'HOTEL_CATALOGUE.md', 'HOTEL_SERVICES.md', 'hotel-gallery.png', 'hotel-night.png', 'hotel-calendar.png', 'hotel-suites.png', 'hotel-facilities.png', 'hotel-performance.png', 'hotel-home.png', 'hotel-catalogue.png', 'hotel-preview.png', 'hotel-compact.png', 'RESIDENTIAL.md', 'residential-gallery.png', 'residential-home.png', 'residential-catalogue.png', 'residential-preview.png', 'residential-compact.png', 'SHOPS.md', 'electronics-stores.png', 'electronics-shutters.png', 'shops-electronics-moving.png', 'shops-electronics-closed.png', 'shops-electronics.png', 'shops-electronics-rush.png', 'shops-electronics-checkout.png', 'convenience-stores.png', 'shops-convenience.png', 'shops-convenience-rush.png', 'shops-gallery.png', 'shops-books.png', 'shops-orders.png', 'shops-finances.png', 'shops-report.png', 'BACKGROUNDS.md', 'scenery-game.png', 'scenery-gallery.png', 'scenery-towers.png', 'scenery-seoul.png', 'scenery-shanghai.png', 'scenery-new-york.png', 'scenery-midtown.png', 'scenery-bay.png', 'scenery-golden-gate.png', 'scenery-hong-kong.png', 'scenery-hong-kong-scale.png', 'scenery-las-vegas.png', 'scenery-las-vegas-game.png', 'scenery-las-vegas-north.png', 'scenery-las-vegas-overview.png', 'scenery-sphere.png', 'scenery-resorts-world.png', 'scenery-hard-rock.png', 'scenery-vegas-sign.png', 'scenery-vegas-sign-day.png', 'scenery-las-vegas-scale.png', 'scenery-las-vegas-resorts.png', 'scenery-fontainebleau.png', 'MANAGE.md', 'manage-rooms.png', 'manage-shop.png', 'manage-job.png', 'manage-compact.png', 'ANALYTICS.md', 'analytics-overview.png', 'analytics-alerts.png', 'INHABITED_TOWER.md', 'inhabited-morning.png', 'inhabited-lunch.png', 'inhabited-activity.png', 'management-shopper.png',
         'WIDE_SITES.md', 'wide-lobby.png', 'wide-floor.png', 'wide-shop-preview.png', 'wide-district.png', 'wide-overview.png',
+        'TOWER_ACTIVITY.md', 'tower-activity.png', 'tower-activity-rooms.png',
         'ELEVATOR_MANAGEMENT.md', 'lift-management.png', 'lift-management-schedule.png', 'lift-management-stops.png', 'lift-management-copy.png',
         'lift-management-shaft.png', 'lift-management-shaft-template.png', 'lift-management-shaft-sparse.png',
         'lift-management-multi.png', 'lift-management-multi-template.png', 'lift-management-multi-conflict.png', 'lift-management-add.png', 'lift-management-bands.png',
@@ -260,6 +261,14 @@ try {
         throw 'Exported elevator management check failed. See artifacts/export-lift-management-process.log.'
     }
     Assert-NoEngineErrors -Text $fleetOutput -Context 'Exported elevator management'
+    Write-Host 'Checking live tower activity, room rosters and the handoff to a parallel shaft...'
+    $activityLog = Join-Path $artifactsRoot 'export-activity.log'
+    $activityCheck = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $activityLog, '--', '--construction-smoke', '--activity-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 120
+    $activityOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-activity-process.log') -Result $activityCheck
+    if ($activityCheck.ExitCode -ne 0 -or $activityOutput -notmatch '(?m)^TOWER_ACTIVITY_PASS:') {
+        throw 'Exported activity check failed. See artifacts/export-activity-process.log.'
+    }
+    Assert-NoEngineErrors -Text $activityOutput -Context 'Exported tower activity'
     Write-Host 'Checking interface size, navigation, compact reports, save drafts and construction costs...'
     $interfaceLog = Join-Path $artifactsRoot 'export-interface.log'
     $interfaceCheck = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $interfaceLog, '--', '--construction-smoke', '--interface-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 180
@@ -323,6 +332,7 @@ try {
     $rooms = Invoke-ExportEngineProcess -Executable $executable -Arguments @('--headless', '--log-file', $roomsLog, '--', '--construction-smoke', '--rooms-smoke') -WorkingDirectory $exportRoot -TimeoutSeconds 60
     $roomsOutput = Write-ProcessLog -Path (Join-Path $artifactsRoot 'export-rooms-process.log') -Result $rooms
     if ($rooms.ExitCode -ne 0 -or $roomsOutput -notmatch '(?m)^ROOMS_SMOKE_PASS:' -or
+        $roomsOutput -notmatch '(?m)^LIVE_ROOM_ART_PASS ' -or
         $roomsOutput -notmatch '(?m)^HOTEL_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^STANDARD_OFFICE_SPRITES_PASS:' -or
         $roomsOutput -notmatch '(?m)^BROADCAST_OFFICE_SPRITES_PASS:' -or

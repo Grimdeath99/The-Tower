@@ -57,11 +57,13 @@ public partial class TowerCanvas
 
     private Texture2D OfficeInterior(FacilityDefinition d, RoomPresentation view)
     {
-        string state = view.State switch
+        string state = view.SpriteState switch
         {
             RoomVisualState.Construction => "construction",
             RoomVisualState.Vacant => "vacant",
             RoomVisualState.Closed => "closed",
+            RoomVisualState.SomePeople => "some",
+            RoomVisualState.Busy => "busy",
             _ => "quiet"
         };
         int phase=RoomMotion ? OfficeArt.PreviewFrame(d,_decorSeconds) : 0;

@@ -72,6 +72,8 @@ public partial class TowerCanvas
         var session = OwnerGame.Session;
         var lobby = session.PresentationFor(lobbyId);
         if (lobby.Inside == 0) throw new InvalidOperationException("No walkers in the lobby fixture.");
+        if (session.RoomActivity()[lobbyId].Present != 0)
+            throw new InvalidOperationException("Lobby walkers counted as room arrivals.");
         foreach (var actor in lobby.Occupants)
         {
             var visual = PersonVisuals(focus: actor.Id).Single(v => v.Person.Id == actor.Id);
@@ -103,9 +105,12 @@ public partial class Main
                 Session.Advance(45);
                 var workers = Session.PresentationFor(officeId).Occupants;
                 if (workers.Count == 0) throw new InvalidOperationException("No arrivals at office.");
+                var activity = Session.RoomActivity()[officeId];
                 var desks = workers.Select(p => Canvas.PersonScreenPosition(p.Id)).ToArray();
-                if (desks.Contains(null) || desks.Distinct().Count() != desks.Length ||
+                if (activity.Present != desks.Length || activity.StaffInside != 0 ||
+                    desks.Contains(null) || desks.Distinct().Count() != desks.Length ||
                     !Session.SetOpen(officeId, false).Success ||
+                    Session.RoomActivity()[officeId].State != "closed" ||
                     !desks.SequenceEqual(workers.Select(p => Canvas.PersonScreenPosition(p.Id))))
                     throw new InvalidOperationException("Pausing and closing an office lost or moved its workers.");
                 Session.Advance(10);

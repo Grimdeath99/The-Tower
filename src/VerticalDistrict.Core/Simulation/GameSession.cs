@@ -94,7 +94,7 @@ public sealed partial class GameSession
         && (p.Activity != PersonActivity.Arriving || OutingFor(p.Id) is not { Purpose: "Decor", Returning: false, Decor: null }))
         + _outings.Values.Count(o => o.OriginRoomId == roomId && (!o.Returning || _people[o.PersonId].Activity == PersonActivity.Stranded));
     private RoomInstance? Room(long id) => World.Rooms.FirstOrDefault(r => r.Id == id);
-    private RoomInstance? Entrance => World.Rooms.FirstOrDefault(r => r.DefinitionId == "lobby" && r.Floor == 0 && _operations.GetValueOrDefault(r.Id)?.Open == true);
+    private RoomInstance? Entrance => TrafficEntrance();
     // Every occupied level has its own public door at the suite's leftmost bay.
     // The floors share one lease but never create a public vertical connection.
     public int? BlockedOfficeFloor(long roomId)
@@ -151,6 +151,7 @@ public sealed partial class GameSession
     private string? OperationIssue(RoomOperation op, BusinessRule rule, bool supplied, bool checkHours)
     {
         if (!supplied) return Metered ? UtilityInfo(op.RoomId)?.Status ?? "Disconnected" : "Utility capacity exceeded";
+        if (CounterStock(op.RoomId) == 0) return "Out of stock";
         if (ServiceCatalog.Find(rule.Id) is { } d)
         {
             if (FittingService(op.RoomId)) return "Installing equipment";
@@ -167,7 +168,7 @@ public sealed partial class GameSession
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
         => rule.Model == "PublicService" ? OperatingWarning(room.Id) == "Operating"
-           : op.Open && !FittingDecor(room.Id) && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
+           : op.Open && CounterStock(room.Id) != 0 && !FittingDecor(room.Id) && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
            && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < ClosingHour(op, rule));
     public void SynchronizeConstruction()
     {
@@ -193,6 +194,7 @@ public sealed partial class GameSession
             _leisure.Remove(id);
             RemoveService(id);
             ForgetDecorVisits(id);
+            ForgetTrafficRoom(id);
         }
         if (previousCount != _operations.Count) InvalidateNetwork();
         SynchronizeSatisfaction();
@@ -201,10 +203,12 @@ public sealed partial class GameSession
     {
         if (CareerEnded) return;
         Tick = checked(Tick + 1);
+        BeginActivityTick();
         World.SetSimulationClock(Tick);
         AdvanceSkyStructures();
         if (_plant.Count>0 && _plant.Values.Any(a=>a.Ready==Tick)) ResetGrid();
         Transport.Step(Tick, ApplyTransportPower);
+        RecordQueuePeak(Transport.QueueAtDispatch);
         if ((Tick + ClockOriginSeconds) % 86400 == 0) { CloseHotelNight(); StartServiceDay(); }
         AdvanceOffices();
         ResolveServiceWorkers();

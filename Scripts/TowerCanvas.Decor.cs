@@ -19,7 +19,7 @@ public partial class TowerCanvas
             int frame = RoomMotion ? Math.Clamp((int)(progress * 4), 0, 3) : 0;
             return RoomSprites.Get("decor-states", $"tower-construction-{design.Width}-{frame}");
         }
-        if (view.State == RoomVisualState.Closed || !view.Powered)
+        if (view.SpriteState == RoomVisualState.Closed || !view.Powered)
             return RoomSprites.Get(design.Id, "tower-unlit");
 
         // A fixed offset keeps animation independent of placement order or undo.
@@ -53,7 +53,7 @@ public partial class TowerCanvas
             if (!portrait && (piece.X + d.Width <= _visibleFirst || piece.X >= _visibleEnd)) continue;
             var area = PieceRect(d, piece.X, piece.Floor);
             area.Position -= origin;
-            var texture = DecorArt.TowerPiece(d.Id, view.State != RoomVisualState.Closed ? DecorFrame(d) : 0, OwnerGame.Session.PiecePowered(piece), piece.Left);
+            var texture = DecorArt.TowerPiece(d.Id, view.SpriteState != RoomVisualState.Closed ? DecorFrame(d) : 0, OwnerGame.Session.PiecePowered(piece), piece.Left);
             surface.DrawTextureRect(texture, area, false, RoomLight(view));
             if (d.Id == "floor-plaque")
                 surface.DrawString(OwnerGame.Theme.DefaultFont, area.Position + new Vector2(10, 25),

@@ -60,7 +60,7 @@ public sealed partial class GameSession
         {
             if (room.Id == excludedRoom || requested != 0 && room.Id != requested ||
                 Rules.For(room.DefinitionId)?.Model != "Hotel") continue;
-            if (market && (HotelCatalog.Find(room.DefinitionId) is not { } product || product.Nights != nights ||
+            if (market && (!AutoVisits(room.Id) || HotelCatalog.Find(room.DefinitionId) is not { } product || product.Nights != nights ||
                 product.StepFree != plan.StepFree || Tick - _operations[room.Id].LastArrivalTick < Rules.For(room.DefinitionId)!.ArrivalIntervalSeconds ||
                 ReservedCapacity(room.Id) != 0)) continue;
             var problem = StayObstacle(room,plan,nights,skip,ready);

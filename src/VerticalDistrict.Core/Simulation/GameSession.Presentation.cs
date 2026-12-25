@@ -8,8 +8,8 @@ public sealed partial class GameSession
     private PresentationIndex? _presentations;
     private long _presentationRevision;
 
-    // The worker does not need a presentation index. Remember invalidations
-    // nevertheless, so the owner can reuse the previous view's layout safely.
+    // Both the coordinator and the published view can reuse the most recent
+    // layout. A power or access change must invalidate the affected copy.
     private void InvalidateNetwork()
     {
         _presentationRevision++;
@@ -41,9 +41,13 @@ public sealed partial class GameSession
     /// <summary>Materialize the full catalogue of built rooms only for a caller needing the entire tower.</summary>
     public IReadOnlyDictionary<long, RoomPresentation> RoomPresentations => Presentations.All;
 
+    /// <summary>One read-only snapshot per publication, also available to detached report readers.</summary>
+    public IReadOnlyDictionary<long, RoomActivityView> RoomActivity() =>
+        (_presentations ??= new PresentationIndex(this)).Activity();
+
     // On the simulation thread. No processing nodes, callbacks, RNG draws, or writes to saved state.
-    // Structure and access survive ordinary ticks. People and agreements are indexed once per observed
-    // tick, then only visible or inspected rooms need a resolved presentation.
+    // Structure and access survive ordinary ticks. A publication indexes people and agreements once.
+    // Visible rooms, inspection and reporting then read the same arrival and queue facts.
     private sealed class PresentationIndex(GameSession game)
     {
         // These maps are only written while indexing a new topology. A fork can
@@ -63,25 +67,39 @@ public sealed partial class GameSession
         private readonly HashSet<long> _guests = [];
         private readonly Dictionary<long, int> _dispatched = [], _parked = [];
         private readonly Dictionary<long, long> _atRoom = [];
+        private readonly Dictionary<long, (int Visitors, int Staff)> _passing = [];
         private readonly Dictionary<long, List<PersonState>> _inside = [], _waiting = [];
         private readonly Dictionary<long, RoomPresentation> _resolved = [];
         private Dictionary<long, (long Tick, long Assignment)> _busy = [];
         private ReadOnlyDictionary<long, RoomPresentation>? _all;
+        private ReadOnlyDictionary<long, RoomActivityView>? _activity;
+        private long _activityTick = -1;
 
         public PresentationIndex Fork(GameSession owner) => new(owner)
         {
             _rooms = _rooms, _walkable = _walkable, _connected = _connected, _powered = _powered,
             _blockedOfficeFloors = _blockedOfficeFloors, _plantSlots = _plantSlots,
-            _topology = _topology, _busy = new(_busy)
+            _topology = _topology, _busy = new(_busy),
+            _activity = _activity, _activityTick = _activityTick
         };
 
         public RoomPresentation? ForPerson(long id) => _atRoom.TryGetValue(id, out long room) ? Resolve(room) : null;
         public IReadOnlyDictionary<long, RoomPresentation> All =>
             _all ??= new(_rooms.Keys.ToDictionary(id => id, Resolve));
 
+        public IReadOnlyDictionary<long, RoomActivityView> Activity()
+        {
+            if (_activity != null && _activityTick == game.Tick &&
+                _topology == (game.World.TopologyVersion, game.Transport.TopologyVersion)) return _activity;
+            Refresh();
+            _activityTick = game.Tick;
+            return _activity = new(_rooms.Keys.ToDictionary(id => id, id => Resolve(id).LiveActivity));
+        }
+
         public void Invalidate(bool network = false)
         {
             _tick = -1;
+            _activity = null;
             if (network) _topology = (-1, -1);
         }
 
@@ -97,6 +115,7 @@ public sealed partial class GameSession
             if (_tick == game.Tick && topology == _topology) return;
             if (topology != _topology)
             {
+                _activity = null;
                 IndexStructure();
                 _topology = topology;
             }
@@ -162,6 +181,7 @@ public sealed partial class GameSession
         private void IndexPeople()
         {
             _atRoom.Clear();
+            _passing.Clear();
             _guests.Clear();
             _dispatched.Clear();
             _parked.Clear();
@@ -204,6 +224,10 @@ public sealed partial class GameSession
                     // Travellers contribute only on actual public walking surfaces. Never use a
                     // destination, a passing lift or the in-between height of a stair as presence.
                     if (!game.Transport.TryGetCorridorBay(p.Id, out var bay) || !_walkable.TryGetValue(bay, out id)) continue;
+                    var passing = _passing.GetValueOrDefault(id);
+                    if (p.Role == "Staff") passing.Staff++;
+                    else passing.Visitors++;
+                    _passing[id] = passing;
                 }
                 if (!_rooms.ContainsKey(id)) continue;
                 // A hold only reserves a place. Pending arrivals wait on the
@@ -387,8 +411,19 @@ public sealed partial class GameSession
                 && prior.Assignment == agreement && game.Tick - prior.Tick <= 30 && Activity(true) == RoomVisualState.Busy)
                 state = RoomVisualState.Busy;
             else _busy.Remove(id);
+            var passing = _passing.GetValueOrDefault(id);
             return _resolved[id] = new RoomPresentation(room, profile, state, assignment, reason, powered,
-                capacity, staff, occupants, waiting, work, limit, task, hotel);
+                capacity, staff, occupants, waiting, work, limit, task, hotel)
+            {
+                PassingVisitors = passing.Visitors, PassingStaff = passing.Staff,
+                Fitting = game.FittingService(id) || game.FittingVenue(id),
+                Unassigned = profile.Vacancy switch
+                {
+                    RoomVacancyPolicy.Lease when profile.Activity == RoomActivityPolicy.Household => !_leases.ContainsKey(id),
+                    RoomVacancyPolicy.Ownership => !_owners.ContainsKey(id),
+                    _ => false
+                }
+            };
         }
     }
 }

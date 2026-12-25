@@ -53,6 +53,7 @@ internal static class DistrictInput
         new("hotel", "Open Hotel", Key.J),
         new("transport", "Open Transport", Key.T),
         new("elevators", "Choose elevator bank", Key.F9),
+        new("tower_activity", "Tower Activity", Key.F4),
         new("lift_management", "Elevator Management", Key.F10),
         new("utilities", "Open Utilities", Key.U),
         new("leisure", "Open Leisure", Key.B),

@@ -43,6 +43,7 @@ var cases = new List<(string, Action)>
     ("Capacity changes preserve an approaching passenger's commitment and age through boarding", ApproachHandoff)
 };
 TransportAccessCases.Register(cases, catalog);
+LiveDispatchCases.Register(cases, catalog);
 TransportPlacementCases.Register(cases, catalog);
 HighCapacityMotionCases.Register(cases, catalog);
 HighCapacityPlacementCases.Register(cases, catalog);

@@ -59,7 +59,7 @@ public partial class Main
     {
         Texture = HudIcon(name, size, color), CustomMinimumSize = new Vector2(size, size),
         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-        SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Nearest
+        SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear
     };
 
     private static PanelContainer PropertyFrame(Control child, string fill, string border, int radius, int x, int y)
@@ -371,9 +371,7 @@ public partial class Main
         _propertyName.Text = room.LobbyHeight is int stories ? Catalog.GetLobby(stories).Name : definition.Service?.Name ?? definition.Name;
         int floorOrder = World.Rooms.Count(r => r.Floor == room.Floor && r.X < room.X) + 1;
         _propertyAddress.Text = $"{(room.Floor > 0 ? room.Floor + "F" : FloorName(room.Floor))}-{floorOrder}";
-        string icon = rule.Model switch { "Office" => "office", "Home" or "Condo" or "Hotel" => "home",
-            "Food" => "cup", "Shop" => "cube", "Leisure" => "film", "Utility" => "bolt", "Terminal" or "Parking" => "lift", _ => "service" };
-        _propertyEmblem.Texture = definition.Shop is { } shop ? ShopIcon(shop.Icon) : HudIcon(icon, 36, "e6f4ff");
+        _propertyEmblem.Texture = FacilityIcon(definition, 36);
         bool customLobby = room.LobbyHeight.HasValue;
         if (definition.Utility is { } device)
         {
@@ -395,28 +393,22 @@ public partial class Main
         }
         else if (definition.Id == "subway")
         {
-            _propertyEmblem.Texture = HudIcon("subway", 36, SubwayColor);
             _propertyTenant.Text = $"{SubwayStation} · {SubwayLine}";
             _propertyIndustry.Text = $"{_locations.Get(Session.LocationId).Name}  ·  {SubwaySize(room)}";
         }
         else if (definition.Service is { } service && services != null)
         {
-            var mark = ServiceMark(service);
-            _propertyEmblem.Texture = HudIcon(mark.Icon, 36, mark.Ink);
             _propertyTenant.Text = service.Group;
             _propertyIndustry.Text = $"{ServiceHours(services.OpenHour, services.CloseHour)}  ·  {service.VisitMinutes} min per request";
         }
         else if (DecorCatalog.IsSmallRoom(definition.Id))
         {
             var amenity = DecorCatalog.Get(definition.Id);
-            _propertyEmblem.Texture = HudIcon("plant", 36, "8cffe3");
             _propertyTenant.Text = "Public amenity";
             _propertyIndustry.Text = $"{amenity.Width} × 1  ·  {DecorCapacityText(amenity)}";
         }
         else if (definition.Leisure is { } venue)
         {
-            var mark = LeisureMark(venue);
-            _propertyEmblem.Texture = HudIcon(mark.Icon, 36, mark.Ink);
             _propertyTenant.Text = room is { DefinitionId: "multiplex-cinema", LegacyCinema: false } && leisure?.Occupied > 0
                 ? CinemaFilms.Titles[CinemaFilms.Current(Session, room.Id)]
                 : $"{venue.Group}  ·  {LeisureEntry(venue)}";

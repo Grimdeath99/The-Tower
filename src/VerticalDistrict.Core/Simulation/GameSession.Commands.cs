@@ -189,6 +189,7 @@ public sealed partial class GameSession
             return new(false, "No completed condominium ownership purchase to buy back here.");
         if (ownership.AgreedPriceMinor > 0 && World.CashMinor < ownership.AgreedPriceMinor) return new(false, "Insufficient cash to refund the recorded sale price.");
         if (!Post(id, -ownership.AgreedPriceMinor, "Condo.Buyback", $"Ownership #{ownership.Id}, owner #{ownership.OwnerId}: returned the original paid purchase price.")) return new(false, "Buyback failed.");
+        foreach (long member in ownership.ResidentIds) ClearRoleLink(member);
         _ownerships[ownership.Id] = ownership with { Status = CondoOwnershipStatus.Evacuating, ReacquiredAtTick = Tick,
             BuybackLedgerSequence = World.Ledger[^1].Sequence, EndReason = "Ownership repurchased; assigned residents must physically leave." };
         SetOp(_operations[id] with { CondoSold = false, CondoSaleMinor = 0, ContractActive = false, Open = false });

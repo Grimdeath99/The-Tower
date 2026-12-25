@@ -15,7 +15,6 @@ public sealed partial class GameSession
             || OutingFor(person.Id)?.OriginRoomId == roomId);
         List<Action> returns = [];
         List<(PersonState Person, Action Redirect)> plans = [];
-        var entrance = Entrance;
         foreach (var person in affected)
         {
             if (OutingFor(person.Id) is { } outing && outing.OriginRoomId != roomId)
@@ -28,7 +27,7 @@ public sealed partial class GameSession
             }
             // When only a job disappears its worker still belongs to the original depot.
             bool returnToDepot = person.Role == "Staff" && person.RoomId != roomId;
-            var target = returnToDepot ? Room(person.RoomId) : entrance;
+            var target = returnToDepot ? Room(person.RoomId) : TrafficExitFor(person.Id);
             if (target == null || target.Id == roomId)
                 return returnToDepot ? $"Worker #{person.Id} has no surviving service depot."
                     : $"Open a ground lobby so {person.Role.ToLowerInvariant()} #{person.Id} can leave.";

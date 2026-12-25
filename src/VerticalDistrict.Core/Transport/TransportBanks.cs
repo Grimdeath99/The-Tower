@@ -116,12 +116,17 @@ public sealed partial class TransportSystem
         else if (!IsUnavailable(bank, car) && car.State == CarState.OutOfService) car.State = CarState.Idle;
     }
 
-    // A deliberate increase in fleet capacity can help the existing backlog. Preserve
-    // queue ages and physical positions; already walking approaches remain committed.
+    // Additional capacity can absorb overflow. Preserve the seats already
+    // reserved for the next departure and every committed approach walk.
     private void ReleaseWaitingAssignments(Bank bank)
     {
-        foreach (var journey in Waiting(bank.Definition.Id).Where(j => j.AssignedCarId != null))
+        var seats = bank.Cars.Values.ToDictionary(c => c.Id, c => bank.Definition.Capacity - c.Passengers.Count);
+        foreach (var journey in AssignedOrWaiting(bank.Definition.Id).Where(j => j.AssignedCarId != null)
+            .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
         {
+            int id = journey.AssignedCarId!.Value;
+            if (seats.TryGetValue(id, out int free) && free > 0) { seats[id] = free - 1; continue; }
+            if (journey.State == JourneyState.Walking) continue;
             journey.AssignedCarId = null;
             journey.Route = journey.Route.SetItem(journey.LegIndex, journey.CurrentLeg! with { CarId = 0 });
         }
@@ -140,58 +145,16 @@ public sealed partial class TransportSystem
         (j.State == JourneyState.Waiting || j.State == JourneyState.Walking && j.AssignedCarId != null)
         && HallJourneyLeg(j)?.BankId == bankId);
 
-    private void AssignHallCalls(Bank bank)
-    {
-        if (HighCapacityLift.IsLarge(bank.Definition.TypeId))
-        {
-            if (!Waiting(bank.Definition.Id).Any(j => j.AssignedCarId == null)) return;
-            // Reserve a lane as each call is scored, just as on the parallel dispatch path.
-            foreach (var (journey, car) in ScoreBank(bank, this)) CommitHallCall(journey, car);
-            return;
-        }
-        var available = bank.Cars.Values.Where(car => !car.RejectingCalls && !IsUnavailable(bank, car)).ToArray();
-        if (available.Length == 0) return;
-        foreach (var journey in Waiting(bank.Definition.Id).Where(j => !j.HeldAtVersion.HasValue && j.AssignedCarId == null && CanEnterElevator(j, j.CurrentLeg!, bank))
-            .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray())
-        {
-            // Commit once. Current queues never reshuffle merely because a nearer car appears.
-            // Existing load, capacity and destinations influence the next unassigned call.
-            var leg = journey.CurrentLeg!;
-            var car = available.Where(candidate => ServesHall(candidate, leg.FromX, leg.FromFloor, leg.ToFloor))
-                .OrderBy(candidate => PickupEstimate(bank, candidate, journey)).ThenBy(candidate => candidate.Id).First();
-            CommitHallCall(journey, car);
-        }
-    }
-
-    private void CommitHallCall(Journey journey, Car car)
+    private void CommitHallCall(Journey journey, int bankId, Car car)
     {
         var leg = journey.CurrentLeg!;
         var route = journey.Route.ToList();
-        route[journey.LegIndex] = leg with { FromX = car.X, ToX = car.X, CarId = car.Id };
+        route[journey.LegIndex] = leg with { FromX = car.X, ToX = car.X, BankId = bankId, CarId = car.Id };
         if (car.X != leg.ToX)
             route.Insert(journey.LegIndex + 1, new(RouteKind.Walk, leg.ToFloor, car.X, leg.ToFloor, leg.ToX));
         if (car.X != leg.FromX)
             route.Insert(journey.LegIndex, new(RouteKind.Walk, leg.FromFloor, leg.FromX, leg.FromFloor, car.X));
         journey.Route = [.. route]; journey.AssignedCarId = car.Id;
         BeginLeg(journey);
-    }
-
-    private long PickupEstimate(Bank bank, Car car, Journey journey, int? reserved = null)
-    {
-        var definition = bank.Definition;
-        var committed = (reserved ?? AssignedOrWaiting(definition.Id).Count(j => j.AssignedCarId == car.Id)) + car.Passengers.Count;
-        if (HighCapacityLift.IsLarge(definition.TypeId)) return LargePickupEstimate(definition, car, journey, committed);
-        var cycles = committed / definition.Capacity;
-        var floor = car.State == CarState.Traveling ? car.TargetFloor : car.Floor;
-        var estimate = (long)car.Timer + Math.Abs(floor - journey.Floor) * definition.TravelTicksPerFloor
-            + (long)cycles * ((car.Stops[^1] - car.Stops[0]) * definition.TravelTicksPerFloor * 2 + definition.DoorTicks * 4 + 4);
-        if (car.Passengers.Count > 0)
-        {
-            var destination = car.Passengers.Select(id => _journeys[id].CurrentLeg!.ToFloor).OrderBy(f => Math.Abs(f - floor)).ThenBy(f => f).First();
-            var direction = Math.Sign(destination - floor);
-            if (Math.Sign(journey.CurrentLeg!.ToFloor - journey.Floor) != direction || Math.Sign(journey.Floor - floor) != direction)
-                estimate += Math.Abs(destination - floor) * definition.TravelTicksPerFloor + definition.DoorTicks * 2 + 2;
-        }
-        return estimate;
     }
 }

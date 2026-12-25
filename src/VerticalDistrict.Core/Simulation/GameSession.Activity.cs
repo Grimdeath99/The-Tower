@@ -8,7 +8,7 @@ public sealed partial class GameSession
     public ActivityCounters Activity { get; private set; } = new(0, 0, 0, 0, 0, 0, 0, "");
     public int RegisteredPopulation =>
         _tenants.Values.Where(t => t.Status is TenancyStatus.Active or TenancyStatus.Notice).Sum(t => t.MemberIds.Length)
-        + _ownerships.Values.Where(o => o.Status == CondoOwnershipStatus.Owned).Sum(o => o.ResidentIds.Length);
+        + _ownerships.Values.Where(o => o.Status == CondoOwnershipStatus.Owned).Sum(o => o.ResidentIds.Length) - _residentByWorker.Count;
     private void CountService() => Activity = Activity with { Served = Activity.Served + 1 };
     private void CountCandidate() => Activity = Activity with { Candidates = Activity.Candidates + 1 };
     private void NoteBlock(long roomId, string reason) => Activity = Activity with {
@@ -20,8 +20,9 @@ public sealed partial class GameSession
         if (p.IsDisplaced) return "Leaving after demolition";
         var shift = p.Role switch
         {
+            "Worker" when !_legacyTiming => $"Office #{AssignmentRoom(p)} · Scheduled shift · Lunch 11:30–12:45",
             "Worker" => $"Office #{AssignmentRoom(p)} · Shift 08–18 · Lunch {CurrentTuning.WorkerLunchHour:00}:00",
-            "Resident" => $"Home #{AssignmentRoom(p)} · Returns at 18:00",
+            "Resident" => $"Home #{AssignmentRoom(p)} · Returns from 18:00",
             "Owner" => $"Owned home #{AssignmentRoom(p)} · Out 08–18",
             "Guest" => $"Hotel #{AssignmentRoom(p)} · Checkout 11:00",
             "Staff" => p.ServiceTargetId is { } job ? $"Service call · Room #{job}" : "Returning to service depot",

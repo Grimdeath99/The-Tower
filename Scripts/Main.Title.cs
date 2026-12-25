@@ -100,7 +100,7 @@ public partial class Main
 
     private void BuildTitleReturn(VBoxContainer menu)
     {
-        menu.AddChild(Button("Return to title", PromptForTitle));
+        menu.AddChild(PauseAction("Return to title", "home", PromptForTitle));
         _returnPrompt = new ConfirmationDialog
         {
             Name = "ReturnPrompt", Title = "Return to title?", Exclusive = true,

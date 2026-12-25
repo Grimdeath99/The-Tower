@@ -137,6 +137,7 @@ public partial class Main
         window.Position = (Vector2I)((viewport - window.Size) * .5f).Round();
         if (window == _browser) _browser.FitControls(target, UiTextFactor);
         if (window == _prestige) FitPrestigeContent(target.X);
+        if (window == _activityWindow) FitTowerActivity();
         // Rows can receive their overrides after entering the tree.
         ScaleInterfaceBranch(window);
         var focus = window.GuiGetFocusOwner();

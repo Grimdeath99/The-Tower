@@ -135,7 +135,7 @@ public partial class TitleScreen
         Paragraph("VERTICAL DISTRICT", Mint);
         Paragraph("A tower management game by Grimdeath99. Built with Godot Engine and C#.", White);
         Paragraph("ART AND MUSIC", Mint);
-        Paragraph("Original cutaway interiors, street scenes and pixel pictograms for Vertical District. The title theme, “After Five”, plays on synthesized piano, strings and bass.", Soft);
+        Paragraph("Original cutaway interiors, street scenes and menu icons for Vertical District. The title theme, “After Five”, plays on synthesized piano, strings and bass.", Soft);
         Paragraph("TYPEFACES", Mint);
         Paragraph("The interface uses Godot’s built-in sans serif. The game also includes these typefaces under the SIL Open Font License 1.1.", Soft);
         Paragraph("Jersey 10 © 2023 The Soft Type Project Authors\nPixelify Sans © 2021 The Pixelify Sans Project Authors", White);

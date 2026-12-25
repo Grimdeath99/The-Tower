@@ -81,13 +81,16 @@ internal partial class SaveBrowser
         return label;
     }
 
-    private static Button Command(Node parent, string id, string text, Action run, bool accent = false)
+    private static Button Command(Node parent, string id, string text, string icon, Action run, bool accent = false)
     {
         var button = Add(parent, new Button
         {
             Name = id, Text = text, CustomMinimumSize = new(0, 46),
+            Icon = Main.HudIcon(icon, 18, icon == "trash" ? "ffc18c" : "b5e0ff"),
+            TextureFilter = CanvasItem.TextureFilterEnum.Linear,
             MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All
         });
+        button.AddThemeConstantOverride("h_separation", 6);
         if (accent)
         {
             button.AddThemeStyleboxOverride("normal", Surface("155576", "62c5e8", 22, 8));
@@ -129,20 +132,20 @@ internal partial class SaveBrowser
         _heading.AddThemeFontOverride("font", Main.HeadingFont);
         _heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _count = Caption(header, "", Cyan, 17);
-        _close = Command(header, "SaveClose", "Back   ·   Esc", Cancel);
+        _close = Command(header, "SaveClose", "Back   ·   Esc", "back", Cancel);
         Add(body, new ColorRect { Color = new("33536e"), CustomMinimumSize = new(0, 2) });
 
         _newRow = Add(body, new HBoxContainer());
         _name = Field(_newRow, "SaveName", "Name this checkpoint");
-        _new = Command(_newRow, "NewSave", "New save", () => Save(null), true);
+        _new = Command(_newRow, "NewSave", "New save", "plus", () => Save(null), true);
         _name.TextSubmitted += _ => { if (!_new.Disabled) Save(null); };
         _name.TextChanged += _ => UpdateActions();
 
         var tools = Add(body, new HBoxContainer());
         _search = Field(tools, "SaveSearch", "Search files");
         _search.TextChanged += _ => Render(_selected?.Id);
-        _refresh = Command(tools, "SaveRefresh", "Refresh", () => Refresh(_selected?.Id));
-        _import = Command(tools, "ImportFile", "Import file", () => ChooseFile(true));
+        _refresh = Command(tools, "SaveRefresh", "Refresh", "refresh", () => Refresh(_selected?.Id));
+        _import = Command(tools, "ImportFile", "Import file", "import", () => ChooseFile(true));
         _scroll = Add(body, new ScrollContainer
         {
             Name = "SaveList", CustomMinimumSize = new(0, 130), SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
@@ -158,16 +161,16 @@ internal partial class SaveBrowser
         _status.CustomMinimumSize = new(0, 42);
 
         var actions = Add(body, new HFlowContainer());
-        _rename = Command(actions, "RenameSave", "Rename", Rename);
-        _delete = Command(actions, "DeleteSave", "Delete", Delete);
+        _rename = Command(actions, "RenameSave", "Rename", "edit", Rename);
+        _delete = Command(actions, "DeleteSave", "Delete", "trash", Delete);
         _delete.AddThemeColorOverride("font_color", Amber);
-        _export = Command(actions, "ExportCopy", "Export copy", () => ChooseFile(false));
-        _recover = Command(actions, "RecoverPrevious", "Recover previous", () => Load(true));
+        _export = Command(actions, "ExportCopy", "Export copy", "export", () => ChooseFile(false));
+        _recover = Command(actions, "RecoverPrevious", "Recover previous", "recover", () => Load(true));
         Add(actions, new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _fork = Add(actions, new CheckButton { Text = "Independent tower", Name = "ForkTower",
             TooltipText = "Start a separate quick save and autosave history for this tower." });
-        _setup = Command(actions, "CreateDistrict", "New Game", () => Finish(_startNew!));
-        _primary = Command(actions, "SavePrimary", "Load game", Primary, true);
+        _setup = Command(actions, "CreateDistrict", "New Game", "plus", () => Finish(_startNew!));
+        _primary = Command(actions, "SavePrimary", "Load game", "folder", Primary, true);
 
         _confirm = Add(this, new ConfirmationDialog
         {

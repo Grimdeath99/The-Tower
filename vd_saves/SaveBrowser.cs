@@ -42,6 +42,7 @@ internal partial class SaveBrowser : Window
         _fork.ButtonPressed = false;
         _fork.Visible = _import.Visible = !Saving;
         _primary.Text = Saving ? "Overwrite" : "Load game";
+        _primary.Icon = Main.HudIcon(Saving ? "save" : "folder", 18, "b5e0ff");
         _setup.Hide();
         Render(null);
         MinSize = Size = new Vector2I(1140, 800).Min((Vector2I)GetParent<Control>().GetViewportRect().Size - new Vector2I(40, 48));

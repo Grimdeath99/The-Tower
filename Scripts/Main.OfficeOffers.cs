@@ -145,7 +145,7 @@ public partial class Main
         var search = _pricingSearch = new LineEdit
         {
             Name = "PriceSearch", PlaceholderText = "Type, unit, occupant or status",
-            ClearButtonEnabled = true, RightIcon = HudIcon("search",16,Blue),
+            ClearButtonEnabled = true, TextureFilter = TextureFilterEnum.Linear, RightIcon = HudIcon("search",16,Blue),
             SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new(0,40)
         };
         filters.AddChild(search);

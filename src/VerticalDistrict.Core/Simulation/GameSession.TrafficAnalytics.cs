@@ -67,6 +67,8 @@ public sealed partial class GameSession
         Transport.JourneyFinished = FinishPrestigeTrip;
         Transport.JourneyStarted += StartShowcaseTrip;
         Transport.JourneyFinished += FinishShowcaseTrip;
+        Transport.JourneyFinished += RecordActivityTrip;
+        Transport.TrafficObserved += RecordActivityBoarding;
         Transport.CheckPermit = ConstructionIssue;
     }
 

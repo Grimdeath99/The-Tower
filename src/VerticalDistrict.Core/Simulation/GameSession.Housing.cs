@@ -96,7 +96,7 @@ public sealed partial class GameSession
         long ceiling = HousingBudgetLimit(tenure);
         foreach (var (chosen, applicant) in HouseholdMatches(tenure, Tick))
         {
-            if (AvailableHome(chosen.Room, tenure) is not { } live || live.Operation.PriceMinor > applicant.Budget
+            if (!AutoVisits(chosen.Room.Id) || AvailableHome(chosen.Room, tenure) is not { } live || live.Operation.PriceMinor > applicant.Budget
                 || live.Rule.Capacity < applicant.People) continue;
             if (tenure == "Home") OfferLease(live.Room, live.Operation, tenure, applicant.People,
                 applicant.Budget == ceiling ? null : applicant.Budget);

@@ -4,7 +4,7 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
-    private LiftManagementWindow _lmWindow = null!;
+    private DistrictShortcutWindow _lmWindow = null!;
     private OptionButton _lmBanks = null!, _lmStandby = null!;
     private readonly Dictionary<int, Button> _lmCars = new(), _lmFloors = new();
     private Button _lmApply = null!, _lmReset = null!, _lmAll = null!, _lmEnds = null!, _lmClose = null!;
@@ -62,7 +62,7 @@ public partial class Main
 
     private void BuildLiftManagement()
     {
-        _lmWindow = new LiftManagementWindow
+        _lmWindow = new DistrictShortcutWindow
         {
             Name = "LiftManagement", Title = "Elevator Management", Borderless = true,
             Exclusive = true, Transient = true, Visible = false, Theme = Theme, Size = new(1160, 838),

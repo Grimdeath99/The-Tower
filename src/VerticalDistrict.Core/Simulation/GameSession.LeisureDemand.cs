@@ -58,7 +58,7 @@ public sealed partial class GameSession
         (long Room, string Reason)? failed = null;
         foreach (var op in _leisure.Values)
         {
-            if (op.RoomId == skip) continue;
+            if (op.RoomId == skip || (id == _nextPersonId ? !ExternalDemand(op.RoomId) : !AutoVisits(op.RoomId))) continue;
             var room = Room(op.RoomId)!;
             var v = World.Catalog.Get(op.VenueId).Leisure!;
             if (!_operations[room.Id].Open || Hour < v.OpenHour || Hour >= v.CloseHour) continue;
@@ -111,7 +111,7 @@ public sealed partial class GameSession
         if (_leisure.Count == 0 || Entrance is not { } door) return;
         foreach (var op in _leisure.Values)
         {
-            if (op.VenueId != "multiplex-cinema") continue;
+            if (op.VenueId != "multiplex-cinema" || !ExternalDemand(op.RoomId)) continue;
             var v = World.Catalog.Get(op.VenueId).Leisure!;
             if (v.Capacity <= LeisureCatalog.LegacyCinemaCapacity || Hour < v.OpenHour ||
                 NextSession(v, op, Tick + 1) > Tick + 1800 || VenueBlock(op.RoomId) != null) continue;
@@ -136,7 +136,7 @@ public sealed partial class GameSession
         if (_leisure.Count == 0) return;
         foreach (var p in _people.Values.ToArray())
         {
-            if (p.Role is not ("Guest" or "Owner" or "Resident" or "Worker") ||
+            if (!AutoVisits(p.RoomId) || p.Role is not ("Guest" or "Owner" or "Resident" or "Worker") ||
                 p.Activity != PersonActivity.Visiting || (_outings.ContainsKey(p.Id) || _serviceVisits.ContainsKey(p.Id)) ||
                 p.ActionAt <= Tick + 600 || Minute != p.Id % 60 ||
                 ScheduledNeed(p.Role) != null || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
@@ -152,7 +152,7 @@ public sealed partial class GameSession
     // and stable ID, detach only the completed order's live customer association.
     private bool ContinueShoppingTrip(PersonState p)
     {
-        if (_leisure.Count == 0 || p.Role is not ("Customer" or "Tourist") ||
+        if (_leisure.Count == 0 || !AutoVisits(p.RoomId) || p.Role is not ("Customer" or "Tourist") ||
             FoodForPerson(p.Id) is not { Status: FoodOrderStatus.Completed, MemberVisit: false } order ||
             OrderModel(order) != "Shop" || Entrance is not { } door ||
             Preference(p.Id, Day, "leisure") >= 45) return false;

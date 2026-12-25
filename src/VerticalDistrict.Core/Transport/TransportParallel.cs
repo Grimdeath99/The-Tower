@@ -27,8 +27,10 @@ public sealed partial class TransportSystem
 
     // Return the number of unassigned hall calls to size the next batch
     // without scanning every person again.
+    internal int QueueAtDispatch { get; private set; }
     private int AdvanceJourneys()
     {
+        QueueAtDispatch = 0;
         // Decrementing timers is cheaper than dispatching a task. Group only
         // arrivals, changed paths and expiring calls, in stable person ID order.
         var work = TowerWorkers.Count > 1 && _journeys.Count >= 16 ? _arrivals ??= [] : null;
@@ -42,7 +44,11 @@ public sealed partial class TransportSystem
                 JourneyState.Walking or JourneyState.Riding or JourneyState.Unreachable => 1,
                 _ => 0
             };
-            if (journey.HeldAtVersion == _topologyVersion) continue;
+            if (journey.HeldAtVersion == _topologyVersion)
+            {
+                if (journey.State == JourneyState.Waiting) QueueAtDispatch++;
+                continue;
+            }
             bool stale = journey.RouteVersion != _topologyVersion;
             if (journey.State == JourneyState.Walking)
             {
@@ -52,6 +58,7 @@ public sealed partial class TransportSystem
             {
                 if (!stale && !WaitExpired(journey))
                 {
+                    QueueAtDispatch++;
                     if (journey.AssignedCarId == null) calls++;
                     continue;
                 }
@@ -136,58 +143,11 @@ public sealed partial class TransportSystem
 
     private void ApplyJourneyEffect(Journey journey, JourneyEffect effect)
     {
+        if (journey.State == JourneyState.Waiting) QueueAtDispatch++;
         ObserveOutcome(journey);
         if (effect.Crossing is long deck) _world.RecordSkyCrossing(deck);
         if (!effect.Abandoned) return;
         _abandoned++;
         TrafficObserved?.Invoke(TrafficEvent.Abandoned, journey.PersonId, journey.Floor, 0);
-    }
-
-    private List<(Journey, Car)>[]? ScoreIndependentBanks(int calls)
-    {
-        int chunks = Math.Min(TowerWorkers.Count, Math.Min(_banks.Count, calls / 8));
-        if (chunks < 2) return null;
-        // A rider leaving one car may immediately queue for a later bank.
-        // On those ticks interleave dispatch and alighting in the original order.
-        foreach (var bank in _banks.Values)
-        foreach (var car in bank.Cars.Values)
-            if (car.Timer <= 1 && car.Passengers.Count > 0 && (car.State == CarState.Unloading
-                || car.State == CarState.Traveling && HighCapacityLift.IsLarge(bank.Definition.TypeId))) return null;
-        return ScoreInParallel(chunks);
-    }
-
-    private List<(Journey, Car)>[] ScoreInParallel(int chunks)
-    {
-        var banks = _banks.Values.ToArray();
-        var readers = RouteReaders(chunks);
-        var proposals = new List<(Journey, Car)>[banks.Length];
-        TowerWorkers.For(chunks, chunk =>
-        {
-            int end = (chunk + 1) * banks.Length / chunks;
-            for (int i = chunk * banks.Length / chunks; i < end; i++)
-                proposals[i] = ScoreBank(banks[i], readers[chunk]);
-        }, minimumBatch: 1);
-        return proposals;
-    }
-
-    private List<(Journey, Car)> ScoreBank(Bank bank, TransportSystem reader)
-    {
-        var proposals = new List<(Journey, Car)>();
-        var available = bank.Cars.Values.Where(car => !car.RejectingCalls && !IsUnavailable(bank, car)).ToArray();
-        if (available.Length == 0) return proposals;
-        var reserved = available.ToDictionary(c => c.Id, _ => 0);
-        foreach (var j in AssignedOrWaiting(bank.Definition.Id))
-            if (j.AssignedCarId is int id && reserved.ContainsKey(id)) reserved[id]++;
-        foreach (var journey in Waiting(bank.Definition.Id)
-            .Where(j => !j.HeldAtVersion.HasValue && j.AssignedCarId == null && reader.CanEnterElevator(j, j.CurrentLeg!, bank))
-            .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
-        {
-            var leg = journey.CurrentLeg!;
-            var car = available.Where(c => reader.ServesHall(c, leg.FromX, leg.FromFloor, leg.ToFloor))
-                .OrderBy(c => PickupEstimate(bank, c, journey, reserved[c.Id])).ThenBy(c => c.Id).First();
-            reserved[car.Id]++;
-            proposals.Add((journey, car));
-        }
-        return proposals;
     }
 }

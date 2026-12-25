@@ -6,15 +6,18 @@ public sealed partial class GameSession
 {
     private void UpdateBusinesses()
     {
+        SkipReservedPassengerIds();
         UpdateOwnerships();
         UpdateTenancies();
         ScheduleOfficeWorkers();
+        if (!DailyTrafficEnabled) return;
         UpdateCustomerDemand();
+        if (_visitorWindows.Count > 0) ScheduleVisitorWindows();
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
             var rule = Rules.For(room.DefinitionId);
             if (rule == null || !_operations.TryGetValue(room.Id, out var op)) continue;
-            if (!Ready(room, op, rule)) continue;
+            if (!AutoVisits(room.Id) || !Ready(room, op, rule)) continue;
             var count = ReservedCapacity(room.Id);
             switch (rule.Model)
             {
@@ -73,6 +76,7 @@ public sealed partial class GameSession
 
     private long? Spawn(RoomInstance room, string role, long duration, int? sourceFloor = null, int? sourceX = null, long? memberId = null)
     {
+        if (!AutoVisits(room.Id) || CounterStock(room.Id) == 0 || _people.Count >= TrafficSlotLimit) return null;
         var rule = Rules.For(room.DefinitionId)!; var op = _operations[room.Id]; var entrance = Entrance;
         if (role != "Customer") CountCandidate();
         if (entrance == null || rule.Model is not ("Leisure" or "PublicService") && ReservedCapacity(room.Id) >= rule.Capacity || !Ready(room, op, rule)) return null;
@@ -80,11 +84,13 @@ public sealed partial class GameSession
             || (rule.Model == "Hotel" && _nextBookingId == long.MaxValue)) return null;
         // Reservation, person creation, and route ownership happen only after a valid route is accepted.
         var id = memberId ?? _nextPersonId;
-        if (_people.ContainsKey(id) || !CanAffordVisit(id, room)) return null;
+        // A host-owned journey takes priority even if it uses an existing lease member's ID.
+        if (_people.ContainsKey(id) || Transport.JourneyFor(id) != null || LinkedRoleBusy(id) || !CanAffordVisit(id, room)) return null;
         var result = Transport.RequestJourney(id, sourceFloor ?? entrance.Floor, sourceX ?? entrance.X, WorkerOrigin(room, id).Floor, room.X, false, 600);
         if (!result.Success) { NoteBlock(room.Id, result.Message); Transport.CancelJourney(id); Transport.ForgetJourney(id); return null; }
         if (!memberId.HasValue) _nextPersonId = checked(id + 1);
         _people.Add(id, new PersonState(id, room.Id, role, PersonActivity.Arriving, duration, Tick, Reputation));
+        _trafficExits[id] = entrance.Id;
         OpenWallet(id, room);
         Activity = Activity with { Admitted = Activity.Admitted + 1 };
         _todayArrivals++;
@@ -143,7 +149,7 @@ public sealed partial class GameSession
             {
                 if (person.Activity == PersonActivity.Arriving && OfficeTrip(person.Id) is { } failed) failed.Missed++;
                 NoteBlock(person.RoomId, journey.State.ToString());
-                if (person.Activity == PersonActivity.Arriving && Entrance is { } door &&
+                if (person.Activity == PersonActivity.Arriving && TrafficExitFor(person.Id) is { } door &&
                     journey.Floor == door.Floor && IsRoomDoor(door, (int)journey.X))
                 { RemovePerson(person, true); continue; }
                 _people[person.Id] = person with { Activity = PersonActivity.Stranded, ActionAt = Tick + 120 };
@@ -152,7 +158,7 @@ public sealed partial class GameSession
             if (journey.State != JourneyState.Arrived) continue;
             CompletedTrips++;
             if (person.Activity == PersonActivity.Leaving) { RemovePerson(person, false); continue; }
-            if (person.Activity == PersonActivity.Returning) { Transport.CancelJourney(person.Id); Transport.ForgetJourney(person.Id); _people.Remove(person.Id); continue; }
+            if (person.Activity == PersonActivity.Returning) { _trafficExits.Remove(person.Id); Transport.CancelJourney(person.Id); Transport.ForgetJourney(person.Id); _people.Remove(person.Id); continue; }
             Activity = Activity with { Reached = Activity.Reached + 1 };
             EnterRoom(person);
         }
@@ -177,6 +183,11 @@ public sealed partial class GameSession
         if (rule.Model == "Hotel") { if (!CheckInHotel(person)) BeginLeave(person); return; }
         if (rule.Model == "Condo") { if (!EnterOwnedResidence(person)) BeginLeave(person); return; }
         var duration = person.ActionAt;
+        if (rule.Model == "Home" && !_legacyTiming)
+        {
+            duration -= Tick - person.CreatedAt;
+            if (duration <= 0) { BeginLeave(person); return; }
+        }
         if (rule.Model is "Cinema" or "Event" && !PayAdmission(person, room.Id, "Sales." + rule.Model, $"{person.Role} #{person.Id}: {rule.Model} admission/check-in.")) { BeginLeave(person); return; }
         op = _operations[room.Id];
         if (rule.Model is "Cinema" or "Event") CountService();
@@ -195,7 +206,7 @@ public sealed partial class GameSession
         if (journey?.State == JourneyState.Riding || QueueKeyReturn(person)) return;
         if (FoodForPerson(person.Id) is { } order) AbandonFoodOrder(order);
         if (BookingForPerson(person.Id) is { Status: HotelBookingStatus.Reserved } reservation) CancelBooking(reservation, "The guest left before check-in. No charge was taken.");
-        var entrance = Entrance;
+        var entrance = TrafficExitFor(person.Id);
         // A cancelled visit may be partway up a stair or between two bays.
         // Preserve the occupied leg and calculate the onward path from its safe end.
         var redirect = entrance == null ? null : Transport.PrepareDiversion(person.Id, entrance.Floor, entrance.X, stepFree: person.Role == "Guest" && BookingForPerson(person.Id)?.StepFree == true);
@@ -225,6 +236,7 @@ public sealed partial class GameSession
         Transport.CancelJourney(person.Id);
         Transport.ForgetJourney(person.Id);
         _people.Remove(person.Id);
+        _trafficExits.Remove(person.Id);
         CloseWallet(person.Id);
         Activity = Activity with { Departures = Activity.Departures + 1 };
         _todayDepartures++;

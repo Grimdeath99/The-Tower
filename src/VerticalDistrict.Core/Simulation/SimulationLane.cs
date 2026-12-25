@@ -95,7 +95,6 @@ public sealed class SimulationLane : IDisposable
             else
             {
                 var result = job.Result;
-                result.View.InheritPresentation(committed);
                 committed = result.View;
                 _next = batch.State;
                 RecordBatch(batch.Count, batch.Speed, result.Milliseconds, _submissionMs, result.Elapsed);
@@ -115,6 +114,7 @@ public sealed class SimulationLane : IDisposable
             _next = null;
             _workerId = 0;
             for (int i = 0; i < due; ++i) committed.Step();
+            _ = committed.RoomActivity();
             double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             RecordBatch(due, _clock.Speed, elapsed, 0, elapsed);
             return committed;
@@ -144,6 +144,10 @@ public sealed class SimulationLane : IDisposable
         for (int i = 0; i < batch.Count; ++i) batch.State.Step();
         // Keep caches on the private continuation. The scene receives a detached view.
         var view = batch.State.ForkForSimulation();
+        // Freeze arrivals after settlement. No scene objects cross the worker
+        // boundary and the next continuation reuses the traced floor layout.
+        _ = view.RoomActivity();
+        batch.State.InheritPresentation(view);
         long end = Stopwatch.GetTimestamp();
         return new(view, Stopwatch.GetElapsedTime(start, end).TotalMilliseconds,
             Stopwatch.GetElapsedTime(batch.Submitted, end).TotalMilliseconds);

@@ -32,6 +32,7 @@ public sealed partial class GameSession
         bool services = false, leisure = false;
         foreach (var room in World.Rooms.OrderBy(r => r.Id))
         {
+            if (!ExternalDemand(room.Id)) continue;
             var business = Rules.For(room.DefinitionId);
             if (business?.Model is not ("Food" or "Shop" or "Leisure" or "PublicService")) continue;
             if (business.Model == "PublicService" && (ServiceCatalog.Find(room.DefinitionId)!.IsOperations ||

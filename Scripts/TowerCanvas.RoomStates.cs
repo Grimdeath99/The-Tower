@@ -36,17 +36,18 @@ public partial class TowerCanvas
 
     private Color RoomLight(RoomPresentation view)
     {
+        var state = view.SpriteState;
         if (DecorCatalog.IsSmallRoom(view.Room.DefinitionId) &&
-            (view.State is RoomVisualState.Construction or RoomVisualState.Closed || !view.Powered))
+            (state is RoomVisualState.Construction or RoomVisualState.Closed || !view.Powered))
             return Colors.White;
         float daylight = view.Room.Floor < 0 ? 0 : CurrentSky.Atmosphere.X;
         if (!view.Powered) return new Color(.41f, .46f, .56f).Lightened(daylight * .21f);
         // The Cinema frames already fade the house lights and retain lit exits.
-        if (view.State == RoomVisualState.Closed && view.Room is { DefinitionId: "multiplex-cinema", LegacyCinema: false })
+        if (state == RoomVisualState.Closed && view.Room is { DefinitionId: "multiplex-cinema", LegacyCinema: false })
             return Colors.White;
         if (view.Room.DefinitionId == "subway")
             return view.Room.LegacySubway && SubwayArt.IsDark(view) ? SubwayArt.Night : Colors.White;
-        Color lamp = view.State switch
+        Color lamp = state switch
         {
             RoomVisualState.Closed => new(.43f, .50f, .65f),
             RoomVisualState.Vacant => new(.70f, .76f, .83f),
@@ -64,7 +65,7 @@ public partial class TowerCanvas
 
     private EntrancePose EntranceFor(RoomPresentation view, bool animate)
     {
-        var state = view.State;
+        var state = view.SpriteState;
         long now = OwnerGame.Session.Tick;
         if (animate && RoomMotion && _roomSession == OwnerGame.Session.RuntimeIdentity &&
             _lastEntrances.TryGetValue(view.Room.Id, out var previous))
@@ -95,7 +96,7 @@ public partial class TowerCanvas
     {
         // Start lowering only once the last customer is clear. The portrait follows
         // the same motion without advancing or replacing the world pose.
-        bool shut = view.State == RoomVisualState.Closed && view.Inside + view.OutsideQueue == 0;
+        bool shut = view.SpriteState == RoomVisualState.Closed && view.Inside + view.OutsideQueue == 0;
         var state = shut ? RoomVisualState.Closed : RoomVisualState.Active;
         long id = view.Room.Id, now = OwnerGame.Session.Tick;
         if (!world && _roomSession == OwnerGame.Session.RuntimeIdentity && _entrances.TryGetValue(id, out var current)) return current;
@@ -146,7 +147,7 @@ public partial class TowerCanvas
         var room = view.Room;
         if (UtilityCatalog.Find(room.DefinitionId) is {} utility) { PlantTechnicians(surface,x,y,w,view,utility); return; }
         if (room.DefinitionId == "subway") { DrawSubway(surface, x, y, view); return; }
-        var state = view.State;
+        var state = view.SpriteState;
         if (DecorCatalog.IsSmallRoom(room.DefinitionId))
         {
             if (state == RoomVisualState.Construction) return;

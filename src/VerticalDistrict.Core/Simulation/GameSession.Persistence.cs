@@ -17,6 +17,10 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     ManagementSnapshot Management)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DailyTrafficSave? DailyTraffic { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ActivityDay? LiveActivity { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CivicCommutes? CivicCommutes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PrestigeSave? Prestige { get; init; }
@@ -50,7 +54,7 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "dailyTraffic" or "liveActivity" or "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
                     && !(type.Type == typeof(ServiceTask) && p.Name is "kitUsed" or "pausedWorkSeconds")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name is "stepFree" or "rejoiningQueue" or "heldAtVersion" or "resumedAtTick")
@@ -101,6 +105,7 @@ public sealed partial class GameSession
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { Prestige = new(2, _prestige.Copy(), _prestigeEvents.Copy(), _prestigeHotel.Copy()),
+            DailyTraffic = CaptureDailyTraffic(), LiveActivity = CaptureLiveActivity(),
             CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
             HotelNights = _hotelNights.Count > 0 ? _hotelNights.ToArray() : null,
             Companies = CaptureCompanies(), Utilities = CaptureUtilities(),
@@ -355,7 +360,7 @@ public sealed partial class GameSession
                     && person.Satisfaction is >= 0 and <= 100, "Invalid person location or schedule.");
                 Require(new[] { "Worker", "Resident", "Owner", "Guest", "Customer", "Driver", "Audience", "Attendee", "Tourist", "Staff" }.Contains(person.Role), "Unknown person role.");
                 Require(person.ServiceTargetId == null || person.Role == "Staff" && session._operations.ContainsKey(person.ServiceTargetId.Value), "Invalid service assignment.");
-                Require(transport.Journeys.Any(j => j.PersonId == person.Id), "A person has no recoverable journey state.");
+                Require(transport.JourneyFor(person.Id) != null, "A person has no recoverable journey state.");
                 if (person.IsDisplaced) session.ValidateDisplacement(person);
                 session._people.Add(person.Id, person);
             }
@@ -364,7 +369,9 @@ public sealed partial class GameSession
             session.RestoreOutings(save.Population);
             session.RestoreLeisure(save.Leisure, fingerprintRules);
             session.RestoreFacilities(save.Facilities);
-            Require(transport.Journeys.All(j => session._people.ContainsKey(j.PersonId)), "Orphaned transport passenger.");
+            session.ValidateTrafficOwners(save.DailyTraffic);
+            session.RestoreDailyTraffic(save.DailyTraffic);
+            session.RestoreLiveActivity(save.LiveActivity);
             foreach (var room in world.Rooms)
             {
                 var op = session._operations[room.Id]; var rule = rules.For(room.DefinitionId);
@@ -399,6 +406,7 @@ public sealed partial class GameSession
             session.RestoreShoppingHistory();
             session.ConnectCompanies(save);
             session.RestoreOffices(save.Offices);
+            session.RestoreTrafficLinks(save.DailyTraffic);
             session.RestoreHotelServices(save.HotelServices);
             session.RestoreHotelNights(save.HotelNights);
             session.ValidateOutings();

@@ -1,12 +1,7 @@
-using Godot;
-
 namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    internal static Texture2D? DiningIcon(string id) =>
-        RoomSprites.Has("props-icons", id) ? RoomSprites.Get("props-icons", id) : null;
-
     // Actor anchors on the dining room sprites, measured from the left edge.
     private static class DiningArt
     {

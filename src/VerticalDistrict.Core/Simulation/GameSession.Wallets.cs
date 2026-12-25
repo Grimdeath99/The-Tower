@@ -101,6 +101,7 @@ public sealed partial class GameSession
     private bool PayOrder(FoodOrder order, BusinessRule rule)
     {
         bool food = rule.Model == "Food";
+        if (CounterStock(order.RoomId) == 0) return false;
         // Buy ingredients/goods at a fraction of the accepted product's catalogue price.
         // Markdowns and giveaways still consume materials. Round up to a whole cent.
         long reference = Rules.ProductFor(order.ProductId)!.PriceFor(rule);
@@ -112,6 +113,11 @@ public sealed partial class GameSession
                 $"Order #{order.Id}, customer #{order.PersonId}: {order.ProductId} {rule.Model.ToLowerInvariant()} service completed at the agreed price."),
             new(order.RoomId, -cost, food ? "Operations.Ingredients" : "Operations.Goods",
                 $"Order #{order.Id}, {order.ProductId} materials for completed service."));
+        if (paid && _counterStock.TryGetValue(order.RoomId, out int units))
+        {
+            _counterStock[order.RoomId] = units - 1;
+            if (units == 1) _presentations?.OperationChanged(order.RoomId, true);
+        }
         if (paid && order.Id % 6 == 0 && _facilities.Values.Any(f => f.DefinitionId == "recycling-center"))
             BufferOrder(order.RoomId, ServiceTaskKind.Recycling);
         if (paid && !food) RememberPurchase(order.PersonId, order.ProductId, order.AgreedPriceMinor, Tick);

@@ -1,5 +1,7 @@
 # Managing your tower
 
+**Manage → Transport → [Tower Activity](TOWER_ACTIVITY.md)** opens the live F4 overview. Review arrivals and room occupancy or open an individual shaft in F10.
+
 Open [**Manage → Pricing**](PRICING.md) to compare and change listings across your tower. **Offices** shows daily rent for entire suites. **Residential** covers daily rent and one-time condo sales. **Hotel** shows nightly rates for future bookings. Select a room and apply your amount to that unit or to every eligible room of the same type.
 
 To start with a particular unit, select it in the tower and choose its price action. **Tenants & rooms → Tenants → Renewal offers** and renewal alerts open the same editor. The clock pauses during editing. **Esc** discards your unapplied draft and restores the previous speed.

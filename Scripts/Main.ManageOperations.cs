@@ -205,6 +205,7 @@ public partial class Main
         var body = _manageBody;
         var banks = Session.Transport.Banks;
         body.AddChild(Heading("Elevators", 26));
+        body.AddChild(ManageButton("tower-activity", $"Tower Activity  ·  {BoundKey("tower_activity")}", OpenTowerActivity));
         body.AddChild(ManageButton("lift-management", $"Elevator Management  ·  {BoundKey("lift_management")}",
             () => OpenLiftManagement()));
         RoomNote(body, "Select a car to set stops and standby, change its service or expand the bank.");

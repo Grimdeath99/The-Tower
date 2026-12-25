@@ -27,6 +27,7 @@ public sealed partial class GameSession
             if (!SettleOffice(state, tenant)) return;
             tenant = _tenants[tenant.Id];
         }
+        foreach (long id in tenant.MemberIds) ClearRoleLink(id);
         _tenants[tenant.Id] = tenant with { Status = TenancyStatus.Departing, DepartureReason = reason };
         foreach (var member in tenant.MemberIds) if (!_people.ContainsKey(member)) CloseWallet(member);
         if (_operations.TryGetValue(tenant.RoomId, out var operation)) SetOp(operation with { ContractActive = false });
@@ -87,11 +88,18 @@ public sealed partial class GameSession
             }
             if (!Ready(room, op, rule, false)) continue;
             var arrivalHour = current.Kind == "Office" ? 8 : 18;
-            if (Hour == arrivalHour && current.LastArrivalDay != Day)
+            if (Hour == arrivalHour && current.LastArrivalDay != Day && AutoVisits(room.Id))
             {
                 foreach (var member in current.MemberIds)
-                    if (!_people.ContainsKey(member)) Spawn(room, current.Kind == "Office" ? "Worker" : "Resident",
-                        current.Kind == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
+                {
+                    if (_people.ContainsKey(member)) continue;
+                    bool office = current.Kind == "Office";
+                    int stagger = _legacyTiming ? 0 : (int)(member % (office ? 46 : 22));
+                    if (Minute < stagger) continue;
+                    int finish = _legacyTiming ? 18 * 60 : 17 * 60 + (int)((member % 46) * 17 % 46);
+                    Spawn(room, office ? "Worker" : "Resident",
+                        office ? (finish - Hour * 60 - Minute) * 60 : HomeVisitSeconds(member), memberId: member);
+                }
                 if (current.MemberIds.All(_people.ContainsKey))
                     _tenants[current.Id] = current = current with { LastArrivalDay = Day };
             }
@@ -110,7 +118,7 @@ public sealed partial class GameSession
             // New listings follow the prior agreements' reviews and departures.
             // No staff, IDs, payments or contracts are issued by scoring workers.
             var offices = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Office"
-                && !_offices.ContainsKey(room.Id) && _operations.ContainsKey(room.Id) && TenantFor(room.Id) == null)
+                && AutoVisits(room.Id) && !_offices.ContainsKey(room.Id) && _operations.ContainsKey(room.Id) && TenantFor(room.Id) == null)
                 .OrderBy(room => room.Id).ToArray();
             var accepted = new bool[offices.Length];
             EvaluateDemand(offices.Length, (reader, i) =>
@@ -129,7 +137,8 @@ public sealed partial class GameSession
 
     private void OfferLease(RoomInstance room, RoomOperation op, string model, int size, long? rentBudget = null, OfficeDefinition? office = null)
     {
-        if (_nextPersonId > long.MaxValue - size || _nextTenantId == long.MaxValue) return;
+        if (!AutoVisits(room.Id) || AllocatedSlots() + size > TrafficSlotLimit ||
+            _nextPersonId > long.MaxValue - size || _nextTenantId == long.MaxValue) return;
         var nextMemberId = checked(_nextPersonId + size);
         var nextTenantId = checked(_nextTenantId + 1);
         var members = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
@@ -142,10 +151,20 @@ public sealed partial class GameSession
         SetOp(op with { ContractActive = true });
         if (office != null) { StartOffice(office, tenant); return; }
         if (model == "Office") Notice($"Signed an office lease for room #{room.Id}.", "Tenancy", tenant.CompanyId);
-        foreach (var member in members) Spawn(room, model == "Office" ? "Worker" : "Resident",
-            model == "Office" ? (18 - Hour) * 3600 - Minute * 60 : 18 * 3600, memberId: member);
+        // Keep the host's coordinated first appointment for existing commute
+        // scenarios. Explicitly connected entrances can stagger the first group too.
+        foreach (var member in members)
+        {
+            bool stagger = model == "Office" && _trafficLobby.HasValue && !_legacyTiming;
+            if (stagger && Minute < member % 46) continue;
+            int finish = stagger ? 17 * 60 + (int)((member % 46) * 17 % 46) : 18 * 60;
+            Spawn(room, model == "Office" ? "Worker" : "Resident",
+                model == "Office" ? (finish - Hour * 60 - Minute) * 60 : HomeVisitSeconds(member), memberId: member);
+        }
         if (members.All(_people.ContainsKey)) _tenants[tenant.Id] = tenant with { LastArrivalDay = Day };
     }
+    private long HomeVisitSeconds(long memberId) => _legacyTiming ? 18 * 3600 :
+        ((24 - Hour + 7) * 60 + (memberId % 46) * 17 % 46 - Minute) * 60;
     private void RecordTenantArrival(PersonState person)
     {
         if (TenantForPerson(person.Id) is { } tenant)

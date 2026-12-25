@@ -38,7 +38,7 @@ public sealed partial class GameSession
         .Where(t => t.Status is TenancyStatus.Active or TenancyStatus.Notice)
         .SelectMany(t => t.MemberIds)
         .Concat(_ownerships.Values.Where(o => o.Status == CondoOwnershipStatus.Owned).SelectMany(o => o.ResidentIds))
-        .Distinct().Count();
+        .Select(MemberIdentity).Distinct().Count();
 
     private int RecentBeds(long day) => _hotelNights.Where(n => n.Day <= day && n.Day > day - 7).Sum(n => n.Guests);
 
@@ -71,7 +71,7 @@ public sealed partial class GameSession
     private void RecordPrestigeRating(PersonState person)
     {
         if (person.Role == "Staff" || person.Satisfaction is < 0 or > 100) return;
-        _prestige.Ratings[person.Id] = person.Satisfaction;
+        _prestige.Ratings[MemberIdentity(person.Id)] = person.Satisfaction;
         if (person.Role == "Guest") _prestige.GuestRatings[person.Id] = HotelPrestigeRating(person);
     }
 

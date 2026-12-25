@@ -160,33 +160,4 @@ public sealed partial class TransportSystem
         }
         car.Passengers.Clear();
     }
-
-    private long LargePickupEstimate(BankDefinition d, Car car, Journey call, int committed)
-    {
-        // Include all dwell phases on the way to pickup. An occupied lane
-        // cannot reverse until its furthest onboard destination is served.
-        int floor = car.State == CarState.Traveling ? car.TargetFloor : car.Floor;
-        long estimate = car.Timer;
-        if (car.State == CarState.Boarding)
-        {
-            estimate += HighCapacityTiming.Travel(d, floor, car.TargetFloor);
-            floor = car.TargetFloor;
-        }
-        if (car.Passengers.Count > 0)
-        {
-            int destination = car.Passengers.Select(id => _journeys[id].CurrentLeg!.ToFloor)
-                .MaxBy(f => Math.Abs(f - floor));
-            if (committed >= d.Capacity || Math.Sign(call.CurrentLeg!.ToFloor - call.Floor) != car.Direction
-                || (call.Floor - floor) * car.Direction < 0)
-            {
-                estimate += HighCapacityTiming.TripTicks(d, car.Stops, floor, destination);
-                floor = destination;
-            }
-        }
-        estimate += HighCapacityTiming.TripTicks(d, car.Stops, floor, call.Floor);
-        long approach = Math.Abs(call.X - car.X) * _ruleset.WalkTicksPerBay;
-        long cycles = committed / d.Capacity;
-        return Math.Max(approach, estimate) + (committed % d.Capacity) * d.DoorTicks / d.Capacity
-            + cycles * 2 * FullTrip(d, car);
-    }
 }

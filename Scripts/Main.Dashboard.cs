@@ -82,6 +82,7 @@ public partial class Main
     private static TextureRect Glyph(string name, int size, string color) => new()
     {
         Texture = HudIcon(name, size, color), CustomMinimumSize = new Vector2(size, size),
+        TextureFilter = TextureFilterEnum.Linear,
         StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
         SizeFlagsVertical = SizeFlags.ShrinkCenter
     };
@@ -147,7 +148,6 @@ public partial class Main
         Divide();
         _moneyIcon = Glyph("cash", 34, "7cefa7");
         _moneyIcon.Name = "MoneyIcon";
-        _moneyIcon.TextureFilter = TextureFilterEnum.Linear;
         row.AddChild(_moneyIcon);
         var finance = _hudFinance = Numbers();
         _funds = Heading("",25);
@@ -155,7 +155,9 @@ public partial class Main
         finance.AddChild(_funds);
         finance.AddChild(_operatingValue);
         Divide();
-        row.AddChild(Glyph("people",36,"93c4ff"));
+        var populationIcon = Glyph("population", 36, "a6cff7");
+        populationIcon.Name = "PopulationIcon";
+        row.AddChild(populationIcon);
         var people = _hudPeople = Numbers();
         people.AddChild(Text("INSIDE / REGISTERED",14));
         _populationValue = Heading("",25);
@@ -172,7 +174,7 @@ public partial class Main
         stars.AddChild(_satisfactionValue);
         for (int i=0; i<_stars.Length; i++)
         {
-            _stars[i] = Glyph("star",20,"ffbe5e");
+            _stars[i] = Glyph("rating-star",20,"ffc35f");
             stars.AddChild(_stars[i]);
         }
         rating.AddChild(stars);
@@ -188,7 +190,7 @@ public partial class Main
         row.AddChild(_prestigeHud = RankingsButton());
         _alerts = Button("ALERTS", OpenAlerts);
         DistrictHints.Set(_alerts, "All active alerts across the tower · open Analytics to investigate.");
-        _alerts.Icon = HudIcon("bell",24,"ffa293");
+        _alerts.TextureFilter = TextureFilterEnum.Linear;
         _alerts.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _alerts.CustomMinimumSize = new Vector2(158,39);
         _alerts.AddThemeStyleboxOverride("normal", Box("2a2029","834849",2));
@@ -197,7 +199,9 @@ public partial class Main
         _alerts.FocusMode = _prestigeHud.FocusMode = FocusModeEnum.All;
         row.AddChild(_alerts);
         Separator(row);
-        _pauseMenuButton = IconAction("settings", OpenPauseMenu, "Pause menu", 29, "9aafc9");
+        _pauseMenuButton = IconAction("pause-menu", OpenPauseMenu, "Pause menu", 30, "c3d9f5");
+        _pauseMenuButton.TextureFilter = TextureFilterEnum.Linear;
+        _pauseMenuButton.AccessibilityName = "Pause menu";
         _pauseMenuButton.Name = "PauseMenuButton";
         _pauseMenuButton.Flat = true;
         _pauseMenuButton.FocusMode = FocusModeEnum.All;
@@ -245,8 +249,8 @@ public partial class Main
         var modes = Row(2);
         modes.AddChild(Text(" View ",15));
         foreach (var (label, mode, icon) in new[] {
-            ("All","None","people"), ("Transport","Access","bus"), ("Tenants","Tenants","people"),
-            ("Utilities","Utilities","bolt"), ("Satisfaction","Satisfaction","smile"), ("Traffic","Traffic","bus") })
+            ("All","None","layers"), ("Transport","Access","bus"), ("Tenants","Tenants","people"),
+            ("Utilities","Utilities","bolt"), ("Satisfaction","Satisfaction","smile"), ("Traffic","Traffic","traffic") })
         {
             var button = Button(label, () => SelectView(mode));
             button.ToggleMode = true;
@@ -276,7 +280,7 @@ public partial class Main
         _roomFinder = new LineEdit { Name = "FindRoom", PlaceholderText = "Search rooms, tenants…",
             CustomMinimumSize = new Vector2(242,48), SizeFlagsHorizontal = SizeFlags.ExpandFill,
             SizeFlagsStretchRatio = 3, SizeFlagsVertical = SizeFlags.ShrinkCenter, ClearButtonEnabled = true,
-            RightIcon = HudIcon("search",23) };
+            TextureFilter = TextureFilterEnum.Linear, RightIcon = HudIcon("search",23) };
         _roomFinder.TextChanged += UpdateSearch;
         _roomFinder.TextSubmitted += _ => ActivateFirstMatch();
         _roomFinder.FocusEntered += () => UpdateSearch(_roomFinder.Text);
@@ -472,10 +476,11 @@ public partial class Main
         _populationValue.Text = $"{Session.PhysicalPopulation:N0} / {Session.RegisteredPopulation:N0}";
         var score = Session.Satisfaction / 20d;
         _satisfactionValue.Text = score.ToString("0.0", CultureInfo.InvariantCulture);
-        for (int i=0;i<5;i++)
-            _stars[i].Texture = HudIcon("star",20, score >= i+.5 ? "ffc35f" : "48596e");
+        for (int i=0; i<_stars.Length; i++)
+            _stars[i].Texture = HudIcon("rating-star",20, score >= i+.5 ? "ffc35f" : "48596e");
         var alertCount = AnalyticsOpen && _report != null && _scope.Floor == null && _scope.Model == null
             ? _report.Conditions.Alerts.Length : Session.AnalyticsAlerts.Count;
+        _alerts.Icon = HudIcon(alertCount > 0 ? "bell-active" : "bell", 24, "ffa293");
         _alerts.Text = alertCount == 1 ? "1 ALERT" : alertCount + " ALERTS";
         UpdateHudFigures(date, alertCount);
         var speed = _draftWorld == null && !PrestigeOpen && !Session.CareerEnded ? _runner.Speed : 0;

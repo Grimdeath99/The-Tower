@@ -104,12 +104,6 @@ public partial class Main
     private void RoomDetailIdentity(VBoxContainer body, DirectoryRow row, TenantContract? tenant)
     {
         var id = row.RoomId;
-        string icon = row.Model switch
-        {
-            "Office" => "office", "Home" or "Condo" => "home", "Food" => "cup",
-            "Shop" => "storefront", "Utility" => "bolt", "Terminal" or "Parking" => "bus",
-            "Leisure" => "film", "Service" or "Security" => "wrench", "Public" => "district", _ => "service"
-        };
         var view = Session.PresentationFor(id);
         string status = row.Model switch
         {
@@ -146,11 +140,7 @@ public partial class Main
         {
             "construction" => "Building", "closed" => "Closed", _ when operation.Paused => "Paused", _ => "Open"
         };
-        string markTint = "87daff";
-        if (definition.Id == "subway") (icon, markTint) = ("subway", SubwayColor);
-        if (definition.Service is { } service) (icon, markTint) = ServiceMark(service);
-        if (definition.Leisure is { } venue) (icon, markTint) = LeisureMark(venue);
-        var symbol = profile != null ? ShopMark(profile.Icon, ScaledTextSize(39)) : PropertyIcon(icon, ScaledTextSize(39), markTint);
+        var symbol = FacilityMark(definition, ScaledTextSize(39));
         var emblem = PropertyFrame(symbol, "133759", "386f98", 2, 9, 8);
         emblem.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         identity.AddChild(emblem);

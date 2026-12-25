@@ -4,9 +4,18 @@ namespace VerticalDistrict.Game;
 
 public partial class SettingsControls
 {
-    private static readonly string[] Titles = ["Display", "Audio", "Controls & Camera", "Interface", "Saving & General", "Backgrounds", "CPU & performance"];
+    private static readonly (string Title, string ShortTitle, string Icon)[] Categories =
+    [
+        ("Display", "Display", "monitor"),
+        ("Audio", "Audio", "audio"),
+        ("Controls & Camera", "Keys", "keyboard"),
+        ("Interface", "Interface", "interface"),
+        ("Saving & General", "Saving", "save"),
+        ("Backgrounds", "City", "background"),
+        ("CPU & performance", "CPU", "cpu")
+    ];
     private static readonly Color Mint = new("77e1d1"), Ink = new("f3f8ff"), Amber = new("ffce88");
-    private readonly Button[] _tabs = new Button[Titles.Length];
+    private readonly Button[] _tabs = new Button[Categories.Length];
     private readonly Dictionary<(string Id, int Slot), Button> _keys = new();
     private readonly List<Control> _fields = new();
     private PanelContainer _panel = null!;
@@ -20,9 +29,7 @@ public partial class SettingsControls
     private Color Soft => Contrast ? Ink : new("b2c9dd");
     private Color Rule => Contrast ? new("81a8c0") : new("2a425c");
     private float _type = 1;
-    private static readonly string[] ShortTitles = ["Display", "Audio", "Keys", "Interface", "Saving", "City", "CPU"];
     private readonly List<BoxContainer> _optionRows = [];
-    private readonly Texture2D[] _symbols = new Texture2D[Titles.Length];
     private Button _interfaceButton = null!;
     private Control _shortcuts = null!, _originInfo = null!, _headerIcon = null!, _dialogBox = null!;
     private Label _title = null!;
@@ -104,6 +111,7 @@ public partial class SettingsControls
 
     private void Skin(Button b, bool primary = false)
     {
+        if (b is CheckButton) b.TextureFilter = TextureFilterEnum.Linear;
         b.CustomMinimumSize = new(0, ScaleText(46));
         b.FocusMode = FocusModeEnum.All;
         b.MouseDefaultCursorShape = CursorShape.PointingHand;
@@ -164,7 +172,8 @@ public partial class SettingsControls
         _panel.Name = "SettingsPanel";
         var root = Stack(_panel, new VBoxContainer());
         var header = Stack(Panel(root, new("122942"), 18, 8), new HBoxContainer(), 16);
-        _headerIcon = Add(header, new TextureRect { Texture = Symbol(-1), Modulate = Mint, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _headerIcon = Add(header, new TextureRect { Texture = Main.HudIcon("settings", 42, "ffffff"),
+            Modulate = Mint, TextureFilter = TextureFilterEnum.Linear, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         _title = TextLine(header, "SETTINGS", 56, Ink, true);
         _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _dirty = TextLine(header, "Unapplied changes", 21, Amber);
@@ -183,10 +192,9 @@ public partial class SettingsControls
         for (int i = 0; i < _tabs.Length; ++i)
         {
             var section = (Section)i;
-            var tab = _tabs[i] = ActionButton(nav, "Tab" + section, Titles[i], () => Select(section));
-            _symbols[i] ??= Symbol(i);
-            tab.Icon = _symbols[i];
-            DistrictHints.Set(tab, Titles[i]);
+            var tab = _tabs[i] = ActionButton(nav, "Tab" + section, Categories[i].Title, () => Select(section));
+            tab.TextureFilter = TextureFilterEnum.Linear;
+            DistrictHints.Set(tab, Categories[i].Title);
             tab.Alignment = HorizontalAlignment.Left;
             tab.CustomMinimumSize = new(ScaleText(344), ScaleText(54));
             tab.AddThemeConstantOverride("h_separation", 14);
@@ -240,8 +248,8 @@ public partial class SettingsControls
         for (int i = 0; i < _tabs.Length; ++i)
         {
             var tab = _tabs[i];
-            tab.Text = compact ? ShortTitles[i] : Titles[i];
-            tab.Icon = compact ? null : _symbols[i];
+            tab.Text = compact ? Categories[i].ShortTitle : Categories[i].Title;
+            tab.Icon = compact ? null : Main.HudIcon(Categories[i].Icon, 28, "ffffff");
             tab.CustomMinimumSize = new(0, compact ? 38 : 54);
             tab.Alignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         }
@@ -287,7 +295,7 @@ public partial class SettingsControls
 
     private void Populate()
     {
-        _heading.Text = Titles[(int)_category];
+        _heading.Text = Categories[(int)_category].Title;
         for (int i = 0; i < _tabs.Length; i++)
         {
             var active = i == (int)_category;
@@ -404,54 +412,5 @@ public partial class SettingsControls
         target.GrabFocus();
         if (_fields.Contains(target)) _scroll.EnsureControlVisible(target);
         return true;
-    }
-
-    // One-bit category pictograms on a 14 x 14 grid.
-    private static ImageTexture Symbol(int id)
-    {
-        int p = id == -1 ? 3 : 2;
-        using var bitmap = Image.CreateEmpty(14*p, 14*p, false, Image.Format.Rgba8);
-        void R(int x, int y, int w, int h, bool cut = false) =>
-            bitmap.FillRect(new Rect2I(x*p,y*p,w*p,h*p), cut ? Colors.Transparent : Colors.White);
-        switch (id)
-        {
-            case 0:
-                R(0,1,14,9); R(1,2,12,6,true); R(6,10,2,2); R(3,12,8,1); break;
-            case 1:
-                R(0,5,4,4); R(3,4,2,6); R(5,2,2,10); R(9,5,1,4);
-                R(11,3,1,2); R(12,5,1,4); R(11,9,1,2); break;
-            case 2:
-                R(0,3,14,9); R(1,4,12,7,true);
-                for (int x = 2; x < 13; x+=2) { R(x,5,1,1); R(x,7,1,1); }
-                R(4,9,6,1); break;
-            case 3:
-                R(5,0,4,3); R(1,4,12,2); R(5,6,4,3); R(4,9,2,2); R(8,9,2,2);
-                R(3,11,2,3); R(9,11,2,3); break;
-            case 4:
-                R(1,1,10,12); R(11,3,2,10); R(4,1,6,4,true); R(7,1,2,3); R(3,8,8,4,true); break;
-            case 5:
-                R(0,1,14,12); R(1,2,12,10,true); R(9,3,2,2);
-                for (int x = 1; x < 13; x++)
-                {
-                    int h = Math.Max(6 - Math.Abs(5 - x), 4 - Math.Abs(10 - x));
-                    R(x,12-h,1,h);
-                }
-                break;
-            case 6:
-                R(2,2,10,10); R(3,3,8,8,true); R(5,5,4,4);
-                for (int i = 4; i <= 10; i += 3)
-                {
-                    R(0,i,2,1); R(12,i,2,1); R(i,0,1,2); R(i,12,1,2);
-                }
-                break;
-            case -1:
-                for (int i = 0; i < 3; i++)
-                {
-                    int x = i == 1 ? 8 : 2 + i;
-                    R(0,2+i*5,14,1); R(x,1+i*5,4,3); R(x+1,2+i*5,2,1,true);
-                }
-                break;
-        }
-        return ImageTexture.CreateFromImage(bitmap);
     }
 }

@@ -164,7 +164,7 @@ public partial class Main : Control
     }
     private Button Button(string text, Action action, string hint = "")
     {
-        var button = new Button { Text = text, MouseDefaultCursorShape = CursorShape.PointingHand,
+        var button = new Button { Text = text, MouseDefaultCursorShape = CursorShape.PointingHand, TextureFilter = TextureFilterEnum.Linear,
             FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 38) };
         DistrictHints.Set(button, hint);
         button.Pressed += action;
@@ -277,8 +277,7 @@ public partial class Main : Control
                 }, CatalogueDescription(d));
             b.Alignment = HorizontalAlignment.Left;
             b.FocusMode = FocusModeEnum.All;
-            b.Icon = d.Office != null ? HudIcon("office", 22) : d.Id == "subway" ? HudIcon("subway", 22, SubwayColor) : d.Service is { } service ? HudIcon(ServiceMark(service).Icon, 22, ServiceMark(service).Ink) : IsLeisure(d) ? HudIcon("film", 22) : d.Dining != null ? HudIcon("dining", 22) :
-                d.Shop is { } shop ? ShopIcon(shop.Icon) : DistrictIcons.For(IsHousing(d) ? "home" : d.Id);
+            b.Icon = FacilityIcon(d, 22);
             b.AddThemeConstantOverride("h_separation", 10);
             b.CustomMinimumSize = new Vector2(0, 51);
             b.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -533,10 +532,11 @@ public partial class Main : Control
         }
         if (BlocksWorldInput) return;
         if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: >= Key.F1 and <= Key.F12 } bankKey &&
-            DistrictInput.Match(bankKey, false) is "elevators" or "lift_management")
+            DistrictInput.Match(bankKey, false) is "elevators" or "lift_management" or "tower_activity")
         {
             GetViewport().SetInputAsHandled();
-            if (DistrictInput.Match(bankKey, false) == "lift_management") OpenLiftManagement();
+            if (DistrictInput.Match(bankKey, false) == "tower_activity") OpenTowerActivity();
+            else if (DistrictInput.Match(bankKey, false) == "lift_management") OpenLiftManagement();
             else OpenLiftPicker();
             return;
         }
@@ -584,6 +584,12 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--activity-smoke"))
+            {
+                await RunTowerActivitySmoke();
+                GD.Print("TOWER_ACTIVITY_PASS: live refresh, physical shafts, scaled controls, F10 handoff and empty tower.");
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--lift-management-smoke"))
             {
                 await RunLiftManagementSmoke();
@@ -603,6 +609,11 @@ public partial class Main : Control
                 await VerifyTransportDemolition();
                 await VerifyElevatorMaintenance();
                 GD.Print("TRANSIT_SMOKE_PASS: transport demolition and elevator service.");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--menu-icons-smoke"))
+            {
+                VerifyMenuIcons();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--interface-smoke"))

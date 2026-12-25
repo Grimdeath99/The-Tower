@@ -38,7 +38,7 @@ public sealed partial class GameSession
     {
         if (person.Role == "Worker" && OfficeMemberIndex(person.Id) is >= 0 and var slot)
         {
-            if (Hour is 11 or 12) return Hour == 11 + slot % 2 && Minute == 30 + slot / 2 % 20 ? "Food" : null;
+            if (Hour is 11 or 12) return Hour == 11 + slot % 2 && Minute == 30 + slot / 2 % (_legacyTiming ? 20 : 16) ? "Food" : null;
             if (Hour == CurrentTuning.WorkerLunchHour) return null;
         }
         if (person.Role != "Driver")
@@ -60,13 +60,20 @@ public sealed partial class GameSession
     {
         foreach (var person in _people.Values.ToArray())
         {
-            if (person.Activity != PersonActivity.Visiting || person.ActionAt <= Tick + 60 ||
+            if (!AutoVisits(person.RoomId) || person.Activity != PersonActivity.Visiting || person.ActionAt <= Tick + 60 ||
                 _outings.ContainsKey(person.Id) || _serviceVisits.ContainsKey(person.Id) ||
                 person.Role == "Guest" && HotelTrayFor(person.Id) != null || OutingPurpose(person) is not { } purpose ||
                 BusinessActorMustLeave(person) || OwnershipActorMustLeave(person)) continue;
             var origin = WorkerOrigin(Room(person.RoomId)!, person.Id);
-            var targets = World.Rooms.Where(r => purpose == "Restroom" ? r.DefinitionId == "public-restroom"
-                : Rules.For(r.DefinitionId)?.Model == purpose).ToArray();
+            var targets = World.Rooms.Where(r => AutoVisits(r.Id) && (purpose == "Restroom" ? r.DefinitionId == "public-restroom"
+                : Rules.For(r.DefinitionId)?.Model == purpose)).ToArray();
+            if (!_legacyTiming && person.Role == "Worker" && purpose == "Food" && Hour is 11 or 12 &&
+                !targets.Any(r => Ready(r, _operations[r.Id], Rules.For(r.DefinitionId)!) &&
+                    ReservedCapacity(r.Id) < FacilityCapacity(r.Id) && CanAffordVisit(person.Id, r)))
+            {
+                purpose = "Shop";
+                targets = World.Rooms.Where(r => AutoVisits(r.Id) && Rules.For(r.DefinitionId)?.Model == "Shop").ToArray();
+            }
             if (targets.Length == 0) continue;
             CountCandidate();
             var eligible = targets.Where(r => Ready(r, _operations[r.Id], Rules.For(r.DefinitionId)!)

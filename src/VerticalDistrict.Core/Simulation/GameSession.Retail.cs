@@ -91,7 +91,7 @@ public sealed partial class GameSession
         {
             var cursor = _customerDemand[model];
             if (Tick < cursor.NextAttemptTick) continue;
-            var rooms = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == model).OrderBy(room => room.Id).ToArray();
+            var rooms = World.Rooms.Where(room => ExternalDemand(room.Id) && Rules.For(room.DefinitionId)?.Model == model).OrderBy(room => room.Id).ToArray();
             if (rooms.Length == 0) continue;
             _customerDemand[model] = new(model, Tick, checked(Tick + CustomerArrivalInterval(model)), checked(cursor.Attempts + 1));
             CountCandidate();
@@ -104,7 +104,7 @@ public sealed partial class GameSession
     {
         var origin = terminal ?? Entrance;
         if (origin == null) return null;
-        var eligible = rooms.Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!))
+        var eligible = rooms.Where(r => ExternalDemand(r.Id)).Select(room => (Room: room, Rule: Rules.For(room.DefinitionId)!))
             .Where(candidate => Ready(candidate.Room, _operations[candidate.Room.Id], candidate.Rule)
                 && CanAffordVisit(_nextPersonId, candidate.Room))
             .Select(candidate => (candidate.Room, candidate.Rule.Model, Free: candidate.Rule.Capacity - ReservedCapacity(candidate.Room.Id)))

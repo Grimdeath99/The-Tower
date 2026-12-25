@@ -82,25 +82,36 @@ public partial class SettingsControls
         _fields.Add(toggle);
     }
 
-    private static ImageTexture SwitchIcon(bool on)
+    private readonly Dictionary<string, Texture2D> _controlIcons = new();
+
+    private Texture2D ControlIcon(string type, string name, string svg)
     {
-        using var bitmap = Image.CreateEmpty(44, 22, false, Image.Format.Rgba8);
-        bitmap.Fill(on ? Mint : new("6a7e98"));
-        bitmap.FillRect(new Rect2I(on ? 25 : 3, 3, 16, 16), on ? new("092234") : Colors.White);
-        return ImageTexture.CreateFromImage(bitmap);
+        if (_controlIcons.TryGetValue(name, out var cached)) return cached;
+        using var image = new Image();
+        return _controlIcons[name] = image.LoadSvgFromString(svg) == Error.Ok
+            ? ImageTexture.CreateFromImage(image) : GetThemeIcon(name, type);
     }
 
-    private static void StyleSliderThumb(HSlider slider)
+    private Texture2D SwitchIcon(bool on) => ControlIcon("CheckButton", on ? "checked" : "unchecked", $"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="44" height="22">
+            <rect width="44" height="22" rx="11" fill="#{(on ? Mint.ToHtml(false) : "6a7e98")}"/>
+            <circle cx="{(on ? 33 : 11)}" cy="11" r="8" fill="#{(on ? "092234" : "ffffff")}"/>
+        </svg>
+        """);
+
+    private void StyleSliderThumb(HSlider slider)
     {
-        using var thumb = Image.CreateEmpty(18, 24, false, Image.Format.Rgba8);
-        thumb.Fill(Ink);
-        thumb.FillRect(new Rect2I(7, 5, 4, 14), new Color("326076"));
-        var icon = ImageTexture.CreateFromImage(thumb);
+        Texture2D Thumb(bool disabled) => ControlIcon("HSlider", disabled ? "grabber_disabled" : "grabber", $"""
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="24">
+                <rect width="18" height="24" rx="8" fill="#{(disabled ? "7a92a8" : Ink.ToHtml(false))}"/>
+                <rect x="7" y="5" width="4" height="14" rx="2" fill="#{(disabled ? "284258" : "326076")}"/>
+            </svg>
+            """);
+        slider.TextureFilter = TextureFilterEnum.Linear;
+        var icon = Thumb(false);
         slider.AddThemeIconOverride("grabber", icon);
         slider.AddThemeIconOverride("grabber_highlight", icon);
-        thumb.Fill(new Color("7a92a8"));
-        thumb.FillRect(new Rect2I(7, 5, 4, 14), new Color("284258"));
-        slider.AddThemeIconOverride("grabber_disabled", ImageTexture.CreateFromImage(thumb));
+        slider.AddThemeIconOverride("grabber_disabled", Thumb(true));
     }
 
     private HSlider RangeRow(string id, string title, string detail, double min, double max, double step,

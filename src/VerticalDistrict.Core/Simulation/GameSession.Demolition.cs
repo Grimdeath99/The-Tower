@@ -165,6 +165,7 @@ public sealed partial class GameSession
         _leisure.Remove(id);
         RemoveService(id);
         ForgetDecorVisits(id);
+        ForgetTrafficRoom(id);
         ResolveDecorAttachments(id);
         ResolveDemolitionObligations(id);
         _operations.Remove(id);

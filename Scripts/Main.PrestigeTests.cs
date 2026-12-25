@@ -40,6 +40,9 @@ public partial class Main
         Check(_prestigeHud.IsVisibleInTree() && _prestigeHud.Text.Contains("1/7") &&
             _prestigeHud.AccessibilityName.Contains("rank 1 of 7"), "Missing earned rank on the HUD.");
         Check(_moneyIcon.IsVisibleInTree() && _moneyIcon.Texture != null, "Missing money icon.");
+        var daytime = _weather.Texture;
+        var quietBell = _alerts.Icon;
+        Check(daytime != null && quietBell != null && Session.AnalyticsAlerts.Count == 0, "Daytime HUD icons.");
         Check(Theme.DefaultFont == ThemeDB.FallbackFont &&
             HeadingFont is FontVariation heading && heading.BaseFont == ThemeDB.FallbackFont, "UI font mismatch.");
         Check(Session.CareerGoal == 6 && Session.CareerDifficulty == "Relaxed", "Setup choices were not applied.");
@@ -82,8 +85,9 @@ public partial class Main
         await Press(Key.F7);
         Check(!PrestigeOpen && !BlocksWorldInput && _runner.Speed == 2, "F7 did not restore play.");
         SwitchSpeed(0);
-        OpenPauseMenu();
+        _pauseMenuButton.EmitSignal(BaseButton.SignalName.Pressed);
         await Layout();
+        Check(_menu.Visible && ClockHeld, "Pause icon did not open the menu.");
         _pausePrestige.EmitSignal(BaseButton.SignalName.Pressed);
         await Layout();
         Check(PrestigeOpen && !_menu.Visible && _runner.Speed == 0, "Pause menu route.");
@@ -98,6 +102,10 @@ public partial class Main
         Session = example;
         ResetSessionView();
         Refresh();
+        Check(_weather.Texture != null && _weather.Texture != daytime, "Midnight still shows the sun.");
+        Check(_alerts.Icon != null && (_alerts.Icon != quietBell) == (Session.AnalyticsAlerts.Count > 0),
+            "Alert indicator disagrees with the active issues.");
+        await Capture("night");
         _prestigeHud.EmitSignal(BaseButton.SignalName.Pressed);
         await Layout();
         var report = example.ProgressReport();

@@ -25,7 +25,7 @@ public partial class Main
         AddTool(bar, "demolish", "Demolish", "Remove transport or a room. Shift-click targets the room behind transport.");
         var tool = _toolButtons["demolish"];
         tool.Name = "DemolishRoom";
-        tool.Icon = DemolitionArt.Hammer();
+        tool.Icon = HudIcon("hammer", 32);
         tool.Alignment = HorizontalAlignment.Center;
         tool.CustomMinimumSize = new Vector2(0, 58);
         tool.AddThemeFontSizeOverride("font_size", 18);
@@ -53,7 +53,7 @@ public partial class Main
         scroll.AddChild(body);
         var title = new HBoxContainer();
         title.AddThemeConstantOverride("separation", 10);
-        title.AddChild(new TextureRect { Texture = DemolitionArt.Hammer(), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        title.AddChild(Glyph("hammer", 32, "e1ebff"));
         _removalTitle = Heading("", 30);
         _removalTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _removalTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;

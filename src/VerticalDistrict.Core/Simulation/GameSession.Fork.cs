@@ -57,6 +57,8 @@ public sealed partial class GameSession
         _todayArrivals = source._todayArrivals;
         _todayDepartures = source._todayDepartures;
         _todayAbandoned = source._todayAbandoned;
+        ForkDailyTraffic(source);
+        _liveDay = source.CaptureLiveActivity();
         _billing = source._billing;
         _currentPeriodFirstSequence = source._currentPeriodFirstSequence;
         _legacyFinanceThroughSequence = source._legacyFinanceThroughSequence;
@@ -153,5 +155,8 @@ public sealed partial class GameSession
             }
         }
         _presentationRevision = source._presentationRevision;
+        // Only sealed room activity values and immutable topology are shared.
+        // Dynamic occupant indexes, mutable lists and busy history stay private.
+        InheritPresentation(source);
     }
 }

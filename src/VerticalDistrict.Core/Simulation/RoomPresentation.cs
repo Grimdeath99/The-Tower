@@ -89,6 +89,9 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
     }
 }
 
+/// <summary>Door arrivals only. Physical service crews are counted separately from guests and members.</summary>
+public readonly record struct RoomActivityView(long RoomId, string State, int Present, int Capacity, int StaffInside);
+
 /// <summary>
 /// Immutable view of one room. Capacity counts visitors, never abstract staff allocations.
 /// A zero capacity means no supported ratio. Physical workers belong to their current job site.
@@ -101,6 +104,52 @@ public sealed record RoomPresentation(RoomInstance Room, RoomVisualProfile Profi
     public int Inside => Occupants.Count;
     public int VisitorsInside => Inside - StaffInside;
     public int OutsideQueue => WaitingOutside.Count;
+    internal int PassingVisitors { get; init; }
+    internal int PassingStaff { get; init; }
+    internal bool Fitting { get; init; }
+    internal bool Unassigned { get; init; }
+
+    // The inspector can describe a queue or a busy pump. Sprite occupancy and
+    // the live tower report always use the same physical people at the door.
+    public RoomActivityView LiveActivity
+    {
+        get
+        {
+            int present = VisitorsInside - PassingVisitors;
+            string state = State switch
+            {
+                RoomVisualState.Construction => "construction",
+                _ when Fitting => "construction",
+                RoomVisualState.Cleaning => "cleaning",
+                _ when Service is { Status: ServiceTaskStatus.InProgress,
+                    Kind: ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance } => "cleaning",
+                RoomVisualState.Vacant => "vacant",
+                _ when Unassigned => "vacant",
+                RoomVisualState.Closed or RoomVisualState.Maintenance or RoomVisualState.Dirty => "closed",
+                _ when !Powered => "closed",
+                _ when Capacity > 0 && 4L * present >= 3L * Capacity => "busy",
+                _ when present > 0 => "some",
+                _ => "quiet"
+            };
+            return new(Room.Id, state, present, Capacity, StaffInside - PassingStaff);
+        }
+    }
+
+    // Specialist art retains its own frames for housekeeping, equipment load
+    // and circulation. Rooms without dedicated cleaning art use closed lights.
+    public RoomVisualState SpriteState => Profile.Activity is RoomActivityPolicy.Plant
+        or RoomActivityPolicy.Dispatch or RoomActivityPolicy.Circulation or RoomActivityPolicy.Parking
+        || State is RoomVisualState.Dirty or RoomVisualState.Maintenance or RoomVisualState.Reserved
+        ? State : LiveActivity.State switch
+        {
+            "construction" => RoomVisualState.Construction,
+            "cleaning" when Hotel != null => RoomVisualState.Cleaning,
+            "cleaning" or "closed" => RoomVisualState.Closed,
+            "vacant" => RoomVisualState.Vacant,
+            "busy" => RoomVisualState.Busy,
+            "some" => RoomVisualState.SomePeople,
+            _ => RoomVisualState.Quiet
+        };
     public string Label => State switch
     {
         RoomVisualState.SomePeople when UtilityCatalog.IsRoom(Room.DefinitionId) => "Moderate load",

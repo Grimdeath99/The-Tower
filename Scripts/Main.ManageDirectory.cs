@@ -62,7 +62,8 @@ public partial class Main
         _manageSearch = new LineEdit
         {
             Name = "ManageSearch", PlaceholderText = "Find room, floor or name…", ClearButtonEnabled = true,
-            RightIcon = HudIcon("search",18,"89bade"), SizeFlagsHorizontal = SizeFlags.ExpandFill
+            TextureFilter = TextureFilterEnum.Linear, RightIcon = HudIcon("search",18,"89bade"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
         };
         _manageSearch.TextChanged += term => FilterDirectory(_directoryQuery with { Search = term });
         _manageSearch.TextSubmitted += _ =>
@@ -366,25 +367,12 @@ public partial class Main
         var address = Text(row.Address,14,active ? Accent : Ink);
         address.CustomMinimumSize = new(ScaledTextSize(48),0);
         line.AddChild(address);
-        var (icon,tint) = row.Model switch {
-            "Office" => ("office","9acbff"), "Home" => ("home","7ce4bc"), "Condo" => ("district","a3aaff"),
-            "Hotel" => ("service","d6b3fd"), "Service" => ("wrench","97c4ed"), "Shop" => ("storefront","fca699"),
-            "Food" => ("cup","ffd69b"), "Parking" => ("bus","85ddee"), "Utility" => ("bolt",Gold), _ => ("cube",Blue)
-        };
-        var venue = row.Model == "Leisure" ? Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Leisure : null;
-        if (venue != null) (icon, tint) = LeisureMark(venue);
-        if (row.Model == "Terminal" && Session.PresentationFor(row.RoomId).Room.DefinitionId == "subway")
-            (icon, tint) = ("subway", SubwayColor);
-        if (row.Model is "Service" or "PublicService" or "Security" or "Operations" &&
-            ServiceCatalog.Find(Session.PresentationFor(row.RoomId).Room.DefinitionId) is { } service)
-            (icon, tint) = ServiceMark(service);
-        if (row.Model == "Shop" && Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId).Shop is { } shop)
-            line.AddChild(ShopMark(shop.Icon,ScaledTextSize(22)));
-        else line.AddChild(Glyph(icon,ScaledTextSize(22),tint));
+        var facility = Catalog.Get(Session.PresentationFor(row.RoomId).Room.DefinitionId);
+        line.AddChild(FacilityMark(facility, ScaledTextSize(22)));
         var names = Column(0);
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill; names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         var main = Text(row.Name,15,active ? Accent : Ink); main.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        string meta = venue?.Group ?? (row.Name == row.Facility ? row.Category : row.Facility);
+        string meta = facility.Leisure?.Group ?? (row.Name == row.Facility ? row.Category : row.Facility);
         string metric = _directoryQuery.Sort.TrimStart('-') switch
         {
             "Condition" => $" · {row.Condition}%", "Cleanliness" => $" · {row.Cleanliness}%",

@@ -24,10 +24,11 @@ public partial class TowerCanvas
         }
         int work = service.IsOperations ? view.Workload : 0;
         int staff = Math.Max(0, (OwnerGame.Session.OperationFor(id)?.Staff ?? 0) - work);
-        string state = view.State switch
+        string state = view.SpriteState switch
         {
             RoomVisualState.Vacant => "vacant",
             RoomVisualState.Closed => "closed",
+            RoomVisualState.Busy when !service.IsOperations => "busy",
             _ when work > 0 || stations != 0 || view.VisitorsInside > 0 => "some",
             _ => "quiet"
         };

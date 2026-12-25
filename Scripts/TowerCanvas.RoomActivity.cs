@@ -16,7 +16,7 @@ public partial class TowerCanvas
             surface.DrawTexture(RoomSprites.Get("props-activity", variant), new Vector2(x + dx, b + dy));
 
         long id = view.Room.Id;
-        bool busy = view.State == RoomVisualState.Busy;
+        bool busy = view.SpriteState == RoomVisualState.Busy;
         int pulse = RoomPhase(id, 12, 4);
         // The small television sits in the same position in both showroom sizes.
         // Frame zero is part of the room itself, including on reduced motion.

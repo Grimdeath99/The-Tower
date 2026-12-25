@@ -25,7 +25,13 @@ public partial class TowerCanvas
                 ? LeisureArt.CinemaBuildFrame(progress, RoomMotion) : 0;
             return LeisureArt.Interior(d.Leisure!, frame, "construction", 0, view.Room.LegacyCinema);
         }
-        string state = view.State == RoomVisualState.Closed ? "closed" : view.VisitorsInside == 0 ? "quiet" : "some";
+        string state = view.SpriteState switch
+        {
+            RoomVisualState.Closed => "closed",
+            RoomVisualState.Busy => "busy",
+            RoomVisualState.SomePeople => "some",
+            _ => "quiet"
+        };
         if (state == "closed" && d.Id == "multiplex-cinema" && !view.Room.LegacyCinema)
             return LeisureArt.Interior(d.Leisure!, ClosedCinemaFrame(view), state, 0);
         int staff = OwnerGame.Session.OperationFor(view.Room.Id)?.Staff ?? 0;

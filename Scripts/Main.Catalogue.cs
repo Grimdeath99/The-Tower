@@ -212,7 +212,7 @@ public partial class Main
         else if (d.Office != null) PreviewSuiteLayouts(card, cardImage, d);
         var title = Row(6);
         title.MouseFilter = MouseFilterEnum.Ignore;
-        if (d.Shop is { } profile) title.AddChild(ShopMark(profile.Icon, 28));
+        if (d.Shop != null || d.Dining != null) title.AddChild(FacilityMark(d, 28));
         var name = Heading(card.AccessibilityName, 22);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;

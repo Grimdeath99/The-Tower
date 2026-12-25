@@ -102,22 +102,33 @@ public partial class Main
             _menu.SetInputAsHandled();
         };
         _menu.GetOkButton().Text = "Resume";
+        _menu.GetOkButton().Icon = HudIcon("play", 18, "80ebc6");
+        _menu.GetOkButton().TextureFilter = TextureFilterEnum.Linear;
         menu.AddChild(Heading("District paused", 30));
-        _pausePrestige = Button("Rankings", () => OpenPrestige());
+        _pausePrestige = PauseAction("Rankings", "star", () => OpenPrestige());
         menu.AddChild(_pausePrestige);
-        menu.AddChild(Button("Civic Center tutorial", () => { _menu.Hide(); RequestCivicCenter(); }));
-        menu.AddChild(Button("New district", () => { _menu.Hide(); OpenNewGame(); }));
-        menu.AddChild(Button("Save game", OpenSaveGame));
-        menu.AddChild(Button("Load game", OpenLoadGame));
-        _pauseSettings = Button("Settings", () => OpenSettings(SettingsOrigin.Pause));
+        menu.AddChild(PauseAction("Civic Center tutorial", "book", () => { _menu.Hide(); RequestCivicCenter(); }));
+        menu.AddChild(PauseAction("New district", "plus", () => { _menu.Hide(); OpenNewGame(); }));
+        menu.AddChild(PauseAction("Save game", "save", OpenSaveGame));
+        menu.AddChild(PauseAction("Load game", "folder", OpenLoadGame));
+        _pauseSettings = PauseAction("Settings", "settings", () => OpenSettings(SettingsOrigin.Pause));
         _pauseSettings.Name = "PauseSettings";
         menu.AddChild(_pauseSettings);
         BuildTitleReturn(menu);
-        menu.AddChild(Button("Save and quit", () => OpenSaveBrowser(true, () => GetTree().Quit()), "Saves first. If saving fails, the game stays open."));
-        foreach (var item in menu.GetChildren().OfType<Button>()) item.FocusMode = FocusModeEnum.All;
+        menu.AddChild(PauseAction("Save and quit", "power", () => OpenSaveBrowser(true, () => GetTree().Quit()), "Saves first. If saving fails, the game stays open."));
         InitializeInterfaceTextScaling();
         RefreshBindingHints();
     }
+    private Button PauseAction(string label, string icon, Action action, string hint = "")
+    {
+        var item = Button(label, action, hint);
+        item.Icon = HudIcon(icon, 22, icon switch { "star" => "ffc667", "power" => "ffad98", _ => "a9d8ff" });
+        item.FocusMode = FocusModeEnum.All;
+        item.Alignment = HorizontalAlignment.Left;
+        item.AddThemeConstantOverride("h_separation", 12);
+        return item;
+    }
+
     private void OpenNewGame() => _newGame.PopupCentered();
     private void OpenSelectedFacility()
     {
@@ -292,6 +303,7 @@ public partial class Main
             }
         }
         ObservePrestige();
+        TickTowerActivity(delta);
         TickAnalytics(delta);
         TickManage(delta);
         _hudTime += delta;
@@ -305,7 +317,7 @@ public partial class Main
         // Keep the selected portrait in step with the shutter between HUD updates.
         if (_propertyView?.Room.DefinitionId == "electronics" && !SimulationPaused && Canvas.ElectronicsMoving(_propertyView.Room.Id))
             _propertyPhoto.QueueRedraw();
-        if (!_smokeSession && _runner.Speed > 0 && !ClockHeld && !BlocksWorldInput)
+        if (!_smokeSession && _runner.Speed > 0 && !ClockHeld && (!BlocksWorldInput || ActivityOpen))
             AdvanceAutosaves(delta);
     }
 

@@ -6,8 +6,12 @@ public partial class TitleScreen
 {
     private Control _home = null!, _brand = null!;
     private Label _tagline = null!, _version = null!, _summary = null!, _warning = null!;
-    private readonly Button[] _buttons = new Button[6];
-    private readonly string[] _captions = ["Continue", "New Game", "Load Game", "Settings", "Credits", "Quit"];
+    private static readonly (string Caption, string Icon)[] MenuItems =
+    [
+        ("Continue", "play"), ("New Game", "plus"), ("Load Game", "folder"),
+        ("Settings", "settings"), ("Credits", "info"), ("Quit", "power")
+    ];
+    private readonly Button[] _buttons = new Button[MenuItems.Length];
     private float _textFactor = 1;
 
     private int TextSize(int size) => Mathf.RoundToInt(size * _textFactor);
@@ -63,9 +67,11 @@ public partial class TitleScreen
         for (int i = 0; i < _buttons.Length; i++)
         {
             int index = i;
+            var (caption, icon) = MenuItems[i];
             var button = new Button
             {
-                Name = _captions[i].Replace(" ", ""), Text = _captions[i], Icon = MenuIcon(i),
+                Name = caption.Replace(" ", ""), Text = caption,
+                Icon = Main.HudIcon(icon, 28, "ffffff"), TextureFilter = TextureFilterEnum.Linear,
                 Alignment = HorizontalAlignment.Left, FocusMode = FocusModeEnum.All,
                 MouseDefaultCursorShape = CursorShape.PointingHand
             };
@@ -91,8 +97,11 @@ public partial class TitleScreen
             {
                 if (button.Disabled || !button.HasFocus()) return;
                 var center = new Vector2(button.Size.X - 30, (int)button.Size.Y / 2);
-                for (int y = -2; y <= 2; y++)
-                    button.DrawRect(new Rect2(center + new Vector2(3 - 3 * Math.Abs(y), y * 3 - 1), new(5, 3)), Mint);
+                ReadOnlySpan<Vector2> chevron = [center + new Vector2(-2, -6),
+                    center + new Vector2(4, 0), center + new Vector2(-2, 6)];
+                button.DrawPolyline(chevron, Mint, 3, true);
+                button.DrawCircle(chevron[0], 1.5f, Mint, true, -1, true);
+                button.DrawCircle(chevron[^1], 1.5f, Mint, true, -1, true);
             };
             button.Pressed += () => Activate(index);
         }
@@ -257,38 +266,5 @@ public partial class TitleScreen
             }
             _shade.Size = new(left + _pageView.Size.X + 94, Size.Y);
         }
-    }
-
-    // Small single-colour pixel pictograms. The button theme supplies the interaction tint.
-    private static Texture2D MenuIcon(int index)
-    {
-        using var bitmap = Image.CreateEmpty(28, 28, false, Image.Format.Rgba8);
-        bitmap.Fill(Colors.Transparent);
-        void Rect(int x, int y, int w, int h, bool erase = false) =>
-            bitmap.FillRect(new Rect2I(x * 2, y * 2, w * 2, h * 2), erase ? Colors.Transparent : Colors.White);
-        switch (index)
-        {
-            case 0:
-                for (int i = 0; i < 5; i++) Rect(3 + 2 * i, 2 + i, 2, 10 - 2 * i);
-                break;
-            case 1:
-                Rect(6, 1, 2, 12); Rect(1, 6, 12, 2); break;
-            case 2:
-                Rect(0, 2, 6, 10); Rect(6, 4, 8, 8); Rect(1, 3, 4, 2, true);
-                Rect(1, 5, 12, 6, true); Rect(1, 6, 12, 1); break;
-            case 3:
-                Rect(6, 0, 2, 14); Rect(0, 6, 14, 2); Rect(2, 4, 10, 6); Rect(4, 2, 6, 10);
-                foreach (int i in new[] { 2, 10 }) foreach (int j in new[] { 2, 10 }) Rect(i, j, 2, 2);
-                Rect(5, 5, 4, 4, true); break;
-            case 4:
-                Rect(4, 1, 5, 1); Rect(3, 2, 7, 4); Rect(4, 6, 5, 1);
-                Rect(3, 8, 7, 1); Rect(2, 9, 9, 1); Rect(1, 10, 11, 3); break;
-            case 5:
-                Rect(6, 0, 2, 7);
-                foreach (var x in new[] { 1, 11 }) Rect(x, 4, 2, 6);
-                foreach (var x in new[] { 3, 9 }) { Rect(x, 2, 2, 2); Rect(x, 10, 2, 2); }
-                Rect(5, 12, 4, 2); break;
-        }
-        return ImageTexture.CreateFromImage(bitmap);
     }
 }

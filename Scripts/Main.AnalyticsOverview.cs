@@ -282,7 +282,7 @@ public partial class Main
     {
         var issues = VisibleIssues();
         var header = Row();
-        header.AddChild(Glyph("bell",20,issues.Length > 0 ? "ffad90" : Blue));
+        header.AddChild(Glyph(issues.Length > 0 ? "bell-active" : "bell", 20, issues.Length > 0 ? "ffad90" : Blue));
         header.AddChild(Heading("Alerts & insights",23));
         header.AddChild(Text(issues.Length + " active",15,issues.Length > 0 ? new Color("ffad90") : Muted));
         header.AddChild(Space());

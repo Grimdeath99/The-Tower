@@ -27,7 +27,7 @@ public partial class Main
          _lmServiceSchedule != _lmCurrent.ServiceSchedule || StopDraftChanged());
     private bool FleetLocked => _lmPending != FleetAction.None || FleetDirty;
 
-    private void OpenLiftManagement(int? bankId = null, int? carId = null)
+    private void OpenLiftManagement(int? bankId = null, int? carId = null, int? shaftId = null)
     {
         if (LiftManagementOpen || BlocksWorldInput) return;
         if (IsPlanning) { SetStatus("Finish or discard the blueprint before managing cars."); return; }
@@ -52,7 +52,7 @@ public partial class Main
             int id = bankId ?? SelectedBankId ?? _lmShafts[0].BankId;
             int? requested = carId ?? (id == SelectedBankId ? SelectedCarId : null);
             // Empty shafts use the original slot-one ID as their refit handle.
-            int? shaft = Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == requested)?.ShaftId ?? requested;
+            int? shaft = shaftId ?? Session.Transport.Cars.FirstOrDefault(c => c.BankId == id && c.CarId == requested)?.ShaftId ?? requested;
             int index = _lmShafts.FindIndex(e => e.BankId == id && e.Shaft.Id == shaft);
             if (index < 0) index = _lmShafts.FindIndex(e => e.BankId == id);
             LoadFleet(Math.Max(index, 0), requested);

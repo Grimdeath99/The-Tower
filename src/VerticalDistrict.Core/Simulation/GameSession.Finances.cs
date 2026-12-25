@@ -189,6 +189,7 @@ public sealed partial class GameSession
                 var result = World.ApplyOperatingTransaction(posting.Amount, Tick, posting.Category, posting.RoomId,
                     posting.Description, null, companyId);
                 if (!result.Success) throw new InvalidOperationException("A prevalidated financial posting failed: " + result.Message);
+                RecordActivityPosting(posting.Category, posting.Amount);
                 if (posting.Amount > 0) Activity = Activity with { Payments = Activity.Payments + 1 };
             }
             _todayRevenue = revenue; _todayExpenses = expenses;

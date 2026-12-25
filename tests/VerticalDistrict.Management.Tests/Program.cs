@@ -39,6 +39,7 @@ public static partial class Program
         RegisterManageEditCases(Test);
         RegisterDashboardAnalytics(Test);
         RegisterFloorReports(Test);
+        RegisterLiveRoomCases(Test);
         Test("Routines: failed first move-in releases capacity without charging rent", MissedMoveIn);
         Test("Routines: parking, an in-tower café trip and the original departure fee", ParkingVisit);
         Test("Routines: free restroom capacity, closing, assignment integrity and return route", ServiceBreak);
@@ -240,9 +241,11 @@ public static partial class Program
         var (game, room) = TenantTower("hotel-room");
         Until(game, () => game.HotelBookingFor(room)?.Status == HotelBookingStatus.Reserved, 16 * 3600, "Hotel never accepted a ready reservation");
         Check(game.PresentationFor(room) is { State: RoomVisualState.Reserved, Inside: 0 }, "A reservation invented a guest inside.");
+        Check(game.RoomActivity()[room].Present == 0, "A reserved bed was counted before check-in.");
         var booking = game.HotelBookingFor(room)!; Succeed(game.SetPrice(room, booking.AgreedNightlyPriceMinor * 2));
         Until(game, () => game.HotelBookingFor(room)?.Status == HotelBookingStatus.CheckedIn, 1200, "Guest never physically checked into the assigned room");
         var checkedIn = game.HotelBookingFor(room)!;
+        Check(game.RoomActivity()[room] is { Present: 1, StaffInside: 0 }, "Missing real check-in.");
         Check(game.World.Ledger.Single(e => e.Category == "Sales.Hotel").AmountMinor == booking.AgreedNightlyPriceMinor * booking.Nights,
             "Hotel charged an edited price or the wrong stay length.");
         Check(game.HotelStateFor(room) == HotelReadiness.Occupied && game.HotelBookings.Count(b => b.RoomId == room && b.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn) == 1,
@@ -254,6 +257,9 @@ public static partial class Program
         Check(game.HotelStateFor(room) is HotelReadiness.Dirty or HotelReadiness.Cleaning, "Dirty checkout was resold as available inventory.");
         Check(Restore(game).PresentationFor(room).State is RoomVisualState.Dirty or RoomVisualState.Cleaning,
             "Checkout readiness changed on load.");
+        Until(game, () => game.RoomCareFor(room)?.Status == ServiceTaskStatus.InProgress, 7200, "No cleaner arrived.");
+        Check(game.RoomActivity()[room] is { Present: 0, StaffInside: 1, State: "cleaning" },
+            "The housekeeping crew was counted as a guest.");
         Until(game, () => game.HotelStateFor(room) == HotelReadiness.Available, 7200, "Physical cleaning never returned the room to available inventory");
         Check(game.ServiceTasks.Any(t => t.RoomId == room && t.Status == ServiceTaskStatus.Completed), "Hotel became clean without a completed worker task.");
     }

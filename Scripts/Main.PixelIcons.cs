@@ -8,7 +8,6 @@ public partial class Main
 
     // Keep the dollar shape independent of typeface and scale it with the note.
     private const string CashIconSvg = """
-        <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
           <defs>
             <linearGradient id="mint" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0" stop-color="#65f5ac"/>
@@ -23,21 +22,112 @@ public partial class Main
             C14.1 23.8 12.6 23.2 11.5 22.2L13 20.1C14.3 21.1 15.6 21.6 17 21.6
             C18.5 21.6 19.4 21 19.4 20.1C19.4 17.5 11.9 19 11.9 13.9
             C11.9 11.9 13.4 10.4 15.8 10Z"/>
-        </svg>
         """;
 
-    // Work on a small integer grid. Icons stay crisp on the inspector and at double size on the build rail.
-    private static Texture2D HudIcon(string name, int size, string color = "e1ebff")
+    // The gap between shoulders lets the HUD background outline the front figure.
+    private const string PopulationIconSvg = """
+          <defs>
+            <linearGradient id="blue" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0" stop-color="#afd7fc"/>
+              <stop offset="1" stop-color="#9bc7f1"/>
+            </linearGradient>
+          </defs>
+          <g fill="url(#blue)">
+            <circle cx="12" cy="11.25" r="4.65"/>
+            <circle cx="23.25" cy="11.9" r="4.35"/>
+            <path d="M19.2 18.5 C24.3 17.4 31.2 19.5 31.2 23.3 V25
+              Q31.2 26.6 29.6 26.6 H23 V23.5 Q23 20.45 19.2 18.5Z"/>
+            <path d="M2.8 23.6 C2.8 15.9 21.3 15.9 21.3 23.6 V25.7
+              Q21.3 27.4 19.6 27.4 H4.5 Q2.8 27.4 2.8 25.7Z"/>
+          </g>
+        """;
+
+    private const string SatisfactionIconSvg = """
+          <circle cx="17" cy="17" r="14" fill="#tint"/>
+          <g fill="#092335">
+            <circle cx="12" cy="14" r="1.7"/>
+            <circle cx="22" cy="14" r="1.7"/>
+          </g>
+          <path d="M10.5 20 C13.3 25.2 20.7 25.2 23.5 20"
+                fill="none" stroke="#092335" stroke-width="2.4" stroke-linecap="round"/>
+        """;
+
+    private const string RatingStarSvg = """
+          <path fill="#tint" d="M15.6 3.5 Q17 .8 18.4 3.5 L22.1 11 L30.4 12.2
+            Q33.4 12.7 31.2 14.8 L25.2 20.6 L26.6 28.9 Q27.1 31.9 24.4 30.5
+            L17 26.6 L9.6 30.5 Q6.9 31.9 7.4 28.9 L8.8 20.6 L2.8 14.8
+            Q.6 12.7 3.6 12.2 L11.9 11Z"/>
+        """;
+
+    private const string SunIconSvg = """
+          <circle cx="17" cy="17" r="8" fill="#tint"/>
+          <path d="M17 2 V5 M17 29 V32 M2 17 H5 M29 17 H32
+                   M6.4 6.4 L8.5 8.5 M25.5 25.5 L27.6 27.6
+                   M6.4 27.6 L8.5 25.5 M25.5 8.5 L27.6 6.4"
+                fill="none" stroke="#tint" stroke-width="2.8" stroke-linecap="round"/>
+        """;
+
+    private const string MoonIconSvg = """
+          <path fill="#tint" d="M14.7 3.2 C7.7 4.5 2.8 10.1 2.8 17.1
+            A14.2 14.2 0 0 0 30 22.8 Q30.5 21.3 29 21.8
+            A12.3 12.3 0 0 1 15.7 4.6 Q16.5 2.9 14.7 3.2Z"/>
+          <path fill="#eef5ff" d="M24 2 Q24.9 6.7 29.5 7.5 Q24.9 8.3 24 13
+            Q23.1 8.3 18.5 7.5 Q23.1 6.7 24 2Z"/>
+          <circle cx="29.5" cy="15.7" r="1.5" fill="#tint"/>
+        """;
+
+    private const string BellShape = """
+          <path fill="#tint" d="M14.5 5.5 V5 A2.5 2.5 0 0 1 19.5 5 V5.5
+            C24.3 6.6 27 10.5 27 15 V17 C27 21.8 30.5 22.1 30.5 24.5
+            Q30.5 26.4 28 26.4 H6 Q3.5 26.4 3.5 24.5 C3.5 22.1 7 21.8 7 17 V15
+            C7 10.5 9.7 6.6 14.5 5.5Z M13 28.5 H21 C20.3 33.3 13.7 33.3 13 28.5Z"/>
+        """;
+    private const string ActiveBellSvg = BellShape + """
+          <circle cx="26" cy="8" r="5.8" fill="#ff544e" stroke="#271e2b" stroke-width="2.4"/>
+        """;
+
+    private const string PauseMenuIconSvg = """
+          <circle cx="17" cy="17" r="15" fill="#tint"/>
+          <rect x="10.5" y="9.5" width="4.6" height="15" rx="1.4" fill="#0c192b"/>
+          <rect x="18.9" y="9.5" width="4.6" height="15" rx="1.4" fill="#0c192b"/>
+        """;
+
+    private static string MenuArtwork(string name) => name switch
     {
-        var key = (name, size, name == "cash" ? "" : color);
+        "cash" => CashIconSvg,
+        "population" => PopulationIconSvg,
+        "smile" => SatisfactionIconSvg,
+        "rating-star" or "star" => RatingStarSvg,
+        "sun" => SunIconSvg,
+        "moon" => MoonIconSvg,
+        "bell" => BellShape,
+        "bell-active" => ActiveBellSvg,
+        "pause-menu" => PauseMenuIconSvg,
+        _ => MenuGlyph(name)
+    };
+
+    // SVGs are rasterized on the UI thread only once per size and tint.
+    internal static Texture2D HudIcon(string name, int size, string color = "e1ebff")
+    {
+        var key = (name, size, name is "cash" or "population" or "hammer" ? "" : color);
         if (HudTextures.TryGetValue(key, out var cached)) return cached;
-        if (name == "cash")
-        {
-            using var note = new Image();
-            if (note.LoadSvgFromString(CashIconSvg, size / 34f) == Error.Ok)
-                return HudTextures[key] = ImageTexture.CreateFromImage(note);
-            // Custom engine builds without SVG support can use the existing grid glyph.
-        }
+        string body = MenuArtwork(name).Replace("#tint", "#" + color);
+        return HudTextures[key] = MenuTexture(body, size, fallback: name, color: color);
+    }
+
+    internal static ImageTexture MenuTexture(string svgBody, int size, int viewBox = 34,
+        string fallback = "cube", string color = "e1ebff")
+    {
+        using var icon = new Image();
+        var svg = $"<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{size}' viewBox='0 0 {viewBox} {viewBox}'>{svgBody}</svg>";
+        if (svgBody.Length != 0 && icon.LoadSvgFromString(svg) == Error.Ok)
+            return ImageTexture.CreateFromImage(icon);
+        // Keep the original grid artwork for engine builds without SVG support.
+        return GridIcon(fallback, size, color);
+    }
+
+    private static ImageTexture GridIcon(string name, int size, string color)
+    {
         using var pixels = Image.CreateEmpty(20, 20, false, Image.Format.Rgba8);
         pixels.Fill(Colors.Transparent);
         Color ink = new(color), shade = ink.Darkened(.32f), bright = ink.Lightened(.32f);
@@ -206,7 +296,7 @@ public partial class Main
                 Fill(9,6,2,8); Fill(3,2,5,2); Fill(4,4,6,3); Fill(6,7,4,1);
                 Fill(13,4,5,3); Fill(11,6,6,3); Fill(11,9,4,1); Fill(5,12,10,2,bright);
                 Fill(6,14,8,4); Fill(7,18,6,1,shade); break;
-            case "people":
+            case "population": case "people":
                 foreach (int x in new[] {4,15}) { Disc(x,7,2,shade); Fill(x-3,11,7,5,shade); }
                 Disc(10,6,3,bright); Fill(6,11,9,6); Fill(5,13,11,4); Fill(8,10,5,1); break;
             case "dollar": case "cash":
@@ -218,7 +308,7 @@ public partial class Main
                 Fill(6,7,2,2,Colors.Transparent); Fill(12,7,2,2,Colors.Transparent);
                 Fill(5,11,10,2,Colors.Transparent); Fill(7,13,6,1,Colors.Transparent); break;
             case "status": Disc(10,10,6); Disc(9,8,2,bright); break;
-            case "star":
+            case "rating-star": case "star":
                 for (var y=1; y<8; y++) Fill(10-y/2,y,1+2*(y/2),1);
                 for (var y=0;y<6;y++) Fill(1+y,7+y,19-2*y,1);
                 for (var y=0;y<6;y++) { Fill(6-y/2,12+y,6-y,1); Fill(9+y,12+y,6-y/2,1); }
@@ -234,9 +324,10 @@ public partial class Main
                 break;
             case "moon":
                 Disc(10,10,8); Disc(13,7,6,Colors.Transparent); break;
-            case "bell":
+            case "bell-active": case "bell":
                 Disc(10,8,5); Fill(5,8,11,6); Fill(3,13,15,2); Fill(9,16,3,2); Fill(9,1,3,2);
-                Disc(15,5,3,new Color("ed524c")); break;
+                if (name == "bell-active") Disc(15,5,3,new Color("ed524c"));
+                break;
             case "chart":
                 Fill(3,13,3,5); Fill(8,10,3,8); Fill(13,7,3,11);
                 Stroke(2,10,7,5); Stroke(7,5,10,7); Stroke(10,7,16,1); Fill(13,1,4,1); Fill(16,1,1,4); break;
@@ -247,7 +338,7 @@ public partial class Main
                 foreach(int i in new[] {2,13}) foreach(int j in new[] {2,13})
                 { Fill(i,j==2 ? 2 : 16,5,2); Fill(i==2 ? 2 : 16,j,2,5); }
                 break;
-            case "pause": Fill(4,3,4,14); Fill(12,3,4,14); break;
+            case "pause-menu": case "pause": Fill(4,3,4,14); Fill(12,3,4,14); break;
             case "play": Triangle(6,3,7); break;
             case "fast": Triangle(3,4,6); Triangle(10,4,6); break;
             case "fastest": Triangle(1,5,5); Triangle(7,5,5); Triangle(13,5,5); break;
@@ -281,6 +372,6 @@ public partial class Main
             default: Outline(3,3,14,14); break;
         }
         pixels.Resize(size, size, Image.Interpolation.Nearest);
-        return HudTextures[key] = ImageTexture.CreateFromImage(pixels);
+        return ImageTexture.CreateFromImage(pixels);
     }
 }

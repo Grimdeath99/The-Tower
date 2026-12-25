@@ -2,7 +2,7 @@ using Godot;
 
 namespace VerticalDistrict.Game;
 
-internal partial class LiftManagementWindow : Window
+internal partial class DistrictShortcutWindow : Window
 {
     internal Func<InputEventKey, bool>? OnShortcut;
 

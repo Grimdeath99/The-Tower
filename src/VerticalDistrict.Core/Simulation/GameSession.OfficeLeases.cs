@@ -65,7 +65,7 @@ public sealed partial class GameSession
             {
                 s.VacantSeconds++;
                 var op = _operations[s.RoomId];
-                if (!op.Open) continue;
+                if (!op.Open || !AutoVisits(s.RoomId)) continue;
                 var d = s.Design;
                 long wait = SearchTime(d, op.PriceMinor);
                 // Listing begins during fit-out. A cheaper offer keeps elapsed search

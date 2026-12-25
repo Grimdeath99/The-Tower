@@ -142,7 +142,7 @@ public partial class Main
         var icon = new TextureRect { Name = "Pictogram", CustomMinimumSize = new Vector2(42, 42),
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-            MouseFilter = MouseFilterEnum.Ignore, Texture = HudIcon(symbol, 42) };
+            MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear, Texture = HudIcon(symbol, 42) };
         tile.AddChild(icon);
         body.AddChild(tile);
         var captions = Column(4);
@@ -485,8 +485,7 @@ public partial class Main
     {
         var info = Column(5);
         var title = Row(6);
-        title.AddChild(new TextureRect { Texture = HudIcon("service", 22, "76dcff"),
-            MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        title.AddChild(Glyph("service", 22, "76dcff"));
         var heading = Heading("Housekeeping", 21);
         heading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;

@@ -86,6 +86,7 @@ public sealed partial class GameSession
             var activity = ServiceActivity(kind);
             var depot = ChooseDepot(task, target, kind, activity, liftCrew);
             if (depot == null) continue;
+            SkipReservedPassengerIds();
             if (_nextPersonId == long.MaxValue)
             {
                 BlockUnclaimedTask(task, "No further worker identities are available.");

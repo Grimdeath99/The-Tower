@@ -45,7 +45,7 @@ public sealed partial class GameSession
         }
     }
 
-    private ServiceVisit? ChooseService(string kind, RoomInstance from, RoomInstance home, long personId, long returnBy)
+    private ServiceVisit? ChooseService(string kind, RoomInstance from, RoomInstance home, long personId, long returnBy, long? requestedRoom = null)
     {
         if (_nextVisit == long.MaxValue) return null;
         ServiceVisit? best = null;
@@ -53,6 +53,8 @@ public sealed partial class GameSession
         (long Id, string Reason)? refused = null;
         foreach (var f in _facilities.Values)
         {
+            if (requestedRoom.HasValue ? f.RoomId != requestedRoom.Value :
+                _people.ContainsKey(personId) ? !AutoVisits(f.RoomId) : !ExternalDemand(f.RoomId)) continue;
             if (!HandlesVisit(f.DefinitionId, kind) || f.Paused || !OnShift(f)) continue;
             var d = ServiceCatalog.Find(f.DefinitionId)!;
             var op = _operations[f.RoomId];
@@ -89,11 +91,11 @@ public sealed partial class GameSession
 
     // One visitor decision per opportunity, independent of how many copies were built.
     // The host creates the wallet, customer identity and authoritative public journey.
-    internal bool ServiceArrival(string kind, RoomInstance? terminal = null)
+    internal bool ServiceArrival(string kind, RoomInstance? terminal = null, long? requestedRoom = null)
     {
         if (Entrance is not { } door || kind == "daycare") return false;
         long id = _nextPersonId;
-        if (ChooseService(kind, terminal ?? door, door, id, Tick + 3 * 3600) is not { } visit) return false;
+        if (ChooseService(kind, terminal ?? door, door, id, Tick + 3 * 3600, requestedRoom) is not { } visit) return false;
         if (terminal == null) CountCandidate();
         if (Spawn(Room(visit.RoomId)!, terminal == null ? "Customer" : "Tourist", 0, terminal?.Floor, terminal?.X) != id)
             return false;
@@ -139,7 +141,7 @@ public sealed partial class GameSession
         if (_publicSites == 0) return;
         foreach (var p in _people.Values.ToArray())
         {
-            if (p.Role is not ("Guest" or "Owner" or "Resident" or "Worker") ||
+            if (!AutoVisits(p.RoomId) || p.Role is not ("Guest" or "Owner" or "Resident" or "Worker") ||
                 p.Activity != PersonActivity.Visiting || HotelTrayFor(p.Id) != null || _serviceVisits.ContainsKey(p.Id) || _outings.ContainsKey(p.Id)
                 || p.ActionAt <= Tick + 300 || BusinessActorMustLeave(p) || OwnershipActorMustLeave(p)) continue;
             bool morning = Hour == 8 && Minute == p.Id % 15;

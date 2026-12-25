@@ -94,7 +94,7 @@ public sealed partial class GameSession
         if (!_wallets.TryGetValue(personId, out var wallet) || wallet.BalanceMinor - CommittedFunds(personId) < price)
             return Refuse("Insufficient guest budget.");
 
-        foreach (var target in World.Rooms.Where(r => r.DefinitionId == design && HotelFacilityReady(r.Id))
+        foreach (var target in World.Rooms.Where(r => r.DefinitionId == design && AutoVisits(r.Id) && HotelFacilityReady(r.Id))
             .OrderBy(r => _hotelOrders.Values.Count(o => o.FacilityId == r.Id && o.Open))
             .ThenBy(r => Math.Abs(r.Floor - home.Floor) * 20 + Math.Abs(r.X - home.X)).ThenBy(r => r.Id))
         {
@@ -323,7 +323,7 @@ public sealed partial class GameSession
             return;
         foreach (var person in _people.Values.Where(p => p.Role == "Guest" && p.Activity == PersonActivity.Visiting).ToArray())
         {
-            if (OutingFor(person.Id) != null || HotelOrderFor(person.Id) != null || _serviceVisits.ContainsKey(person.Id) ||
+            if (!AutoVisits(person.RoomId) || OutingFor(person.Id) != null || HotelOrderFor(person.Id) != null || _serviceVisits.ContainsKey(person.Id) ||
                 BookingForPerson(person.Id) is not { Status: HotelBookingStatus.CheckedIn } stay) continue;
             if (Hour == 17 && Minute == person.Id % 30 &&
                 _hotelOrders.Values.FirstOrDefault(o => o.BookingId == stay.Id && o.Day == Day && o.PersonId == person.Id &&

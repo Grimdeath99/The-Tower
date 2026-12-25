@@ -148,7 +148,7 @@ public partial class Main
         var summary = RoomSprites.ValidateCatalog(Catalog);
         Canvas.VerifyHotelFrames(check);
         var sheets = new HashSet<Texture2D>();
-        int suites = 0;
+        int suites = 0, leisureRooms = 0, serviceRooms = 0, decorRooms = 0;
         var original = Session;
         try
         {
@@ -172,8 +172,16 @@ public partial class Main
                     check(Session.Transport.InstallBank(new(1,16,0,1,[0,1])).Success,"Machinery fixture");
                 var built = Session.BuildRoom(d.Id, 10, floor);
                 check(built.Success, $"{d.Id}: {built.Message}");
+                var placed = Session.RoomActivity()[built.EntityId!.Value];
+                if (d.Office != null || d.Service is { IsLegacy: false } || d.Leisure != null || DecorCatalog.IsSmallRoom(d.Id))
+                    check(placed is { State: "construction", Present: 0 }, "Live fit-out " + d.Id);
+                if (d.Leisure != null) leisureRooms++;
+                if (d.Service != null) serviceRooms++;
+                if (DecorCatalog.IsRoom(d.Id)) decorRooms++;
                 if (d.Utility!=null || d.Office != null || d.Service != null || d.Leisure != null) Session.Advance(60);
                 var view = Session.PresentationFor(built.EntityId!.Value);
+                check(view.LiveActivity == Session.RoomActivity()[view.Room.Id] &&
+                    view.LiveActivity.Present == 0, "Room presence before arrival " + d.Id);
                 if (d.Id == "office-media-duplex") VerifyBroadcastOfficeSprites(d, view, check);
                 else if (d.Office != null)
                 {
@@ -217,6 +225,8 @@ public partial class Main
         }
 
         long bytes = sheets.Sum(s => 4L * s.GetWidth() * s.GetHeight());
+        check(suites > 0 && leisureRooms > 0 && serviceRooms > 0 && decorRooms > 0, "Missing installed room pack");
+        GD.Print($"LIVE_ROOM_ART_PASS {suites + 2} office, {leisureRooms} leisure, {serviceRooms} service and {decorRooms} decor designs.");
         GD.Print($"ROOM_SPRITES: {summary} Preview and live samples use {sheets.Count} shared sheets ({bytes / 1048576d:F1} MiB RGBA8).");
     }
 }
