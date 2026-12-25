@@ -29,6 +29,8 @@ public partial class Main
         AddChild(_browser);
         _managementWindows.Add(_browser);
         _browser.Build(_saves, Theme);
+        GetWindow().FilesDropped += OnSaveFilesDropped;
+        _browser.FilesDropped += OnSaveFilesDropped;
         var veil = new ColorRect { Color = new("010a18af"), Visible = false };
         AddChild(veil);
         veil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -41,6 +43,18 @@ public partial class Main
 
     private void OpenSaveGame() => OpenSaveBrowser(true);
     private void OpenLoadGame() => OpenSaveBrowser(false);
+
+    private void OnSaveFilesDropped(string[] files)
+    {
+        if (files.Length != 1 || !string.Equals(Path.GetExtension(files[0]), ".vdsave", StringComparison.OrdinalIgnoreCase)
+            || SettingsActive) return;
+        if (!_browser.Visible)
+        {
+            if (!_initialized) TitleMenu?.OpenLoadFromHome();
+            else if (!BlocksWorldInput || _menu.Visible) OpenLoadGame();
+        }
+        if (_browser.Visible) _browser.OfferImport(files[0]);
+    }
 
     private void RestorePauseMenu(Control focus)
     {

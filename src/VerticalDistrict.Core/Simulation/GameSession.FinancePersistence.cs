@@ -4,7 +4,7 @@ namespace VerticalDistrict.Core.Simulation;
 
 public sealed partial class GameSession
 {
-    private void RestoreFinances(FinanceSnapshot? saved, bool legacy)
+    private void RestoreFinances(FinanceSnapshot? saved, bool legacy, bool beforeWorldwide)
     {
         if (legacy)
         {
@@ -40,11 +40,11 @@ public sealed partial class GameSession
         Require(_currentPeriodFirstSequence >= 1 && _currentPeriodFirstSequence <= World.Ledger.Count + 1L
             && _currentPeriodFirstSequence == (_financialPeriods.Count == 0 ? 1 : previousEnd + 1), "Invalid current financial period boundary.");
         ValidateFinancialEntries();
-        RestorePendingBilling(saved.PendingBatches);
+        RestorePendingBilling(saved.PendingBatches, beforeWorldwide);
         ValidateFinancialCaches(false);
     }
 
-    private void RestorePendingBilling(PendingBillingBatch[] batches)
+    private void RestorePendingBilling(PendingBillingBatch[] batches, bool beforeWorldwide)
     {
         Require(batches.LongLength == Day - 1 - _billing.LastSettledDay,
             "Outstanding billing periods are missing or repeated.");
@@ -55,6 +55,7 @@ public sealed partial class GameSession
                 && batch.DueTick == checked(FirstBillingTick + (batch.Day - 1) * 86400) && batch.DueTick <= Tick
                 && batch.Obligations != null && batch.Obligations.Length >= 1
                 && batch.Obligations.Length <= checked(World.Rooms.Count * 3 + 1 + World.SiteWidth * (ConstructionWorld.MaxFloor + 1) / 3), "Invalid outstanding billing period.");
+            if (beforeWorldwide) batch = batch with { CountryRates = true };
             var identities = new HashSet<(long?, string)>();
             var lanes = new HashSet<string>();
             for (var obligationIndex = 0; obligationIndex < batch.Obligations.Length; obligationIndex++)
@@ -78,10 +79,12 @@ public sealed partial class GameSession
                 Require(obligation.RoomId.HasValue && Room(obligation.RoomId.Value) is { }, "A pending bill references a missing room.");
                 var room = Room(obligation.RoomId.Value)!;
                 var rule = Rules.For(room.DefinitionId)!;
+                long upkeep = batch.CountryRates && LocalRoomCatalog.Find(room.DefinitionId) is { IsNew: false } old
+                    ? old.CostMinor / 200 : rule.UpkeepMinor;
                 var valid = obligation.Category switch
                 {
                     "Operations.FacilityUpkeep" => obligation.AmountMinor < 0
-                        && obligation.AmountMinor == -rule.UpkeepMinor - PieceUpkeep(room.Id),
+                        && obligation.AmountMinor == -upkeep - PieceUpkeep(room.Id),
                     "Operations.Wages" => rule.StaffSalaryMinor > 0 && obligation.AmountMinor < 0
                         && obligation.AmountMinor >= checked(-20 * rule.StaffSalaryMinor)
                         && obligation.AmountMinor % rule.StaffSalaryMinor == 0,

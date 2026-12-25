@@ -17,7 +17,7 @@ internal static class StopScheduleCases
             return world;
         }
 
-        cases.Add(("Timed stops: incoming tick invalidates paths and dwell estimates on uneven days", () =>
+        cases.Add(("Timed stops: incoming tick updates routes without charging for unused stops", () =>
         {
             const int day = 997;
             var world = Tower(15);
@@ -25,9 +25,10 @@ internal static class StopScheduleCases
             Pass(t.InstallBank(express.Definition(1, x, 0, 15, 1, [])));
             var plan = new StopSchedule([0, 5], [0, 5, 10], [0, 15], [0, 10]);
             Apply(t, 1, plan);
+            int direct = 10 * express.TravelTicksPerFloor + 2 * express.DoorTicks + t.Ruleset.ExpectedElevatorWaitTicks;
             foreach (var (hour, expected, seconds) in new (int, int[], int?)[]
-                { (0, plan.Night, 380), (6, plan.Morning, null), (11, plan.Lunch, 560),
-                  (15, plan.Evening, null), (21, plan.Night, 380), (24, plan.Night, 380), (30, plan.Morning, null) })
+                { (0, plan.Night, direct), (6, plan.Morning, null), (11, plan.Lunch, direct),
+                  (15, plan.Evening, null), (21, plan.Night, direct), (24, plan.Night, direct), (30, plan.Morning, null) })
             {
                 int boundary = (hour * day + 23) / 24;
                 var prior = t.Cars.Single().Stops;
@@ -38,7 +39,7 @@ internal static class StopScheduleCases
                 Check(!car.Changing && car.Stops.SequenceEqual(expected) && car.RunningStops.SequenceEqual(expected) &&
                     t.PublicTripSeconds(0, x, 10, x) == seconds && t.CanTravelStepFree(0, x, 10, x) == seconds.HasValue &&
                     t.CanAccessAny(0, x, x, [10], TransportActivity.Public) == seconds.HasValue,
-                    $"Stale route, access or departure dwells at hour {hour}.");
+                    $"Stale route, access or trip estimate at hour {hour}.");
             }
         }));
 
@@ -106,43 +107,49 @@ internal static class StopScheduleCases
                 "The lobby's open space was treated as a supported door.");
         }));
 
-        cases.Add(("Timed stops: boarding edit drains accepted riders through original intermediate doors", () =>
+        cases.Add(("Timed stops: closing doors retain accepted riders and both requested destinations", () =>
         {
             var world = Tower(15);
             var t = new TransportSystem(world);
             Pass(t.InstallBank(express.Definition(1, x, 0, 15, 1, [5, 10])));
             Pass(t.RequestJourney(1, 0, x, 5, x));
             Pass(t.RequestJourney(2, 0, x, 10, x));
-            Advance(t, 50);
+            Advance(t, 5);
             Check(!t.ConfigureCar(1, 1, [0, 10], null, allDayStops: true).Success,
-                "A fixed route was edited while boarding.");
+                "A fixed route was edited with riders aboard.");
             var later = new StopSchedule([0, 15], [5, 15], [5, 10], [0, 5, 10, 15]);
             Apply(t, 1, later);
-            Check(t.Cars.Single() is { Changing: false, RemainingTicks: 130, PassengerCount: 2 },
-                "A future-only edit disturbed boarding.");
+            Check(t.Cars.Single() is { Changing: false, State: CarState.Closing, RemainingTicks: 2, PassengerCount: 2 },
+                "A future-only edit disturbed the closing doors.");
             Apply(t, 1, later with { Night = [10, 15] });
             var car = t.Cars.Single();
-            Check(car is { Changing: true, State: CarState.Boarding, TargetFloor: 5, RemainingTicks: 130, PassengerCount: 2 }
+            Check(car is { Changing: true, State: CarState.Closing, Floor: 0, RemainingTicks: 2, PassengerCount: 2 }
                 && car.Stops.SequenceEqual([10, 15]) && car.RunningStops.SequenceEqual([0, 5, 10, 15]) &&
                 !t.CanReach(0, x, 5, x) && !t.CanReach(10, x, 15, x),
                 "A draining car changed its route or remained publicly available.");
             Pass(t.RequestJourney(3, 10, x, 15, x));
             t = Reload(world, t);
-            Advance(t, 280);
+            // Dispatch on tick 7, travel ten ticks, then open and unload at F5.
+            Advance(t, 20);
             Check(t.JourneyFor(1)?.State == JourneyState.Arrived && t.JourneyFor(2)?.State == JourneyState.Riding &&
                 t.JourneyFor(3)?.State == JourneyState.Unreachable &&
-                t.Cars.Single() is { Changing: true, Floor: 5, RemainingTicks: 180, TargetFloor: 10 },
-                "The old intermediate landing or its dwell was skipped.");
-            Advance(t, 490);
+                t.Cars.Single() is { Changing: true, Floor: 5, State: CarState.Boarding, RemainingTicks: 1 },
+                "The first passenger missed their requested landing or its door cycle.");
+            Advance(t, 28);
+            Check(t.Cars.Single() is { State: CarState.Traveling, TargetFloor: 10, RemainingTicks: 5 },
+                "The second passenger did not continue to their stop.");
             var restored = Reload(world, t);
             foreach (var run in new[] { t, restored })
             {
-                Advance(run, 559);
+                Advance(run, 35);
                 Check(run.JourneyFor(2)?.State == JourneyState.Riding, "Passenger left before the original arrival.");
-                Advance(run, 560);
-                Check(run.JourneyFor(2)?.State == JourneyState.Arrived && !run.Cars.Single().Changing &&
-                    run.CanReach(10, x, 15, x), "New route failed to open at the final landing.");
-                Advance(run, 850);
+                Advance(run, 36);
+                Check(run.JourneyFor(2)?.State == JourneyState.Arrived && run.Cars.Single().Changing,
+                    "The second passenger missed their stop or the route switched before the doors closed.");
+                Advance(run, 39);
+                Check(!run.Cars.Single().Changing && run.CanReach(10, x, 15, x),
+                    "New route failed to open at the final landing.");
+                Advance(run, 60);
                 Check(run.JourneyFor(3)?.State == JourneyState.Arrived, "The retained request was never retried.");
             }
             Check(Save(t) == Save(restored), "Reload changed a ride in progress.");
@@ -150,20 +157,21 @@ internal static class StopScheduleCases
 
         cases.Add(("Timed stops: two switches during a long journey use the latest route", () =>
         {
-            const int day = 719;
+            // Morning, Lunch and Evening start on ticks 14, 25 and 34 during the same ride.
+            const int day = 54;
             var world = Tower(15);
             var t = new TransportSystem(world, ticksPerDay: day);
             Pass(t.InstallBank(express.Definition(1, x, 0, 15, 1, [])));
             var plan = new StopSchedule([0, 5], [0, 10], [5, 15], [0, 15]);
             Apply(t, 1, plan);
             Pass(t.RequestJourney(1, 0, x, 15, x));
-            Advance(t, 340);
+            Advance(t, 26);
             var car = t.Cars.Single();
-            Check(car is { Changing: true, TargetFloor: 15, RemainingTicks: 140 } &&
+            Check(car is { Changing: true, TargetFloor: 15, RemainingTicks: 11 } &&
                 car.Stops.SequenceEqual(plan.Lunch) && car.RunningStops.SequenceEqual(plan.Night),
                 "A second switch changed the occupied segment or left a stale plan.");
             t = Reload(world, t, day: day);
-            Advance(t, 480);
+            Advance(t, 43);
             Check(t.Cars.Single() is { Changing: false, Floor: 15 } && t.CanReach(15, x, 5, x) &&
                 !t.CanReach(15, x, 0, x) && t.JourneyFor(1)?.State == JourneyState.Arrived,
                 "The car activated a superseded period after alighting.");
@@ -171,28 +179,28 @@ internal static class StopScheduleCases
 
         cases.Add(("Timed stops: finish an empty segment then choose the lower of two equidistant landings", () =>
         {
-            const int origin = lunch - 50;
+            const int origin = lunch - 5;
             var world = Tower(10);
             var t = new TransportSystem(world, clockOriginSeconds: origin);
             Pass(t.InstallBank(express.Definition(1, x, 0, 10, 1, [5])));
             var plan = new StopSchedule([0, 5, 10], [0, 10], [0, 5], [0, 10]);
             Pass(t.ConfigureCar(1, 1, plan.Morning, null, new(10, null, null, null), plan));
-            Advance(t, 49);
+            Advance(t, 4);
             var restored = Reload(world, t, origin);
             foreach (var run in new[] { t, restored })
             {
-                Advance(run, 50);
+                Advance(run, 5);
                 Check(run.Cars.Single() is { State: CarState.Traveling, Changing: true, Floor: 0,
-                        TargetFloor: 5, RemainingTicks: 50, StandbyFloor: null } && !run.CanReach(0, x, 10, x),
+                        TargetFloor: 5, RemainingTicks: 5, StandbyFloor: null } && !run.CanReach(0, x, 10, x),
                     "The switch redirected a moving car or offered its empty segment.");
-                Advance(run, 150);
+                Advance(run, 15);
                 Check(run.Cars.Single() is { State: CarState.Traveling, Changing: true, Floor: 5,
-                        TargetFloor: 0, RemainingTicks: 50, PassengerCount: 0 } && !run.CanReach(0, x, 10, x),
+                        TargetFloor: 0, RemainingTicks: 5, PassengerCount: 0 } && !run.CanReach(0, x, 10, x),
                     "The car teleported, waited at empty doors or chose the upper stop.");
             }
             restored = Reload(world, restored, origin);
-            Advance(t, 200);
-            Advance(restored, 200);
+            Advance(t, 20);
+            Advance(restored, 20);
             Check(t.Cars.Single() is { State: CarState.Idle, Floor: 0, Changing: false } &&
                 t.CanReach(0, x, 10, x) && Save(t) == Save(restored), "Empty handoff did not complete on arrival.");
         }));
@@ -207,7 +215,7 @@ internal static class StopScheduleCases
                 Pass(t.InstallBank(express.Definition(1, x, 0, 15, 1, [5, 10])));
                 var plan = new StopSchedule([0, 5], [10, 15], [5, 10], [0, 5]);
                 Apply(t, 1, plan);
-                Advance(t, 40);
+                Advance(t, 4);
                 var moving = t.Cars.Single();
                 Check(moving is { State: CarState.Traveling, Changing: true, Floor: 0, TargetFloor: 10 }
                     && !t.CanReach(10, x, 15, x), "The new zone opened before the car arrived.");
@@ -215,13 +223,13 @@ internal static class StopScheduleCases
                 else Pass(t.SetCarOutOfService(1, 1, true));
                 Check(t.Cars.Single().DrawFloor == moving.DrawFloor, "The outage moved the car instantly.");
                 t = Reload(world, t, origin);
-                Advance(t, 220);
+                Advance(t, 22);
                 Check(t.Cars.Single() is { State: CarState.OutOfService, Floor: 10, StopSchedule: not null } &&
                     !t.CanReach(10, x, 15, x), "An unavailable car moved beyond its first safe landing or offered service.");
                 Pass(t.RequestJourney(1, 10, x, 15, x));
                 if (outage) t.ApplyPower(new HashSet<TransportSystem.Drive>());
                 else Pass(t.SetCarOutOfService(1, 1, false));
-                Advance(t, 510);
+                Advance(t, 52);
                 Check(t.JourneyFor(1)?.State == JourneyState.Arrived && t.Cars.Single().Stops.SequenceEqual(plan.Lunch),
                     "Service resumed in the old zone or failed to retry the waiting person.");
             }
@@ -235,14 +243,14 @@ internal static class StopScheduleCases
             Pass(t.ConfigureCar(1, 1, [0, 5], null));
             Apply(t, t.Cars[1].CarId, new([0, 10], [5, 15], [0, 15], [0, 15]));
             Pass(t.RequestJourney(1, 0, x, 15, x));
-            Advance(t, 50);
+            Advance(t, 5);
             Check(t.JourneyFor(1) is { State: JourneyState.Unreachable, DestinationFloor: 15 },
                 "Passenger boarded a car while it was still moving to the new route.");
-            Advance(t, 150);
+            Advance(t, 18);
             Check(t.JourneyFor(1) is { State: JourneyState.Riding, CarId: 1, NextStopFloor: 5 } &&
                 t.DiagnoseRoute(0, x, 15, x).Route.Count(leg => leg.Kind == RouteKind.Elevator) == 2,
                 "Availability after repositioning did not invalidate the failed transfer path.");
-            Advance(t, 840);
+            Advance(t, 80);
             Check(t.JourneyFor(1) is { State: JourneyState.Arrived, TransferCount: 1, Floor: 15 },
                 "The saved goal did not survive the transfer.");
         }));
@@ -314,7 +322,8 @@ internal static class StopScheduleCases
             Apply(t, 1, new([0, 5], [0, 10], [0, 10], [0, 5]));
             Advance(t, 7);
             for (int id = 1; id <= 33; id++) Pass(t.RequestJourney(id, 0, x, 5, x));
-            Pass(t.RequestJourney(34, 0, replacement, 5, replacement));
+            // Fill the second car too, so dispatch cannot divert the overflow before Lunch.
+            for (int id = 34; id <= 65; id++) Pass(t.RequestJourney(id, 0, replacement, 5, replacement));
             Advance(t, 19);
             Check(t.JourneyFor(33) is { State: JourneyState.Waiting, BankId: 1, WaitSinceTick: 7 },
                 "Expected one overflow call at the first bank.");
@@ -325,9 +334,9 @@ internal static class StopScheduleCases
             Advance(t, 40);
             Check(t.JourneyFor(33) is { State: JourneyState.Waiting, BankId: 2, X: replacement,
                 WaitSinceTick: 7, NextStopFloor: 5 }, "A transfer to another bank reset the original hall request.");
-            Advance(t, 900);
-            Check(t.JourneyFor(33) is { State: JourneyState.Arrived, Floor: 5, TotalWaitTicks: 560 },
-                "The passenger's wait was lost or double counted when changing banks.");
+            Advance(t, 70);
+            Check(t.JourneyFor(33) is { State: JourneyState.Arrived, Floor: 5, TotalWaitTicks: 37 },
+                $"The passenger's wait changed when switching banks. {t.JourneyFor(33)}");
         }));
 
         cases.Add(("Timed stops: eight-car rush preserves queue ages and matches four-worker dispatch", () =>
@@ -370,7 +379,7 @@ internal static class StopScheduleCases
                 bool changes = car.Slot % 2 == 1;
                 Check(car.Changing == changes && car.RemainingTicks == old.RemainingTicks - 1 &&
                     car.PassengerIds.SequenceEqual(old.PassengerIds) && (!changes || car.AssignedCount == 0),
-                    "A period boundary lost riders, reset a door timer or retained a draining car’s queue.");
+                    "A period boundary lost riders, reset a travel timer or retained a draining car’s queue.");
             }
             foreach (var queued in queues)
             {
@@ -379,9 +388,9 @@ internal static class StopScheduleCases
                     && switched.Any(c => c.BankId == waiting.BankId && c.CarId == waiting.CarId && !c.Changing),
                     "Reassignment changed the original queue time or chose an unavailable car.");
             }
-            CompareAt(387);
-            CompareAt(500);
-            CompareAt(1200);
+            CompareAt(37);
+            CompareAt(64);
+            CompareAt(140);
             Check(serial.Journeys.All(j => j.State == JourneyState.Arrived) &&
                 serial.Metrics is { WaitSampleCount: 528, AbandonedTrips: 0 },
                 "The rush left a passenger behind or counted a rider twice.");

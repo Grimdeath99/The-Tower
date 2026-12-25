@@ -12,15 +12,20 @@ public sealed partial class TransportSystem
         int[] stops = model.Express ? d.Stops.ToArray() :
             Enumerable.Range(d.MinFloor, d.MaxFloor - d.MinFloor + 1)
                 .Where(floor => !CrossesLobbyVoid(d, floor)).ToArray();
-        return d with { Stops = stops, Landings = stops.ToArray() };
+        return WithElevatorTiming(d) with { Stops = stops, Landings = stops.ToArray() };
     }
+
+    private BankDefinition WithElevatorTiming(BankDefinition d) =>
+        HighCapacityLift.Find(d.TypeId) is { } model && d.TravelTicksPerFloor == model.TravelTicksPerFloor && d.DoorTicks == model.DoorTicks
+            ? d with { TravelTicksPerFloor = _ruleset.DefaultTravelTicksPerFloor, DoorTicks = _ruleset.DefaultDoorTicks } : d;
 
     // Only the equipment and lane arrangement are specific to these two
     // designs. ValidateBank owns the shared support, space and clearance rules.
-    private static CommandResult? LargeEquipmentIssue(BankDefinition d, HighCapacityLift model)
+    private CommandResult? LargeEquipmentIssue(BankDefinition d, HighCapacityLift model)
     {
-        if (d.ServiceOnly || d.Capacity != model.Capacity || d.DoorTicks != model.DoorTicks ||
-            d.TravelTicksPerFloor != model.TravelTicksPerFloor)
+        d = WithElevatorTiming(d);
+        if (d.ServiceOnly || d.Capacity != model.Capacity || d.DoorTicks != _ruleset.DefaultDoorTicks ||
+            d.TravelTicksPerFloor != _ruleset.DefaultTravelTicksPerFloor)
             return Fail("Capacity, speed, door time and public access must match this elevator design.");
         if (d.Stops is not { Length: >= 2 }) return Fail("Choose at least two stops.");
         for (int i = 1; i < d.Stops.Length; i++)

@@ -113,12 +113,14 @@ internal sealed class StandbySchedulePersistenceCases(ContentCatalog catalog, Si
     private void MovingReturn()
     {
         var g = Tower(cars: 8);
-        g.Advance(11 * 3600 - g.ClockOriginSeconds - 21);
+        // Put lunch halfway through the first three-floor standby segment.
+        int halfSegment = 3 * rules.Transport.DefaultTravelTicksPerFloor / 2;
+        g.Advance(11 * 3600 - g.ClockOriginSeconds - 1 - halfSegment);
         var choices = new StandbySchedule(6, null, 3, 10);
         int id = Slot(g, 1).CarId;
         Good(g.ConfigureCar(1, id, [0, 3, 6, 10], null, choices));
         Good(g.ConfigureCar(1, Slot(g, 8).CarId, [0, 3, 6, 10], null, new(0, 10, 6, 3)));
-        g.Advance(20);
+        g.Advance(halfSegment);
         string before = g.Serialize();
         var moving = Slot(g, 1);
         Check(g.Transport.StandbyTime == "10:59" && moving is { Returning: true, TargetFloor: 3, StandbyFloor: 6 },

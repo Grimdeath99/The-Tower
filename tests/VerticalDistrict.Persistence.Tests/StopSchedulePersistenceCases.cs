@@ -15,7 +15,7 @@ internal sealed class StopSchedulePersistenceCases(ContentCatalog catalog, Simul
         ("Stop schedules: eight shared cars restore every period, including unpowered and suspended cars", SharedShaft),
         ("Stop schedules: a Civic Center switch replays empty travel to the lower of two tied landings", Positioning),
         ("Stop schedules: a commuter keeps their office goal during a gap in service", RetainedTrip),
-        ("Stop schedules: a boarding edit preserves accepted office rides through a moving save", AcceptedRides),
+        ("Stop schedules: an edit as doors close preserves accepted office rides through a moving save", AcceptedRides),
         ("Stop schedules: invalid future service, effective stops, standby and motion flags fail atomically", InvalidSchedules)
     ];
 
@@ -134,9 +134,10 @@ internal sealed class StopSchedulePersistenceCases(ContentCatalog catalog, Simul
         offline.Advance(300);
         Check(Slot(Replay(offline), 1) is { PowerLost: false, Changing: false, Floor: 2 },
             "The saved outage failed to resume empty positioning after power returned.");
-        batch.Advance(20);
+        int halfSegment = 3 * rules.Transport.DefaultTravelTicksPerFloor / 2;
+        batch.Advance(halfSegment);
         Check(g.Serialize() == frozen, "An unpublished batch advanced the paused tower.");
-        for (int t = 0; t < 20; t++) g.Step();
+        for (int t = 0; t < halfSegment; t++) g.Step();
         var car = Slot(g, 1);
         Check(g.Serialize() == batch.Serialize() && car is { Changing: true, State: CarState.Traveling,
                 TargetFloor: 2, PassengerCount: 0, StandbyFloor: null } && car.Stops.SequenceEqual([2, 8])
@@ -175,8 +176,8 @@ internal sealed class StopSchedulePersistenceCases(ContentCatalog catalog, Simul
             "The office goal was lost before service returned.");
         g = Replay(g);
         Good(g.ConfigureCar(1, 1, plan.Lunch, null, null, plan with { Morning = plan.Lunch }));
-        g.Advance(30);
-        Check(g.Transport.JourneyFor(id) is { DestinationFloor: 10, State: JourneyState.Riding or JourneyState.Waiting },
+        for (int t = 0; t < 30 && g.Transport.JourneyFor(id)?.State != JourneyState.Riding; t++) g.Step();
+        Check(g.Transport.JourneyFor(id) is { DestinationFloor: 10, State: JourneyState.Riding },
             "The original passenger did not resume the saved journey.");
     }
 
@@ -187,23 +188,26 @@ internal sealed class StopSchedulePersistenceCases(ContentCatalog catalog, Simul
         Good(g.BuildRoom("utility-room", 6, 0));
         var office = g.BuildRoom("office", 22, 10);
         Good(office);
-        for (int t = 0; t < 7200 && Slot(g, 1) is not { State: CarState.Boarding, PassengerCount: > 0 }; t++) g.Step();
+        for (int t = 0; t < 7200 && Slot(g, 1) is not { State: CarState.Closing, PassengerCount: > 0 }; t++) g.Step();
         var boarded = Slot(g, 1);
-        Check(boarded is { State: CarState.Boarding, PassengerCount: > 0 }, "Office riders never boarded.");
+        Check(boarded is { State: CarState.Closing, PassengerCount: > 0 }, "Office riders never boarded.");
         var routes = new StopSchedule([0, 5], [0, 5, 10], [5, 10], [0, 10]);
         Good(g.ConfigureCar(1, 1, routes.Morning, null, null, routes));
         var edited = Slot(g, 1);
         Check(edited.Changing && edited.RunningStops.SequenceEqual([0, 5, 10]) && edited.Stops.SequenceEqual([0, 5])
             && edited.RemainingTicks == boarded.RemainingTicks && edited.PassengerIds.SequenceEqual(boarded.PassengerIds),
-            "Editing a boarding car changed a passenger's accepted ride or the door timer.");
+            "Editing a departing car changed a passenger's accepted ride or the door timer.");
         var copy = Replay(g);
-        g.Advance(boarded.RemainingTicks + 25);
-        copy.Advance(boarded.RemainingTicks + 25);
-        Check(g.Serialize() == copy.Serialize() && Slot(g, 1) is { Changing: true, State: CarState.Traveling, PassengerCount: > 0 },
+        int halfway = boarded.RemainingTicks + 5 * rules.Transport.DefaultTravelTicksPerFloor;
+        g.Advance(halfway);
+        copy.Advance(halfway);
+        var moving = Slot(g, 1);
+        Check(g.Serialize() == copy.Serialize() && moving is { Changing: true, State: CarState.Traveling,
+                TargetFloor: 10, DrawFloor: 5, PassengerCount: > 0 },
             "The old route was not retained while carrying passengers.");
         copy = Replay(g);
         long rider = boarded.PassengerIds[0];
-        int remaining = 10 * HighCapacityLift.ExpressLarge.TravelTicksPerFloor + HighCapacityLift.ExpressLarge.DoorTicks - 25;
+        int remaining = moving.RemainingTicks + rules.Transport.DefaultDoorTicks + 1; // Open and unload.
         g.Advance(remaining);
         copy.Advance(remaining);
         Check(g.Serialize() == copy.Serialize(), "Reload changed a ride in progress.");

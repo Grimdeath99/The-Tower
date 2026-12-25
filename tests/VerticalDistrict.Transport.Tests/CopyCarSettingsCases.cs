@@ -198,7 +198,7 @@ internal static class CopyCarSettingsCases
             Pass(t.InstallBank(express.Definition(1, x, 0, 10, 1, [5], carsPerShaft: 2)));
             Pass(t.RequestJourney(1, 0, x, 10, x));
             Pass(t.RequestJourney(2, 0, x, 5, x));
-            Advance(t, 200);
+            Advance(t, 12);
             var plan = new StopSchedule([0, 1, 2], [0, 3, 5], [0, 7, 9], [0, 1, 4]);
             Pass(t.ConfigureCar(1, 1, plan.Night, null, stopSchedule: plan));
             var before = t.Cars;
@@ -211,12 +211,12 @@ internal static class CopyCarSettingsCases
             var restored = Reload(world, t);
             foreach (var run in new[] { t, restored })
             {
-                Advance(run, 280);
+                Advance(run, 20);
                 Check(run.JourneyFor(1)?.State == JourneyState.Riding && run.JourneyFor(2)?.State == JourneyState.Arrived,
-                    "Intermediate alighting changed.");
-                Advance(run, 560);
+                    "The shorter ride did not finish first.");
+                Advance(run, 30);
                 Check(run.JourneyFor(1)?.State == JourneyState.Arrived, "The longer ride did not finish on time.");
-                Advance(run, 700);
+                Advance(run, 45);
                 Check(run.Cars.All(c => !c.Changing && c.Floor == 4 && c.RunningStops.SequenceEqual(plan.Night)),
                     "Cars did not enter the intended service zone.");
             }
@@ -225,13 +225,13 @@ internal static class CopyCarSettingsCases
 
         cases.Add(("Copy settings: Off drains occupied service and defers empty movement until morning", () =>
         {
-            const int origin = 6 * 3600 - 700;
+            const int origin = 6 * 3600 - 70;
             var world = Tower(10);
             var t = new TransportSystem(world, clockOriginSeconds: origin);
             Pass(t.InstallBank(express.Definition(1, x, 0, 10, 1, [5], carsPerShaft: 2)));
             Pass(t.ConfigureCar(1, 1, [0, 5], 0, serviceSchedule: officeHours));
             Pass(t.RequestJourney(1, 0, x, 10, x));
-            Advance(t, 200);
+            Advance(t, 12);
             var moving = t.Cars[1];
             Check(t.Cars[0].ScheduledOff && moving is { PassengerCount: 1, State: CarState.Traveling },
                 "Expected one Off source and one occupied recipient.");
@@ -240,19 +240,19 @@ internal static class CopyCarSettingsCases
                 "A copied closure dropped an accepted ride or still accepted calls.");
             Pass(t.RequestJourney(2, 0, x, 5, x));
             t = Reload(world, t, origin);
-            Advance(t, 559);
+            Advance(t, 29);
             Check(t.JourneyFor(1)?.State == JourneyState.Riding, "An Off car evacuated its riders early.");
-            Advance(t, 650);
+            Advance(t, 65);
             Check(t.JourneyFor(1)?.State == JourneyState.Arrived && t.JourneyFor(2)?.State == JourneyState.Unreachable
                 && t.Cars[1] is { ScheduledOff: true, Floor: 10, Returning: false, Positioning: false }
                 && !t.Drives().Any(), "An Off car repositioned, drew idle power or accepted a new rider.");
             t = Reload(world, t, origin);
-            Advance(t, 699);
+            Advance(t, 69);
             Check(t.Cars[1].Floor == 10 && t.Cars[1].ScheduledOff, "Reopening an Off save started an early return.");
-            Advance(t, 730);
+            Advance(t, 73);
             Check(t.Cars[1] is { ScheduledOff: false, Positioning: true, TargetFloor: 5 } && t.Drives().Count() == 2,
                 "The next On period did not reactivate the saved route and power feeds.");
-            Advance(t, 1100);
+            Advance(t, 110);
             Check(t.JourneyFor(2)?.State == JourneyState.Arrived && t.Cars.All(c => !c.Changing && c.Floor == 0),
                 "Reopening did not restore service and standby.");
         }));

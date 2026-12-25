@@ -322,6 +322,10 @@ public sealed partial class GameSession
     {
         foreach (var op in _operations.Values.ToArray())
         {
+            // Local hotel turnover happens at checkout. Crew cannot enter during a
+            // stay, so keep the room serviceable until the guests release it.
+            if (op.ReservationPersonId.HasValue && Room(op.RoomId) is { } unit &&
+                LocalRoomCatalog.Find(unit.DefinitionId)?.Role == "Hotel") continue;
             var condition = Math.Max(0, op.Condition - Rules.Management.HourlyConditionLoss);
             var cleaningLoss = Occupancy(op.RoomId) > 0 ? Rules.Management.OccupiedHourlyCleanlinessLoss : Rules.Management.HourlyCleanlinessLoss;
             SetOp(op with { Condition = condition, Cleanliness = Math.Max(0, op.Cleanliness - cleaningLoss) });

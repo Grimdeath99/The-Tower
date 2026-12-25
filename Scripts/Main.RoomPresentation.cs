@@ -83,7 +83,8 @@ public partial class Main
         var (x, floor) = Canvas.Cell(canvasPoint);
         if (RoomAt(x, floor) is not { } room) return "";
         string name = room.LobbyHeight is int height ? Catalog.GetLobby(height).Name : Catalog.Get(room.DefinitionId).Name;
-        return $"{name} #{room.Id}  ·  Floor {FloorName(room.Floor)}\n" + RoomNow(Session.PresentationFor(room.Id));
+        string origin = Catalog.Get(room.DefinitionId).Local is { } local ? $"From {local.Origin}  ·  {Session.TradingHours(room.Id)}\n" : "";
+        return $"{name} #{room.Id}  ·  Floor {FloorName(room.Floor)}\n" + origin + RoomNow(Session.PresentationFor(room.Id));
     }
 
     private string RoomInspectorText(RoomInstance room)
@@ -91,6 +92,7 @@ public partial class Main
         var op = Session.OperationFor(room.Id)!;
         long cost = World.RoomConstructionCost(room);
         return $"{Catalog.Get(room.DefinitionId).Name}  ·  Floor {FloorName(room.Floor)}  ·  bay {room.X + 1}\n"
+            + (Catalog.Get(room.DefinitionId).Local is { } local ? LocalSummary(local, room.Id, op.PriceMinor) + "\n" : "")
             + RoomNow(Session.PresentationFor(room.Id))
             + $"\n\nStaff assigned {op.Staff}  ·  condition {op.Condition}%\nCleanliness {op.Cleanliness}%"
             + $"\nBusiness cash receipts {Money(op.GrossRevenueMinor)}\nBusiness cash payments {Money(op.CostsMinor)}"

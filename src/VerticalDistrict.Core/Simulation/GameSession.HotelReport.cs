@@ -15,8 +15,7 @@ public sealed partial class GameSession
 {
     private readonly List<HotelNight> _hotelNights = new();
 
-    // Snapshot one night at midnight. Cash is posted once by CheckInHotel. These rows
-    // are a reporting projection and never write a transaction or charge a guest.
+    // Report occupied nights independently of the cash posting time.
     private HotelNight ReadHotelNight(long day)
     {
         var units = World.Rooms.Where(room => Rules.For(room.DefinitionId)?.Model == "Hotel").ToArray();
@@ -45,6 +44,7 @@ public sealed partial class GameSession
     private void CloseHotelNight()
     {
         if (_hotelNights.Count == 0 && !World.Rooms.Any(r => Rules.For(r.DefinitionId)?.Model == "Hotel")) return;
+        BillLocalHotelNights();
         _hotelNights.Add(ReadHotelNight(Day - 1));
         if (_hotelNights.Count > 30) _hotelNights.RemoveAt(0);
     }

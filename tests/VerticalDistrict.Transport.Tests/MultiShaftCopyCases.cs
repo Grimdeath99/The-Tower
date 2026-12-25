@@ -209,12 +209,13 @@ internal static class MultiShaftCopyCases
             t = Reload(world, t);
             Check(t.Cars.All(c => c.Stops.SequenceEqual(stops)), "A signed or adjacent approved stop was lost.");
             Pass(t.RequestJourney(1, -1, 82, 5, 82));
-            Advance(t, 1199);
-            Check(t.JourneyFor(1) is { State: JourneyState.Riding, BankId: 3 },
-                "The route selected the wrong wing or skipped an express dwell.");
-            Advance(t, 1200);
+            Advance(t, 21);
+            Check(t.JourneyFor(1) is { State: JourneyState.Riding, BankId: 3 } &&
+                Car(t, 3, 1, 1) is { State: CarState.Unloading, Floor: 5 },
+                "The route selected the wrong wing or delayed arrival for unused stops.");
+            Advance(t, 22);
             Check(t.JourneyFor(1) is { State: JourneyState.Arrived, Floor: 5, X: 82 },
-                "Six express segments did not use destination timing.");
+                "The six-floor ride did not use standard elevator timing.");
         }));
 
         cases.Add(("Multi-shaft: a pending route transfers to legacy service lifts without narrowing permissions", () =>
@@ -226,7 +227,7 @@ internal static class MultiShaftCopyCases
                 AdditionalShafts: [new(2, 41)], TypeId: "service")));
             Pass(t.ConfigureCar(1, 1, [0, 2], null));
             Pass(t.RequestJourney(1, 0, 4, 10, 4));
-            Advance(t, 200);
+            Advance(t, 12);
             Pass(t.CopyCarSettings(1, 1));
             var moving = Car(t, 1, 1, 2);
             Check(moving is { Changing: true, PassengerCount: 1 } && moving.RunningStops.SequenceEqual([0, 10]),
@@ -236,7 +237,7 @@ internal static class MultiShaftCopyCases
             t = Reload(world, t);
             Check(t.Cars.Where(c => c.BankId == 2).All(c => c.Capacity == 4 && c.Stops.SequenceEqual([0, 2])) &&
                 Car(t, 1, 1, 2).RemainingTicks == moving.RemainingTicks, "Copy used temporary stops or changed equipment.");
-            Advance(t, 380);
+            Advance(t, 30);
             Check(t.JourneyFor(1)?.State == JourneyState.Arrived, "The original passenger lost the destination.");
             Pass(t.ConfigureCar(1, 1, [0, 5, 10], null));
             Pass(t.CopyShaftsSettings(1, 1, targets, "one_to_all", 1));
@@ -271,7 +272,7 @@ internal static class MultiShaftCopyCases
                 Check(Save(serial) == Save(parallel), $"Workers or target order changed the snapshot at tick {tick}.");
             }
 
-            CompareAt(220);
+            CompareAt(22);
             Check(serial.Metrics is { Riding: 768, Waiting: 24 }, "Expected 24 full express cars with overflow.");
             (int, int)[] targets = [(1, 2), (2, 1), (2, 2)];
             foreach (var run in new[] { serial, parallel })
@@ -287,17 +288,19 @@ internal static class MultiShaftCopyCases
                         pair.First.PassengerIds.SequenceEqual(pair.Second.PassengerIds)),
                     "Immediate Off interrupted passengers, cut power early or published multiple networks.");
             }
-            CompareAt(220);
-            CompareAt(300);
+            CompareAt(22);
+            CompareAt(48);
+            Check(serial.Drives().Count() == 8 && serial.Cars.Where(c => c.ShaftId != 3)
+                .All(c => c.ScheduledOff && c.PassengerCount == 0), "Empty Off cars kept drawing drive power.");
+            // Some reassigned passengers cross the hall to the other bank.
+            // Check their queue ages after the walk and before the next pickup.
+            CompareAt(63);
             var waiting = serial.Journeys.Where(j => j.State == JourneyState.Waiting).ToArray();
             Check(waiting.Length == 24 && waiting.All(j => j.WaitSinceTick == 7 &&
                 serial.Cars.Any(c => c.BankId == j.BankId && c.ShaftId == 3 && c.CarId == j.CarId)),
                 "Reassigned calls lost their original age or remained on a closing shaft.");
-            CompareAt(440);
-            Check(serial.Drives().Count() == 8 && serial.Cars.Where(c => c.ShaftId != 3)
-                .All(c => c.ScheduledOff && c.PassengerCount == 0), "Empty Off cars kept drawing drive power.");
-            CompareAt(820);
-            CompareAt(1300);
+            CompareAt(82);
+            CompareAt(145);
             Check(first.Count == 792 && first.Select(r => r.Id).Distinct().Count() == 792 &&
                 first.SequenceEqual(second) && serial.Metrics is { WaitSampleCount: 792, AbandonedTrips: 0 },
                 "Passenger arrivals, ages or ownership differed between worker counts.");

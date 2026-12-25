@@ -7,6 +7,7 @@ internal static class LegacyStore
 {
     internal static void BeforeElectronics(JsonObject catalog)
     {
+        catalog.Remove("includeLocalRooms");
         catalog["ranks"] = JsonNode.Parse("""
             [
                 {"rank":1,"name":"Local Foundation","aboveGroundFloorCap":20,"provenance":"Original draft name; Phase 1 capacity from master prompt. Mixed promotion thresholds are provisional in simulation.rules.json."},

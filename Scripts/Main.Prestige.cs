@@ -141,7 +141,7 @@ public partial class Main
         return string.Join("\n", lines);
     }
 
-    private void OpenPrestige(bool promoted = false)
+    private void OpenPrestige(bool promoted = false, int? selectedRank = null)
     {
         if (!_initialized || (BlocksWorldInput && !_menu.Visible)) return;
         _prestigeFromPause = _menu.Visible;
@@ -150,7 +150,7 @@ public partial class Main
         Canvas.CancelFloorDrag();
         Canvas.CancelTransportDraft();
         var report = Session.ProgressReport();
-        _selectedRank = promoted ? report.Rank : Math.Min(7, report.Rank + 1);
+        _selectedRank = selectedRank ?? (promoted ? report.Rank : Math.Min(7, report.Rank + 1));
         _prestigeTab = 0;
         RenderPrestige(report, promoted);
         _prestige.PopupCentered();
@@ -222,8 +222,8 @@ public partial class Main
         }
         Fact("PERMIT", $"{report.Permit} floors", Accent);
         Fact("NEXT RANK", report.Rank == 7 ? "All ranks earned" : report.Ranks[report.Rank].Name, PrestigeGreen);
-        Fact(report.GoalMet && !report.Sandbox ? "GOAL ACHIEVED" : "GOAL",
-            report.Sandbox ? "Free play" : report.Ranks[report.Goal - 1].Name, PrestigeGold);
+        Fact(report.Sandbox ? "CONSTRUCTION" : report.GoalMet ? "GOAL ACHIEVED" : "GOAL",
+            report.Sandbox ? $"Rank {World.Rank}" : report.Ranks[report.Goal - 1].Name, PrestigeGold);
         _prestigePage.AddChild(Surface(header, "101f33", 16, 11));
 
         if (promoted)

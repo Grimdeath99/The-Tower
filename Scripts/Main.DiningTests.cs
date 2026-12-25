@@ -64,9 +64,10 @@ public partial class Main
 
         _runner.SetSpeed(0);
         ShowSidebarHome(false);
-        var venues = Catalog.Definitions.Where(d => d.Dining != null).ToArray();
+        var venues = Catalog.Definitions.Where(d => d.Dining != null && AvailableAtLocation(d)).ToArray();
+        int CountLocal(string filter) => venues.Count(d => d.Local != null && DiningFilterKey(d.Dining!.Group) == filter);
         if (capture) SaveDiningGallery();
-        Check(venues.Length == 32, "Expected 32 new dining options.");
+        Check(venues.Count(d => d.Local == null) == 32, "Expected 32 original dining options.");
         var original = Session.Serialize();
         var window = GetWindow();
         var previousSize = window.Size;
@@ -75,7 +76,7 @@ public partial class Main
         Check(row.IsVisibleInTree() && _sidebarChoices[DiningCategory].Icon.Texture != null &&
             row.GetParent() == _sidebarChoices["Shops"].Row.GetParent() &&
             _sidebarChoices.OrderBy(pair => pair.Value.Row.GetIndex()).Select(pair => pair.Key).SequenceEqual(
-                new[] { "Rooms", "Structure", "Offices", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
+                new[] { "Rooms", "Local", "Worldwide", "Structure", "Offices", "Shops", DiningCategory, "Residential", "Hotel", "Transport", "Utilities", "Leisure", "Services", "Decor" }),
             "Build categories, order or dining icon.");
         await ClickPlacementControl(row);
         Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && _search.Text.Length == 0 &&
@@ -86,9 +87,9 @@ public partial class Main
         Check(DistrictInput.Get(savedKeys, "rooms", 0) == Key.N &&
             DistrictInput.Get(savedKeys, "dining", 0) != Key.N, "Existing N binding displaced.");
         await Press(Key.B);
-        Check(_sidebarCategory == "Leisure" && Entries().Length == 26 && Entries().Contains("cinema") && Entries().Contains("event-hall"), "Leisure shortcut.");
+        Check(_sidebarCategory == "Leisure" && Entries().Length == 26 + ThemedRooms.Count(r => r.Role == "Leisure") && Entries().Contains("cinema") && Entries().Contains("event-hall"), "Leisure shortcut.");
         await Press(Key.N);
-        Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && Entries().Length == 32 &&
+        Check(_sidebarCategory == DiningCategory && _diningFilter == "all" && Entries().Length == venues.Length &&
             ActiveTool == "select", "Dining shortcut.");
         var oldTextSize = _interfaceTextSize;
         ApplyInterfaceTextSize(20);
@@ -111,8 +112,9 @@ public partial class Main
             var text = Labels(card);
             Check(card.FindChild("Interior", true, false) is TextureRect { Texture: not null } &&
                 card.FindChild("Availability", true, false) is Label { Text.Length: > 0 } &&
-                new[] { d.Name, d.Description, DiningSeats(d.Dining!), ExactMoney(d.CostMinor), $"{d.Width} × {d.Height}",
-                    RoomHours(rule), $"{rule.Staff} staff", ExactMoney(rule.UpkeepMinor), $"rank {d.MinimumRank}" }
+                (d.Local is { } local ? new[] { d.Name, local.Origin, local.Hours, local.Peak, LocalPrice(local, rule.PriceMinor) }
+                    : new[] { d.Name, d.Description, DiningSeats(d.Dining!), ExactMoney(d.CostMinor), $"{d.Width} × {d.Height}",
+                        RoomHours(rule), $"{rule.Staff} staff", ExactMoney(rule.UpkeepMinor), $"rank {d.MinimumRank}" })
                     .All(v => text.Contains(v, StringComparison.OrdinalIgnoreCase)), $"Bad card {d.Id}: {text}");
             Check(_rules.ProductsForFacility(d.Id).Count == 2 &&
                 _rules.ProductsForFacility(d.Id).All(p => CatalogueDescription(d).Contains(p.Name)), "Menu " + d.Id);
@@ -120,12 +122,12 @@ public partial class Main
         foreach (var (filter, group, count) in new[] { ("restaurants", "Restaurants", 20), ("cafes", "Cafés & Coffee Shops", 12) })
         {
             await ClickPlacementControl(_diningTabs[filter]);
-            Check(_diningFilter == filter && Entries().Length == count &&
+            Check(_diningFilter == filter && Entries().Length == count + CountLocal(filter) &&
                 Entries().SequenceEqual(venues.Where(d => d.Dining!.Group == group).Select(d => d.Id).Order()), group);
             await CaptureMenu(filter);
         }
         await ClickPlacementControl(_diningTabs["all"]);
-        Check(Entries().Length == 32 && _diningFilter == "all", "All tab.");
+        Check(Entries().Length == venues.Length && _diningFilter == "all", "All tab.");
         foreach (var (term, id) in new[] { ("cafe", "patisserie-cafe"), ("café", "patisserie-cafe"),
             ("coffee shop", "neighbourhood-coffee-shop"), ("boba", "bubble-tea-shop"), ("takeaway", "espresso-kiosk"),
             ("crêpe", "crepe-cafe"), ("margherita", "pizza-kitchen"), ("Chef's Tasting Room", "chefs-tasting-room") })
@@ -138,7 +140,7 @@ public partial class Main
         {
             ShowBuildCategory(filter);
             Check(_sidebarCategory == DiningCategory && _diningFilter == filter && _search.Text.Length == 0 &&
-                Entries().Length == count && ActiveTool == "select", "Legacy filter " + filter);
+                Entries().Length == count + CountLocal(filter) && ActiveTool == "select", "Legacy filter " + filter);
             Search("no results expected");
             FocusBuildEntry("Leisure", targetId);
             await CheckLink(targetId, targetFilter);
@@ -198,7 +200,7 @@ public partial class Main
         await ClickPlacementControl(_categoryBack);
         Check(_sidebarHome.IsVisibleInTree() && ActiveTool == "select" && Session.Serialize() == before, "Back left preview active.");
         await ClickPlacementControl(row);
-        Check(_diningFilter == "all" && _search.Text.Length == 0 && Entries().Length == 32, "Reopen did not reset dining.");
+        Check(_diningFilter == "all" && _search.Text.Length == 0 && Entries().Length == venues.Length, "Reopen did not reset dining.");
         await ClickPlacementControl(Card("espresso-kiosk"));
         ShowBuildCategory("Shops");
         Check(ActiveTool == "select" && Session.Serialize() == before, "Category switch left preview active.");

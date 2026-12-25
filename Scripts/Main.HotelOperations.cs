@@ -45,7 +45,7 @@ public partial class Main
         Breakdown("Average arrival wait",row.AverageWaitMinutes.HasValue ? $"{row.AverageWaitMinutes:N1} min" : "N/A");
         Breakdown("Late room releases",row.LateReleases.ToString("N0"),Gold);
         Breakdown("Ancillary income",FinanceMoney(row.AncillaryMinor),Green);
-        Note("Each sellable unit counts once, including sold nights. Revenue here is allocated by night. Finance records full payment at check-in.");
+        Note("Revenue is allocated by night. Local rooms charge at midnight. Other hotels charge at check-in.");
         var title = Row();
         title.AddChild(Heading("Hotel services",23));
         title.AddChild(Space());
@@ -116,7 +116,9 @@ public partial class Main
     private void HotelGuestActions(VBoxContainer body, HotelBooking stay)
     {
         RoomNote(body,$"{StayDates(stay)}   ·   Room #{stay.RoomId}   ·   {stay.PartySize} {(stay.PartySize == 1 ? "guest" : "guests")}\n{StayExtras(stay)}");
-        RoomNote(body,stay.CheckedInAt > 0 ? "Paid at check-in" : "Payment due at check-in");
+        RoomNote(body,LocalRoomCatalog.Find(World.Rooms.First(r => r.Id == stay.RoomId).DefinitionId) != null
+            ? "Each occupied night is charged at midnight."
+            : stay.CheckedInAt > 0 ? "Paid at check-in" : "Payment due at check-in");
         if (stay.LuggageRoomId is long bag) RoomNote(body,$"Bags stored in #{bag}");
         if (stay.Status != HotelBookingStatus.CheckedIn) return;
         var guest = new OptionButton { Name = "StayGuest" };

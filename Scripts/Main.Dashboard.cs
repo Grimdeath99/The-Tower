@@ -38,7 +38,7 @@ public partial class Main
         var definition = Catalog.Get(id);
         if (UtilityCatalog.IsRoom(id)) return TowerCanvas.UtilityThumbnail(id);
         if (id == "subway") return SubwayArt.Preview(Session.LocationId);
-        if (id == "office" || IsHousing(definition) || definition.Operations.Model == "Shop")
+        if (definition.Local != null || id == "office" || IsHousing(definition) || definition.Operations.Model == "Shop")
             return Canvas.RoomPreview(definition);
         if (_propertyPhotos.TryGetValue(id, out var existing)) return existing;
         if (definition.Office != null) return _propertyPhotos[id] = OfficeArt.Preview(definition, 0, "busy");
@@ -350,6 +350,11 @@ public partial class Main
                 : TenantDisplayName(room.Id);
             var name = ServiceCatalog.Find(room.DefinitionId)?.Name ?? Catalog.Get(room.DefinitionId).Name;
             var aliases = room.DefinitionId == "studio" ? "Studio Apartment" : room.DefinitionId;
+            if (Catalog.Get(room.DefinitionId).Local is { } local)
+            {
+                aliases += " " + LocalTerms(local);
+                name += " · " + local.Origin;
+            }
             if (room.DefinitionId == "shop") aliases += " Corner Store Corner Shop";
             if (room.DefinitionId == "subway") aliases += " " + SubwayTerms;
             if (UtilityCatalog.Find(room.DefinitionId) is { } utility) aliases += " " + UtilityTerms(utility);
@@ -426,11 +431,11 @@ public partial class Main
         if (!_sidebarManage.IsVisibleInTree()) throw new InvalidOperationException("Manage tab failed.");
         await Click(_sidebarBuildTab);
         await ClickPlacementControl(_sidebarChoices[DiningCategory].Row);
-        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != Catalog.Definitions.Count(d => d.Dining != null))
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != Catalog.Definitions.Count(d => d.Dining != null && AvailableAtLocation(d)))
             throw new InvalidOperationException("Dining tools unavailable.");
         await ClickPlacementControl(_categoryBack);
         await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != LeisureCatalog.Venues.Count + 2 || !_roomList.HasNode("cinema") || !_roomList.HasNode("event-hall"))
+        if (!_roomList.IsVisibleInTree() || _roomList.GetChildCount() != LeisureCatalog.Venues.Count + 2 + ThemedRooms.Count(r => r.Role == "Leisure") || !_roomList.HasNode("cinema") || !_roomList.HasNode("event-hall"))
             throw new InvalidOperationException("Leisure tools unavailable.");
         await Click(_views["Satisfaction"]);
         if (Overlay != "Satisfaction") throw new InvalidOperationException("Satisfaction overlay failed.");

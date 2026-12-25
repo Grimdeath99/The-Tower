@@ -16,9 +16,9 @@ public static partial class Program
         test("Room pricing: percentage-only listings migrate once", PricingMigration);
     }
 
-    private static GameSession PricingTower(SimulationRules? rules = null)
+    private static GameSession PricingTower(SimulationRules? rules = null, string location = "tokyo")
     {
-        var g = new GameSession(Catalog, rules ?? Rules, Locations, sandbox: true);
+        var g = new GameSession(Catalog, rules ?? Rules, Locations, location, sandbox: true);
         Succeed(g.BuildLobby(0, 0, 4, 1));
         return g;
     }
@@ -36,7 +36,7 @@ public static partial class Program
         {
             bool guest = d.Operations.Model == "Hotel";
             if (guest) hotels++; else homes++;
-            var g = PricingTower();
+            var g = PricingTower(location: d.Local?.OriginId ?? "tokyo");
             if (d.Height == 2) Succeed(g.BuildFloorSpan(1, 0, 32));
             string tab = guest ? "Hotel" : "Residential";
             Succeed(g.ValidateRoom(d.Id, 8, 0));
@@ -56,7 +56,7 @@ public static partial class Program
             Succeed(loaded.ApplyRoomOffer(loaded.RoomOffers(tab), room, 0, false));
             Check(Restore(loaded).OperationFor(room)!.PriceMinor == 0, d.Id + " rejected a free listing.");
         }
-        Check(homes == 33 && hotels == 25, "Missing residential or hotel designs.");
+        Check(homes == 83 && hotels == 75, "Missing residential or hotel designs.");
     }
 
     private static void PricingRental()

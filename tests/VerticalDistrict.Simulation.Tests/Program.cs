@@ -23,6 +23,8 @@ if (args is ["--reopen-bridge", var folder])
 var cases = new List<(string Name, Action Test)>();
 DailyTrafficCases.Register(cases, catalog, rules, locations);
 LiveTowerCases.Register(cases, catalog, rules, locations);
+LocalTowerCases.Register(cases, catalog, rules, locations);
+LocalRoomCases.Register(cases, catalog, rules, locations);
 CpuPolicyCases.Register(cases);
 PrestigeEventCases.Register(cases, catalog, rules, locations);
 cases.Add(("Commerce: shopper arriving during a blackout leaves unpaid across save and recovery",

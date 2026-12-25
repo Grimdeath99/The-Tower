@@ -19,8 +19,8 @@ public partial class Main
 
     // The existing restroom is a passive amenity. It stays in the catalogue,
     // but does not create appointments or a second set of fees.
-    private static bool IsServiceRoom(FacilityDefinition d) => d.Service != null || d.Id == "public-restroom";
-    private static string ServiceGroup(FacilityDefinition d) => d.Service?.Group ?? "Convenience";
+    private static bool IsServiceRoom(FacilityDefinition d) => d.Local?.Role == "Service" || d.Service != null || d.Id == "public-restroom";
+    private string ServiceGroup(FacilityDefinition d) => d.Local != null ? CollectionFor(d.Local) : d.Service?.Group ?? "Convenience";
     private static string? ServiceFilterKey(string category) =>
         PublicServiceGroups.FirstOrDefault(g => g.Equals(category, StringComparison.OrdinalIgnoreCase))?.ToLowerInvariant();
 
@@ -45,7 +45,7 @@ public partial class Main
 
     private Control BuildServiceTabs()
     {
-        _serviceTabBar = BuildGroupFilters("Services", PublicServiceGroups, _serviceTabs, key =>
+        _serviceTabBar = BuildGroupFilters("Services", PublicServiceGroups.Append("Local").Append("Worldwide"), _serviceTabs, key =>
         {
             if (_serviceFilter == key) return;
             if (ActiveTool == "room") SetTool("select");
@@ -64,12 +64,12 @@ public partial class Main
         var rooms = matches.DistinctBy(d => d.Id).ToArray();
         foreach (var (key, tab) in _serviceTabs)
         {
-            int count = key == "all" ? rooms.Length : rooms.Count(d => ServiceFilterKey(ServiceGroup(d)) == key);
+            int count = key == "all" ? rooms.Length : rooms.Count(d => ServiceGroup(d).Equals(key, StringComparison.OrdinalIgnoreCase));
             HighlightSidebarTab(tab, key == _serviceFilter);
             if (key == "all") tab.Text = $"{tab.AccessibilityName}  {count}";
             DistrictHints.Set(tab, $"{tab.AccessibilityName}  ·  {count} rooms");
         }
-        var result = rooms.Where(d => _serviceFilter == "all" || ServiceFilterKey(ServiceGroup(d)) == _serviceFilter).ToArray();
+        var result = rooms.Where(d => _serviceFilter == "all" || ServiceGroup(d).Equals(_serviceFilter, StringComparison.OrdinalIgnoreCase)).ToArray();
         _sidebarPaletteTitle.Text = $"SERVICES  ·  {result.Length}";
         return result.OrderBy(d => d.Service == null);
     }

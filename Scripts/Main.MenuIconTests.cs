@@ -8,7 +8,7 @@ public partial class Main
     private void VerifyMenuIcons()
     {
         const string navigation = """
-            district cube layers office storefront dining residential home bed bolt plant hammer lift stairs escalator subway
+            district location globe cube layers office storefront dining residential home bed bolt plant hammer lift stairs escalator subway
             bus traffic people service clinic book parcel cup barbell gamepad sky-wheel film chart dollar wrench edit
             upgrade trash search expand plus pause play fast fastest folder save info power settings monitor audio
             keyboard interface background cpu back refresh recover import export cash population smile star sun moon bell
@@ -17,8 +17,9 @@ public partial class Main
         const string facilities = "lobby utility-room security-room parking dock billboard public-restroom cafe shop cinema hotel-room event-hall studio";
         var menu = navigation.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var rooms = facilities.Split(' ');
-        var shops = Catalog.Definitions.Where(d => d.Shop != null).Select(d => d.Id).ToArray();
-        var dining = Catalog.Definitions.Where(d => d.Dining != null).Select(d => d.Id).ToArray();
+        // Local rooms use category marks alongside their individual cutaways.
+        var shops = Catalog.Definitions.Where(d => d.Local == null && d.Shop != null).Select(d => d.Id).ToArray();
+        var dining = Catalog.Definitions.Where(d => d.Local == null && d.Dining != null).Select(d => d.Id).ToArray();
 
         const int pitch = 60, columns = 16, margin = 14;
         int Rows(int count) => (count + columns - 1) / columns;

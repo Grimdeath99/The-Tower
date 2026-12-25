@@ -16,8 +16,8 @@ public partial class Main
     private string _favoriteLeisurePath = "";
 
     // Classic venues keep their original, independently managed programmes.
-    private static bool IsLeisure(FacilityDefinition d) => d.Leisure != null || d.Id is "cinema" or "event-hall";
-    private static string LeisureGroup(FacilityDefinition d) => d.Leisure?.Group ?? "Classic";
+    private static bool IsLeisure(FacilityDefinition d) => d.Local?.Role == "Leisure" || d.Leisure != null || d.Id is "cinema" or "event-hall";
+    private string LeisureGroup(FacilityDefinition d) => d.Local != null ? CollectionFor(d.Local) : d.Leisure?.Group ?? "Classic";
     private static string? LeisureFilterKey(string category) =>
         category.Equals("Classic", StringComparison.OrdinalIgnoreCase) ? "classic" :
         LeisureCatalog.Groups.FirstOrDefault(g => g.Equals(category, StringComparison.OrdinalIgnoreCase))?.ToLowerInvariant();
@@ -42,7 +42,7 @@ public partial class Main
     }
 
     private Control BuildLeisureTabs() => _leisureTabBar = BuildGroupFilters("Leisure",
-        LeisureCatalog.Groups.Prepend("Classic"), _leisureTabs, key =>
+        LeisureCatalog.Groups.Prepend("Classic").Append("Local").Append("Worldwide"), _leisureTabs, key =>
         {
             if (_leisureFilter == key) return;
             if (ActiveTool == "room") SetTool("select");
@@ -56,12 +56,12 @@ public partial class Main
         var venues = matches.DistinctBy(d => d.Id).ToArray();
         foreach (var (key, tab) in _leisureTabs)
         {
-            int count = key == "all" ? venues.Length : venues.Count(d => LeisureFilterKey(LeisureGroup(d)) == key);
+            int count = key == "all" ? venues.Length : venues.Count(d => LeisureGroup(d).Equals(key, StringComparison.OrdinalIgnoreCase));
             HighlightSidebarTab(tab, key == _leisureFilter);
             if (key == "all") tab.Text = $"{tab.AccessibilityName}  {count}";
             DistrictHints.Set(tab, key == "classic" ? "Screening Room and Event Hall" : $"{tab.AccessibilityName} · {count} venues");
         }
-        var result = venues.Where(d => _leisureFilter == "all" || LeisureFilterKey(LeisureGroup(d)) == _leisureFilter).ToArray();
+        var result = venues.Where(d => _leisureFilter == "all" || LeisureGroup(d).Equals(_leisureFilter, StringComparison.OrdinalIgnoreCase)).ToArray();
         _sidebarPaletteTitle.Text = $"LEISURE  ·  {result.Length}";
         // Show the new venues before Classic choices at the same rank.
         return result.OrderBy(d => d.Leisure == null);

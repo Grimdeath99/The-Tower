@@ -18,7 +18,7 @@ Paths are relative to the project root. Godot also generated the four script UID
 | HUD, keyboard and pause in `Scripts/` | `DistrictInput.cs`, `Main.cs`, `Main.Cpu.cs`, `Main.Input.cs`, `Main.Manage.cs`, `Main.ManageOperations.cs`, `Main.LiftPicker.cs`, `Main.ElevatorControls.cs`, `Main.Inspection.cs`, `TransportPanel.cs` |
 | Tower map in `Scripts/` | `Main.TransportConstruction.cs`, `TowerCanvas.cs`, `TowerCanvas.Inspection.cs`, `TowerCanvas.TransportArt.cs` |
 | Car state, purchases, geometry and saves in `src/VerticalDistrict.Core/Transport/` | `TransportCarSettings.cs`, `TransportFleet.cs`, `TransportModels.cs`, `TransportPlacement.cs`, `TransportResize.cs`, `TransportPersistence.cs` |
-| Dispatch, access and standby in the same folder | `TransportAccess.cs`, `TransportBanks.cs`, `TransportLargeCars.cs`, `TransportPower.cs`, `TransportSky.cs`, `TransportSystem.cs` |
+| Dispatch, access and standby in the same folder | `TransportAccess.cs`, `TransportBanks.cs`, `TransportDispatch.cs`, `TransportPower.cs`, `TransportSky.cs`, `TransportSystem.cs` |
 | Session, accounting, saves and progression in `src/VerticalDistrict.Core/Simulation/` | `CivicCenter.cs`, `GameSession.ElevatorManagement.cs`, `GameSession.Finances.cs`, `GameSession.HighCapacityLifts.cs`, `GameSession.Persistence.cs`, `GameSession.PrestigeHotel.cs`, `GameSession.TrafficAnalytics.cs` |
 | Test access and runner | `src/VerticalDistrict.Core/VerticalDistrict.Core.csproj`, `Scripts/Main.LiftManagementTests.cs`, `tools/verify.ps1`, `tools/export-windows.ps1` |
 | Regression cases | `tests/VerticalDistrict.Transport.Tests/ManagementFleetCases.cs`, `ManagementMotionCases.cs`, `Program.cs`, `tests/VerticalDistrict.Simulation.Tests/HighLiftCases.cs` |

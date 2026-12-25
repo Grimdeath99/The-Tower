@@ -236,9 +236,8 @@ public partial class Main
         var name = Wrap(type.Name, 18, Ink);
         name.AddThemeFontOverride("font", HeadingFont);
         details.AddChild(name);
-        string speed = type.Express ? "3 floors/min" : "1 floor/min";
-        details.AddChild(Wrap($"{type.Capacity} seats per car   ·   {speed}", 16, Accent));
-        details.AddChild(Wrap($"{type.DoorTicks / 60} min doors   ·   {type.Power} kW per car", 14, Muted));
+        details.AddChild(Wrap($"{type.Capacity} seats per car   ·   {_rules.Transport.DefaultTravelTicksPerFloor}s/floor", 16, Accent));
+        details.AddChild(Wrap($"{_rules.Transport.DefaultDoorTicks}s doors   ·   {type.Power} kW per car", 14, Muted));
         details.AddChild(Wrap($"{(type.Express ? "Selected stops" : "Every floor")}   ·   {footprint}", 14, new Color("90ebbf")));
         content.AddChild(details);
         var pad = new MarginContainer();

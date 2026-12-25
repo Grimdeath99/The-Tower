@@ -25,16 +25,16 @@ internal static class ManagementMotionCases
             Advance(system, 240);
             Check(system.Cars.All(c => c.Floor == c.StandbyFloor && c.State == CarState.Idle && !c.Returning),
                 "Cars should wait on their own floors without door cycles.");
-            Check(!system.CanReach(0, x, 1, x) && system.PublicTripSeconds(0, x, 6, x) == 600,
-                "Routing or departure dwells still use the original bank stops.");
+            Check(!system.CanReach(0, x, 1, x) && system.PublicTripSeconds(0, x, 6, x) == 26,
+                "The route estimate charged for an unrequested intermediate stop.");
             var route = system.DiagnoseRoute(2, x, 4, x);
             Check(route.Route.Count(leg => leg.Kind == RouteKind.Elevator) == 2,
                 "No single lane serves both endpoints.");
             Pass(system.RequestJourney(1, 2, x, 4, x));
-            Advance(system, 241);
+            Advance(system, 245);
             Check(system.JourneyFor(1) is { State: JourneyState.Riding, CarId: 1 }, "Incorrect boarding lane.");
             system = Reload(world, system);
-            Advance(system, 2500);
+            Advance(system, 340);
             Check(system.JourneyFor(1) is { State: JourneyState.Arrived, TransferCount: 1 },
                 "Passenger did not transfer to Car 2.");
             Pass(system.ConfigureCar(1, 1, [0, 2], 2));
@@ -49,30 +49,32 @@ internal static class ManagementMotionCases
             int[] stops = [0, 5, 10, 15];
             Pass(system.ConfigureCar(1, 1, stops, 15));
             Check(system.NearestArrival(0, x, 5, x, TransportActivity.Public)?.ToFloor == 5 &&
-                system.PublicTripSeconds(0, x, 10, x) == 560, "New express landings are missing from routing.");
-            Advance(system, 50);
-            Check(system.Cars.Single() is { Returning: true, Floor: 0, TargetFloor: 5, RemainingTicks: 50 },
+                system.PublicTripSeconds(0, x, 10, x) == 34, "New express landings are missing from routing.");
+            Advance(system, 5);
+            Check(system.Cars.Single() is { Returning: true, Floor: 0, TargetFloor: 5, RemainingTicks: 5 },
                 "Standby must cover one served segment at normal speed.");
             Pass(system.ConfigureCar(1, 1, stops, null));
             Pass(system.RequestJourney(1, 5, x, 10, x));
-            Advance(system, 80);
-            Check(system.Cars.Single() is { Returning: true, TargetFloor: 5, RemainingTicks: 20, StandbyFloor: null } &&
+            Advance(system, 8);
+            Check(system.Cars.Single() is { Returning: true, TargetFloor: 5, RemainingTicks: 2, StandbyFloor: null } &&
                 system.JourneyFor(1) is { State: JourneyState.Waiting, CarId: 1 }, "Lost a call or changed segment timing.");
             var copy = Reload(world, system);
             foreach (var run in new[] { system, copy })
             {
-                Advance(run, 100);
-                Check(run.Cars.Single() is { Returning: false, Floor: 5, PassengerCount: 1, TargetFloor: 10 },
+                Advance(run, 10);
+                Check(run.Cars.Single() is { Returning: false, Floor: 5, State: CarState.Opening },
                     "Call did not interrupt the return at the next landing.");
-                Advance(run, 320);
+                Advance(run, 20);
+                var trip = run.Cars.Single();
                 Pass(run.ConfigureCar(1, 1, stops, 15));
-                Check(run.Cars.Single() is { TargetFloor: 10, PassengerCount: 1, RemainingTicks: 60 },
+                Check(run.Cars.Single() is { State: CarState.Traveling, TargetFloor: 10, PassengerCount: 1 } car &&
+                    car.RemainingTicks == trip.RemainingTicks && car.DrawFloor == trip.DrawFloor,
                     "Standby change interfered with a live trip.");
-                Advance(run, 380);
+                Advance(run, 32);
                 Check(run.JourneyFor(1)?.State == JourneyState.Arrived &&
-                    run.Cars.Single() is { Returning: true, TargetFloor: 15, RemainingTicks: 100 },
+                    run.Cars.Single() is { Returning: true, TargetFloor: 15, RemainingTicks: 10 },
                     "Car did not start a door-free return after unloading.");
-                Advance(run, 480);
+                Advance(run, 42);
                 Check(run.Cars.Single() is { State: CarState.Idle, Floor: 15, Returning: false }, "Incorrect standby.");
             }
             Check(Save(system) == Save(copy), "Return or occupied motion diverged after loading.");
@@ -127,21 +129,21 @@ internal static class ManagementMotionCases
             Pass(system.ConfigureCar(1, 1, [0, 2, 6], 0));
             Pass(system.ConfigureCar(1, 2, [0, 2, 6], 6));
             for (int i = 1; i <= 56; i++) Pass(system.RequestJourney(i, 0, x, 6, x, patienceTicks: 6000));
-            Advance(system, 135);
+            Advance(system, 8);
             Check(system.Cars.All(c => c.PassengerCount == 24) && system.Metrics.Waiting == 8,
                 "Fixture requires two full cars and overflow.");
             Pass(system.SetCarOutOfService(1, 1, true));
-            Advance(system, 140);
-            Check(system.Cars[0] is { State: CarState.Traveling, PassengerCount: 24 } &&
+            Advance(system, 10);
+            Check(system.Cars[0] is { State: CarState.Traveling, PassengerCount: 24, TargetFloor: 6 } &&
                 system.Journeys.All(j => j.State != JourneyState.Waiting || j.CarId == 2),
                 "Suspension lost a rider or retained an assigned queue.");
             system = Reload(world, system);
-            Advance(system, 248);
-            Check(system.Cars[0] is { State: CarState.OutOfService, PassengerCount: 0, Floor: 2 },
-                "Suspended car should release every rider on F2.");
+            Advance(system, 24);
+            Check(system.Cars[0] is { State: CarState.OutOfService, PassengerCount: 0, Floor: 6 },
+                "The suspended car should finish its committed trip to F6.");
             Pass(system.ConfigureCar(1, 1, [2, 6], 2));
             Pass(system.SetCarOutOfService(1, 1, false));
-            Advance(system, 4000);
+            Advance(system, 200);
             Check(system.Journeys.All(j => j.State == JourneyState.Arrived), "Lost an overflow or diverted rider.");
         }));
 
@@ -149,14 +151,14 @@ internal static class ManagementMotionCases
         {
             var (world, system) = Tower(HighCapacityLift.Large.Definition(1, x, 0, 6, 1, []));
             Pass(system.ConfigureCar(1, 1, [0, 2, 6], 6));
-            Advance(system, 57);
+            Advance(system, 2);
             system.ApplyPower(system.Drives().ToHashSet());
             system = Reload(world, system);
-            Advance(system, 250);
+            Advance(system, 5);
             Check(system.Cars.Single() is { Floor: 2, PowerLost: true, Returning: false, State: CarState.OutOfService },
                 "Unpowered standby continued past the next stop.");
             system.ApplyPower(new HashSet<TransportSystem.Drive>());
-            Advance(system, 490);
+            Advance(system, 15);
             Check(system.Cars.Single() is { Floor: 6, PowerLost: false, Returning: false, State: CarState.Idle },
                 "Restored power did not resume the saved standby route.");
         }));
@@ -181,13 +183,14 @@ internal static class ManagementMotionCases
             var parallel = Reload(world, system);
             static void Run(TransportSystem run)
             {
-                Advance(run, 140);
+                Advance(run, 8);
                 Check(run.Cars.All(c => c.PassengerCount == 24 &&
                     c.PassengerIds.All(id => (id % 2 == 1 ? 1 : 2) == c.CarId)), "Incorrect per-lane reservations.");
                 Pass(run.SetCarOutOfService(2, 2, true));
-                Advance(run, 380);
+                Advance(run, 20);
                 Pass(run.SetCarOutOfService(2, 2, false));
-                Advance(run, 1000);
+                // Rerouted passengers may walk to the other bank and back.
+                Advance(run, 240);
                 Check(run.Journeys.All(j => j.State == JourneyState.Arrived), "Missing ride after worker dispatch.");
             }
             Run(system);

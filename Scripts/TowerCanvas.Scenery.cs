@@ -79,10 +79,7 @@ public partial class TowerCanvas
         if (_frontageWorld == OwnerGame.Session.RuntimeIdentity && _frontageVersion == world.TopologyVersion) return _frontage;
         _frontageWorld = OwnerGame.Session.RuntimeIdentity;
         _frontageVersion = world.TopologyVersion;
-        _frontage = world.FloorMask(1);
-        foreach (var room in world.Rooms)
-            if (room.Floor == 0)
-                _frontage |= ConstructionWorld.SpanMask(room.X, room.X + world.RoomWidth(room));
+        _frontage = OwnerGame.Session.GroundFrontage();
         return _frontage;
     }
 

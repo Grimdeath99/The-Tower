@@ -189,7 +189,7 @@ public sealed partial class TransportSystem
                 definition.Landings != null && !definition.Landings.SequenceEqual(definition.Stops))
                 return Fail("Provide both end stops and landing doors only on served levels.");
             if (!large.Express && !definition.Stops.SequenceEqual(PrepareLargeBank(definition).Stops))
-                return Fail("The all-stop bank must serve every available floor.");
+                return Fail("A new Large Capacity bank starts with every usable landing enabled.");
             long price = large.CostMinor(definition.MinFloor, definition.MaxFloor, 1 + (definition.AdditionalShafts?.Length ?? 0), definition.CarsPerShaft);
             if (costMinor != 0 && costMinor != price) return new(false, "The bank price has changed. Check the current quote.", price);
             costMinor = price;
@@ -199,12 +199,6 @@ public sealed partial class TransportSystem
     public CommandResult ValidateRemoveBank(int bankId, bool recover = false)
     {
         if (!_banks.TryGetValue(bankId, out var bank)) return Fail("Bank does not exist.");
-        if (HighCapacityLift.IsLarge(bank.Definition.TypeId))
-        {
-            if (bank.Cars.Values.Any(c => c.State is not (CarState.Idle or CarState.OutOfService)))
-                return Fail("Wait for each car to finish its trip and stop before removing this bank.");
-            recover = false;
-        }
         if (bank.Cars.Values.Any(car => car.State == CarState.Traveling)
             || !recover && (bank.Cars.Values.Any(car => car.Passengers.Count != 0) || AssignedOrWaiting(bankId).Any()))
             return Fail(bank.OutOfService

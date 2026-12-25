@@ -12,6 +12,14 @@ public readonly record struct RoomVisualProfile(RoomActivityPolicy Activity,
 {
     public static RoomVisualProfile For(string definitionId) => definitionId switch
     {
+        _ when LocalRoomCatalog.Find(definitionId) is { } room => room.Role switch
+        {
+            "Office" => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease),
+            "Residential" => new(RoomActivityPolicy.Household, RoomVacancyPolicy.Lease),
+            "Hotel" => new(RoomActivityPolicy.Hotel, RoomVacancyPolicy.HotelInventory),
+            "Shop" or "Restaurant" or "Café" => new(RoomActivityPolicy.Counter),
+            _ => new(RoomActivityPolicy.Audience)
+        },
         "office" => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease),
         _ when OfficeCatalog.IsRoom(definitionId) => new(RoomActivityPolicy.Office, RoomVacancyPolicy.Lease, 75, 75),
         "micro-studio" or "commuter-studio" or "studio" or "twin-study-flat"

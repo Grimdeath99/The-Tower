@@ -15,8 +15,8 @@ The reference is **English Windows Yoot Tower / Tower II**. The [reference ledge
 | Inspect transport | Click an installation. At a shared landing, the unit **starting** on that floor takes priority. Hover to check the highlighted floor pair. Click the lower landing of the unit below to select that one. |
 | Inspect room | Temporarily hide transport and click the tenant behind it. Escape returns to ordinary selection. |
 | Hide shaft / Show shaft | In the selected bank's inspector, hide just that shaft's structure to see the room behind it. Cars remain visible. Editing, inspecting or removing transport reveals the shafts. Visibility resets on load. |
-| Floor numbers | Click a floor in the inspector to change stops. **×** marks a skipped landing. Leave at least two stops enabled. On [high-capacity elevators](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops), this edits the selected car and the displayed period. |
-| Configure bank | Add cars separately from height changes. Additional cars can share the original physical column. |
+| Floor numbers | Click a floor in the inspector to change a shared stop for the whole bank, including [high-capacity elevators](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops). For individual routes, the change applies to the selected car and displayed period. **×** marks a skipped landing. Leave at least two stops enabled. |
+| Configure bank | Edit shared stops or choose **Serve all landings**. Add cars separately from height changes. Additional cars can share the original physical column. |
 | Remove transport | Hover to confirm the exact pair or elevator and click to remove it. A legally overlapping room stays in place. |
 
 **Escape** or right-click cancels. Release a drag outside the cutaway or over a sidebar to cancel it. A modal also cancels a held draft. Transport purchases are live construction actions. Finish or discard any pending blueprint before editing transport.

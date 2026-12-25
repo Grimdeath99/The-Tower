@@ -30,8 +30,8 @@ internal static class EightCarTrafficCases
             var boardings = new List<long>();
             system.TrafficObserved += (kind, id, _, _) => { if (kind == TrafficEvent.Boarded) boardings.Add(id); };
             for (int id = 1; id <= riders + overflow; id++) Pass(system.RequestJourney(id, 0, x, 25, x));
-            Advance(system, 1);
-            Check(system.Cars.All(c => c is { State: CarState.Boarding, PassengerCount: 32, RemainingTicks: 179 }) &&
+            Advance(system, 5);
+            Check(system.Cars.All(c => c is { State: CarState.Closing, PassengerCount: 32, RemainingTicks: 2 }) &&
                 boardings.Order().SequenceEqual(Enumerable.Range(1, riders).Select(i => (long)i)) &&
                 system.Cars.SelectMany(c => c.PassengerIds).Order().SequenceEqual(boardings.Order()),
                 "The first group did not occupy exactly 256 distinct express seats.");
@@ -47,24 +47,24 @@ internal static class EightCarTrafficCases
                 Check(Save(system) == Save(restored), $"Shared-shaft snapshot diverged at tick {tick}.");
             }
 
-            CompareAt(430);
+            CompareAt(32);
             Check(system.Cars.All(c => c.State == CarState.Traveling && c.DrawFloor == 12.5 &&
                 c.PassengerCount == 32), "Cars sharing one position blocked or displaced one another.");
             restored = Load(world, restored);
-            CompareAt(1359);
+            CompareAt(116);
             Check(boardings.Count == riders && system.Metrics.Waiting == overflow &&
                 system.Journeys.Count(j => j.State == JourneyState.Arrived) == riders,
                 "Overflow boarded before a car returned, or abandoned the hall.");
-            CompareAt(1360);
+            CompareAt(117);
             Check(system.Metrics.Riding == overflow && system.Metrics.Waiting == 0 &&
                 boardings.Order().SequenceEqual(Enumerable.Range(1, riders + overflow).Select(i => (long)i)),
                 "The second departure duplicated or missed passengers.");
-            CompareAt(2290);
+            CompareAt(200);
             Check(system.Journeys.All(j => j.State == JourneyState.Arrived && j.Floor == 25 && j.TransferCount == 0) &&
-                system.Cars.All(c => c is { Returning: true, PassengerCount: 0, TargetFloor: 0, RemainingTicks: 250 }),
+                system.Cars.All(c => c is { Returning: true, PassengerCount: 0, TargetFloor: 0, RemainingTicks: 25 }),
                 "An express rider or empty return was lost.");
             restored = Load(world, restored);
-            CompareAt(2540);
+            CompareAt(225);
             Check(system.Cars.All(c => c is { State: CarState.Idle, Returning: false, Floor: 0 }) &&
                 system.Metrics.AbandonedTrips == 0 && system.Metrics.WaitSampleCount == riders + overflow,
                 "The shared shaft did not settle with all eight cars ready.");
@@ -94,15 +94,15 @@ internal static class EightCarTrafficCases
             }
             for (int id = 1; id <= 192; id++)
                 Pass(system.RequestJourney(id, 0, x, plans[(id - 1) % 8].Target, x));
-            Advance(system, 1);
+            Advance(system, 5);
             Check(system.Cars.All(c => c.PassengerCount == 24 &&
                 c.PassengerIds.All(id => (id - 1) % 8 + 1 == c.Slot)), "A rider entered a bypassing car.");
-            Advance(system, 410);
+            Advance(system, 20);
             Check(system.Cars.Any(c => c.Floor == 0 && c.State == CarState.Idle) &&
                 system.Cars.Any(c => c.PassengerCount > 0 && c.State == CarState.Traveling),
                 "Cars in the shaft moved in lockstep.");
             system = Load(world, system);
-            Advance(system, 2600);
+            Advance(system, 100);
             Check(system.Cars.All(c => c.State == CarState.Idle && c.Floor == plans[c.Slot - 1].Home) &&
                 system.Journeys.All(j => j.State == JourneyState.Arrived && j.Floor == j.DestinationFloor),
                 "An individual local service pattern or standby destination was lost on reload.");
@@ -128,18 +128,18 @@ internal static class EightCarTrafficCases
             var parallel = Load(world, serial);
             static void Run(TransportSystem run)
             {
-                Advance(run, 30);
+                Advance(run, 8);
                 var groups = run.Cars.GroupBy(c => (c.BankId, c.ShaftId)).ToArray();
                 Check(groups.Length == 3 && groups.All(g => g.Select(c => c.X).Distinct().Count() == 1 &&
                     g.Select(c => c.Slot).Distinct().Count() == 8 && g.Sum(c => c.PassengerCount) == 256) &&
                     run.Cars.SelectMany(c => c.PassengerIds).Distinct().Count() == 768,
                     "Adjacent shafts failed to fill independently.");
-                Advance(run, 310);
+                Advance(run, 28);
                 Check(run.Cars.All(c => c.Returning), "Expected all cars to be returning empty.");
                 var selected = run.Cars.Single(c => c.BankId == 1 && c.ShaftId == 2 && c.Slot == 4);
                 var drive = run.Drives().Single(d => d.Bank == selected.BankId && d.Car == selected.CarId);
                 run.ApplyPower(new HashSet<TransportSystem.Drive> { drive });
-                Advance(run, 420);
+                Advance(run, 50);
                 Check(run.Cars.Count(c => c.PowerLost) == 1 &&
                     run.Cars.Single(c => c.PowerLost) is { ShaftId: 2, Slot: 4, Floor: 0, State: CarState.OutOfService } &&
                     run.Cars.Count(c => c.State == CarState.Idle) == 23 &&

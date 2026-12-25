@@ -50,6 +50,9 @@ public sealed partial class GameSession
         int left = _serviceTasks[taskId].PausedWorkSeconds;
         if (left > 0) return left;
         if (kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
+            LocalRoomCatalog.Find(target.DefinitionId) is { Role: "Hotel" } room)
+            return 60 * (30 + Math.Max(0, room.Capacity - 2) * 15);
+        if (kind is ServiceTaskKind.Cleaning or ServiceTaskKind.CleaningAndMaintenance &&
             HotelCatalog.Find(target.DefinitionId) is { IsService: false } unit)
             return _hotelWorkLeft.GetValueOrDefault(taskId, 60 * unit.CleanMinutes);
         return depot.DefinitionId == "service-room" ? Rules.For(depot.DefinitionId)!.ServiceSeconds

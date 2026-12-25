@@ -8,6 +8,8 @@ The two Tokyo checkpoints below show the tower before and after the floor 25 bri
 
 See [Keep several checkpoints](FEATURES.md#keep-several-checkpoints) for controls, autosaves and recovery.
 
+To import a tower, drop a single compatible `.vdsave` onto the title screen, your tower or the Load browser. Confirm the import to make a separate copy, then choose **Load** when you are ready to switch. Cancelling leaves the current session and source file untouched.
+
 ## Files and compatibility
 
 The game accepts saves larger than 64 MiB. There is no fixed game size cap. Large saves still need enough memory for the JSON data and the restored tower, plus disk space for the new file and any previous generation.

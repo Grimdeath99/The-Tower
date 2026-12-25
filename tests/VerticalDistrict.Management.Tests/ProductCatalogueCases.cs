@@ -12,7 +12,8 @@ public static partial class Program
             var specialists = Catalog.Definitions.Where(d => d.Shop != null && d.Id != "shop").ToArray();
             var original = new[] { "cafe-classic", "cafe-lunch", "shop-essentials", "shop-gifts" };
             var dishes = Catalog.Definitions.Where(d => d.Dining != null).SelectMany(d => d.Dining!.Products);
-            Check(specialists.Length == 31 && Rules.Products.Select(product => product.Id).Order().SequenceEqual(
+            Check(specialists.Count(d => d.Local == null) == 31 && specialists.Count(d => d.Local != null) == 50 &&
+                Rules.Products.Select(product => product.Id).Order().SequenceEqual(
                 original.Concat(specialists.Select(d => d.Id)).Concat(dishes).Order()), "Unexpected specialist or original offering inventory.");
             foreach (var specialist in specialists)
             {
@@ -37,7 +38,7 @@ public static partial class Program
         }));
         cases.Add(("Dining catalogue: 32 kitchens have 64 private offers, stable defaults and exact lunch prices", () =>
         {
-            var venues = Catalog.Definitions.Where(d => d.Dining != null).ToArray();
+            var venues = Catalog.Definitions.Where(d => d.Local == null && d.Dining != null).ToArray();
             Check(venues.Length == 32 && venues.Count(d => d.Dining!.Group == "Restaurants") == 20
                 && venues.Count(d => d.Dining!.Group == "Cafés & Coffee Shops") == 12, "Unreviewed dining inventory.");
             var lunch = Rules.ProductFor("cafe-lunch")!.PriceFor(Rules.For("cafe")!);
@@ -57,7 +58,7 @@ public static partial class Program
         }));
         cases.Add(("Dining catalogue: all venues fit each city and unlock only at their registered rank", () =>
         {
-            var venues = Catalog.Definitions.Where(d => d.Dining != null).ToArray();
+            var venues = Catalog.Definitions.Where(d => d.Local == null && d.Dining != null).ToArray();
             foreach (var city in Locations.Locations)
             {
                 var game = new GameSession(Catalog, Rules, Locations, city.Id, "central");

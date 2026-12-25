@@ -84,6 +84,16 @@ public sealed partial class TransportSystem
             Require(state is not null && state.Definition is not null && state.Car is not null && state.AdditionalCars is not null,
                 "Missing bank data.");
             var definition = state!.Definition!;
+            // Saves from the old all-stop dispatcher have distinctive equipment
+            // timings. Finish the active leg on the new clock without reboarding.
+            bool legacyTiming = (definition.TypeId, definition.TravelTicksPerFloor, definition.DoorTicks) is
+                (HighCapacityLift.LargeId, 60, 120) or (HighCapacityLift.ExpressLargeId, 20, 180);
+            bool profileTiming = definition.TravelTicksPerFloor == profile.DefaultTravelTicksPerFloor
+                && definition.DoorTicks == profile.DefaultDoorTicks;
+            if (legacyTiming && !profileTiming)
+                definition = definition with { TravelTicksPerFloor = profile.DefaultTravelTicksPerFloor,
+                    DoorTicks = profile.DefaultDoorTicks };
+            else Require(profileTiming || !HighCapacityLift.IsLarge(definition.TypeId), "Invalid high-capacity elevator timing.");
             Require(definition.CarsPerShaft == 1 && definition.Landings != null && (definition.TypeId is "local" or "express" or "service" or "deluxe"
                 || HighCapacityLift.IsLarge(definition.TypeId))
                 && definition.ServiceOnly == (definition.TypeId == "service"), "Missing or inconsistent installation type and landings.");
@@ -135,7 +145,10 @@ public sealed partial class TransportSystem
                 Require(snapshot.SchemaVersion >= 6 || (car.ServiceSchedule == null && car.PendingStops == null),
                     "Service hours and pending fixed routes need a current transport save.");
                 Require(snapshot.SchemaVersion >= 5 || car.StopSchedule == null, "Timed routes need a current transport save.");
-                RestoreCar(bank, bank.Cars[car.CarId], car, period);
+                // A custom clock can match the old model exactly. In that case
+                // only the long boarding phase needs converting.
+                bool migrate = legacyTiming && (!profileTiming || car is { State: CarState.Boarding, Duration: > 1 });
+                RestoreCar(bank, bank.Cars[car.CarId], car, period, migrate ? state.Definition : null);
             }
             Require(state.Car!.CarId == bank.Car.Id && restoredCars.Count == bank.Cars.Count,
                 "Missing or inconsistent installed elevator cars.");
@@ -251,7 +264,10 @@ public sealed partial class TransportSystem
                     Require(result._banks.TryGetValue(leg.BankId, out var bank) && bank.Cars.TryGetValue(leg.CarId, out var car)
                         && car.Passengers.Contains(state.PersonId) && car.X == leg.FromX && car.Stops.Contains(leg.ToFloor)
                         && (!HighCapacityLift.IsLarge(bank.Definition.TypeId) || car.Stops.Contains(leg.FromFloor)
-                            && (car.Floor - leg.FromFloor) * car.Direction >= 0 && (leg.ToFloor - car.Floor) * car.Direction > 0)
+                            && car.Direction == Math.Sign(leg.ToFloor - leg.FromFloor)
+                            && (car.Floor - leg.FromFloor) * car.Direction >= 0
+                            && ((leg.ToFloor - car.Floor) * car.Direction > 0
+                                || car.Floor == leg.ToFloor && car.State is CarState.Opening or CarState.Unloading))
                         && (result.Allows(state.Activity, bank) || state.LegacyTraversalAdmission), "Riding person is missing their car or access rights.");
                 if (state.RouteVersion == snapshot.TopologyVersion && snapshot.ObservedWorldTopologyVersion == world.TopologyVersion)
                 {
@@ -333,7 +349,7 @@ public sealed partial class TransportSystem
         return result;
     }
 
-    private static void RestoreCar(Bank bank, Car target, CarSnapshot car, StandbyPeriod period)
+    private static void RestoreCar(Bank bank, Car target, CarSnapshot car, StandbyPeriod period, BankDefinition? legacy)
     {
         var definition = bank.Definition;
         var stops = car.Stops ?? definition.Stops;
@@ -382,7 +398,7 @@ public sealed partial class TransportSystem
             "Car capacity or duplicate ownership is invalid.");
         Require(car.State != CarState.Traveling || (car.Timer > 0 && car.Floor == car.TravelStartFloor
             && car.Floor != car.TargetFloor && car.Direction == Math.Sign(car.TargetFloor - car.Floor)
-            && car.Duration == Math.Abs(car.TargetFloor - car.Floor) * definition.TravelTicksPerFloor
+            && car.Duration == Math.Abs(car.TargetFloor - car.Floor) * (legacy ?? definition).TravelTicksPerFloor
             && stops.Contains(car.TargetFloor)), "Invalid traveling car.");
         if (car.Positioning)
             Require(car.Changing && !car.Returning && car.Passengers!.Length == 0 && car.State == CarState.Traveling
@@ -400,7 +416,7 @@ public sealed partial class TransportSystem
         }
         Require(car.State is not (CarState.Opening or CarState.Unloading or CarState.Boarding or CarState.Closing) || car.Timer > 0,
             "Active door phase requires a timer.");
-        if (HighCapacityLift.IsLarge(definition.TypeId) && !car.Positioning)
+        if (legacy != null && !car.Positioning)
         {
             int stop = Array.BinarySearch(stops, car.Floor);
             Require(stop >= 0 && stops.Contains(car.TravelStartFloor),
@@ -410,13 +426,30 @@ public sealed partial class TransportSystem
                 Require(car.Direction != 0 && stop + car.Direction >= 0 && stop + car.Direction < stops.Length
                     && car.TargetFloor == stops[stop + car.Direction],
                     "A high-capacity segment must end at the next served landing.");
-                Require(car.State != CarState.Boarding || car.Duration == definition.DoorTicks,
+                Require(car.State != CarState.Boarding || car.Duration == legacy.DoorTicks,
                     "Invalid high-capacity departure dwell.");
             }
             else Require(car.State is CarState.Idle or CarState.OutOfService
                 && car.Direction == 0 && car.Timer == 0 && car.Duration == 0 && car.TargetFloor == car.Floor
                 && car.TravelStartFloor == car.Floor && car.Passengers!.Length == 0,
                 "Invalid parked high-capacity car.");
+        }
+        if (legacy != null && car.State is CarState.Traveling or CarState.Boarding)
+        {
+            bool traveling = car.State == CarState.Traveling;
+            int duration = traveling ? Math.Abs(car.TargetFloor - car.Floor) * definition.TravelTicksPerFloor
+                : definition.DoorTicks;
+            int remaining = (car.Timer * duration + car.Duration - 1) / car.Duration;
+            // The old boarding phase began after riders entered the car.
+            car = car with { State = traveling ? CarState.Traveling : CarState.Closing,
+                Timer = remaining, Duration = duration };
+        }
+        if (HighCapacityLift.IsLarge(definition.TypeId))
+        {
+            if (car.State is CarState.Opening or CarState.Closing)
+                Require(car.Duration == definition.DoorTicks, "Invalid door timer.");
+            if (car.State is CarState.Boarding or CarState.Unloading)
+                Require(car.Duration == 1, "Invalid passenger exchange timer.");
         }
         var disabled = bank.OutOfService || car.IsOutOfService || car.PowerLost;
         Require(!disabled || car.State is CarState.Traveling or CarState.OutOfService, "Disabled car has an invalid state.");

@@ -136,7 +136,7 @@ public sealed partial class GameSession
                 && tenant.Kind is "Office" or "Home" && Enum.IsDefined(tenant.Status), "Invalid tenant identity, room, or status.");
             var rule = Rules.For(Room(tenant.RoomId)!.DefinitionId)!;
             Require(tenant.StartDay >= 1 && tenant.StartDay <= Day && tenant.RenewalDay > tenant.StartDay
-                && tenant.RenewalDay <= Day + (OfficeCatalog.Find(rule.Id)?.TermDays ?? Rules.Management.LeaseDays)
+                && tenant.RenewalDay <= Day + LeaseTerm(rule.Id)
                 && tenant.AgreedRentMinor is >= 0 and <= WalletTuning.MaxBudgetMinor
                 && (tenant.RentBudgetMinor is null || tenant.Kind == "Home" && tenant.RentBudgetMinor >= tenant.AgreedRentMinor
                     && tenant.RentBudgetMinor <= WalletTuning.MaxBudgetMinor)
@@ -234,7 +234,7 @@ public sealed partial class GameSession
                 && Enum.IsDefined(booking.Status) && booking.Nights is >= 1 and <= 30
                 && booking.AgreedNightlyPriceMinor >= 0 && booking.AgreedNightlyPriceMinor <= WalletTuning.MaxBudgetMinor / booking.Nights
                 && booking.ReservedAt >= 0 && booking.ReservedAt <= Tick
-                && booking.CheckInDeadline >= booking.ReservedAt && booking.CheckInDeadline <= Math.Max(Tick,booking.Plan == null || booking.ArrivalDay < Day || booking.ArrivalDay > Day + 365 ? Tick : HotelClock(booking.ArrivalDay,14)) + Rules.Management.HotelArrivalTimeoutSeconds
+                && booking.CheckInDeadline >= booking.ReservedAt && booking.CheckInDeadline <= Math.Max(Tick,booking.Plan == null || booking.ArrivalDay < Day || booking.ArrivalDay > Day + 365 ? Tick : HotelClock(booking.ArrivalDay, IsLocalHotel(booking) ? 15 : 14)) + Rules.Management.HotelArrivalTimeoutSeconds
                 && booking.EndReason != null && booking.EndReason.Length <= 500, "Invalid hotel booking identity, price, or reservation.");
             ValidateHotelStay(booking);
             var active = booking.Status is HotelBookingStatus.Reserved or HotelBookingStatus.CheckedIn;
@@ -258,14 +258,15 @@ public sealed partial class GameSession
             {
                 Require(booking.CheckedInAt >= booking.ReservedAt && booking.CheckedInAt <= Tick
                     && booking.CheckoutAt > booking.CheckedInAt && booking.CheckoutAt <= Tick + 31 * 86400L
-                    && booking.ChargedMinor == checked(booking.AgreedNightlyPriceMinor * booking.Nights),
+                    && (IsLocalHotel(booking) || booking.ChargedMinor == checked(booking.AgreedNightlyPriceMinor * booking.Nights)),
                     "Hotel stay dates or frozen charge do not reconcile.");
                 if (booking.Status == HotelBookingStatus.CheckedIn)
                     Require(OutingFor(booking.PersonId) is { } visit ? visit.ResumeUntil == booking.CheckoutAt :
                         guest!.Activity is PersonActivity.Visiting or PersonActivity.Stranded
                         && (guest.Activity != PersonActivity.Visiting || guest.ActionAt == booking.CheckoutAt),
                         "Checked-in guest and checkout schedule disagree.");
-                RequireSale(booking.RoomId, booking.PersonId, "Sales.Hotel", booking.ChargedMinor, booking.CheckedInAt);
+                if (IsLocalHotel(booking)) ValidateLocalHotelCharges(booking);
+                else RequireSale(booking.RoomId, booking.PersonId, "Sales.Hotel", booking.ChargedMinor, booking.CheckedInAt);
             }
             _hotelBookings.Add(booking.Id, booking);
             foreach (long person in booking.Members) _bookingByPerson.Add(person,booking.Id);
@@ -335,7 +336,7 @@ public sealed partial class GameSession
             var paidDay = Math.Max(0, op.LastRentDay - (rule.Model == "Home" ? 1 : 0));
             var occupiedDay = op.ContractActive || people.Any(person => person.Activity == PersonActivity.Visiting) ? Math.Max(1, paidDay == 0 ? Day : paidDay) : 0;
             var ended = !op.ContractActive && people.Length == 0;
-            var tenant = new TenantContract(_nextTenantId++, room.Id, rule.Model, Day, checked(Day + Rules.Management.LeaseDays),
+            var tenant = new TenantContract(_nextTenantId++, room.Id, rule.Model, Day, checked(Day + LeaseTerm(rule.Id)),
                 op.PriceMinor, memberIds.ToArray(), people.Length > 0 || rule.Model == "Office" && paidDay == Day ? Day : 0,
                 paidDay, occupiedDay, Day, 0, ended ? TenancyStatus.Ended : TenancyStatus.Active,
                 ended ? "Imported a former contract with an outstanding bill." : "", ended ? Tick : 0);

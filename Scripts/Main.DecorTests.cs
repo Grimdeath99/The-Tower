@@ -65,10 +65,12 @@ public partial class Main
         Check(_decorGroup.GetItemText(1) == "1 × 1 Rooms" && _decorGroup.GetItemText(2) == "2 × 1 Rooms", "Size filters");
         var all = singles.Concat(doubles).Concat(DecorCatalog.Rooms.Take(24)).ToArray();
         Check(all.Select(d => d.Id).Distinct().Count() == 42, "Repeated catalogue ID");
-        for (int page = 0; page < 7; page++)
+        var allIds = ThemedRooms.Where(r => r.Role == "Decor room").Select(r => r.Id).Concat(all.Select(r => r.Id)).ToArray();
+        for (int page = 0; page * DecorPageSize < allIds.Length; page++)
         {
             if (page > 0) _decorNext.EmitSignal(BaseButton.SignalName.Pressed);
-            CheckCards(all.Skip(page * 6).Take(6));
+            Check(_roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString())
+                .SequenceEqual(allIds.Skip(page * DecorPageSize).Take(DecorPageSize)), "Decor page " + page);
         }
         Check(_decorNext.Disabled && !_decorPrevious.Disabled, "All rooms page bounds");
         Group(1);
@@ -83,6 +85,8 @@ public partial class Main
         Check(!_decorPager.Visible, "Single page for double rooms");
         for (int i = 3; i <= 6; i++) { Group(i); Check(_roomList.GetChildCount() == 6, "Room group"); }
         Group(7);
+        Check(_roomList.GetChildren().OfType<Button>().All(b => Catalog.Get(b.Name.ToString()).Local?.Role == "Decor room"), "Local decor");
+        Group(8);
         Check(Card("atrium") != null && Card("billboard") != null, "Original tools");
         await ClickPlacementControl(_decorPieces);
         CheckCards(DecorCatalog.Pieces);
@@ -291,7 +295,7 @@ public partial class Main
         if (capture) Check(DecorArt.SaveSmallGallery("res://artifacts/decor-small-gallery.png") == Error.Ok, "Small room gallery");
         GD.Print($"SMALL_DECOR_PASS: pages, 18 new room interiors, 360 preview checks, repeat placement, copying, two-bay removal, preview, undo, reload and {peak} simultaneous visitors.");
         ShowBuildCategory(DiningCategory);
-        Check(_roomList.GetChildCount() == 32 && !_decorTabs.IsVisibleInTree(), "Dining isolation");
+        Check(_roomList.GetChildCount() == 32 + ThemedRooms.Count(r => r.Role is "Café" or "Restaurant") && !_decorTabs.IsVisibleInTree(), "Dining isolation");
         if (capture && profile) await ProfileDecor();
         GD.Print("DECOR_SMOKE_PASS: 42 rooms, 48 pieces, groups, rank, placement, seating, layer selection, removal, undo and save replay.");
     }

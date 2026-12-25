@@ -2,6 +2,16 @@ namespace VerticalDistrict.Core.Transport;
 
 public sealed partial class TransportSystem
 {
+    private int? RideCost(Bank bank, int hall, int from, int to, bool ignoreAvailability = false)
+    {
+        if (!HasServingCar(bank, hall, from, to, ignoreAvailability)) return null;
+        var d = bank.Definition;
+        return Math.Abs(to - from) * d.TravelTicksPerFloor + 2 * d.DoorTicks + _ruleset.ExpectedElevatorWaitTicks;
+    }
+
+    private bool WaitExpired(Journey journey) => !journey.HeldAtVersion.HasValue
+        && CurrentTick - (journey.ResumedAtTick ?? journey.WaitSinceTick) >= journey.PatienceTicks;
+
     // One entry per operational car and boarding floor. A destination still has
     // to be served by that same car, with a corridor on both physical floors.
     private int _dispatchVersion = -1;
@@ -33,10 +43,10 @@ public sealed partial class TransportSystem
     private sealed class Reservations
     {
         public int Count;
-        public int Pickup, Exit, Approach;
-        public void Add(RouteLeg hall, int walk)
+        public int Pickup, Exit;
+        public void Add(RouteLeg hall)
         {
-            if (Count++ == 0) { Pickup = hall.FromFloor; Exit = hall.ToFloor; Approach = walk; }
+            if (Count++ == 0) { Pickup = hall.FromFloor; Exit = hall.ToFloor; }
             else if (hall.FromFloor == Pickup && (hall.ToFloor - Exit) * Math.Sign(Exit - Pickup) > 0)
                 Exit = hall.ToFloor;
         }
@@ -79,7 +89,7 @@ public sealed partial class TransportSystem
             if (HallJourneyLeg(j) is { } leg && _banks.TryGetValue(leg.BankId, out var bank)
                 && bank.Cars.TryGetValue(id, out var car) && car.X == leg.FromX
                 && CarServes(car, leg.FromFloor) && CarServes(car, leg.ToFloor))
-                Reserve(car, leg, j.RemainingTicks);
+                Reserve(car, leg);
         }
         if (requests.Count == 0) return;
 
@@ -116,10 +126,10 @@ public sealed partial class TransportSystem
         }
         foreach (var overflow in excess) Assign(overflow, false);
 
-        void Reserve(Car car, RouteLeg hall, int walk)
+        void Reserve(Car car, RouteLeg hall)
         {
             if (!reserved.TryGetValue(car, out var r)) reserved[car] = r = new();
-            r.Add(hall, walk);
+            r.Add(hall);
         }
 
         void Assign(Journey j, bool firstPass)
@@ -133,12 +143,6 @@ public sealed partial class TransportSystem
             {
                 reserved.TryGetValue(candidate.Car, out var queue);
                 int committed = candidate.Car.Passengers.Count + (queue?.Count ?? 0);
-                // Large cars admit once on arrival. A caller still walking
-                // when a departure boards cannot reserve an empty seat on it.
-                if (queue != null && queue.Pickup == key.From && candidate.Car.Floor == key.From
-                    && candidate.Car.State == CarState.Idle && HighCapacityLift.IsLarge(candidate.Bank.Definition.TypeId)
-                    && Math.Abs(candidate.Car.X - key.X) * _ruleset.WalkTicksPerBay > queue.Approach)
-                    committed = Math.Max(committed, candidate.Capacity);
                 if (committed < candidate.Capacity && candidate.BankId == leg.BankId) availableHere = true;
                 long ticks = candidate.Ticks;
                 if (queue != null)
@@ -147,8 +151,7 @@ public sealed partial class TransportSystem
                     // Requests in the same direction can share a departure. A
                     // conflicting older queue has to be picked up and served first.
                     if (queue.Pickup != key.From || Math.Sign(queue.Exit - queue.Pickup) != Math.Sign(key.To - key.From))
-                        ticks += Travel(d, candidate.Car, queue.Pickup, queue.Exit)
-                            + Travel(d, candidate.Car, queue.Exit, key.From);
+                        ticks += Travel(d, queue.Pickup, queue.Exit) + Travel(d, queue.Exit, key.From);
                 }
                 var offer = candidate with { Ticks = ticks };
                 if (!offer.BetterThan(selected, committed, load)) continue;
@@ -161,7 +164,7 @@ public sealed partial class TransportSystem
                 excess.Add(j);
                 return;
             }
-            Reserve(selected.Car, leg, Math.Abs(selected.Car.X - key.X) * _ruleset.WalkTicksPerBay);
+            Reserve(selected.Car, leg);
             CommitHallCall(j, selected.BankId, selected.Car);
         }
     }
@@ -179,25 +182,13 @@ public sealed partial class TransportSystem
         return [.. candidates];
     }
 
-    private static int Travel(BankDefinition d, Car car, int from, int to)
-    {
-        if (from == to) return 0;
-        return HighCapacityLift.IsLarge(d.TypeId)
-            ? HighCapacityTiming.TripTicks(d, car.Stops, from, to)
-            : Math.Abs(to - from) * d.TravelTicksPerFloor + d.DoorTicks * 2 + 2;
-    }
+    private static int Travel(BankDefinition d, int from, int to) =>
+        from == to ? 0 : Math.Abs(to - from) * d.TravelTicksPerFloor + d.DoorTicks * 2 + 2;
 
     private long ArrivalEstimate(BankDefinition d, Car car, HallRequest call)
     {
-        bool large = HighCapacityLift.IsLarge(d.TypeId);
         long pickup = car.Timer;
         int floor = car.State == CarState.Traveling ? car.TargetFloor : car.Floor;
-        if (large && car.State == CarState.Boarding)
-        {
-            // The high-capacity car has already admitted this departure's riders.
-            pickup += HighCapacityTiming.Travel(d, floor, car.TargetFloor);
-            floor = car.TargetFloor;
-        }
         if (car.Passengers.Count != 0)
         {
             // The car cannot reverse before the furthest committed exit.
@@ -210,12 +201,12 @@ public sealed partial class TransportSystem
             if (car.Passengers.Count >= d.Capacity || Math.Sign(call.To - call.From) != car.Direction
                 || (call.From - floor) * car.Direction < 0)
             {
-                pickup += Travel(d, car, floor, last);
+                pickup += Travel(d, floor, last);
                 floor = last;
             }
         }
-        pickup += Travel(d, car, floor, call.From);
-        if (!large && floor == call.From)
+        pickup += Travel(d, floor, call.From);
+        if (floor == call.From)
             pickup += car.State switch
             {
                 CarState.Boarding => 0,
@@ -224,6 +215,6 @@ public sealed partial class TransportSystem
                 _ => d.DoorTicks + 2
             };
         long approach = Math.Abs(call.X - car.X) * _ruleset.WalkTicksPerBay;
-        return Math.Max(approach, pickup) + Travel(d, car, call.From, call.To) + approach;
+        return Math.Max(approach, pickup) + Travel(d, call.From, call.To) + approach;
     }
 }

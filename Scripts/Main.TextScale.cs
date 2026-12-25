@@ -175,6 +175,7 @@ public partial class Main
 
     public override void _ExitTree()
     {
+        GetWindow().FilesDropped -= OnSaveFilesDropped;
         GetViewport().SizeChanged -= ResizeInterface;
         _simulation?.Dispose();
         ShutdownFloorReports();

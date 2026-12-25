@@ -5,7 +5,7 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-internal enum DistrictScenario { Empty, Compact, Tall, Commute, Transfer, Tutorial, Morning, Inhabited }
+internal enum DistrictScenario { Empty, LobbyOnly, SandboxLobby, Furnished, Compact, Tall, Commute, Transfer, Tutorial, Morning, Inhabited }
 
 // Immutable choices can cross the loading boundary without reading any UI on the worker.
 internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenario.Empty, string? TowerName = null,
@@ -17,6 +17,9 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
         var session = Scenario switch
         {
             DistrictScenario.Empty => new GameSession(catalog, rules, locations, Location, Site, Sandbox),
+            DistrictScenario.LobbyOnly or DistrictScenario.SandboxLobby => LocalTowerScenario.LobbyOnly(catalog, rules, locations,
+                Location, Site, Sandbox || Scenario == DistrictScenario.SandboxLobby),
+            DistrictScenario.Furnished => LocalTowerScenario.Furnished(catalog, rules, locations, Location, Site),
             DistrictScenario.Compact or DistrictScenario.Tall => OperatingExampleScenario.Create(catalog, rules, locations,
                 Location, Site, Sandbox, Scenario == DistrictScenario.Tall ? 20 : 4),
             DistrictScenario.Commute => OfficeCommuteScenario.Create(catalog, rules, locations, Offices, Capacity, Location, Site),
@@ -26,7 +29,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
             DistrictScenario.Morning => MorningDistrictScenario.Create(catalog, rules, locations),
             _ => throw new ArgumentOutOfRangeException(nameof(Scenario))
         };
-        if (!session.Sandbox && Scenario is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall)
+        if (!session.Sandbox && Scenario is DistrictScenario.Empty or DistrictScenario.LobbyOnly or DistrictScenario.Compact or DistrictScenario.Tall)
         {
             if (Goal != session.CareerGoal && session.SetCareerGoal(Goal) is { Success: false } goal)
                 throw new InvalidOperationException(goal.Message);
@@ -40,6 +43,9 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
     internal string Description => Scenario switch
     {
         DistrictScenario.Empty => "Build an entrance on G, then add floors and a transport connection.",
+        DistrictScenario.LobbyOnly or DistrictScenario.SandboxLobby =>
+            "The 40-bay ground deck has a central lobby and 16 free bays on each side. Choose Build → Local to start.",
+        DistrictScenario.Furnished => "Explore 18 local rooms on G through 8. Take the express to the shops on 7 or the local lift to the offices on 8.",
         DistrictScenario.Compact or DistrictScenario.Tall => "Homes, offices and a hotel. Starter construction comes out of your budget.",
         DistrictScenario.Commute => "Workers arrive at 08:00 and share a single elevator. No stairs.",
         DistrictScenario.Transfer => "24 workers change elevators on floor 9 to reach the offices on floor 19.",
@@ -58,7 +64,8 @@ internal static class DistrictSetup
         var tower = new LineEdit { Name = "TowerName", PlaceholderText = "Optional", MaxLength = GameSession.MaxTowerNameLength,
             ClearButtonEnabled = true, CustomMinimumSize = new(0, 48) };
         var scenario = new OptionButton { Name = "Scenario" };
-        foreach (var label in new[] { "Empty foundation", "Operating example · 4 floors", "Operating example · 20 floors",
+        foreach (var label in new[] { "Empty foundation", "Career · lobby only", "Sandbox · lobby only", "Sandbox · furnished tower",
+                     "Operating example · 4 floors", "Operating example · 20 floors",
                      "Office commute", "Two-bank transfer", "Civic Center tutorial", "Tokyo Central · Morning rush", "Inhabited tower · Tokyo" })
             scenario.AddItem(label);
         var city = new OptionButton { Name = "Location" };
@@ -105,8 +112,10 @@ internal static class DistrictSetup
         DistrictStart Choice()
         {
             var location = locations.Locations[city.Selected];
-            return new((DistrictScenario)scenario.Selected, tower.Text, location.Id, location.Sites[site.Selected].Id,
-                modeField.Visible && mode.Selected == 1, (int)offices.Value, (int)capacity.Value,
+            var kind = (DistrictScenario)scenario.Selected;
+            bool sandbox = kind is DistrictScenario.Furnished or DistrictScenario.SandboxLobby || modeField.Visible && mode.Selected == 1;
+            return new(kind, tower.Text, location.Id, location.Sites[site.Selected].Id,
+                sandbox, (int)offices.Value, (int)capacity.Value,
                 goal.Selected + 5, difficulty.GetItemText(difficulty.Selected));
         }
         void Refresh()
@@ -114,7 +123,7 @@ internal static class DistrictSetup
             var kind = (DistrictScenario)scenario.Selected;
             cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning or DistrictScenario.Inhabited);
             modeField.Visible = kind is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall;
-            goalField.Visible = difficultyField.Visible = modeField.Visible && mode.Selected == 0;
+            goalField.Visible = difficultyField.Visible = kind == DistrictScenario.LobbyOnly || modeField.Visible && mode.Selected == 0;
             officeField.Visible = capacityField.Visible = kind == DistrictScenario.Commute;
             var choice = Choice();
             notes.Text = choice.Description;
@@ -124,6 +133,9 @@ internal static class DistrictSetup
                     : "\nTwo consecutive days with negative cash and operating losses end the career.";
             if (choice.Sandbox) notes.Text += "\nNo required finish. Open permits still respect the site.";
             if (!cityField.Visible) return;
+            var local = LocalRoomCatalog.ForLocation(choice.Location);
+            notes.Text += $"\nBuild → Local · {LocalRoomCatalog.CountryFor(choice.Location)} · {local.Count()} rooms";
+            notes.Text += choice.Sandbox ? "\nWorldwide · 240 imports unlocked" : "\nWorldwide · 240 imports at Rank 6";
             var subway = locations.ValidateSubway(choice.Location, choice.Site, 7).Success
                 ? $"Subway from rank {locations.SubwayMinimumRank}" : "No subway access";
             var docks = locations.ValidateDock(choice.Location, choice.Site, 7).Success

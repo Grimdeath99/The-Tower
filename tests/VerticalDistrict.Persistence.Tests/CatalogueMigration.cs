@@ -41,6 +41,11 @@ internal static class CatalogueMigration
     // whose selection is based on the saved world fingerprint.
     internal static void BeforeLeisure(JsonObject projected)
     {
+        foreach (var group in new[] { "businesses", "products" })
+            if (projected[group] is JsonArray rows)
+                foreach (var row in rows.OfType<JsonObject>().Where(row =>
+                    ((string?)row["id"])?.StartsWith("local-", StringComparison.Ordinal) == true).ToArray())
+                    rows.Remove(row);
         PreviousStationRule(projected);
         var businesses = projected["businesses"]!.AsArray();
         foreach (var row in businesses.OfType<JsonObject>().Where(b =>

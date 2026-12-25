@@ -27,7 +27,7 @@ public partial class Main
                     _ => "EDIT & INSPECT" }, 12, Muted));
             var large = HighCapacityLift.Find(tool);
             var hint = large != null
-                ? $"{large.Width} × 1 bays  ·  {large.Capacity} seats  ·  Rank 3. Drag vertically through rooms and lobbies for {(large.Express ? "direct service" : "all stops")}."
+                ? $"{large.Width} × 1 bays  ·  {large.Capacity} seats  ·  Rank 3. Drag to build. Starts with {(large.Express ? "both endpoints" : "all usable floors")} enabled. Stops on request."
                 : tool == "stair" ? $"Click the leftmost bay. Stairs span entrance and Sky Lobbies when the floor above is in place. {Money(_rules.StairCostMinor)} per floor."
                 : IsConnectionTool(tool) ? $"Both directions in one installation. Click the lower left bay. Escalators fit entrance and Sky Lobbies once the floor above is built. {Money(_rules.EscalatorCostMinor)} per floor."
                 : IsElevatorBuildTool(tool) ? "Drag vertically through rooms and Sky Lobbies. Open atrium levels have no stops. " + Money(_rules.ElevatorCostMinor) + " per installation."

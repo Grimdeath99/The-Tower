@@ -70,8 +70,23 @@ public partial class TowerCanvas : Control
         var street = OwnerGame.World.Rooms.Where(room => room.Floor == 0).Select(room => room.X).DefaultIfEmpty().Min();
         if (street >= ConstructionWorld.LegacyWidth)
             _pan.X = -Math.Min(street, OwnerGame.World.SiteWidth - ConstructionWorld.LegacyWidth) * Bay * Zoom;
+        if (OwnerGame.Session.HasStarterDeck && OwnerGame.World.Floors.Count == 1 &&
+            ConstructionWorld.EndBay(GroundFrontage()) == LocalTowerScenario.DeckWidth && RailRight > RailLeft)
+            FrameStarterTower();
         QueueRedraw();
     }
+    // Both regional starters exceed the width of the normal street view. Include the
+    // floor signs and rooftop lift drives between the two sidebars on first entry.
+    internal void FrameStarterTower()
+    {
+        float width = ConstructionWorld.EndBay(GroundFrontage()) * Bay;
+        float height = (OwnerGame.World.Floors.Max() + 2) * Story;
+        float fitWidth = (RailRight - RailLeft - 24) / (width + 58);
+        Zoom = Mathf.Clamp(Math.Min(fitWidth, (StreetY - 12) / height), .1f, 1.15f);
+        _pan = new Vector2((RailLeft + RailRight - (width - 58) * Zoom) * .5f - HomeX, 0);
+        QueueRedraw();
+    }
+
     public void ChangeZoom(float factor, Vector2? focus = null)
     {
         float fit = (RailRight - RailLeft - 32) / (OwnerGame.World.SiteWidth * Bay);

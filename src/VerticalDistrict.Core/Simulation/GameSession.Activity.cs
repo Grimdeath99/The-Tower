@@ -45,7 +45,9 @@ public sealed partial class GameSession
         if (model == "Hotel" && op.ReservationPersonId.HasValue) return "Hotel · " + HotelStateFor(id);
         var warning = OperatingWarning(id);
         if (warning == "Outside opening hours")
-            return $"Opens at {Rules.For(room.DefinitionId)!.OpenHour:00}:00";
+            return LocalRoomCatalog.Find(room.DefinitionId) is { HasVisitors: true } local
+                ? $"Opens at {ClockMinute(local.OpenMinute)}"
+                : $"Opens at {Rules.For(room.DefinitionId)!.OpenHour:00}:00";
         if (warning != "Operating") return warning;
         if (TenantFor(id) is { } tenant)
             return tenant.BadDays > 0 ? $"Notice {tenant.BadDays}/{Rules.Management.TenantGraceDays} · {tenant.DepartureReason}"
@@ -64,6 +66,8 @@ public sealed partial class GameSession
             if (DemandFor(id).Score < Rules.Management.MinContractDemand) return "Demand too low for a contract";
             return "Housing applications at 18:00";
         }
+        if (LocalRoomCatalog.Find(room.DefinitionId) is { HasVisitors: true } destination)
+            return $"{destination.Demand} scheduled visits per day · peak {destination.Peak} ({destination.PeakPercent}%)";
         if (model is "Food" or "Shop" or "Cinema" or "Event" or "Hotel" or "Parking")
         {
             if (!AffordableForVisitor(id)) return model == "Shop" ? "Above street budget · guests may afford it" : "Above the visitor budget";

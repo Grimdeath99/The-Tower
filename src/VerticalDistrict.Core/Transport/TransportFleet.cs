@@ -48,6 +48,21 @@ public sealed partial class TransportSystem
             .ToArray();
     }
 
+    // Bank stops also become the default route when an empty shaft is refitted.
+    // A bypass can therefore gain a shared landing only if every shaft can use it.
+    public int[] AvailableBankLandings(int bankId)
+    {
+        if (!_banks.TryGetValue(bankId, out var bank)) return [];
+        var d = bank.Definition;
+        if (!HighCapacityLift.IsLarge(d.TypeId)) return LandingsFor(d).ToArray();
+        int width = LaneWidth(d);
+        var shafts = PhysicalShafts(d).Select(s => (s.X, Others: NearbyInstallations(d, s.X))).ToArray();
+        return Enumerable.Range(d.MinFloor, d.MaxFloor - d.MinFloor + 1)
+            .Where(f => Array.BinarySearch(d.Stops, f) >= 0 || shafts.All(s =>
+                SharesHall(f, s.X, s.X + width - 1) && LandingFits(d, s.X, f, s.Others)))
+            .ToArray();
+    }
+
     public CommandResult PreviewCarAddition(int bankId, int sourceCarId) =>
         BuyCar(bankId, sourceCarId, commit: false);
 

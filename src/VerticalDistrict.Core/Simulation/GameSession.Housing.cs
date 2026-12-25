@@ -150,7 +150,7 @@ public sealed partial class GameSession
         }
         else
         {
-            _tenants[lease.Id] = new(lease.Id, destinationRoomId, "Home", Day, Day + Rules.Management.LeaseDays,
+            _tenants[lease.Id] = new(lease.Id, destinationRoomId, "Home", Day, Day + LeaseTerm(Room(destinationRoomId)!.DefinitionId),
                 target.PriceMinor, lease.MemberIds, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0)
                 { RentBudgetMinor = lease.RentBudgetMinor };
             SetOp(target with { ContractActive = true });

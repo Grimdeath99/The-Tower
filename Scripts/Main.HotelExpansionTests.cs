@@ -87,7 +87,8 @@ public partial class Main
         {
             _hotelTabs[group].EmitSignal(BaseButton.SignalName.Pressed);
             await Layout();
-            Check(_roomList.GetChildCount() == count,"Group "+group);
+            int local = group is "guest rooms" or "all" ? ThemedRooms.Count(r => r.Role == "Hotel") : 0;
+            Check(_roomList.GetChildCount() == count + local,"Group "+group);
             if (group == "suites") await Capture("suites");
             if (group == "hotel services") await Capture("facilities");
         }

@@ -433,6 +433,11 @@ public partial class Main
             _propertyIndustry.Text = customLobby ? $"{World.RoomWidth(room)} {(World.RoomWidth(room) == 1 ? "bay" : "bays")}  ·  {World.RoomHeight(room)}F  ·  {ExactMoney(World.RoomConstructionCost(room))}"
                 : definition.Shop?.Group ?? definition.Dining?.Group ?? definition.Category;
         }
+        if (definition.Local is { } local)
+        {
+            if (!leaseRoom) _propertyTenant.Text = local.Role;
+            _propertyIndustry.Text = $"From {local.Origin}, {local.Country}  ·  {Session.TradingHours(room.Id)}";
+        }
         _manageSelection.Visible = true;
         _manageSelection.Text = office != null ? "Lease" : services != null || definition.Utility != null ? "Controls" : leisure != null ? "Tickets" : Managing ? "Room actions" : "Manage";
         _propertyTabs[1].Text = services != null ? "Queue" : leaseRoom ? "Tenants" : rule.Model == "Condo" ? "Owners" : "People";
@@ -445,7 +450,7 @@ public partial class Main
         _propertySale.Visible = deed != null && !_propertyPrice.Visible;
         _propertyPrice.Text = leaseRoom ? tenant == null ? "Asking rent" : "Renewal offer"
             : rule.Model == "Condo" ? "Sale price" : rule.Model == "Hotel" ? "Nightly rate"
-            : leisure != null ? "Set admission" : services != null ? "Set fee" : "Set price";
+            : leisure != null || rule.Model == "LocalLeisure" ? "Set admission" : services != null ? "Set fee" : "Set price";
         _propertyEvict.Visible = choices.Contains(tenant == null ? RoomEdit.Open : RoomEdit.EndLease);
         _propertyService.Icon = HudIcon(services == null && office == null && definition.Utility == null ? "upgrade" : "chart", 17, "d3e2f5");
         _propertyService.Text = definition.Utility != null ? "Utility report" : office != null ? "Office report" : services != null ? "Service report" : GameSession.CanInsulateModel(rule.Model) && !op.Insulated
@@ -487,7 +492,9 @@ public partial class Main
             int pct = view.Capacity > 0 && (view.StaffInside == 0 || home || store) ? count * 100 / view.Capacity : -1;
             SetPropertyMetric(0, store ? "At store" : home ? "At home" : "In room",
                 home || store ? WithCapacity(count, view.Capacity) : InsideCount(view), pct, pct >= 0 ? $"{pct}%" : "");
-            if (DecorCatalog.IsRoom(definition.Id))
+            if (definition.Local is { PriceMinor: 0 })
+                SetPropertyMetric(1, "Upkeep", ExactMoney(rule.UpkeepMinor), note: "/ day");
+            else if (DecorCatalog.IsRoom(definition.Id))
             {
                 var use = Session.DecorUseFor(room.Id);
                 SetPropertyMetric(0, "In room", $"{use.Occupied} / {rule.Capacity}", use.Occupied * 100 / rule.Capacity);
@@ -517,6 +524,8 @@ public partial class Main
             if (Session.DecorFittingProgress(room) is double installation)
                 SetPropertyMetric(4, "Installing", $"{(int)(installation * 100)}%", (int)(installation * 100), "No visits");
             _propertySignals.Text = RoomSignals(view);
+            if (definition.Local is { HasVisitors: true } scheduled)
+                _propertySignals.Text += $"\n{LocalPrice(scheduled, op.PriceMinor)}  ·  {LocalDemand(scheduled)}\n{LocalPeak(scheduled)}";
             if (tenant?.Status is TenancyStatus.Active or TenancyStatus.Notice)
                 _propertySignals.Text += $"\nRenewal offer   {ExactMoney(op.PriceMinor)} / day";
             if (rule.Model == "Hotel")

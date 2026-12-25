@@ -2,7 +2,7 @@ namespace VerticalDistrict.Core.Simulation;
 
 public sealed partial class GameSession
 {
-    public static int RequiredRank(FacilityDefinition d) => Math.Max(d.MinimumRank, d.Operations.Model switch
+    public static int RequiredRank(FacilityDefinition d) => d.Local?.Rank ?? Math.Max(d.MinimumRank, d.Operations.Model switch
     {
         "Shop" => 2,
         "Hotel" or "HotelService" => 3,
@@ -29,7 +29,7 @@ public sealed partial class GameSession
         3 => ["Hotels, express and high-capacity lifts, sky lobbies and skybridges"],
         4 => ["Conferences, landmark venues and eligible arrival terminals"],
         5 => ["Full-height permit, international visitors and showcase contracts"],
-        6 => ["Luxury hospitality, upgraded reception and VIP stays"],
+        6 => ["Worldwide opens with 240 imports from the other four countries", "Luxury hospitality, upgraded reception and VIP stays"],
         _ => ["Seven-star badge, signature trim, ceremony and elite guest invitations"]
     };
 

@@ -53,7 +53,7 @@ public static partial class Program
 
     private static void ShopRollCall()
     {
-        var retail = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").ToArray();
+        var retail = Catalog.Definitions.Where(d => d.Local == null && d.Operations.Model == "Shop").ToArray();
         Check(retail.Length == 32 && retail.Select(r => r.Id).Distinct().Count() == 32 &&
             retail.Select(r => r.Shop!.Group).Distinct().Count() == 7 &&
             retail.Select(r => r.Shop!.LocalizationKey).Distinct().Count() == 32, "Duplicate or missing shop.");
@@ -176,7 +176,7 @@ public static partial class Program
         {
             var tower = new GameSession(Catalog, Rules, Locations, location.Id, sandbox: true);
             Succeed(tower.BuildLobby(0, 0, 6, 1));
-            foreach (var shop in Catalog.Definitions.Where(d => d.Shop != null))
+            foreach (var shop in Catalog.Definitions.Where(d => d.Local == null && d.Shop != null))
                 Check(tower.ValidateRoom(shop.Id, 8, 0).Success, $"{shop.Id} incorrectly restricted in {location.Id}.");
         }
         var g = Mall();

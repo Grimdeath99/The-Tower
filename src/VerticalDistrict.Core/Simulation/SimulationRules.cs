@@ -45,7 +45,8 @@ public sealed class SimulationRules
     // Keep prior rules fingerprints stable. New sessions persist this tuning with their wallets.
     [JsonIgnore] public WalletTuning Wallets { get; private set; } = new();
     [JsonRequired] public TransportRuleset Transport { get; init; } = new();
-    [JsonRequired] public ProductRule[] Products { get; init; } = ProductRule.OriginalDefaults();
+    private ProductRule[] _products = ProductRule.OriginalDefaults();
+    [JsonRequired] public ProductRule[] Products { get => _products; init => _products = value; }
     public static SimulationRules Load(string json, ContentCatalog catalog)
     {
         SimulationRules rules;
@@ -93,6 +94,14 @@ public sealed class SimulationRules
         rules._businesses = [.. rules.Businesses, .. UtilityCatalog.All
             .Where(d => catalog.TryGet(d.Id, out var facility) && facility!.Utility != null && !known.Contains(d.Id))
             .Select(UtilityCatalog.Rule)];
+        var locals = catalog.Definitions.Select(d => d.Local).OfType<LocalRoom>().ToArray();
+        if (locals.Length != 0)
+        {
+            rules._businesses = [.. rules.Businesses, .. locals.Where(d => !known.Contains(d.Id)).Select(d => d.Rule())];
+            if (rules.Products is not { Length: > 0 }) throw new ContentValidationException("Missing products.");
+            var products = rules.Products.Select(p => p?.Id).ToHashSet(StringComparer.Ordinal);
+            rules._products = [.. rules.Products, .. locals.SelectMany(d => d.Products()).Where(p => !products.Contains(p.Id))];
+        }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in rules.Businesses)
         {
@@ -116,6 +125,8 @@ public sealed class SimulationRules
                 throw new ContentValidationException($"{b.Id}: residential capacity must agree with the sleeping plan.");
             if (DecorCatalog.IsSmallRoom(b.Id) && b != DecorCatalog.Rule(DecorCatalog.Get(b.Id)))
                 throw new ContentValidationException($"{b.Id}: conflicting public room capacity, price or hours.");
+            if (facility.Local is { } local && b != local.Rule())
+                throw new ContentValidationException($"{b.Id}: conflicting local room rules.");
             if (facility.Office is { } office && b != OfficeCatalog.Rule(office))
                 throw new ContentValidationException($"{b.Id}: conflicting office capacity, hours or lease pricing.");
             if (facility.Utility is { } plant && b != UtilityCatalog.Rule(plant))
@@ -250,7 +261,7 @@ public sealed class SimulationRules
             var business = For(venue.Id)!;
             if (business.Staff == 0 || business.Staff != venue.Operations.StaffRequired ||
                 business.Capacity != venue.Operations.Capacity || business.UpkeepMinor != venue.Operations.DailyUpkeepMinor ||
-                business.OpenHour + ":00-" + business.CloseHour + ":00" != venue.Operations.OpeningHours)
+                venue.Local == null && business.OpenHour + ":00-" + business.CloseHour + ":00" != venue.Operations.OpeningHours)
                 throw new ContentValidationException($"{venue.Id}: conflicting dining staffing, capacity, upkeep or hours.");
             if (profile.Mode == "Table" && profile.CycleMinutes * 60 < business.ServiceSeconds)
                 throw new ContentValidationException($"{venue.Id}: a table cycle must include preparation time.");

@@ -4,7 +4,7 @@ Open **Build → Transport**. Local, Express, Service, Large Capacity and Expres
 
 ![All five elevator tools in the Transport sidebar](high-lift-transport.png)
 
-The two high-capacity models unlock at **Rank 3 · District**. Dragging builds one shaft with one car. The all-stop car serves each usable floor. The express car runs directly between the endpoints. Use **Bank options** or **F9** for extra express stops, multiple shafts, up to eight cars per shaft or keyboard placement.
+The two high-capacity models unlock at **Rank 3 · District**. Dragging builds one shaft with one car. Large Capacity starts with every usable landing enabled. Express Large Capacity starts with the two endpoints enabled. Use **Bank options** or **F9** for extra express stops, multiple shafts, up to eight cars per shaft or keyboard placement.
 
 ## Automatic machinery rooms
 
@@ -23,14 +23,16 @@ Choose one to four parallel shafts with one to eight independently dispatched ca
 | Seats | 24 | 32 |
 | Footprint per shaft on each floor | 2 × 1 bays | 3 × 1 bays |
 | Initial stops | Every usable landing | Endpoints and optional intermediate stops |
-| Travel per game minute | 1 floor | 3 floors |
-| Doors before each departure | 2 game minutes | 3 game minutes |
+| Default travel time per floor | 2 game seconds | 2 game seconds |
+| Default door times | 2 seconds to open, 2 to close | 2 seconds to open, 2 to close |
 | Enabled power | 24 kW | 38 kW |
 | Daily upkeep | $360 | $640 |
 | Car and automatic machinery | $48,000 + $8,000 | $84,000 + $14,000 |
 | Shaft per level | $2,400 | $3,400 |
 
-One full all-stop shaft occupies **2 bays** and seats **192 people**. A full express shaft occupies **3 bays** and seats **256 people**. Riders waiting for the next car stay in the queue. For a trip from G to F5 with no wait, all-stop riders spend 15 game minutes aboard. Direct express riders take 4 minutes 40 seconds. Every intermediate stop adds time for doors before departure.
+With eight cars, a Large Capacity shaft occupies **2 bays** and seats **192 people**. An Express Large Capacity shaft occupies **3 bays** and seats **256 people**.
+
+Both use ordinary elevator dispatch. An empty car answers its oldest assigned call. With riders aboard, it heads for the nearest requested destination. If seats are available, it can pick up someone traveling in the same direction along the way. For example, a rider going from G to F5 travels straight to F5 unless somebody needs a stop in between. Enabling F1 through F4 lets people call the car there.
 
 ## Place the shaft
 
@@ -45,7 +47,9 @@ Both models use the same placement rules as ordinary public elevators.
 
 Select a car and choose **Edit extent**, or open **Build → Transport → Edit shaft extent**. Drag the **TOP** or **BOTTOM** handle to a supported floor. All shafts in the bank extend together. Each added level costs **$2,400 per Large Capacity shaft** or **$3,400 per Express Large Capacity shaft**. The machinery moves automatically.
 
-Existing cars keep their routes. Click a floor marked **×** in the inspector to add it to the selected car's stops. Click again to skip it. Both models can serve consecutive floors. If the car runs **By time**, a click changes only the period shown. Use **F10** to edit the other periods or cars.
+Existing cars keep their routes. Click a floor marked **×** in the inspector to enable it. Click again to skip it. Both models can serve consecutive floors. When cars share the bank route, a click changes every car. You can also choose **Configure bank → Serve all landings** and apply the change.
+
+For individual routes, the inspector shows which car and period you are editing. A click changes only that selection. Use **F10** to edit other periods or cars.
 
 To shorten the bank, remove stops beyond the new end from every car and schedule. Wait until the cars are stopped and empty inside the remaining shaft and no riders are waiting or approaching. Drag the handle inward. Shortening gives no refund.
 
@@ -53,8 +57,8 @@ To shorten the bank, remove stops beyond the new end from every car and schedule
 
 ![Bank options showing the cost, stops and power for an express bank](high-lift-picker.png)
 
-1. Press **F9** or choose **Bank options** to pause the game while you plan. Pick the all-stop or express model. For a transfer, choose a Sky Lobby where local cars serve the surrounding floors.
-2. Enter **0** for G, **25** for F25 and **1** for both Shafts and Cars per shaft. For express service, enter **10, 20** for intermediate stops or leave the field blank for a direct run. Both endpoints count. The all-stop bank takes **2 bays × 26 levels** and costs **$118,400**. The express bank takes **3 bays × 26 levels** and costs **$186,400**. The machinery appears on F26 automatically and is included in the price.
+1. Press **F9** or choose **Bank options** to pause the game while you plan. Pick Large Capacity or Express Large Capacity. For a transfer, choose a Sky Lobby where local cars serve the surrounding floors.
+2. Enter **0** for G, **25** for F25 and **1** for both Shafts and Cars per shaft. For express service, enter **10, 20** for intermediate stops or leave the field blank for a direct run. Both endpoints count. The Large Capacity bank takes **2 bays × 26 levels** and costs **$118,400**. The express bank takes **3 bays × 26 levels** and costs **$186,400**. The machinery appears on F26 automatically and is included in the price.
 3. Choose **Place shaft** or press **Ctrl/Cmd + Enter**. Click the leftmost bay to use your planned stops. Alternatively, drag up or down to replace both endpoints. All intermediate stops must still fit. Use **Left / Right** and **Enter** to place with the keyboard.
 4. Check the preview. If placement fails, read the reason and try another column. **Escape** or **right-click** cancels the preview for free. You pay only when placement succeeds. Press **F6** to adjust interface size independently of world zoom.
 

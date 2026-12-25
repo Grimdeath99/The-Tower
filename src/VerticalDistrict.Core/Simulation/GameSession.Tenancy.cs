@@ -44,6 +44,9 @@ public sealed partial class GameSession
         foreach (var member in tenant.MemberIds) CloseWallet(member);
         TrimBusinessHistory();
     }
+    private int LeaseTerm(string id) =>
+        LocalRoomCatalog.Find(id)?.Demand ?? OfficeCatalog.Find(id)?.TermDays ?? Rules.Management.LeaseDays;
+
     private void UpdateTenancies()
     {
         foreach (var tenant in _tenants.Values.ToArray())
@@ -82,7 +85,7 @@ public sealed partial class GameSession
                     : AcceptHomeRenewal(room, op, rule, current, op.PriceMinor);
                 if (!accepted)
                 { RequestTenantDeparture(current, "The proposed renewal price or service conditions were not accepted."); continue; }
-                current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + Rules.Management.LeaseDays };
+                current = current with { AgreedRentMinor = op.PriceMinor, RenewalDay = Day + LeaseTerm(rule.Id) };
                 _tenants[current.Id] = current;
                 Notice($"Tenant #{current.Id} renewed room {room.Id} at ${op.PriceMinor / 100m:N2} per day.", "Tenancy", current.CompanyId);
             }
@@ -142,7 +145,7 @@ public sealed partial class GameSession
         var nextMemberId = checked(_nextPersonId + size);
         var nextTenantId = checked(_nextTenantId + 1);
         var members = Enumerable.Range(0, size).Select(index => _nextPersonId + index).ToArray();
-        var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + (office?.TermDays ?? Rules.Management.LeaseDays),
+        var tenant = new TenantContract(_nextTenantId, room.Id, model, Day, Day + LeaseTerm(room.DefinitionId),
             op.PriceMinor, members, 0, 0, 0, Day, 0, TenancyStatus.Active, "", 0) { RentBudgetMinor = rentBudget };
         if (model == "Office") tenant = SignCompany(room, tenant);
         _nextPersonId = nextMemberId; _nextTenantId = nextTenantId;
@@ -155,7 +158,7 @@ public sealed partial class GameSession
         // scenarios. Explicitly connected entrances can stagger the first group too.
         foreach (var member in members)
         {
-            bool stagger = model == "Office" && _trafficLobby.HasValue && !_legacyTiming;
+            bool stagger = model == "Office" && (_trafficLobby.HasValue || LocalRoomCatalog.Find(room.DefinitionId) != null) && !_legacyTiming;
             if (stagger && Minute < member % 46) continue;
             int finish = stagger ? 17 * 60 + (int)((member % 46) * 17 % 46) : 18 * 60;
             Spawn(room, model == "Office" ? "Worker" : "Resident",

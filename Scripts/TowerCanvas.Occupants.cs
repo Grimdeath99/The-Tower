@@ -88,6 +88,9 @@ public partial class TowerCanvas
         out Vector2 position, out PersonPose pose, out bool left)
     {
         var room = view.Room;
+        if (person.Activity is PersonActivity.Visiting or PersonActivity.BeingServed &&
+            LocalRoomCatalog.Find(room.DefinitionId) is { Role: "Hotel" or "Office" or "Leisure" or "Service" or "Decor room" } local)
+            return LocalPost(local, view, person, focus, out position, out pose, out left);
         if (HotelCatalog.Find(room.DefinitionId) is { } hotel)
             return HotelPost(hotel, view, person, focus, out position, out pose, out left);
         if (person.Activity != PersonActivity.Working && LeisureCatalog.IsVenue(room.DefinitionId))
@@ -254,6 +257,70 @@ public partial class TowerCanvas
                 inset += 6; // Bed edge, above the sofa seat.
         }
         position = new Vector2(room.X * Bay + 2 + Math.Clamp(x, 8, width - 8), -room.Floor * Story - inset);
+        return true;
+    }
+
+    // The local PNGs contain no people. Use the same positions and feet baseline
+    // in the inspector and tower, reserving existing slots while others come and go.
+    private bool LocalPost(LocalRoom design, RoomPresentation view, PersonState person, long? focus,
+        out Vector2 position, out PersonPose pose, out bool left)
+    {
+        var room = view.Room;
+        int width = design.Width * Bay - 3;
+        position = new(room.X * Bay + 2, -room.Floor * Story - 8);
+        pose = PersonPose.Stand;
+        left = false;
+        if (_boundRooms.Add(room.Id)) BindOccupants(view, design.Capacity, focus);
+        if (!_posts.TryGetValue(person.Id, out var post)) return false;
+        int slot = post.Slot;
+        int x, lift = 0;
+        if (design.Role == "Office")
+        {
+            // One monitor and chair per module plus two staggered aisles.
+            int desks = design.Width - 2;
+            int center = 22 + (2 * (slot % desks) + 1) * (width - 26) / (2 * desks);
+            int row = slot / desks;
+            x = center + (row == 0 ? 5 : row == 1 ? -9 : 0);
+            lift = row == 2 ? 10 : row == 1 ? 4 : 0;
+            left = row == 0;
+            pose = row != 0 ? PersonPose.File : view.Powered ? PersonPose.Keys : PersonPose.Read;
+        }
+        else if (design.Role == "Hotel")
+        {
+            // As in the homes, the last bays hold double beds, with a single
+            // before them for odd parties. Keep companions on separate pillows.
+            int odd = design.Capacity % 2, first = design.Width - (design.Capacity + 1) / 2;
+            int Edge(int bay) => 15 + (width - 15) * bay / design.Width;
+            if (HomeBedtime)
+            {
+                int bay = first + (slot + odd) / 2;
+                left = (slot + odd) % 2 != 0;
+                x = (Edge(bay) + Edge(bay + 1)) / 2 + (slot < odd ? 0 : left ? 5 : -5);
+                lift = 3;
+                pose = PersonPose.Sleep;
+            }
+            else
+            {
+                x = 26 + slot * (Edge(first) - 33) / Math.Max(1, design.Capacity - 1);
+                left = slot % 2 != 0;
+                pose = slot == 0 ? PersonPose.Read : PersonPose.Stand;
+            }
+        }
+        else
+        {
+            int columns = (width - 24) / 14;
+            int row = slot / columns;
+            x = 24 + slot % columns * 14 + (row % 2) * 5;
+            lift = row * 7;
+            left = x > width / 2;
+            pose = design.Role switch
+            {
+                "Service" => PersonPose.Consult,
+                "Decor room" => PersonPose.DecorView,
+                _ => PersonPose.Watch
+            };
+        }
+        position += new Vector2(x, -lift);
         return true;
     }
 }

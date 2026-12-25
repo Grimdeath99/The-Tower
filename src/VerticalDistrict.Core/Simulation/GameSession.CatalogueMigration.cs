@@ -9,9 +9,8 @@ public sealed partial class GameSession
     // Historical hashes still cover every original product, cost and timing. Filter only
     // the businesses and their same-ID assortments introduced after the saved catalogue.
     // The projected rules are used exclusively for validation. Gameplay uses the full set.
-    private static SimulationRules RulesForSavedCatalogue(ContentCatalog catalog, ConstructionSnapshot world, SimulationRules rules, bool beforePrestige)
+    private static SimulationRules RulesForSavedCatalogue(ContentCatalog catalog, CatalogueRevision revision, SimulationRules rules, bool beforePrestige)
     {
-        var revision = ContentFingerprint.RevisionOf(catalog, world);
         if (revision == CatalogueRevision.Current) return rules;
         var additions = catalog.Definitions.Where(d => !ContentFingerprint.Includes(revision, d))
             .SelectMany(d => (d.Dining?.Products ?? []).Append(d.Id)).ToHashSet(StringComparer.Ordinal);
@@ -22,6 +21,10 @@ public sealed partial class GameSession
             for (int i = rows.Count - 1; i >= 0; i--)
                 if (additions.Contains(rows[i]!["id"]!.GetValue<string>())) rows.RemoveAt(i);
         }
+        if (revision == CatalogueRevision.BeforeWorldwide)
+            foreach (var business in prior["businesses"]!.AsArray())
+                if (LocalRoomCatalog.Find(business!["id"]!.GetValue<string>()) is { } design)
+                    business["upkeepMinor"] = design.CostMinor / 200;
         if (revision <= CatalogueRevision.BeforeElectronicsStore && prior["businesses"]!.AsArray()
             .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "electronics") is { } electronics)
             electronics["capacity"] = ContentFingerprint.PreviousElectronicsCapacity;

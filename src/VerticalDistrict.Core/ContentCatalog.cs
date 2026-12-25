@@ -16,11 +16,12 @@ public sealed record FacilityDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LeisureVenue? Leisure = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ServiceDefinition? Service = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfficeDefinition? Office = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] UtilityDefinition? Utility = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] UtilityDefinition? Utility = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LocalRoom? Local = null)
 {
     internal bool RequiresConnectedSite(bool legacySubway = false) =>
         Office != null || Leisure != null || Service is { IsLegacy: false } || Id == "subway" && !legacySubway ||
-        DecorCatalog.IsSmallRoom(Id);
+        DecorCatalog.IsSmallRoom(Id) || Local != null;
 
     internal bool RequiresReturnRoute(RoomInstance room) => Residential != null || RequiresConnectedSite(room.LegacySubway);
 }
@@ -124,12 +125,12 @@ public sealed class ContentCatalog
         ? Ranks[rank - 1] : throw new ArgumentOutOfRangeException(nameof(rank), "Rank must be between 1 and 7.");
 
     internal static bool IsSupportedOperatingModel(string? model) => model is
-        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "Condo"
+        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "LocalLeisure" or "Condo"
         or "HotelService" or "Advertising" or "Parking" or "Service" or "Utility" or "Security" or "Public" or "Terminal"
         or "PublicService" or "Operations";
 
     internal static bool RequiresOccupantCapacity(string? model) => model is
-        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "Condo" or "Parking" or "Terminal"
+        "Office" or "Home" or "Hotel" or "Food" or "Shop" or "Cinema" or "Event" or "Leisure" or "LocalLeisure" or "Condo" or "Parking" or "Terminal"
         or "PublicService" or "Operations";
 
     public static ContentCatalog Load(string json)
@@ -203,7 +204,7 @@ public sealed class ContentCatalog
                 $"{label}: operating model, opening hours, access rule, and pricing notes are required.");
             Require(IsSupportedOperatingModel(operation.Model), $"{label}: unsupported operating model '{operation.Model}'. Add its runtime implementation before registering content.");
             Require(!OfficeCatalog.IsRoom(label), $"{label}: register large offices through the bundled catalogue only.");
-            Require(operation.Model != "Leisure" && !LeisureCatalog.IsVenue(label),
+            Require(operation.Model is not ("Leisure" or "LocalLeisure") && !LeisureCatalog.IsVenue(label),
                 $"{label}: register Leisure venues through the bundled catalogue only.");
             Require(operation.Model is not ("PublicService" or "Operations") && ServiceCatalog.Find(label) is not { IsLegacy: false },
                 $"{label}: register Services facilities through the bundled catalogue only.");
@@ -354,6 +355,14 @@ public sealed class ContentCatalog
                 }
             }
         }
+        if (data.IncludeLocalRooms)
+        {
+            foreach (var room in LocalRoomCatalog.All)
+            {
+                Require(ids.Add(room.Id), $"Duplicate local room ID '{room.Id}'.");
+                facilities.Add(room.Facility());
+            }
+        }
         Require(ids.Contains("lobby"), "A shared lobby facility is required.");
         Require(data.LobbyVariants is { Length: 3 }, "Define all three lobby heights.");
         var variants = data.LobbyVariants!.Select(v => v ?? throw new ContentValidationException("A lobby variant is null."))
@@ -382,7 +391,7 @@ public sealed class ContentCatalog
         bool IncludeDecorRooms = false, bool IncludeLeisure = false, bool IncludeServices = false, bool IncludeOffices = false,
         bool IncludeHotelTypes = false, bool IncludeHotelExpansion = false, bool IncludeExpandedCinema = false,
         bool IncludeCinemaSeating = false, bool IncludeSmallDecorRooms = false, SkyRates? SkyRates = null,
-        bool IncludeUtilities = false);
+        bool IncludeUtilities = false, bool IncludeLocalRooms = false);
     private sealed record FacilityData(string? Id, string? Name, string? Category, int Width, int Height,
         [property: JsonRequired] long CostMinor, int MinimumRank, string? ColorHex, string? Description,
         OperationsData? Operations, ContentProvenance? Provenance, ShopProfile? Shop, DiningProfile? Dining, ResidentialProfile? Residential);

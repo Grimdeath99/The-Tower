@@ -158,19 +158,21 @@ internal sealed class MultiShaftCopyPersistenceCases(ContentCatalog catalog, Sim
     {
         var g = Tower();
         Good(g.BuildRoom("utility-room", 6, 0));
-        Good(g.BuildLargeBank(HighCapacityLift.ExpressLarge.Definition(1, 10, 0, 10, 1, [])));
+        Good(g.BuildLargeBank(HighCapacityLift.ExpressLarge.Definition(1, 42, 0, 10, 1, [])));
+        Good(g.ConfigureCar(1, 1, [0, 10], 0));
         Good(g.BuildLargeBank(HighCapacityLift.Large.Definition(2, 20, 0, 10, 2, [])));
         int[] next = [0, 1, 2, 5];
         Good(g.ConfigureCar(2, 1, next, null, serviceSchedule: new(true, false, true, true)));
         Good(g.ConfigureCar(2, 2, [0, 5], null));
-        // Two 24-person events at 10:55 fill the express and leave callers at its hall.
+        // Two 10:59 crowds walk 42 bays, fill the express and leave a queue through lunch.
         Good(g.BuildRoom("event-hall", 0, 10));
         Good(g.BuildRoom("event-hall", 24, 10));
-        g.Advance(11 * 3600 - g.ClockOriginSeconds - 65 * 60);
+        g.Advance(11 * 3600 - g.ClockOriginSeconds - 61 * 60);
         foreach (var hall in g.World.Rooms.Where(r => r.DefinitionId == "event-hall")) Good(g.ScheduleEvent(hall.Id));
-        g.Advance(65 * 60 - 11);
+        int halfReturn = 5 * rules.Transport.DefaultTravelTicksPerFloor / 2;
+        g.Advance(61 * 60 - 1 - halfReturn);
         Good(g.ConfigureCar(2, 2, [0, 5], 5));
-        g.Advance(10);
+        g.Advance(halfReturn);
         var moving = Car(g, 1, 1);
         var waiting = g.Transport.Journeys.Where(j => j.State == JourneyState.Waiting).ToArray();
         Check(moving is { State: CarState.Traveling, TargetFloor: 10, PassengerCount: > 0 } &&
@@ -198,7 +200,7 @@ internal sealed class MultiShaftCopyPersistenceCases(ContentCatalog catalog, Sim
             occupied.PassengerIds.SequenceEqual(moving.PassengerIds) && occupied.RemainingTicks == moving.RemainingTicks - 1 &&
             Car(g, 2, 2) is { ScheduledOff: true, Changing: true } && g.InspectLargeBank(1)!.EnabledPower > 0,
             "Lunch interrupted an accepted ride or the returning segment.");
-        Compare(moving.RemainingTicks - 1);
+        Compare(moving.RemainingTicks - 1 + rules.Transport.DefaultDoorTicks + 1); // Open and unload.
         g = Replay(g);
         Check(g.InspectLargeBank(1) is { EnabledPower: 0, Onboard: 0 } && Car(g, 1, 1).Floor == 10 &&
             moving.PassengerIds.All(id => g.Transport.JourneyFor(id)?.Floor == 10) &&

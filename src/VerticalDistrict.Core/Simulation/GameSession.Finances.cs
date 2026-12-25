@@ -15,7 +15,12 @@ public sealed record BillingSchedule(long LastSettledDay, long LastSettledTick, 
 public sealed record ScheduledBill(long RoomId, string Category, long AmountMinor, long BillingDay, long DueTick);
 public sealed record FinancialPeriod(long Day, long FirstSequence, long LastSequence);
 public sealed record BillingObligation(long? RoomId, long AmountMinor, string Category, string Description, long? TenantId = null);
-public sealed record PendingBillingBatch(long Day, long DueTick, BillingObligation[] Obligations);
+public sealed record PendingBillingBatch(long Day, long DueTick, BillingObligation[] Obligations)
+{
+    // An unsettled invoice keeps the rates captured before the catalogue upgrade.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CountryRates { get; init; }
+}
 public sealed record FinanceSnapshot(BillingSchedule Billing, long CurrentPeriodFirstSequence,
     FinancialPeriod[] Periods, long LegacyThroughSequence, PendingBillingBatch[] PendingBatches);
 

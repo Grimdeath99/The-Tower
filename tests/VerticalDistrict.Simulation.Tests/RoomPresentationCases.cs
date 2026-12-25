@@ -122,7 +122,7 @@ internal static class RoomPresentationCases
                 if (missingLift)
                     Check(room is { State: RoomVisualState.Closed, Hotel: HotelReadiness.Unavailable,
                         ClosureReason: "No step-free route" }, $"Incorrect step-free warning for {name}.");
-                Check((room.State == RoomVisualState.Vacant) == (name == "office" ||
+                Check((room.State == RoomVisualState.Vacant) == (name == "office" || definition.Local?.Role == "Office" ||
                     definition.Operations.Model == "Hotel" && !missingLift || definition.Residential != null),
                     $"Wrong initial vacancy policy for {name}.");
                 if (definition.Office != null)

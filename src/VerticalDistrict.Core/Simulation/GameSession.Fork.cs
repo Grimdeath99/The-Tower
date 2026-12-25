@@ -26,6 +26,7 @@ public sealed partial class GameSession
         SiteId = source.SiteId;
         Sandbox = source.Sandbox;
         TowerName = source.TowerName;
+        HasStarterDeck = source.HasStarterDeck;
         Tick = source.Tick;
         _randomState = source._randomState;
         Reputation = source.Reputation;

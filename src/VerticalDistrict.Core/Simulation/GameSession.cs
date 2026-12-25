@@ -163,13 +163,13 @@ public sealed partial class GameSession
         if (op.Condition < 30) return "Maintenance required";
         if (op.Cleanliness < 35 || op.Dirty) return "Cleaning required";
         if (checkHours && OfficeCatalog.Find(rule.Id) is { } office && !office.WorksOn(Day)) return "Outside working week";
-        if (checkHours && (Hour < rule.OpenHour || Hour >= ClosingHour(op, rule))) return "Outside opening hours";
+        if (checkHours && !DuringHours(op, rule)) return "Outside opening hours";
         return null;
     }
     private bool Ready(RoomInstance room, RoomOperation op, BusinessRule rule, bool hours = true)
         => rule.Model == "PublicService" ? OperatingWarning(room.Id) == "Operating"
            : op.Open && CounterStock(room.Id) != 0 && !FittingDecor(room.Id) && op.Staff >= rule.Staff && op.Condition >= 30 && op.Cleanliness >= 35
-           && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || Hour >= rule.OpenHour && Hour < ClosingHour(op, rule));
+           && IsAccessible(room.Id) && HasUtilities(room.Id) && (!hours || DuringHours(op, rule));
     public void SynchronizeConstruction()
     {
         int previousCount = _operations.Count;

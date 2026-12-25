@@ -26,12 +26,12 @@ try {
         param([string] $Scenario, [string] $LogName, [switch] $SingleCore)
         $logPath = Join-Path $toolchain.RepositoryRoot "artifacts/$LogName"
         [System.IO.File]::WriteAllText($logPath, '', (New-Object System.Text.UTF8Encoding($false)))
-        $timeout = if ($Scenario -in @('construction','interface')) { 180 } else { 60 }
+        $timeout = if ($Scenario -in @('construction','interface','local-rooms')) { 180 } else { 60 }
         Write-Host "Running the Godot $Scenario scene smoke test ($timeout-second limit)..."
         $flags = @("--$Scenario-smoke")
         if ($Scenario -in @('thread','cpu')) { $flags += '--title-smoke' }
         if ($SingleCore) { $flags += '--single-core' }
-        if ($Scenario -in @('interface','transit','high-lifts','lift-management','prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
+        if ($Scenario -in @('local-rooms','interface','transit','high-lifts','lift-management','prestige','analytics','manage','scenery','rooms','shops','residential','hotel','dining','decor','leisure','services','utility','subway','offices','company','passage','sky')) { $flags += '--construction-smoke' }
         $arguments = @(
             '--headless', '--path', $toolchain.RepositoryRoot, '--log-file', $logPath, '--'
         ) + $flags
@@ -65,6 +65,7 @@ try {
         if ($processOutput -cnotmatch "(?m)^$marker") { throw "Missing $marker in process output. Log: $logPath" }
     }
     Invoke-VerticalDistrictSceneCheck -Scenario 'construction' -LogName 'headless-smoke.log'
+    Invoke-VerticalDistrictSceneCheck -Scenario 'local-rooms' -LogName 'local-rooms-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'transit' -LogName 'transit-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'lift-management' -LogName 'lift-management-smoke.log'
     Invoke-VerticalDistrictSceneCheck -Scenario 'high-lifts' -LogName 'high-lifts-smoke.log'

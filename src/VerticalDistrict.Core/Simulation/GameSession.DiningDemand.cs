@@ -81,7 +81,7 @@ public sealed partial class GameSession
     {
         int interval = Hour is 8 or 12 or 13 or 18 or 19 ? 2 : 4;
         if (Minute % interval != 0 || Minute % 10 == 0) return;
-        var venues = World.Rooms.Where(r => ExternalDemand(r.Id) && World.Catalog.Get(r.DefinitionId).Dining != null).ToArray();
+        var venues = World.Rooms.Where(r => ExternalDemand(r.Id) && World.Catalog.Get(r.DefinitionId) is { Dining: not null, Local: null }).ToArray();
         if (venues.Length == 0) return;
         var need = Hour switch
         {

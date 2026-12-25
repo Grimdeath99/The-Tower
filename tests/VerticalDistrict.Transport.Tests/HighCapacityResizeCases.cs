@@ -8,6 +8,51 @@ internal static class HighCapacityResizeCases
     {
         foreach (var model in new[] { HighCapacityLift.Large, HighCapacityLift.ExpressLarge })
         {
+            cases.Add(($"Bank stops: {model.Name} edits every shared route and protects individual settings", () =>
+            {
+                var world = new ConstructionWorld(catalog, 2_500_000_000, 7);
+                Good(world.BuildLobby(0, 10, 18, 3));
+                for (int f = 1; f <= 2; f++) Good(world.BuildFloorSpan(f, 0, 10));
+                for (int f = 3; f <= 5; f++) Good(world.BuildFloorSpan(f, 0, 18));
+                var t = new TransportSystem(world);
+                int x = 11 - 2 * model.Width; // The last bay of only the second shaft crosses the void.
+                Good(t.InstallBank(t.PrepareLargeBank(model.Definition(1, x, 0, 4, 2, [], 2))));
+                foreach (var car in t.Cars.Where(c => c.ShaftId == 2)) Good(t.RemoveManagedCar(1, car.CarId));
+                Good(t.ResizeBank(1, 0, 5, world.FloorCostMinor));
+                var bank = t.Banks.Single().Definition;
+                var hours = new ServiceSchedule(true, false, true, true);
+                Good(t.ConfigureCar(1, 1, bank.Stops, null, new StandbySchedule(4, 0, null, 0), serviceSchedule: hours));
+                Check(t.AvailableCarLandings(1, 1).Contains(1) && t.AvailableBankLandings(1).SequenceEqual([0, 3, 4, 5]),
+                    "Bank-wide availability ignored an empty shaft or missed an express bypass.");
+                var before = JsonSerializer.Serialize(t.CaptureSnapshot());
+                foreach (var invalid in new[] {
+                    bank with { Stops = [0, 1, 5] }, bank with { TypeId = "local" }, bank with { ServiceOnly = true },
+                    bank with { Capacity = bank.Capacity + 1 }, bank with { DoorTicks = bank.DoorTicks + 1 },
+                    bank with { TravelTicksPerFloor = bank.TravelTicksPerFloor + 1 }, bank with { AdditionalShafts = [] }
+                })
+                    Check(!t.ConfigureBank(invalid).Success, "Bank edits accepted an unsupported stop or equipment change.");
+                Check(before == JsonSerializer.Serialize(t.CaptureSnapshot()), "A rejected bank edit changed the fleet.");
+
+                Good(t.ConfigureBank(bank with { Stops = [5, 0, 3] }));
+                Good(t.AddManagedCar(1, 2));
+                t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
+                bank = t.Banks.Single().Definition;
+                var first = t.Cars.Single(c => c.CarId == 1);
+                Check(!t.HasCustomStops(1) && bank.Stops.SequenceEqual([0, 3, 5])
+                    && bank.Landings!.SequenceEqual([0, 3, 4, 5]) && t.Cars.All(c => c.Stops.SequenceEqual(bank.Stops))
+                    && first.ServiceSchedule == hours && first.StandbySchedule == new StandbySchedule(null, 0, null, 0)
+                    && t.CanReach(3, x, 5, x), "The shared route, refit or schedules did not survive a bank edit.");
+
+                var sharedEdit = bank with { Stops = [0, 5] };
+                Good(t.ConfigureCar(1, 2, [0, 4]));
+                Check(!t.ConfigureBank(sharedEdit).Success && t.Cars.Single(c => c.CarId == 2).Stops.SequenceEqual([0, 4]),
+                    "A bank edit replaced a custom car route.");
+                var plan = new StopSchedule(bank.Stops, bank.Stops, bank.Stops, bank.Stops);
+                Good(t.ConfigureCar(1, 2, bank.Stops, null, stopSchedule: plan));
+                Check(!t.ConfigureBank(sharedEdit).Success && t.Cars.Single(c => c.CarId == 2).StopSchedule != null,
+                    "A bank edit replaced a timed route.");
+            }));
+
             cases.Add(($"Resize: {model.Name} extends at either end while carrying passengers", () =>
             {
                 const int x = 8;

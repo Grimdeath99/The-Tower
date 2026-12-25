@@ -103,7 +103,7 @@ public sealed partial class GameSession
                 // Use the room's edited shift. Opening on a partial team still offers
                 // the places the staff can cover. A paused queue can finish old work.
                 var shift = _facilities.GetValueOrDefault(id);
-                bool offHours = shift == null ? Hour < rule.OpenHour || Hour >= ClosingHour(op, rule)
+                bool offHours = shift == null ? !DuringHours(op, rule)
                     || definition.Office?.WorksOn(Day) == false : !OnShift(shift);
                 string operating = OfficeFitting(id) || FittingDecor(id) ? "Construction" : !op.Open ? "Closed" : shift != null && Tick < shift.ReadyAt ? "Fitting out" :
                     blocked ? "Blocked" : offHours ? "Off hours" : shift?.Paused == true ? "Intake paused" : "Open";
@@ -155,6 +155,7 @@ public sealed partial class GameSession
                 {
                     var fields = $"{id} {name} {address} {facility} {definition.Category} {category} {room.DefinitionId} {rule.Model} Floor {label} Floor {floor.Key} {state} {issue}";
                     if (room.DefinitionId == "studio") fields += " Studio Apartment";
+                    if (definition.Local is { } local) fields += $" {local.Origin} {local.Country} {local.Role}";
                     if (room.DefinitionId == "shop") fields += " Corner Shop Corner Store";
                     if (definition.Office is { } office) fields += $" {office.Group} {office.PackId}";
                     if (definition.Service is { } profile)

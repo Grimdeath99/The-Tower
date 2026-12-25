@@ -55,7 +55,7 @@ public partial class Main
             "Office" or "Home" => Session.TenantFor(id)?.Status is TenancyStatus.Active or TenancyStatus.Notice
                 ? "Set renewal offer" : "Set asking rent",
             "Condo" => "Set sale price", "Hotel" => "Set nightly rate", "Parking" => "Set parking fee",
-            "PublicService" => "Set visit fee", "Cinema" or "Event" or "Leisure" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
+            "PublicService" => "Set visit fee", "Cinema" or "Event" or "Leisure" or "LocalLeisure" => "Set admission", "Advertising" => "Set ad rate", _ => "Set price"
         },
         RoomEdit.Offering => model == "Food" ? "Change menu" : "Change product",
         RoomEdit.Open => Session.OperationFor(id)?.Open == true ? "Close room" : "Reopen room",
@@ -186,7 +186,7 @@ public partial class Main
             RoomEdit.Open when op.Open => CloseEffect(id,rule.Model),
             RoomEdit.Open when Session.ServiceFor(id) is { } report =>
                 $"Allow service during scheduled hours {ServiceHours(report.OpenHour, report.CloseHour)}.",
-            RoomEdit.Open => $"Allow service during scheduled hours {rule.OpenHour:00}:00–{(rule.Model == "Shop" ? Session.ShopCloseHour(id) : rule.CloseHour):00}:00.\n" +
+            RoomEdit.Open => $"Allow service during scheduled hours {Session.TradingHours(id)}.\n" +
                 "Changing the open flag does not restore access, staffing, utilities or condition.",
             RoomEdit.EndLease when Session.OfficeFor(id) is { } office =>
                 $"End {office.Company}’s lease at {FinanceMoney(office.SignedMinor)} per day on all {office.Levels.Length} levels. " +
@@ -218,7 +218,7 @@ public partial class Main
         "Advertising" => "Daily amount on future eligible billboard bills. Existing obligations stay fixed.",
         "PublicService" => "New fees post on completion. Existing bookings keep their quote.",
         "Parking" => "New arrivals use the new fee. Drivers pay their agreed fee on departure.",
-        "Event" or "Cinema" or "Leisure" => "Price per new admission. Existing quotes stay fixed.",
+        "Event" or "Cinema" or "Leisure" or "LocalLeisure" => "Price per new admission. Existing quotes stay fixed.",
         "Shop" => "A higher price can put this shop beyond a visitor’s budget. Existing orders keep their price. The cost of goods follows the suggested price.",
         _ => "Price for new purchases. Accepted orders keep their price."
     };
@@ -232,7 +232,7 @@ public partial class Main
             "Office" or "Home" when Session.TenantFor(id) is { } t =>
                 $"Closing also ends lease #{t.Id} and releases {t.MemberIds.Length} assignments after departure.",
             "Food" or "Shop" => "Unpaid orders are cancelled. Completed payments stay recorded.",
-            "Leisure" => "Reservations are released without charge. Paid guests leave and their tickets stay on the ledger.",
+            "Leisure" or "LocalLeisure" => "Reservations are released without charge. Paid guests leave and their tickets stay on the ledger.",
             "Hotel" => "Unpaid reservations are cancelled. Completed stay charges are retained.",
             "Condo" => "An accepted offer awaiting purchase will be cancelled.",
             "PublicService" => "Unfinished visits are cancelled without a fee. Pause intake instead to let visitors finish.",

@@ -214,6 +214,8 @@ public partial class Main
             : rule.Model is "Office" or "Home" ? $"contracted members {Session.ContractedOccupancy(id)} · " : "";
         var price = rule.Model switch
         {
+            "LocalLeisure" => $"Ticket price {FinanceMoney(op.PriceMinor)}",
+            "Public" when Catalog.Get(room.DefinitionId).Local != null => "Free admission",
             "Hotel" => $"Nightly rate for new bookings {FinanceMoney(op.PriceMinor)}",
             "Office" or "Home" => $"Daily asking rent {FinanceMoney(op.PriceMinor)}",
             "Condo" when Session.OwnershipFor(id)?.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating => "Off market",
@@ -229,6 +231,8 @@ public partial class Main
             lines[1] = $"{leisure.Status}  ·  {WithCapacity(leisure.Occupied, leisure.Capacity)} admitted\n" + LeisurePulse(leisure);
             lines.Add(LeisureTotals(leisure).TrimEnd());
         }
+        if (Catalog.Get(room.DefinitionId).Local is { } local)
+            lines.Insert(0, LocalSummary(local, room.Id, op.PriceMinor));
         if (!Session.IsAccessible(id)) lines.Add("Public route: " + Session.DiagnoseRoomAccess(id).Reason);
         if (dutyAccess.Status != RouteStatus.Reachable) lines.Add("Duty route: " + dutyAccess.Reason);
         if (rule.Model != "Leisure") lines.Add(RoomDemandNote(id));

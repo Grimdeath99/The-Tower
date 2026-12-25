@@ -15,6 +15,12 @@ public partial class Main
         Texture2D Category((string Icon, string Ink) mark) => HudIcon(mark.Icon, size, mark.Ink);
         return d switch
         {
+            { Local: { } room } => HudIcon(room.Role switch
+            {
+                "Office" => "office", "Shop" => "storefront", "Café" => "cup", "Restaurant" => "dining",
+                "Leisure" => "film", "Service" => "service", "Hotel" => "bed", "Residential" => "residential",
+                _ => "plant"
+            }, size, "8bd7ff"),
             { Shop: { } shop } => ShopIcon(shop.Icon),
             { Office: not null } => HudIcon("office", size, "9acbff"),
             { Id: "subway" } => HudIcon("subway", size, SubwayColor),
@@ -39,6 +45,16 @@ public partial class Main
     private static string MenuGlyph(string name) => name switch
     {
         // Buildings and construction
+        "globe" => $"""
+            <g {MenuLine}>
+              <circle cx="17" cy="17" r="14"/>
+              <ellipse cx="17" cy="17" rx="6.3" ry="14"/>
+              <path d="M5 10Q17 14 29 10M5 24Q17 20 29 24"/>
+            </g>
+            """,
+        "location" => """
+            <path fill="#tint" fill-rule="evenodd" d="M17 2A11 11 0 0 1 28 13C28 20 21 28 17 32C13 28 6 20 6 13A11 11 0 0 1 17 2ZM17 8A5 5 0 1 0 17 18A5 5 0 1 0 17 8Z"/>
+            """,
         "district" => """
             <path fill="#tint" opacity=".58" d="M3 29V17Q3 15 5 15H9V29ZM24 29V12H29Q31 12 31 14V29Z"/>
             <path fill="#tint" d="M11 29V8Q11 6 13 6H14V4H16V2H18V4H20V6H21Q22 6 22 8V29Z"/>

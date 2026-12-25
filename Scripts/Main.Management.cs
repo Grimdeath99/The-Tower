@@ -163,7 +163,8 @@ public partial class Main
         if (priceControls.Visible)
         {
             price = new SpinBox { MinValue = 0, MaxValue = 1_000_000, Step = .01, Value = op.PriceMinor / 100d, Prefix = "$" };
-            priceControls.AddChild(Wrap(definition.Leisure != null ? "Ticket price for new reservations" :
+            priceControls.AddChild(Wrap(definition.Local?.Role == "Leisure" ? "Ticket price per visitor" :
+                definition.Leisure != null ? "Ticket price for new reservations" :
                 definition.Shop != null ? "Basket price for new orders" : "Price / contract amount", 14));
             priceControls.AddChild(price);
             priceControls.AddChild(Button("Apply price", () => ApplyOperation(EditSession().SetPrice(id, checked((long)Math.Round(price.Value * 100, MidpointRounding.AwayFromZero))))));

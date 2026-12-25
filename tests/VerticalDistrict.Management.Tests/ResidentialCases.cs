@@ -101,7 +101,7 @@ public static partial class Program
 
         test("Residential: all locations support every layout, aligned stairs and household-specific capacity", () =>
         {
-            var homes = Catalog.Definitions.Where(d => d.Residential != null).ToArray();
+            var homes = Catalog.Definitions.Where(d => d.Local == null && d.Residential != null).ToArray();
             Check(homes.Count(d => d.Operations.Model == "Home") == 16 && homes.Count(d => d.Operations.Model == "Condo") == 17
                 && homes.Count(d => d.Height == 2) == 5 && homes.All(d => d.Category == "Homes")
                 && Catalog.Get("hotel-room").Residential == null, "Unexpected tenure or hotel membership.");

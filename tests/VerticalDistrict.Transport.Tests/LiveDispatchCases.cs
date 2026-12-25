@@ -46,17 +46,19 @@ internal static class LiveDispatchCases
                 "The replacement car did not deliver the rider.");
         }));
 
-        cases.Add(("Live dispatch: the direct lane wins over a local pattern with six intermediate dwells", () =>
+        cases.Add(("Live dispatch: empty intermediate floors do not penalize a car with more enabled stops", () =>
         {
             var t = new TransportSystem(Floors(8));
             Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, 3, 0, 7, 1, [], carsPerShaft: 2)));
-            var express = t.Cars[1];
-            Pass(t.ConfigureCar(1, express.CarId, [0, 7], null));
+            Pass(t.ConfigureCar(1, t.Cars[1].CarId, [0, 7], null));
             Pass(t.RequestJourney(52, 0, 3, 7, 3));
             Advance(t, 1);
-            Check(t.JourneyFor(52) is { State: JourneyState.Riding } rider && rider.CarId == express.CarId,
-                "Dispatch ignored the saved stops and door dwell.");
-            Advance(t, 540);
+            Check(t.JourneyFor(52) is { State: JourneyState.Waiting, CarId: 1 },
+                "Two equivalent offers should use the first car.");
+            Advance(t, 8);
+            Check(t.Cars[0] is { State: CarState.Traveling, TargetFloor: 7, PassengerCount: 1 },
+                "The local car should run directly to the requested floor.");
+            Advance(t, 24);
             Check(t.JourneyFor(52)?.State == JourneyState.Arrived, "The direct trip should be finished.");
         }));
 

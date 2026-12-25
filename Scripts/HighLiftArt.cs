@@ -48,12 +48,12 @@ public partial class TowerCanvas
     private void DrawLargeCar(HighCapacityLift spec, CarView car, Rect2 area, bool bankOff)
     {
         bool off = bankOff || car.IsOutOfService || car.PowerLost;
-        bool boarding = car.State == CarState.Boarding;
-        bool open = boarding || car.State is CarState.Opening or CarState.Unloading;
-        bool crowded = boarding && car.PassengerCount * 4 >= 3 * car.Capacity;
+        bool open = car.State is CarState.Opening or CarState.Unloading or CarState.Boarding;
+        bool crowded = (open || car.State == CarState.Closing) && car.PassengerCount * 4 >= 3 * car.Capacity;
         var tint = off ? C("a1878a") : Colors.White;
         int door = open ? 3 : 0;
-        if (boarding && car.RemainingTicks is > 0 and <= 6) door = (car.RemainingTicks - 1) / 2;
+        if (car.State == CarState.Opening) door = car.RemainingTicks > 1 ? 1 : 2;
+        if (car.State == CarState.Closing) door = car.RemainingTicks > 1 ? 2 : 1;
         if (area.Size.X < spec.Width * Bay - 8)
         {
             // Keep the full source frame when the cutaway compresses several

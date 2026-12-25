@@ -42,7 +42,7 @@ public partial class Main
         }
         Button Card(string id) => _roomList.GetNode<Button>(id);
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).ToArray();
-        var homes = Catalog.Definitions.Where(IsHousing).ToArray();
+        var homes = Catalog.Definitions.Where(IsHousing).Where(AvailableAtLocation).ToArray();
         if (OS.GetCmdlineUserArgs().Contains("--residential-gallery")) Canvas.SaveResidentialGallery();
         var rentals = homes.Where(d => d.Operations.Model == "Home").Select(d => d.Id).Order().ToArray();
         var condos = homes.Where(d => d.Operations.Model == "Condo").Select(d => d.Id).Order().ToArray();
@@ -370,7 +370,7 @@ public partial class TowerCanvas
     internal void SaveResidentialGallery()
     {
         const int col = 300, gap = 10, head = 40, pitch = 87, width = 2 * col + 3 * gap;
-        var homes = OwnerGame.Catalog.Definitions.Where(d => d.Residential != null)
+        var homes = OwnerGame.Catalog.Definitions.Where(d => d.Local == null && d.Residential != null)
             .GroupBy(d => d.Operations.Model).OrderByDescending(g => g.Key, StringComparer.Ordinal).ToArray();
         int height = head + gap + homes.Max(g => g.Sum(d => pitch + Story * (d.Height - 1)));
         using var sheet = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);

@@ -26,6 +26,9 @@ internal static class Program
         _locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataDirectory, "locations.json")));
         (string Name, Action Test)[] cases =
         [
+            ("Unpaid country invoices survive migration at their previous rates", CountryInvoice),
+            ("Country rooms migrate in place and unlock eligible foreign designs", WorldwideMigration),
+            ("Pre-country towers keep their city, ledger, active leases and layouts", () => CountryMigration(rulesJson)),
             ("Roundtrip preserves state, transaction sequence, and next room IDs", Roundtrip),
             ("Operating debt survives roundtrip without structural invalidation", OperatingDebt),
             ("Operating input validation and overflow are atomic", OperatingValidation),
@@ -89,6 +92,65 @@ internal static class Program
         }
         Console.WriteLine($"{cases.Length - failures}/{cases.Length} persistence tests passed.");
         return failures == 0 ? 0 : 1;
+    }
+
+    private static void CountryInvoice()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema10-country-billing.json");
+        var game = GameSession.Deserialize(_catalog, _rules, _locations, File.ReadAllText(path));
+        Equal(1, game.PendingBillingPeriods);
+        Equal(-310L, game.UpcomingBills.Single(b => b.RoomId == 3).AmountMinor);
+        game = GameSession.Deserialize(_catalog, _rules, _locations, game.Serialize());
+        Success(game.World.ApplyOperatingTransaction(-200_000_000, game.Tick,
+            "Test.RangeInjection", null, "Make room in the ledger for the pending rent."));
+        game.Step();
+        Equal(0, game.PendingBillingPeriods);
+        Equal(-310L, game.World.Ledger.Single(e => e.EntityId == 3 && e.Category == "Operations.FacilityUpkeep").AmountMinor);
+        Equal(-800L, game.UpcomingBills.Single(b => b.RoomId == 3).AmountMinor);
+    }
+
+    private static void WorldwideMigration()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema10-before-worldwide.json");
+        var json = File.ReadAllText(path);
+        var previous = JsonNode.Parse(json)!.AsObject();
+        var game = GameSession.Deserialize(_catalog, _rules, _locations, json);
+        var current = JsonNode.Parse(game.Serialize())!;
+        previous["rulesFingerprint"] = current["rulesFingerprint"]!.DeepClone();
+        previous["world"]!["contentFingerprint"] = current["world"]!["contentFingerprint"]!.DeepClone();
+        Require(JsonNode.DeepEquals(previous, current));
+        var matcha = game.World.Rooms.Single(r => r.DefinitionId == "local-tokyo-cafe-1");
+        Equal(-2275L, game.UpcomingBills.Single(b => b.RoomId == matcha.Id && b.Category == "Operations.FacilityUpkeep").AmountMinor);
+        Success(game.BuildRoom("local-seoul-cafe-9", 0, 1));
+        Require(!game.BuildRoom("local-seoul-office-6", 0, 8).Success);
+        game.Advance(3600);
+        string upgraded = game.Serialize();
+        Equal(upgraded, GameSession.Deserialize(_catalog, _rules, _locations, upgraded).Serialize());
+    }
+
+    private static void CountryMigration(string rulesJson)
+    {
+        var old = JsonNode.Parse(_catalogJson)!.AsObject();
+        Require(old.Remove("includeLocalRooms"));
+        var prior = ContentCatalog.Load(old.ToJsonString());
+        Equal(286, prior.Definitions.Count);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeLocalRooms: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeLocalRooms: true));
+        Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeLocalRooms: true));
+        var source = new GameSession(prior, SimulationRules.Load(rulesJson, prior), _locations, "osaka", sandbox: true);
+        Success(source.BuildLobby(0, 0, 6, 1));
+        Success(source.BuildRoom("office", 6, 0));
+        Success(source.BuildRoom("cafe", 12, 0));
+        source.Advance(3900);
+        Require(source.Tenants.Count > 0);
+        var upgraded = GameSession.Deserialize(_catalog, _rules, _locations, source.Serialize());
+        Equal("osaka", upgraded.LocationId);
+        Require(source.World.Ledger.SequenceEqual(upgraded.World.Ledger) && source.World.Rooms.SequenceEqual(upgraded.World.Rooms));
+        Require(source.People.SequenceEqual(upgraded.People));
+        Equal(source.Tenants.Single().AgreedRentMinor, upgraded.Tenants.Single().AgreedRentMinor);
+        Success(upgraded.BuildRoom("local-tokyo-office-1", 18, 0));
+        var current = upgraded.Serialize();
+        Equal(current, GameSession.Deserialize(_catalog, _rules, _locations, current).Serialize());
     }
 
     private static void UtilityMigration(string rulesJson)

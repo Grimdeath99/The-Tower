@@ -17,6 +17,7 @@
     <EmbeddedResource Include="../../vd_offices/catalogue.json" LogicalName="vd_offices/catalogue.json" />
     <EmbeddedResource Include="../../Data/office-companies.json" LogicalName="VerticalDistrict.LegacyCompanies.json" />
     <EmbeddedResource Include="../../Data/backgrounds.json" LogicalName="VerticalDistrict.Backgrounds.json" />
+    <EmbeddedResource Include="../../Data/local-rooms.json" LogicalName="VerticalDistrict.LocalRooms.json" />
     <EmbeddedResource Include="../../vd_offices/companies.json" LogicalName="VerticalDistrict.Offices.Companies.json" />
   </ItemGroup>
 </Project>

@@ -27,12 +27,7 @@ public sealed class TowerPreview : IEquatable<TowerPreview>
     {
         var world = game.World;
         var parts = new List<Part>();
-        // Match TowerCanvas.GroundFrontage. The permanent foundation is the
-        // entire parcel, but the street facade only covers developed bays.
-        var ground = world.FloorMask(1);
-        foreach (var room in world.Rooms)
-            if (room.Floor == 0)
-                ground |= ConstructionWorld.SpanMask(room.X, room.X + world.RoomWidth(room));
+        var ground = game.GroundFrontage();
         foreach (int floor in world.Floors)
             foreach (var (first, end) in ConstructionWorld.Runs(floor == 0 ? ground : world.FloorMask(floor)))
                 parts.Add(new(Kind.Slab, first, floor, end - first, 1));

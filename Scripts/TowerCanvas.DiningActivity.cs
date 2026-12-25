@@ -50,7 +50,13 @@ public partial class TowerCanvas
             surface.DrawTexture(RoomSprites.Get("props-dining", variant), new Vector2(px, py));
 
         var room = view.Room;
-        string id = room.DefinitionId;
+        // Reuse the kitchen tools and plates sized for the same counter pass.
+        string id = OwnerGame.Catalog.Get(room.DefinitionId).Local?.Role switch
+        {
+            "Café" => "neighbourhood-coffee-shop",
+            "Restaurant" => "family-diner",
+            _ => room.DefinitionId
+        };
         int beat = RoomPhase(room.Id, 10, 8);
         int preparing = 0;
         foreach (var order in OwnerGame.Session.DiningOrdersFor(room.Id))

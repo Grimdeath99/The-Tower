@@ -1,8 +1,16 @@
 # Editing room sprites
 
-The editable room pack contains 653 PNG sheets with 13,909 indexed cells. Some states share artwork, so the frame index has 15,118 names. The browser lists 313 entries including props and overlays.
+The editable room pack contains 1,103 PNG sheets with 14,359 indexed cells. Some states share artwork, so the frame index has 15,568 names. The browser lists 763 entries including props and overlays.
 
 ![An office, a legacy shop and a café from vacancy or closing through the morning rush](sprite-tower.png)
+
+## Local and Worldwide rooms
+
+Each of the 450 themed designs has one image in **Assets/Rooms/Local**. Look up the room ID in **Data/local-rooms.json** to find its PNG. The art follows the room's origin, so a Seoul design uses the same interior in Seoul and abroad. The build card, inspector and tower share the `day-0` frame.
+
+Keep the height at 56 pixels. Multiply the width in bays by 27 and subtract 3 for the width in pixels. Leave room for people along the floor line at y = 53. Desks align with the monitors, dining tables start at x = 66 and beds occupy the rightmost bays. The game draws visitors, assembly effects, plaques, service carts and lighting separately.
+
+To rebuild every themed PNG, its frame index and the Windows export list from the palette and scene definitions, run `node tools/draw-local-rooms.cjs --gallery` with Node.js 24 from the project root. This overwrites manual edits to local PNGs. The optional gallery flag writes labeled preview sheets to **artifacts**, with up to 18 interiors per page. For example, **local-tokyo.png** shows the earlier Tokyo collection and **local-tokyo-2.png** starts the new designs. Reimport the sprites in Godot after editing.
 
 ## Electronics Store
 
@@ -36,6 +44,7 @@ The source project uses **Assets/Rooms** directly. Save the PNG in place, let Go
 | Sheet folder | Contents |
 | --- | --- |
 | Classic | Original office, hotel, utilities, parking, terminal and lobby sections |
+| Local | 90 cutaways per country, with ten designs in each of nine categories |
 | Hotel | 16 guest rooms, 8 suites and 8 hotel facilities |
 | Homes, Shops and Dining | Housing layouts, retail interiors, restaurants and cafés |
 | Offices, Services and Leisure | Catalogue previews, tower interiors, fitting work and activity frames |

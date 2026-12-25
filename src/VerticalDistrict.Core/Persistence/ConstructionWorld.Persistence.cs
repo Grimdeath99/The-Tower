@@ -75,7 +75,7 @@ public sealed partial class ConstructionWorld
         RequireSave(floors.Length is >= 1 and <= MaxFloor - MinFloor + 1, "Save has an invalid number of floors.");
         int former = ContentFingerprint.PreviousRanks[snapshot.Rank - 1].AboveGroundFloorCap;
         int inherited = snapshot.InheritedLevels;
-        if (revision < CatalogueRevision.Current && ledger.Any(e => e?.Floor >= catalog.GetRank(snapshot.Rank).AboveGroundFloorCap))
+        if (revision <= CatalogueRevision.BeforePrestige && ledger.Any(e => e?.Floor >= catalog.GetRank(snapshot.Rank).AboveGroundFloorCap))
             inherited = former;
         RequireSave(inherited >= 0 && inherited <= former, "Invalid inherited building height.");
         var cap = Math.Max(inherited, catalog.GetRank(snapshot.Rank).AboveGroundFloorCap);

@@ -37,6 +37,7 @@ public sealed partial class GameSession
         if (rule?.Model != "Hotel" || !_operations.TryGetValue(room.Id, out var op)) return "Not a guest room";
         var design = HotelCatalog.Find(room.DefinitionId);
         if (rule.Capacity < plan.PartySize) return "Party exceeds room capacity";
+        if (now && LocalRoomCatalog.Find(room.DefinitionId) != null && Hour < 15) return "Check-in starts at 15:00";
         if (plan.SeparateBeds && (design?.BedCount ?? 1) < plan.PartySize) return "Not enough separate beds";
         if (plan.StepFree && design?.StepFree != true) return "No adapted room";
         if (!NightsFree(room.Id, plan.ArrivalDay,nights,skip)) return "Conflicting nights";
@@ -170,14 +171,15 @@ public sealed partial class GameSession
         if (RandomValue() % 100 >= BookingChance(room,rule,op.PriceMinor))
         { SetOp(op with { LastArrivalTick = Tick }); return; }
         var design = World.Catalog.TryGet(HotelCatalog.Sky,out _) ? HotelCatalog.Find(room.DefinitionId) : null;
-        if (design == null && !World.Rooms.Any(r => r.DefinitionId == "hotel-reception"))
+        bool local = LocalRoomCatalog.Find(room.DefinitionId) != null;
+        if (!local && design == null && !World.Rooms.Any(r => r.DefinitionId == "hotel-reception"))
         {
             Spawn(room,"Guest",rule.StayDays * 86400);
             return;
         }
-        int size = design?.Guests ?? 1;
+        int size = design?.Guests ?? (local ? rule.Capacity : 1);
         if (size > 1 && (Day + room.Id) % 4 == 0 && op.PriceMinor <= PartyBudget(size - 1) / rule.StayDays) size--;
-        bool separate = size > 1 && design!.BedCount >= size;
+        bool separate = size > 1 && design?.BedCount >= size;
         bool club = room.DefinitionId == "hotel-executive-club-room" && HotelBenefitReachable(room.Id,"hotel-lounge");
         bool breakfast = HotelBenefitReachable(room.Id,"hotel-breakfast");
         var plan = new HotelStayPlan(Day,size,separate,design?.StepFree == true,club,breakfast);
@@ -236,7 +238,7 @@ public sealed partial class GameSession
                 (p.DeskDueAt == 0 || p.DeskArrivedAt > 0 && p.DeskDueAt >= Tick && p.DeskDueAt <= Tick + 300)),
             "Invalid luggage hold or desk action.");
         if (b.Status is HotelBookingStatus.CheckedIn or HotelBookingStatus.CheckedOut)
-            Require(b.CheckoutAt == HotelClock(b.DepartureDay,11) && b.CheckedInAt >= HotelClock(p.ArrivalDay,14) &&
+            Require(b.CheckoutAt == HotelClock(b.DepartureDay,11) && b.CheckedInAt >= HotelClock(p.ArrivalDay, IsLocalHotel(b) ? 15 : 14) &&
                 b.CheckedInAt <= b.CheckInDeadline && p.WaitSeconds == b.CheckedInAt - p.WaitSince,
                 "The booked nights, wait and checkout do not reconcile.");
         foreach (long person in b.Members)

@@ -43,6 +43,14 @@ public sealed partial class GameSession
     // use these funds. Cancelling the order/booking releases it without a treasury entry.
     private long CommittedFunds(long id)
     {
+        long held = VisitCommitment(id);
+        if (BookingForPerson(id) is { Status: HotelBookingStatus.CheckedIn } b && b.PersonId == id)
+            held += checked(b.AgreedNightlyPriceMinor * b.Nights - b.ChargedMinor);
+        return held;
+    }
+
+    private long VisitCommitment(long id)
+    {
         if (HotelTrayFor(id) is { } tray) return tray.PriceMinor;
         if (_serviceVisits.TryGetValue(id, out var request)) return request.Cancelled ? 0 : request.PriceMinor;
         if (_visits.TryGetValue(id, out var visit) && visit.Receipt == null) return visit.PriceMinor;
@@ -59,7 +67,7 @@ public sealed partial class GameSession
     private bool CanAffordVisit(long personId, RoomInstance room)
     {
         var rule = Rules.For(room.DefinitionId)!;
-        if (rule.Model is not ("Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure")) return true;
+        if (rule.Model is not ("Food" or "Shop" or "Hotel" or "Parking" or "Cinema" or "Event" or "Leisure" or "LocalLeisure")) return true;
         var price = _operations[room.Id].PriceMinor;
         long budget = _wallets.TryGetValue(personId, out var wallet)
             ? wallet.BalanceMinor - CommittedFunds(personId) : Funds(rule.Model == "Hotel" ? "Guest" : "Customer");
@@ -70,7 +78,7 @@ public sealed partial class GameSession
     {
         if (_wallets.ContainsKey(personId)) return;
         var funds = Funds(_people[personId].Role);
-        long? quote = Rules.For(room.DefinitionId)!.Model is "Cinema" or "Event" or "Parking"
+        long? quote = Rules.For(room.DefinitionId)!.Model is "Cinema" or "Event" or "Parking" or "LocalLeisure"
             ? _operations[room.Id].PriceMinor : null;
         _wallets.Add(personId, new(personId, Day, funds, funds, quote, []));
     }
@@ -149,7 +157,7 @@ public sealed partial class GameSession
         return Rules.For(target.DefinitionId)?.Model switch
         {
             "Parking" => _outings.ContainsKey(person.Id) || person.Activity is PersonActivity.Arriving or PersonActivity.Visiting,
-            "Cinema" or "Event" => person.Activity == PersonActivity.Arriving,
+            "Cinema" or "Event" or "LocalLeisure" => person.Activity == PersonActivity.Arriving,
             _ => false
         };
     }

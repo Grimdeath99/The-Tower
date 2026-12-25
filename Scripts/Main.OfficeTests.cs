@@ -61,7 +61,8 @@ public partial class Main
         await Layout();
         var saved = Session.Serialize();
         await ClickPlacementControl(_sidebarChoices["Offices"].Row);
-        Check(_sidebarCategory == "Offices" && _roomList.GetChildCount() == 25 && _roomList.HasNode("office"), "All offices");
+        int localOffices = ThemedRooms.Count(r => r.Role == "Office");
+        Check(_sidebarCategory == "Offices" && _roomList.GetChildCount() == 25 + localOffices && _roomList.HasNode("office"), "All offices");
         foreach (var group in OfficeCatalog.Groups)
         {
             await ClickPlacementControl(_officeTabs[group.ToLowerInvariant()]);
@@ -76,7 +77,7 @@ public partial class Main
             }
         }
         await ClickPlacementControl(_officeTabs["small"]);
-        Check(_roomList.GetChildCount() == 1 && _roomList.HasNode("office"), "Small office");
+        Check(_roomList.GetChildCount() == 1 + localOffices && _roomList.HasNode("office"), "Small office");
         ApplyInterfaceTextSize(20);
         await Layout();
         Check(_officeGroups.Columns == 1 && _officeGroups.Size.X <= _sidebarScroll.Size.X, "Large type");

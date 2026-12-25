@@ -147,6 +147,11 @@ public partial class TitleScreen
         _back.GrabFocus();
     }
 
+    internal void OpenLoadFromHome()
+    {
+        if (_page == Page.Home && !_leaving) Activate(2);
+    }
+
     private void ShowSaves()
     {
         RemovePage();

@@ -1,5 +1,9 @@
 # Migration fixtures
 
+`schema10-country-billing.json` is an earlier Tokyo career with a pending midnight bill at the cash ceiling. The Sakura Courtyard invoice stays at $3.10 through migration and settlement. The next invoice uses the new $8 rate.
+
+`schema10-before-worldwide.json` is a furnished Tokyo sandbox from the 520-entry country release at 07:55. Its 18 themed rooms use the original country IDs and the former operating costs. The migration test compares the full checkpoint before advancing and adding a Seoul design.
+
 `schema3-office-night.json` is an unchanged schema-3 save from the earlier exported financial-management smoke, immediately before its first midnight.
 
 `schema4-sold-condo.json` and `schema4-owned-condo-outside.json` were generated on 2026-10-01 with the unmodified, previously verified schema-4 core before ownership development. The preserved DLL SHA256 was `9C27D4B12E13F45A1602D92DAAC5987F999CAE391AADD40D673F9C30D3EACF8D`.

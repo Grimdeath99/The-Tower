@@ -224,19 +224,69 @@ internal partial class TitleTests : Node
         Check(Focus == Item("Credits"), "Credits focus restoration");
     }
 
+    private void Choose(string field, int index)
+    {
+        var choice = Find<OptionButton>(field);
+        choice.Select(index);
+        choice.EmitSignal(OptionButton.SignalName.ItemSelected, index);
+    }
+
+    private async Task CheckLocalStart()
+    {
+        var original = GetWindow().Size;
+        GetWindow().Size = new(1280, 720);
+        await Frames(5);
+        await Click(Item("NewGame"));
+        Choose("Location", 1);
+        Choose("Scenario", (int)DistrictScenario.LobbyOnly);
+        Check(Find<OptionButton>("CareerGoal").IsVisibleInTree(), "Career lobby goal hidden");
+        Choose("Scenario", (int)DistrictScenario.SandboxLobby);
+        Check(!Find<OptionButton>("CareerGoal").IsVisibleInTree(), "Sandbox lobby has a career goal");
+        Check(Find<Label>("SiteNotes").Text.Contains("40-bay") &&
+            Find<Label>("SiteNotes").Text.Contains("240 imports unlocked"), "Lobby and imports preview");
+        var picker = Find<OptionButton>("Scenario");
+        picker.GrabFocus();
+        Press(Key.Enter);
+        await Frames();
+        Check(picker.GetPopup().Visible, "Starting point selector did not open.");
+        Press(Key.Down);
+        Press(Key.Enter);
+        await Frames(5);
+        Check(picker.Selected == (int)DistrictScenario.Furnished &&
+            Home.GetGlobalRect().Encloses(Find<Button>("StartGame").GetGlobalRect()) &&
+            !Find<OptionButton>("Mode").IsVisibleInTree() && !Find<OptionButton>("CareerGoal").IsVisibleInTree() &&
+            Find<Label>("SiteNotes").Text.Contains("Japan · 90 rooms"), "Furnished sandbox preview");
+        await Click(Find<Button>("StartGame"));
+        await Until(() => Game.Canvas != null, "furnished sandbox");
+        var local = Game.World.Rooms.Select(room => Game.World.Catalog.Get(room.DefinitionId).Local)
+            .OfType<VerticalDistrict.Core.LocalRoom>().ToArray();
+        Check(Game.Session is { Sandbox: true, LocationId: "osaka" } && Game.World.Rank == 7 &&
+            local.Length == 18 && local.All(room => room.OriginId == "osaka" && !room.IsNew), "Wrong furnished room selection");
+        await Capture("furnished-osaka");
+        await ReturnToTitle(false);
+        await Click(Item("NewGame"));
+        Choose("Scenario", (int)DistrictScenario.SandboxLobby);
+        await Frames(5);
+        await Capture("lobby-only-setup");
+        await Click(Find<Button>("StartGame"));
+        await Until(() => Game.Canvas != null, "Tokyo lobby-only sandbox");
+        Check(Game.Session is { Sandbox: true, LocationId: "tokyo", HasStarterDeck: true } &&
+            Game.World.Rank == 7 && Game.World.Rooms.Count == 1 &&
+            Game.Session.GroundFrontage() == VerticalDistrict.Core.ConstructionWorld.SpanMask(0, 40),
+            "Sandbox lobby opened a different layout");
+        await Capture("lobby-only-tokyo");
+        await ReturnToTitle(false);
+        GetWindow().Size = original;
+        await Frames(5);
+    }
+
     private async Task StartTower()
     {
         await Click(Item("NewGame"));
         Find<LineEdit>("TowerName").Text = "Harbor Lights";
-        void Choose(string field, int index)
-        {
-            var choice = Find<OptionButton>(field);
-            choice.Select(index);
-            choice.EmitSignal(OptionButton.SignalName.ItemSelected, index);
-        }
         Choose("Location", 12);
         Choose("Site", 2);
-        Choose("Scenario", 1);
+        Choose("Scenario", (int)DistrictScenario.Compact);
         await Frames();
         Check(Find<Label>("SiteNotes").Text.Contains("Docks from rank") && Game.Session == null, "Site preview");
         await Capture("hawaii");
@@ -395,6 +445,7 @@ internal partial class TitleTests : Node
             await CheckSetup();
             await CheckSettings();
             await CheckEmptySite();
+            await CheckLocalStart();
             await StartTower();
             var saved = Game.Session.Serialize();
             await ReturnToTitle(true);
@@ -418,6 +469,7 @@ internal partial class TitleTests : Node
             Check(Game.Session.Serialize() == saved, "Selected load mismatch");
             await CheckSaveBrowser(saved);
             await ReturnToTitle(false);
+            await CheckDroppedSave();
             await Click(Item("Settings"));
             await Click(Setting<Button>("TabInterface"));
             Setting<CheckButton>("ReducedMotion").ButtonPressed = false;

@@ -244,6 +244,7 @@ public partial class Main
     }
 
     private static string RoomHours(BusinessRule rule) =>
+        LocalRoomCatalog.Find(rule.Id) is { HasVisitors: true } room ? room.Hours :
         rule.OpenHour == 0 && rule.CloseHour == 24 ? "All day" : $"{rule.OpenHour:00}:00–{rule.CloseHour:00}:00";
 
     private void RoomOverview(VBoxContainer body, DirectoryRow row, RoomInstance room, BusinessRule rule,
@@ -342,10 +343,10 @@ public partial class Main
                     Fact("Tower utility demand", $"{World.Rooms.Count} / {Session.UtilityCapacity} slots", "bolt");
                 if (rule.Model is "Security" or "Utility")
                     Fact("Installed capacity", $"{rule.Capacity} " + (rule.Model == "Utility" ? "slots" : "people"), "service");
-                if (rule.Model is "Cinema" or "Event" || room.DefinitionId == "public-restroom")
+                if (rule.Model is "Cinema" or "Event" or "LocalLeisure" || LocalRoomCatalog.Find(rule.Id) is { HasVisitors: true } || room.DefinitionId == "public-restroom")
                     Fact("Visitors here", $"{WithCapacity(present, capacity)} places", "people");
                 if (rule.Staff > 0) Fact("Staff assigned", $"{op.Staff}  ·  {rule.Staff} required", "people");
-                if (rule.Model is "Cinema" or "Event") Fact("Admission", FinanceMoney(op.PriceMinor), "dollar");
+                if (rule.Model is "Cinema" or "Event" or "LocalLeisure") Fact("Admission", FinanceMoney(op.PriceMinor), "dollar");
                 if (rule.Model == "Advertising") Fact("Daily contract rate", FinanceMoney(op.PriceMinor), "dollar");
                 Fact("Access from lobby", Session.IsAccessible(id) ? "Connected" : "No route", "layers");
                 break;
@@ -356,8 +357,8 @@ public partial class Main
             if (op.PriceMinor > Session.HousingBudgetLimit(rule.Model))
                 metrics.AddChild(Wrap("Lower the asking price to attract a household.", 15, new Color(Gold)));
         }
-        if (rule.Model == "Shop")
-            Fact("Trading hours today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00", "sun");
+        if (rule.Model == "Shop" || LocalRoomCatalog.Find(rule.Id) is { HasVisitors: true })
+            Fact("Trading hours today", Session.TradingHours(id), "sun");
         else if (rule.Model is "Food" or "Parking" or "Hotel" or "Cinema" or "Event" or "Leisure" or "Terminal")
             Fact(rule.Model == "Hotel" ? "Booking hours" : "Opening hours", RoomHours(rule), "sun");
         PropertyLine(metrics);

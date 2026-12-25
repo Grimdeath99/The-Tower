@@ -96,14 +96,14 @@ public static partial class Program
                 && catalog.Get("test-cafe-variant").Operations.DailyUpkeepMinor != 12345,
                 "An explicit free price or runtime tuning was overwritten by duplicate display metadata.");
         }));
-        cases.Add(("Catalogue: all 286 current entries place atomically and obey closed operation without rendering", () =>
+        cases.Add(("Catalogue: all 736 current entries place atomically and obey closed operation without rendering", () =>
         {
-            Check(Catalog.Definitions.Count == 286, "Update the reviewed catalogue inventory when adding approved content.");
+            Check(Catalog.Definitions.Count == 736, "Update the reviewed catalogue inventory when adding approved content.");
             foreach (var facility in Catalog.Definitions)
             {
                 // Controlled geometry/rank fixtures verify entry coverage, not earned progression or completed business models.
                 var game = new GameSession(Catalog, Rules, Locations,
-                    facility.Id == "dock" ? "hawaii" : "tokyo", facility.Id == "dock" ? "waterfront" : "transit");
+                    facility.Id == "dock" ? "hawaii" : facility.Local?.OriginId ?? "tokyo", facility.Id == "dock" ? "waterfront" : "transit");
                 if (facility.Id == "dock") Succeed(game.World.PromoteRank(Locations.DockMinimumRank));
                 if (facility.Id == "subway") Succeed(game.World.PromoteRank(Locations.SubwayMinimumRank));
                 if (game.World.Rank < GameSession.RequiredRank(facility)) Succeed(game.World.PromoteRank(GameSession.RequiredRank(facility)));
@@ -195,7 +195,7 @@ public static partial class Program
         foreach (var facility in shared)
         foreach (var family in Enum.GetValues<TransportFamily>())
         {
-            var game = new GameSession(Catalog, Rules, Locations, facility.Id == "dock" ? "hawaii" : "tokyo",
+            var game = new GameSession(Catalog, Rules, Locations, facility.Id == "dock" ? "hawaii" : facility.Local?.OriginId ?? "tokyo",
                 facility.Id == "dock" ? "waterfront" : "transit", sandbox: true);
             // The fixed-width lobby definition may coexist with other fixed lobbies.
             // A variable-width street lobby instead extends its own entrance.

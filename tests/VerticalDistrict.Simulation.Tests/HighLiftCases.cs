@@ -109,15 +109,15 @@ internal static class HighLiftCases
             Pass(g.Transport.RemoveManagedCar(1, 1));
             Pass(g.Transport.ConfigureCar(1, 2, [0, 4, 10], 10));
             Pass(g.Transport.ConfigureCar(1, 3, [0, 3, 6, 10], 3));
-            g.Advance(35);
+            g.Advance(3);
             Check(g.Transport.Cars.All(c => c.Returning && c.State == CarState.Traveling && c.PassengerCount == 0),
                 "The empty cars did not leave for their standby floors.");
             var copy = Reload(g);
             Check(copy.Serialize() == g.Serialize() && copy.Transport.Cars.Select(c => c.CarId).SequenceEqual([2, 3])
                 && copy.Transport.Occupies(10, 3) && copy.Transport.MachineryAt(10, 11) != null,
                 "The running save lost a timer, lane identity or empty shaft.");
-            g.Advance(650);
-            copy.Advance(650);
+            g.Advance(30);
+            copy.Advance(30);
             Check(copy.Serialize() == g.Serialize() && copy.Transport.Cars[0] is { Floor: 10, Returning: false }
                 && copy.Transport.Cars[1] is { Floor: 3, Returning: false },
                 "The reloaded fleet diverged from its independent standby destinations.");

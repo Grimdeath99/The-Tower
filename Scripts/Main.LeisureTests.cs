@@ -39,7 +39,7 @@ public partial class Main
         ShowSidebarHome(false);
         var original=Session.Serialize();
         await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        Check(_roomList.GetChildCount()==26,"New and classic venue count " + _roomList.GetChildCount());
+        Check(_roomList.GetChildCount()==26 + ThemedRooms.Count(r => r.Role == "Leisure"),"New and classic venue count " + _roomList.GetChildCount());
         foreach (var group in LeisureCatalog.Groups)
         {
             await ClickPlacementControl(_leisureTabs[group.ToLowerInvariant()]);

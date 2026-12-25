@@ -17,7 +17,7 @@ public partial class Main
         long cost = Session.ShopExtensionCost(roomId);
         button.Visible = cost > 0;
         if (!button.Visible) return;
-        button.Text = $"Extend today to {Math.Min(24, rule.CloseHour + 2):00}:00  ·  {ExactMoney(cost)}";
+        button.Text = $"Extend today to {Session.ExtendedClosingTime(rule)}  ·  {ExactMoney(cost)}";
         button.Disabled = World.CashMinor < cost;
         button.TooltipText = button.Disabled ? "Insufficient funds for overtime." :
             "Pay overtime now for this shop only. Regular hours return tomorrow.";
@@ -93,7 +93,7 @@ public partial class Main
         {
             string need = product.Id == "shop-gifts" ? "Gifts" : shop.Need.Capitalize();
             lines.Add($"PLAYER-OPERATED SHOP  ·  {shop.Group}\n{need}  ·  {shop.Basket} basket  ·  {shop.BrowseSeconds}s browsing  ·  {shop.GoodsPercent}% of suggested price for supplies\n" +
-                $"Today {rule.OpenHour:00}:00–{Session.ShopCloseHour(roomId):00}:00  ·  {rule.Staff} staff needed  ·  {FinanceMoney(rule.UpkeepMinor)} daily upkeep");
+                $"Today {Session.TradingHours(roomId)}  ·  {rule.Staff} staff needed  ·  {FinanceMoney(rule.UpkeepMinor)} daily upkeep");
         }
         var utilization = performance.ServiceSlots > 0 ? $" ({performance.StaffUtilization:P0})" : "";
         var browsing = product.Model == "Shop" ? $" · browsing {performance.Browsing}" : "";

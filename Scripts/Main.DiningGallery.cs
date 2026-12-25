@@ -15,7 +15,7 @@ public partial class TowerCanvas
     internal void SaveDiningGallery()
     {
         const int pitch = 82, column = 318, margin = 8, heading = 25;
-        var venues = OwnerGame.Catalog.Definitions.Where(d => d.Dining != null)
+        var venues = OwnerGame.Catalog.Definitions.Where(d => d.Local == null && d.Dining != null)
             .GroupBy(d => d.Dining!.Group).OrderByDescending(g => g.Count()).ToArray();
         int width = column*2 + margin, height = margin*2 + venues.Sum(g => heading + (g.Count()+1)/2*pitch);
         using var sheet = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);

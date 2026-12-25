@@ -20,7 +20,8 @@ public partial class Main
         var contracts = game.Tenants.Where(t => t.Kind == "Office" && t.CompanyId > 0 &&
             t.Status is TenancyStatus.Active or TenancyStatus.Notice && rooms.ContainsKey(t.RoomId))
             .OrderBy(t => rooms[t.RoomId].Floor).ThenBy(t => rooms[t.RoomId].X).ToArray();
-        var types = OfficeCatalog.Rooms.Select(d => d.Id).Prepend("office").ToArray();
+        var types = OfficeCatalog.Rooms.Select(d => d.Id).Prepend("office")
+            .Concat(ThemedRooms.Where(r => r.Role == "Office").Select(r => r.Id)).ToArray();
         var sites = _locations.Locations.Where(l => l.Id != "civic-center").ToArray();
         string SiteName(string id) => sites.FirstOrDefault(l => l.Id == id)?.Name ?? "Global";
         var dialog = new ConfirmationDialog

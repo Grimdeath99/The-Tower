@@ -177,7 +177,7 @@ public sealed partial class TransportSystem
             return Fail(issue);
         if (large != null && LargeEquipmentIssue(definition, large) is { } mismatch) return mismatch;
         if (definition.Capacity is < 1 or > 256 || definition.TravelTicksPerFloor is < 1 or > 120
-            || large == null && definition.DoorTicks is < 1 or > 120) return Fail("Invalid elevator capacity or timing.");
+            || definition.DoorTicks is < 1 or > 120) return Fail("Invalid elevator capacity or timing.");
         if (definition.Stops is not { Length: >= 2 } || definition.Stops.Distinct().Count() != definition.Stops.Length
             || definition.Stops.Any(s => s < definition.MinFloor || s > definition.MaxFloor))
             return Fail("Select at least two unique stops within the shaft.");
@@ -220,7 +220,7 @@ public sealed partial class TransportSystem
             ? $"Installed {large.Name} bank #{definition.Id} with {(definition.AdditionalShafts?.Length ?? 0) + 1} shaft(s) and {definition.CarsPerShaft} car(s) per shaft."
             : "Installed elevator bank.");
         if (!payment.Success) return payment;
-        var copied = Clone(definition);
+        var copied = Clone(WithElevatorTiming(definition));
         _banks.Add(copied.Id, new Bank(copied));
         Changed();
         return new CommandResult(true, "Elevator bank installed.", valid.CostMinor, definition.Id);
@@ -230,8 +230,22 @@ public sealed partial class TransportSystem
     {
         if (definition is null) return Fail("An elevator definition is required.");
         if (!_banks.TryGetValue(definition.Id, out var bank)) return Fail("Bank does not exist.");
-        if (HighCapacityLift.IsLarge(definition.TypeId) || HighCapacityLift.IsLarge(bank.Definition.TypeId))
-            return Fail("Open Elevator Management to edit high-capacity cars.");
+        var installed = bank.Definition;
+        if (HighCapacityLift.IsLarge(installed.TypeId) || HighCapacityLift.IsLarge(definition.TypeId))
+        {
+            if (definition.TypeId != installed.TypeId || definition.Capacity != installed.Capacity
+                || definition.TravelTicksPerFloor != installed.TravelTicksPerFloor || definition.DoorTicks != installed.DoorTicks
+                || definition.ServiceOnly != installed.ServiceOnly || definition.CarsPerShaft != installed.CarsPerShaft)
+                return Fail("Keep the installed elevator model, equipment and access policy.");
+            if (HasCustomStops(definition.Id))
+                return Fail("Edit individual car routes and schedules in Elevator Management.");
+            if (definition.Stops is not { Length: >= 2 }) return Fail("Choose at least two stops.");
+            if (definition.Stops.Except(AvailableBankLandings(definition.Id)).Any())
+                return Fail("Each bank stop needs a supported landing in every shaft.");
+            // Preserve paid landings and open new doors at supported express bypasses.
+            definition = definition with { Stops = definition.Stops.Order().ToArray(),
+                Landings = LandingsFor(installed).Union(definition.Stops).Order().ToArray() };
+        }
         var valid = ValidateBank(definition, definition.Id);
         if (!valid.Success) return valid;
         if (bank.Cars.Values.Any(car => car.Passengers.Count != 0 || car.State == CarState.Traveling))
@@ -250,6 +264,8 @@ public sealed partial class TransportSystem
         if (replaceStops)
             foreach (var car in bank.Cars.Values)
             {
+                if (car.Stops.Except(bank.Definition.Stops).Any())
+                    ReleaseCarCalls(bank, car, bank.Definition.Stops);
                 car.Stops = bank.Definition.Stops;
                 car.StandbySchedule = car.StandbySchedule?.RetainStops(car.Stops);
                 if (car.StandbyFloor is int standby && !car.Stops.Contains(standby)) car.StandbyFloor = null;
@@ -483,13 +499,15 @@ public sealed partial class TransportSystem
         car.Returning = false;
     }
 
+    private static void ParkCar(Car car, CarState state)
+    {
+        car.TargetFloor = car.TravelStartFloor = car.Floor;
+        car.Direction = 0;
+        Phase(car, state, 0);
+    }
+
     private void TickCar(Bank bank, Car car)
     {
-        if (HighCapacityLift.IsLarge(bank.Definition.TypeId))
-        {
-            TickLargeCar(bank, car);
-            return;
-        }
         if (car.Timer > 0 && --car.Timer > 0) return;
         switch (car.State)
         {
@@ -886,7 +904,7 @@ public sealed partial class TransportSystem
         return new JourneyView(journey.PersonId, journey.State, journey.Floor, floor, x,
             journey.DestinationFloor, journey.DestinationX, bankId,
             journey.State == JourneyState.Waiting ? journey.WaitSinceTick : 0, journey.TotalWaitTicks, journey.Service,
-            queuedOrRiding ? journey.CurrentLeg?.ToFloor : null, HallPatience(journey), journey.AssignedCarId,
+            queuedOrRiding ? journey.CurrentLeg?.ToFloor : null, journey.PatienceTicks, journey.AssignedCarId,
             Math.Max(0, journey.CompletedRides - 1), journey.Route.Skip(journey.LegIndex).ToArray(), journey.Activity, journey.LegacyTraversalAdmission);
     }
 

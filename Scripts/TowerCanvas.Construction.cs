@@ -243,9 +243,9 @@ public partial class TowerCanvas
                 foreach (var x in definition.AdditionalShafts.Select(s => s.X).Distinct())
                     if (x != definition.X) ShowDrive(x);
         }
-        if (draft.Tool != "extend-elevator" && HighCapacityLift.Find(selectedBank?.TypeId ?? draft.Tool) is { } large)
+        if (selectedBank == null && HighCapacityLift.Find(draft.Tool) is { } large)
         {
-            DrawLargeBankDraft(draft, selectedBank ?? OwnerGame.DraftBank(draft), large, color);
+            DrawLargeBankDraft(draft, OwnerGame.DraftBank(draft), large, color);
             return true;
         }
         var family = selectedBank == null ? Main.DraftFamily(draft.Tool) : selectedBank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;

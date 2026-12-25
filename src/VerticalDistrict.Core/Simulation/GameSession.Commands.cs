@@ -58,6 +58,12 @@ public sealed partial class GameSession
 
     public CommandResult ValidateRoom(string id, int x, int floor)
     {
+        if (LocalRoomCatalog.Find(id) is { } local && local.Country != LocalRoomCatalog.CountryFor(LocationId))
+        {
+            if (!local.Worldwide) return new(false, $"{local.Name} can only be built in {local.Country}.");
+            if (!local.CanBuild(LocationId, World.Rank))
+                return new(false, $"Requires rank {LocalRoomCatalog.ImportRank} · Global Icon for Worldwide imports.");
+        }
         if (id == "subway")
         {
             var permit = Locations.ValidateSubway(LocationId, SiteId, World.Rank);
@@ -123,13 +129,16 @@ public sealed partial class GameSession
     public CommandResult DemolishFloor(int floor) => ValidateDemolishFloor(floor).Success ? World.DemolishFloor(floor) : ValidateDemolishFloor(floor);
     // Unaffordable room listings remain proposals. No contract is signed above the market limits.
     private bool ValidAskingPrice(long id, long price) =>
-        price >= 0 && (price <= 100_000_000 ||
-            Room(id) is { } room && Rules.For(room.DefinitionId)?.Model is "Office" or "Home" or "Condo" or "Hotel");
+        price >= 0 && Room(id) is { } room &&
+        (price == 0 || LocalRoomCatalog.Find(room.DefinitionId) is not { PriceMinor: 0 }) &&
+        (price <= 100_000_000 || Rules.For(room.DefinitionId)?.Model is "Office" or "Home" or "Condo" or "Hotel");
 
     public CommandResult SetPrice(long id, long price)
     {
         if (!_operations.TryGetValue(id, out var op) || price < 0) return new(false, "Select a room and enter a non-negative amount.");
         if (_plant.ContainsKey(id)) return new(false,"Utility rooms have no rentable space.");
+        if (price != 0 && Room(id) is { } host && LocalRoomCatalog.Find(host.DefinitionId) is { PriceMinor: 0 })
+            return new(false, "Local services and decor are free.");
         if (op.CondoSold || OwnershipFor(id)?.Status is CondoOwnershipStatus.Owned or CondoOwnershipStatus.Evacuating)
             return new(false, "An owned condo has no active listing.");
         if (!ValidAskingPrice(id, price)) return new(false, "Choose a price from $0 to $1,000,000.");

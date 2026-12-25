@@ -11,7 +11,7 @@ public partial class Main
     private async Task CaptureShopGallery()
     {
         const int rows = 8, rowHeight = 151, left = 28, gap = 18;
-        var shops = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").ToArray();
+        var shops = Catalog.Definitions.Where(d => d.Local == null && d.Operations.Model == "Shop").ToArray();
         if (shops.Length != 32 || shops.Select(d => d.Id).Distinct().Count() != 32)
             throw new InvalidOperationException("The shops sheet expects 32 unique businesses.");
         var shelves = Enumerable.Range(0, rows).Select(_ => new List<FacilityDefinition>()).ToArray();

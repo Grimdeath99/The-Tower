@@ -6009,6 +6009,2706 @@
       "piece-0": [0,0,0,80,48]
     }
   },
+  "local-tokyo-office-1": {
+    "sheets": ["Local/local-tokyo-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-office-2": {
+    "sheets": ["Local/local-tokyo-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-tokyo-shop-1": {
+    "sheets": ["Local/local-tokyo-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-shop-2": {
+    "sheets": ["Local/local-tokyo-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-cafe-1": {
+    "sheets": ["Local/local-tokyo-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-cafe-2": {
+    "sheets": ["Local/local-tokyo-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-restaurant-1": {
+    "sheets": ["Local/local-tokyo-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-restaurant-2": {
+    "sheets": ["Local/local-tokyo-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-leisure-1": {
+    "sheets": ["Local/local-tokyo-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-leisure-2": {
+    "sheets": ["Local/local-tokyo-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-service-1": {
+    "sheets": ["Local/local-tokyo-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-service-2": {
+    "sheets": ["Local/local-tokyo-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-hotel-1": {
+    "sheets": ["Local/local-tokyo-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-hotel-2": {
+    "sheets": ["Local/local-tokyo-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-residential-1": {
+    "sheets": ["Local/local-tokyo-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-residential-2": {
+    "sheets": ["Local/local-tokyo-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-decor-room-1": {
+    "sheets": ["Local/local-tokyo-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-decor-room-2": {
+    "sheets": ["Local/local-tokyo-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-office-1": {
+    "sheets": ["Local/local-osaka-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-office-2": {
+    "sheets": ["Local/local-osaka-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-osaka-shop-1": {
+    "sheets": ["Local/local-osaka-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-shop-2": {
+    "sheets": ["Local/local-osaka-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-cafe-1": {
+    "sheets": ["Local/local-osaka-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-cafe-2": {
+    "sheets": ["Local/local-osaka-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-restaurant-1": {
+    "sheets": ["Local/local-osaka-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-restaurant-2": {
+    "sheets": ["Local/local-osaka-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-leisure-1": {
+    "sheets": ["Local/local-osaka-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-leisure-2": {
+    "sheets": ["Local/local-osaka-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-service-1": {
+    "sheets": ["Local/local-osaka-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-service-2": {
+    "sheets": ["Local/local-osaka-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-hotel-1": {
+    "sheets": ["Local/local-osaka-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-hotel-2": {
+    "sheets": ["Local/local-osaka-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-residential-1": {
+    "sheets": ["Local/local-osaka-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-residential-2": {
+    "sheets": ["Local/local-osaka-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-decor-room-1": {
+    "sheets": ["Local/local-osaka-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-decor-room-2": {
+    "sheets": ["Local/local-osaka-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-office-1": {
+    "sheets": ["Local/local-seoul-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-office-2": {
+    "sheets": ["Local/local-seoul-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-shop-1": {
+    "sheets": ["Local/local-seoul-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-shop-2": {
+    "sheets": ["Local/local-seoul-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-cafe-1": {
+    "sheets": ["Local/local-seoul-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-cafe-2": {
+    "sheets": ["Local/local-seoul-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-restaurant-1": {
+    "sheets": ["Local/local-seoul-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-2": {
+    "sheets": ["Local/local-seoul-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-leisure-1": {
+    "sheets": ["Local/local-seoul-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-2": {
+    "sheets": ["Local/local-seoul-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-service-1": {
+    "sheets": ["Local/local-seoul-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-2": {
+    "sheets": ["Local/local-seoul-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-hotel-1": {
+    "sheets": ["Local/local-seoul-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-2": {
+    "sheets": ["Local/local-seoul-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-1": {
+    "sheets": ["Local/local-seoul-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-residential-2": {
+    "sheets": ["Local/local-seoul-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-1": {
+    "sheets": ["Local/local-seoul-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-decor-room-2": {
+    "sheets": ["Local/local-seoul-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-office-1": {
+    "sheets": ["Local/local-dubai-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-office-2": {
+    "sheets": ["Local/local-dubai-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-dubai-shop-1": {
+    "sheets": ["Local/local-dubai-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-shop-2": {
+    "sheets": ["Local/local-dubai-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-cafe-1": {
+    "sheets": ["Local/local-dubai-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-cafe-2": {
+    "sheets": ["Local/local-dubai-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-restaurant-1": {
+    "sheets": ["Local/local-dubai-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-restaurant-2": {
+    "sheets": ["Local/local-dubai-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-leisure-1": {
+    "sheets": ["Local/local-dubai-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-leisure-2": {
+    "sheets": ["Local/local-dubai-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-service-1": {
+    "sheets": ["Local/local-dubai-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-service-2": {
+    "sheets": ["Local/local-dubai-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-hotel-1": {
+    "sheets": ["Local/local-dubai-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-hotel-2": {
+    "sheets": ["Local/local-dubai-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-residential-1": {
+    "sheets": ["Local/local-dubai-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-residential-2": {
+    "sheets": ["Local/local-dubai-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-decor-room-1": {
+    "sheets": ["Local/local-dubai-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-decor-room-2": {
+    "sheets": ["Local/local-dubai-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-office-1": {
+    "sheets": ["Local/local-abu-dhabi-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-office-2": {
+    "sheets": ["Local/local-abu-dhabi-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-abu-dhabi-shop-1": {
+    "sheets": ["Local/local-abu-dhabi-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-shop-2": {
+    "sheets": ["Local/local-abu-dhabi-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-cafe-1": {
+    "sheets": ["Local/local-abu-dhabi-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-cafe-2": {
+    "sheets": ["Local/local-abu-dhabi-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-restaurant-1": {
+    "sheets": ["Local/local-abu-dhabi-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-restaurant-2": {
+    "sheets": ["Local/local-abu-dhabi-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-leisure-1": {
+    "sheets": ["Local/local-abu-dhabi-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-leisure-2": {
+    "sheets": ["Local/local-abu-dhabi-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-service-1": {
+    "sheets": ["Local/local-abu-dhabi-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-service-2": {
+    "sheets": ["Local/local-abu-dhabi-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-hotel-1": {
+    "sheets": ["Local/local-abu-dhabi-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-hotel-2": {
+    "sheets": ["Local/local-abu-dhabi-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-residential-1": {
+    "sheets": ["Local/local-abu-dhabi-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-residential-2": {
+    "sheets": ["Local/local-abu-dhabi-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-decor-room-1": {
+    "sheets": ["Local/local-abu-dhabi-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-decor-room-2": {
+    "sheets": ["Local/local-abu-dhabi-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-office-1": {
+    "sheets": ["Local/local-shanghai-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-office-2": {
+    "sheets": ["Local/local-shanghai-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-shanghai-shop-1": {
+    "sheets": ["Local/local-shanghai-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-shop-2": {
+    "sheets": ["Local/local-shanghai-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-cafe-1": {
+    "sheets": ["Local/local-shanghai-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-cafe-2": {
+    "sheets": ["Local/local-shanghai-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-shanghai-restaurant-1": {
+    "sheets": ["Local/local-shanghai-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-restaurant-2": {
+    "sheets": ["Local/local-shanghai-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-leisure-1": {
+    "sheets": ["Local/local-shanghai-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-leisure-2": {
+    "sheets": ["Local/local-shanghai-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-service-1": {
+    "sheets": ["Local/local-shanghai-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-service-2": {
+    "sheets": ["Local/local-shanghai-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-shanghai-hotel-1": {
+    "sheets": ["Local/local-shanghai-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-hotel-2": {
+    "sheets": ["Local/local-shanghai-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-residential-1": {
+    "sheets": ["Local/local-shanghai-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-residential-2": {
+    "sheets": ["Local/local-shanghai-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-decor-room-1": {
+    "sheets": ["Local/local-shanghai-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-decor-room-2": {
+    "sheets": ["Local/local-shanghai-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-office-1": {
+    "sheets": ["Local/local-hong-kong-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-office-2": {
+    "sheets": ["Local/local-hong-kong-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-hong-kong-shop-1": {
+    "sheets": ["Local/local-hong-kong-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-shop-2": {
+    "sheets": ["Local/local-hong-kong-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-cafe-1": {
+    "sheets": ["Local/local-hong-kong-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-cafe-2": {
+    "sheets": ["Local/local-hong-kong-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-restaurant-1": {
+    "sheets": ["Local/local-hong-kong-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-restaurant-2": {
+    "sheets": ["Local/local-hong-kong-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-leisure-1": {
+    "sheets": ["Local/local-hong-kong-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-leisure-2": {
+    "sheets": ["Local/local-hong-kong-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-service-1": {
+    "sheets": ["Local/local-hong-kong-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-service-2": {
+    "sheets": ["Local/local-hong-kong-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-hotel-1": {
+    "sheets": ["Local/local-hong-kong-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-hotel-2": {
+    "sheets": ["Local/local-hong-kong-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-residential-1": {
+    "sheets": ["Local/local-hong-kong-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-residential-2": {
+    "sheets": ["Local/local-hong-kong-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-decor-room-1": {
+    "sheets": ["Local/local-hong-kong-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-decor-room-2": {
+    "sheets": ["Local/local-hong-kong-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-office-1": {
+    "sheets": ["Local/local-beijing-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-office-2": {
+    "sheets": ["Local/local-beijing-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-beijing-shop-1": {
+    "sheets": ["Local/local-beijing-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-shop-2": {
+    "sheets": ["Local/local-beijing-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-cafe-1": {
+    "sheets": ["Local/local-beijing-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-cafe-2": {
+    "sheets": ["Local/local-beijing-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-restaurant-1": {
+    "sheets": ["Local/local-beijing-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-restaurant-2": {
+    "sheets": ["Local/local-beijing-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-leisure-1": {
+    "sheets": ["Local/local-beijing-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-leisure-2": {
+    "sheets": ["Local/local-beijing-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-service-1": {
+    "sheets": ["Local/local-beijing-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-service-2": {
+    "sheets": ["Local/local-beijing-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-hotel-1": {
+    "sheets": ["Local/local-beijing-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-hotel-2": {
+    "sheets": ["Local/local-beijing-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-residential-1": {
+    "sheets": ["Local/local-beijing-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-residential-2": {
+    "sheets": ["Local/local-beijing-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-decor-room-1": {
+    "sheets": ["Local/local-beijing-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-decor-room-2": {
+    "sheets": ["Local/local-beijing-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-office-1": {
+    "sheets": ["Local/local-new-york-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-new-york-office-2": {
+    "sheets": ["Local/local-new-york-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-new-york-shop-1": {
+    "sheets": ["Local/local-new-york-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-new-york-shop-2": {
+    "sheets": ["Local/local-new-york-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-cafe-1": {
+    "sheets": ["Local/local-new-york-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-cafe-2": {
+    "sheets": ["Local/local-new-york-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-new-york-restaurant-1": {
+    "sheets": ["Local/local-new-york-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-restaurant-2": {
+    "sheets": ["Local/local-new-york-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-leisure-1": {
+    "sheets": ["Local/local-new-york-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-new-york-leisure-2": {
+    "sheets": ["Local/local-new-york-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-new-york-service-1": {
+    "sheets": ["Local/local-new-york-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-new-york-service-2": {
+    "sheets": ["Local/local-new-york-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-new-york-hotel-1": {
+    "sheets": ["Local/local-new-york-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-hotel-2": {
+    "sheets": ["Local/local-new-york-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-new-york-residential-1": {
+    "sheets": ["Local/local-new-york-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-residential-2": {
+    "sheets": ["Local/local-new-york-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-new-york-decor-room-1": {
+    "sheets": ["Local/local-new-york-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-new-york-decor-room-2": {
+    "sheets": ["Local/local-new-york-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-office-1": {
+    "sheets": ["Local/local-las-vegas-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-office-2": {
+    "sheets": ["Local/local-las-vegas-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-las-vegas-shop-1": {
+    "sheets": ["Local/local-las-vegas-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-shop-2": {
+    "sheets": ["Local/local-las-vegas-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-cafe-1": {
+    "sheets": ["Local/local-las-vegas-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-cafe-2": {
+    "sheets": ["Local/local-las-vegas-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-las-vegas-restaurant-1": {
+    "sheets": ["Local/local-las-vegas-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-restaurant-2": {
+    "sheets": ["Local/local-las-vegas-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-leisure-1": {
+    "sheets": ["Local/local-las-vegas-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-leisure-2": {
+    "sheets": ["Local/local-las-vegas-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-service-1": {
+    "sheets": ["Local/local-las-vegas-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-service-2": {
+    "sheets": ["Local/local-las-vegas-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-las-vegas-hotel-1": {
+    "sheets": ["Local/local-las-vegas-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-hotel-2": {
+    "sheets": ["Local/local-las-vegas-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-residential-1": {
+    "sheets": ["Local/local-las-vegas-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-residential-2": {
+    "sheets": ["Local/local-las-vegas-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-las-vegas-decor-room-1": {
+    "sheets": ["Local/local-las-vegas-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-las-vegas-decor-room-2": {
+    "sheets": ["Local/local-las-vegas-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-office-1": {
+    "sheets": ["Local/local-san-francisco-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-san-francisco-office-2": {
+    "sheets": ["Local/local-san-francisco-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-san-francisco-shop-1": {
+    "sheets": ["Local/local-san-francisco-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-shop-2": {
+    "sheets": ["Local/local-san-francisco-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-cafe-1": {
+    "sheets": ["Local/local-san-francisco-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-cafe-2": {
+    "sheets": ["Local/local-san-francisco-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-san-francisco-restaurant-1": {
+    "sheets": ["Local/local-san-francisco-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-restaurant-2": {
+    "sheets": ["Local/local-san-francisco-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-leisure-1": {
+    "sheets": ["Local/local-san-francisco-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-san-francisco-leisure-2": {
+    "sheets": ["Local/local-san-francisco-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-san-francisco-service-1": {
+    "sheets": ["Local/local-san-francisco-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-san-francisco-service-2": {
+    "sheets": ["Local/local-san-francisco-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-san-francisco-hotel-1": {
+    "sheets": ["Local/local-san-francisco-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-hotel-2": {
+    "sheets": ["Local/local-san-francisco-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-residential-1": {
+    "sheets": ["Local/local-san-francisco-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-residential-2": {
+    "sheets": ["Local/local-san-francisco-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-san-francisco-decor-room-1": {
+    "sheets": ["Local/local-san-francisco-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-san-francisco-decor-room-2": {
+    "sheets": ["Local/local-san-francisco-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-office-1": {
+    "sheets": ["Local/local-chicago-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-chicago-office-2": {
+    "sheets": ["Local/local-chicago-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-chicago-shop-1": {
+    "sheets": ["Local/local-chicago-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-shop-2": {
+    "sheets": ["Local/local-chicago-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-cafe-1": {
+    "sheets": ["Local/local-chicago-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-cafe-2": {
+    "sheets": ["Local/local-chicago-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-chicago-restaurant-1": {
+    "sheets": ["Local/local-chicago-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-chicago-restaurant-2": {
+    "sheets": ["Local/local-chicago-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-leisure-1": {
+    "sheets": ["Local/local-chicago-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-chicago-leisure-2": {
+    "sheets": ["Local/local-chicago-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-chicago-service-1": {
+    "sheets": ["Local/local-chicago-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-service-2": {
+    "sheets": ["Local/local-chicago-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-chicago-hotel-1": {
+    "sheets": ["Local/local-chicago-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-hotel-2": {
+    "sheets": ["Local/local-chicago-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-residential-1": {
+    "sheets": ["Local/local-chicago-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-residential-2": {
+    "sheets": ["Local/local-chicago-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-chicago-decor-room-1": {
+    "sheets": ["Local/local-chicago-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-chicago-decor-room-2": {
+    "sheets": ["Local/local-chicago-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-office-1": {
+    "sheets": ["Local/local-hawaii-office-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-office-2": {
+    "sheets": ["Local/local-hawaii-office-2.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-hawaii-shop-1": {
+    "sheets": ["Local/local-hawaii-shop-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-shop-2": {
+    "sheets": ["Local/local-hawaii-shop-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-cafe-1": {
+    "sheets": ["Local/local-hawaii-cafe-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-cafe-2": {
+    "sheets": ["Local/local-hawaii-cafe-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hawaii-restaurant-1": {
+    "sheets": ["Local/local-hawaii-restaurant-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-restaurant-2": {
+    "sheets": ["Local/local-hawaii-restaurant-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-leisure-1": {
+    "sheets": ["Local/local-hawaii-leisure-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-leisure-2": {
+    "sheets": ["Local/local-hawaii-leisure-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-service-1": {
+    "sheets": ["Local/local-hawaii-service-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-service-2": {
+    "sheets": ["Local/local-hawaii-service-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hawaii-hotel-1": {
+    "sheets": ["Local/local-hawaii-hotel-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-hotel-2": {
+    "sheets": ["Local/local-hawaii-hotel-2.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-residential-1": {
+    "sheets": ["Local/local-hawaii-residential-1.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hawaii-residential-2": {
+    "sheets": ["Local/local-hawaii-residential-2.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hawaii-decor-room-1": {
+    "sheets": ["Local/local-hawaii-decor-room-1.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hawaii-decor-room-2": {
+    "sheets": ["Local/local-hawaii-decor-room-2.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-office-3": {
+    "sheets": ["Local/local-osaka-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-office-4": {
+    "sheets": ["Local/local-osaka-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-office-5": {
+    "sheets": ["Local/local-osaka-office-5.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-tokyo-office-3": {
+    "sheets": ["Local/local-tokyo-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-tokyo-office-4": {
+    "sheets": ["Local/local-tokyo-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-tokyo-office-5": {
+    "sheets": ["Local/local-tokyo-office-5.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-osaka-shop-3": {
+    "sheets": ["Local/local-osaka-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-shop-3": {
+    "sheets": ["Local/local-tokyo-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-shop-4": {
+    "sheets": ["Local/local-tokyo-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-shop-4": {
+    "sheets": ["Local/local-osaka-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-shop-5": {
+    "sheets": ["Local/local-osaka-shop-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-shop-5": {
+    "sheets": ["Local/local-tokyo-shop-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-cafe-3": {
+    "sheets": ["Local/local-osaka-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-cafe-3": {
+    "sheets": ["Local/local-tokyo-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-cafe-4": {
+    "sheets": ["Local/local-osaka-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-cafe-4": {
+    "sheets": ["Local/local-tokyo-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-cafe-5": {
+    "sheets": ["Local/local-osaka-cafe-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-cafe-5": {
+    "sheets": ["Local/local-tokyo-cafe-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-restaurant-3": {
+    "sheets": ["Local/local-osaka-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-restaurant-3": {
+    "sheets": ["Local/local-tokyo-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-restaurant-4": {
+    "sheets": ["Local/local-tokyo-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-restaurant-4": {
+    "sheets": ["Local/local-osaka-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-restaurant-5": {
+    "sheets": ["Local/local-osaka-restaurant-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-restaurant-5": {
+    "sheets": ["Local/local-tokyo-restaurant-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-leisure-3": {
+    "sheets": ["Local/local-tokyo-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-leisure-4": {
+    "sheets": ["Local/local-tokyo-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-leisure-3": {
+    "sheets": ["Local/local-osaka-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-leisure-4": {
+    "sheets": ["Local/local-osaka-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-leisure-5": {
+    "sheets": ["Local/local-osaka-leisure-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-leisure-5": {
+    "sheets": ["Local/local-tokyo-leisure-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-tokyo-service-3": {
+    "sheets": ["Local/local-tokyo-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-service-4": {
+    "sheets": ["Local/local-tokyo-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-service-3": {
+    "sheets": ["Local/local-osaka-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-service-5": {
+    "sheets": ["Local/local-tokyo-service-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-service-4": {
+    "sheets": ["Local/local-osaka-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-service-5": {
+    "sheets": ["Local/local-osaka-service-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-hotel-3": {
+    "sheets": ["Local/local-osaka-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-hotel-3": {
+    "sheets": ["Local/local-tokyo-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-hotel-4": {
+    "sheets": ["Local/local-osaka-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-hotel-4": {
+    "sheets": ["Local/local-tokyo-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-osaka-hotel-5": {
+    "sheets": ["Local/local-osaka-hotel-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-hotel-5": {
+    "sheets": ["Local/local-tokyo-hotel-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-residential-3": {
+    "sheets": ["Local/local-osaka-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-residential-4": {
+    "sheets": ["Local/local-osaka-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-osaka-residential-5": {
+    "sheets": ["Local/local-osaka-residential-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-residential-3": {
+    "sheets": ["Local/local-tokyo-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-residential-4": {
+    "sheets": ["Local/local-tokyo-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-tokyo-residential-5": {
+    "sheets": ["Local/local-tokyo-residential-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-decor-room-3": {
+    "sheets": ["Local/local-tokyo-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-decor-room-4": {
+    "sheets": ["Local/local-tokyo-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-decor-room-3": {
+    "sheets": ["Local/local-osaka-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-decor-room-4": {
+    "sheets": ["Local/local-osaka-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-tokyo-decor-room-5": {
+    "sheets": ["Local/local-tokyo-decor-room-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-osaka-decor-room-5": {
+    "sheets": ["Local/local-osaka-decor-room-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-office-3": {
+    "sheets": ["Local/local-seoul-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-office-4": {
+    "sheets": ["Local/local-seoul-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-5": {
+    "sheets": ["Local/local-seoul-office-5.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-6": {
+    "sheets": ["Local/local-seoul-office-6.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-7": {
+    "sheets": ["Local/local-seoul-office-7.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-8": {
+    "sheets": ["Local/local-seoul-office-8.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-9": {
+    "sheets": ["Local/local-seoul-office-9.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-office-10": {
+    "sheets": ["Local/local-seoul-office-10.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-seoul-shop-3": {
+    "sheets": ["Local/local-seoul-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-shop-4": {
+    "sheets": ["Local/local-seoul-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-shop-5": {
+    "sheets": ["Local/local-seoul-shop-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-shop-6": {
+    "sheets": ["Local/local-seoul-shop-6.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-shop-7": {
+    "sheets": ["Local/local-seoul-shop-7.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-shop-8": {
+    "sheets": ["Local/local-seoul-shop-8.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-shop-9": {
+    "sheets": ["Local/local-seoul-shop-9.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-shop-10": {
+    "sheets": ["Local/local-seoul-shop-10.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-cafe-3": {
+    "sheets": ["Local/local-seoul-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-4": {
+    "sheets": ["Local/local-seoul-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-5": {
+    "sheets": ["Local/local-seoul-cafe-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-6": {
+    "sheets": ["Local/local-seoul-cafe-6.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-7": {
+    "sheets": ["Local/local-seoul-cafe-7.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-8": {
+    "sheets": ["Local/local-seoul-cafe-8.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-cafe-9": {
+    "sheets": ["Local/local-seoul-cafe-9.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-cafe-10": {
+    "sheets": ["Local/local-seoul-cafe-10.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-restaurant-3": {
+    "sheets": ["Local/local-seoul-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-restaurant-4": {
+    "sheets": ["Local/local-seoul-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-5": {
+    "sheets": ["Local/local-seoul-restaurant-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-restaurant-6": {
+    "sheets": ["Local/local-seoul-restaurant-6.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-7": {
+    "sheets": ["Local/local-seoul-restaurant-7.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-8": {
+    "sheets": ["Local/local-seoul-restaurant-8.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-9": {
+    "sheets": ["Local/local-seoul-restaurant-9.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-restaurant-10": {
+    "sheets": ["Local/local-seoul-restaurant-10.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-leisure-3": {
+    "sheets": ["Local/local-seoul-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-4": {
+    "sheets": ["Local/local-seoul-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-5": {
+    "sheets": ["Local/local-seoul-leisure-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-6": {
+    "sheets": ["Local/local-seoul-leisure-6.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-7": {
+    "sheets": ["Local/local-seoul-leisure-7.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-8": {
+    "sheets": ["Local/local-seoul-leisure-8.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-9": {
+    "sheets": ["Local/local-seoul-leisure-9.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-leisure-10": {
+    "sheets": ["Local/local-seoul-leisure-10.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-service-3": {
+    "sheets": ["Local/local-seoul-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-4": {
+    "sheets": ["Local/local-seoul-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-5": {
+    "sheets": ["Local/local-seoul-service-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-service-6": {
+    "sheets": ["Local/local-seoul-service-6.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-service-7": {
+    "sheets": ["Local/local-seoul-service-7.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-8": {
+    "sheets": ["Local/local-seoul-service-8.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-9": {
+    "sheets": ["Local/local-seoul-service-9.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-service-10": {
+    "sheets": ["Local/local-seoul-service-10.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-hotel-3": {
+    "sheets": ["Local/local-seoul-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-4": {
+    "sheets": ["Local/local-seoul-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-hotel-5": {
+    "sheets": ["Local/local-seoul-hotel-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-seoul-hotel-6": {
+    "sheets": ["Local/local-seoul-hotel-6.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-7": {
+    "sheets": ["Local/local-seoul-hotel-7.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-8": {
+    "sheets": ["Local/local-seoul-hotel-8.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-9": {
+    "sheets": ["Local/local-seoul-hotel-9.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-hotel-10": {
+    "sheets": ["Local/local-seoul-hotel-10.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-3": {
+    "sheets": ["Local/local-seoul-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-residential-4": {
+    "sheets": ["Local/local-seoul-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-residential-5": {
+    "sheets": ["Local/local-seoul-residential-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-6": {
+    "sheets": ["Local/local-seoul-residential-6.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-7": {
+    "sheets": ["Local/local-seoul-residential-7.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-8": {
+    "sheets": ["Local/local-seoul-residential-8.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-9": {
+    "sheets": ["Local/local-seoul-residential-9.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-residential-10": {
+    "sheets": ["Local/local-seoul-residential-10.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-seoul-decor-room-3": {
+    "sheets": ["Local/local-seoul-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-4": {
+    "sheets": ["Local/local-seoul-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-5": {
+    "sheets": ["Local/local-seoul-decor-room-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-6": {
+    "sheets": ["Local/local-seoul-decor-room-6.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-7": {
+    "sheets": ["Local/local-seoul-decor-room-7.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-8": {
+    "sheets": ["Local/local-seoul-decor-room-8.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-9": {
+    "sheets": ["Local/local-seoul-decor-room-9.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-seoul-decor-room-10": {
+    "sheets": ["Local/local-seoul-decor-room-10.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-office-3": {
+    "sheets": ["Local/local-abu-dhabi-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-office-4": {
+    "sheets": ["Local/local-abu-dhabi-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-office-3": {
+    "sheets": ["Local/local-dubai-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-abu-dhabi-office-5": {
+    "sheets": ["Local/local-abu-dhabi-office-5.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-dubai-office-4": {
+    "sheets": ["Local/local-dubai-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-dubai-office-5": {
+    "sheets": ["Local/local-dubai-office-5.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-abu-dhabi-shop-3": {
+    "sheets": ["Local/local-abu-dhabi-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-shop-4": {
+    "sheets": ["Local/local-abu-dhabi-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-shop-3": {
+    "sheets": ["Local/local-dubai-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-shop-5": {
+    "sheets": ["Local/local-abu-dhabi-shop-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-shop-4": {
+    "sheets": ["Local/local-dubai-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-shop-5": {
+    "sheets": ["Local/local-dubai-shop-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-cafe-3": {
+    "sheets": ["Local/local-abu-dhabi-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-cafe-3": {
+    "sheets": ["Local/local-dubai-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-cafe-4": {
+    "sheets": ["Local/local-dubai-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-cafe-4": {
+    "sheets": ["Local/local-abu-dhabi-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-cafe-5": {
+    "sheets": ["Local/local-dubai-cafe-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-cafe-5": {
+    "sheets": ["Local/local-abu-dhabi-cafe-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-restaurant-3": {
+    "sheets": ["Local/local-abu-dhabi-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-restaurant-3": {
+    "sheets": ["Local/local-dubai-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-restaurant-4": {
+    "sheets": ["Local/local-dubai-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-restaurant-4": {
+    "sheets": ["Local/local-abu-dhabi-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-restaurant-5": {
+    "sheets": ["Local/local-dubai-restaurant-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-restaurant-5": {
+    "sheets": ["Local/local-abu-dhabi-restaurant-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-leisure-3": {
+    "sheets": ["Local/local-abu-dhabi-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-leisure-3": {
+    "sheets": ["Local/local-dubai-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-leisure-4": {
+    "sheets": ["Local/local-dubai-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-leisure-5": {
+    "sheets": ["Local/local-dubai-leisure-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-leisure-4": {
+    "sheets": ["Local/local-abu-dhabi-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-leisure-5": {
+    "sheets": ["Local/local-abu-dhabi-leisure-5.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-service-3": {
+    "sheets": ["Local/local-dubai-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-service-4": {
+    "sheets": ["Local/local-dubai-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-service-3": {
+    "sheets": ["Local/local-abu-dhabi-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-service-4": {
+    "sheets": ["Local/local-abu-dhabi-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-service-5": {
+    "sheets": ["Local/local-abu-dhabi-service-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-service-5": {
+    "sheets": ["Local/local-dubai-service-5.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-hotel-3": {
+    "sheets": ["Local/local-abu-dhabi-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-hotel-3": {
+    "sheets": ["Local/local-dubai-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-hotel-4": {
+    "sheets": ["Local/local-dubai-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-dubai-hotel-5": {
+    "sheets": ["Local/local-dubai-hotel-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-hotel-4": {
+    "sheets": ["Local/local-abu-dhabi-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-abu-dhabi-hotel-5": {
+    "sheets": ["Local/local-abu-dhabi-hotel-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-residential-3": {
+    "sheets": ["Local/local-abu-dhabi-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-dubai-residential-3": {
+    "sheets": ["Local/local-dubai-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-abu-dhabi-residential-4": {
+    "sheets": ["Local/local-abu-dhabi-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-residential-4": {
+    "sheets": ["Local/local-dubai-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-residential-5": {
+    "sheets": ["Local/local-dubai-residential-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-residential-5": {
+    "sheets": ["Local/local-abu-dhabi-residential-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-decor-room-3": {
+    "sheets": ["Local/local-abu-dhabi-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-decor-room-3": {
+    "sheets": ["Local/local-dubai-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-decor-room-4": {
+    "sheets": ["Local/local-abu-dhabi-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-decor-room-4": {
+    "sheets": ["Local/local-dubai-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-abu-dhabi-decor-room-5": {
+    "sheets": ["Local/local-abu-dhabi-decor-room-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-dubai-decor-room-5": {
+    "sheets": ["Local/local-dubai-decor-room-5.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-office-3": {
+    "sheets": ["Local/local-beijing-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-hong-kong-office-3": {
+    "sheets": ["Local/local-hong-kong-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-beijing-office-4": {
+    "sheets": ["Local/local-beijing-office-4.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-shanghai-office-3": {
+    "sheets": ["Local/local-shanghai-office-3.png"],
+    "frames": {
+      "day-0": [0,0,0,213,56]
+    }
+  },
+  "local-beijing-shop-3": {
+    "sheets": ["Local/local-beijing-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-shop-3": {
+    "sheets": ["Local/local-shanghai-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-shop-3": {
+    "sheets": ["Local/local-hong-kong-shop-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-shop-4": {
+    "sheets": ["Local/local-beijing-shop-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-cafe-3": {
+    "sheets": ["Local/local-beijing-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-hong-kong-cafe-3": {
+    "sheets": ["Local/local-hong-kong-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-cafe-4": {
+    "sheets": ["Local/local-beijing-cafe-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-cafe-3": {
+    "sheets": ["Local/local-shanghai-cafe-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-restaurant-3": {
+    "sheets": ["Local/local-beijing-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-restaurant-3": {
+    "sheets": ["Local/local-shanghai-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-restaurant-3": {
+    "sheets": ["Local/local-hong-kong-restaurant-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-restaurant-4": {
+    "sheets": ["Local/local-beijing-restaurant-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-leisure-3": {
+    "sheets": ["Local/local-beijing-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-shanghai-leisure-3": {
+    "sheets": ["Local/local-shanghai-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-beijing-leisure-4": {
+    "sheets": ["Local/local-beijing-leisure-4.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-leisure-3": {
+    "sheets": ["Local/local-hong-kong-leisure-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-service-3": {
+    "sheets": ["Local/local-hong-kong-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-shanghai-service-3": {
+    "sheets": ["Local/local-shanghai-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-service-3": {
+    "sheets": ["Local/local-beijing-service-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-service-4": {
+    "sheets": ["Local/local-beijing-service-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-hotel-3": {
+    "sheets": ["Local/local-hong-kong-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-hotel-3": {
+    "sheets": ["Local/local-beijing-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-hotel-4": {
+    "sheets": ["Local/local-beijing-hotel-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-hotel-3": {
+    "sheets": ["Local/local-shanghai-hotel-3.png"],
+    "frames": {
+      "day-0": [0,0,0,159,56]
+    }
+  },
+  "local-hong-kong-residential-3": {
+    "sheets": ["Local/local-hong-kong-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-beijing-residential-3": {
+    "sheets": ["Local/local-beijing-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,105,56]
+    }
+  },
+  "local-shanghai-residential-3": {
+    "sheets": ["Local/local-shanghai-residential-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-residential-4": {
+    "sheets": ["Local/local-beijing-residential-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-hong-kong-decor-room-3": {
+    "sheets": ["Local/local-hong-kong-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-shanghai-decor-room-3": {
+    "sheets": ["Local/local-shanghai-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-decor-room-3": {
+    "sheets": ["Local/local-beijing-decor-room-3.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
+  "local-beijing-decor-room-4": {
+    "sheets": ["Local/local-beijing-decor-room-4.png"],
+    "frames": {
+      "day-0": [0,0,0,132,56]
+    }
+  },
   "lobby": {
     "sheets": ["Classic/lobby.png","Classic/lobby-2.png","Classic/lobby-3.png","Classic/lobby-4.png","Classic/lobby-5.png","Classic/lobby-6.png","Classic/lobby-7.png","Classic/lobby-8.png","Classic/lobby-9.png","Classic/lobby-10.png","Classic/lobby-11.png","Classic/lobby-12.png","Classic/lobby-13.png","Classic/lobby-14.png","Classic/lobby-15.png","Classic/lobby-16.png","Classic/lobby-17.png","Classic/lobby-18.png","Classic/lobby-19.png","Classic/lobby-20.png","Classic/lobby-21.png","Classic/lobby-22.png","Classic/lobby-23.png","Classic/lobby-24.png","Classic/lobby-25.png","Classic/lobby-26.png","Classic/lobby-27.png","Classic/lobby-28.png","Classic/lobby-29.png","Classic/lobby-30.png","Classic/lobby-31.png","Classic/lobby-32.png","Classic/lobby-33.png","Classic/lobby-34.png","Classic/lobby-35.png","Classic/lobby-36.png","Classic/lobby-37.png","Classic/lobby-38.png"],
     "frames": {

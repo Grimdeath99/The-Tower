@@ -16,6 +16,7 @@ internal partial class SaveBrowser : Window
     private Action<SaveEntry>? _saved;
     private Control? _dialogFocus;
     private Action? _poll;
+    private string? _droppedFile;
     private bool _reading;
     private bool Saving => _saved != null;
     private bool Busy => _poll != null;
@@ -55,6 +56,7 @@ internal partial class SaveBrowser : Window
     private void Finish(Action next)
     {
         _poll = null;
+        _droppedFile = null;
         ClearRows();
         _listing = null;
         _confirmed = _startNew = _cancel = null;
@@ -96,6 +98,12 @@ internal partial class SaveBrowser : Window
     public override void _Process(double delta)
     {
         _poll?.Invoke();
+        if (!Busy && _droppedFile is { } path)
+        {
+            _droppedFile = null;
+            Ask("Import file", $"Import “{Path.GetFileName(path)}” as a separate manual save?\nReview the imported tower before choosing Load game.",
+                () => Import(path));
+        }
         if (_previewLayoutChanged && Visible) UpdatePreviews();
     }
 
@@ -276,16 +284,26 @@ internal partial class SaveBrowser : Window
         _file.PopupCentered(new Vector2I(880, 610));
     }
 
+    internal void OfferImport(string path)
+    {
+        // Opening the browser starts a library scan. Let it finish before asking,
+        // and never replace a pending confirmation, edit or disk operation.
+        if (Saving || _file.Visible || _confirm.Visible || _renameDialog.Visible || Busy && !_reading) return;
+        _droppedFile ??= path;
+    }
+
+    private void Import(string path)
+    {
+        Run("Checking the portable file…", () => _saves.Import(path), entry =>
+        {
+            _search.Text = "";
+            Refresh(entry.Id, success: "Imported a new manual save. Review it before loading.");
+        });
+    }
+
     private void Transfer(string path)
     {
-        if (_file.FileMode == FileDialog.FileModeEnum.OpenFile)
-        {
-            Run("Checking the portable file…", () => _saves.Import(path), entry =>
-            {
-                _search.Text = "";
-                Refresh(entry.Id, success: "Imported a new manual save. Review it before loading.");
-            });
-        }
+        if (_file.FileMode == FileDialog.FileModeEnum.OpenFile) Import(path);
         else if (_selected is { } entry)
         {
             if (!path.EndsWith(".vdsave", StringComparison.OrdinalIgnoreCase)) path += ".vdsave";

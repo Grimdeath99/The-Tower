@@ -153,7 +153,7 @@ internal static class ManagementFleetCases
             Good(t.InstallBank(HighCapacityLift.Large.Definition(1, 8, 0, 10, 2, [])));
             Good(t.SetCarOutOfService(1, 2, true));
             Good(t.RequestJourney(1, 0, 8, 10, 8));
-            t.Step(1);
+            for (int i = 0; i < 10 && t.Cars[0].PassengerCount == 0; i++) t.Step(t.CurrentTick + 1);
             Check(t.Cars[0].PassengerCount == 1 && !t.RemoveManagedCar(1, 1).Success, "An occupied car disappeared.");
             var other = new TransportSystem(Site(10));
             Good(other.InstallBank(HighCapacityLift.Large.Definition(1, 8, 0, 10, 2, [])));

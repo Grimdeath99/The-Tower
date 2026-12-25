@@ -57,7 +57,7 @@ public partial class Main
         await Layout();
         Check(SimulationPaused && _companyNamesDialog!.Visible && _companyNamesDialog.GetOkButton().Disabled &&
             Field<OptionButton>("Tenant").ItemCount == 1 && Field<OptionButton>("Location").ItemCount == 14 &&
-            Field<OptionButton>("OfficeType").ItemCount == 25,"Empty tower browsing");
+            Field<OptionButton>("OfficeType").ItemCount == 25 + ThemedRooms.Count(r => r.Role == "Office"),"Empty tower browsing");
         var localAuto = Suggestions();
         Choose("Location",0);
         Check(!localAuto.SequenceEqual(Suggestions()),"Location did not change suggestions");
@@ -87,6 +87,7 @@ public partial class Main
         Build(Session.BuildRoom("office-accounting",13,3));
         Build(Session.BuildRoom("office-publishing",6,4));
         Build(Session.BuildRoom("office-software",19,4));
+        Build(Session.BuildRoom("local-osaka-office-1",0,1));
         Build(Session.BuildRoom("service-room",0,2));
         Build(Session.BuildRoom("cafe",14,0));
         Session.Advance(86400 + 10*3600 + 30*60 - Session.ClockOriginSeconds);
@@ -98,6 +99,14 @@ public partial class Main
         var lease = Session.TenantFor(id)!;
         var small = Session.OfficeCompany(other);
         Check(lease != null && small.Length != 0,"Signing");
+        long kitchen = RoomAt(0,1)!.Id;
+        OpenCompanyNames(kitchen);
+        await Layout();
+        var types = Field<OptionButton>("OfficeType");
+        Check(Field<OptionButton>("Tenant").Selected > 0 && types.GetItemText(types.Selected) == "Sakai Test Kitchen",
+            "Cross-city tenant selection");
+        _companyNamesDialog!.Hide();
+        await Layout();
         OpenOfficeControls(id);
         await Layout();
         _manageControls["company-names"].EmitSignal(BaseButton.SignalName.Pressed);

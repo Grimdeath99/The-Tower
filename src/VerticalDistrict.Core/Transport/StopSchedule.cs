@@ -90,12 +90,14 @@ public sealed partial class TransportSystem
         return floor - stops[i - 1] <= stops[i] - floor ? stops[i - 1] : stops[i];
     }
 
-    private void ReleaseCarCalls(Bank bank, Car car)
+    private void ReleaseCarCalls(Bank bank, Car car, int[]? retainedStops = null)
     {
         // Preserve the physical walk and request age, releasing only the reservation.
         foreach (var j in AssignedOrWaiting(bank.Definition.Id).Where(j => j.AssignedCarId == car.Id))
         {
             int i = j.State == JourneyState.Walking ? j.LegIndex + 1 : j.LegIndex;
+            if (retainedStops != null && retainedStops.Contains(j.Route[i].FromFloor)
+                && retainedStops.Contains(j.Route[i].ToFloor)) continue;
             j.Route = j.Route.SetItem(i, j.Route[i] with { CarId = 0 });
             j.RejoiningQueue = j.State == JourneyState.Walking;
             j.AssignedCarId = null;

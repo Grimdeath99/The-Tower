@@ -91,7 +91,7 @@ public sealed partial class GameSession
         {
             var cursor = _customerDemand[model];
             if (Tick < cursor.NextAttemptTick) continue;
-            var rooms = World.Rooms.Where(room => ExternalDemand(room.Id) && Rules.For(room.DefinitionId)?.Model == model).OrderBy(room => room.Id).ToArray();
+            var rooms = World.Rooms.Where(room => ExternalDemand(room.Id) && Rules.For(room.DefinitionId)?.Model == model && LocalRoomCatalog.Find(room.DefinitionId) == null).OrderBy(room => room.Id).ToArray();
             if (rooms.Length == 0) continue;
             _customerDemand[model] = new(model, Tick, checked(Tick + CustomerArrivalInterval(model)), checked(cursor.Attempts + 1));
             CountCandidate();

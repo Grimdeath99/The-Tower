@@ -175,7 +175,7 @@ public partial class Main
         edit.AddChild(Act("FindBest","Book best available room",() => Book(0)));
         var footer = Row(8);
         footer.AddChild(Glyph("dollar",16,Blue));
-        footer.AddChild(Fit("Choose a night to set arrival. Check-in starts at 14:00, checkout at 11:00. Payment is due at check-in.",15,Muted));
+        footer.AddChild(Fit("Check in at 14:00 and pay on arrival. Local rooms check in at 15:00 and charge at midnight. Checkout is at 11:00.",15,Muted));
         footer.AddChild(Act("Rates","   Edit rates   ",() => { win.Hide(); Callable.From(() => OpenPricing(roomId)).CallDeferred(); }));
         root.AddChild(footer);
 
@@ -254,7 +254,7 @@ public partial class Main
             var design = Catalog.Get(selected.DefinitionId);
             name.Text = $"{design.Name}   ·   #{roomId}";
             photo.Texture = Canvas.RoomPreview(design,selected.X,selected.Floor);
-            info.Text = $"Capacity  {_rules.For(design.Id)!.Capacity}   ·   {HotelCatalog.Find(design.Id)?.Beds ?? "Original layout"}";
+            info.Text = $"Capacity  {_rules.For(design.Id)!.Capacity}   ·   {design.Local?.Origin ?? HotelCatalog.Find(design.Id)?.Beds ?? "Original layout"}";
             string why = Session.HotelWaitReason(roomId);
             needs.Text = $"{FloorName(selected.Floor)}   ·   Bay {selected.X+1}   ·   {Session.HotelStateFor(roomId)}" +
                 (why.Length == 0 ? "" : "\n" + why);

@@ -26,6 +26,8 @@ public sealed record SessionSnapshot(int SchemaVersion, string RulesFingerprint,
     public PrestigeSave? Prestige { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TowerName { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasStarterDeck { get; init; }
     public PopulationSnapshot? Population { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LeisureSnapshot? Leisure { get; init; }
@@ -54,7 +56,8 @@ public sealed partial class GameSession
         {
             if (type.Kind != JsonTypeInfoKind.Object) return;
             foreach (var p in type.Properties)
-                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "dailyTraffic" or "liveActivity" or "prestige" or "civicCommutes" or "towerName" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
+                if (p.Set != null) p.IsRequired = !(type.Type == typeof(SessionSnapshot) && p.Name is "dailyTraffic" or "liveActivity" or "prestige" or "civicCommutes" or "towerName" or "hasStarterDeck" or "population" or "analytics" or "leisure" or "facilities" or "offices" or "companies" or "hotelServices" or "hotelNights" or "utilities")
+                    && !(type.Type == typeof(PendingBillingBatch) && p.Name == "countryRates")
                     && !(type.Type == typeof(ServiceTask) && p.Name is "kitUsed" or "pausedWorkSeconds")
                     && !(type.Type == typeof(HotelBooking) && p.Name == "plan")
                     && !(type.Type == typeof(JourneySnapshot) && p.Name is "stepFree" or "rejoiningQueue" or "heldAtVersion" or "resumedAtTick")
@@ -105,7 +108,7 @@ public sealed partial class GameSession
         new FinanceSnapshot(_billing, _currentPeriodFirstSequence, _financialPeriods.ToArray(), _legacyFinanceThroughSequence,
             _pendingBilling.Select(b => b with { Obligations = b.Obligations.ToArray() }).ToArray()), CaptureManagementSnapshot())
         { Prestige = new(2, _prestige.Copy(), _prestigeEvents.Copy(), _prestigeHotel.Copy()),
-            DailyTraffic = CaptureDailyTraffic(), LiveActivity = CaptureLiveActivity(),
+            DailyTraffic = CaptureDailyTraffic(), LiveActivity = CaptureLiveActivity(), HasStarterDeck = HasStarterDeck,
             CivicCommutes = CivicCommuteHistory, TowerName = TowerName, Leisure = CaptureLeisure(), Facilities = CaptureFacilities(), Offices = CaptureOffices(), HotelServices = CaptureHotelServices(),
             HotelNights = _hotelNights.Count > 0 ? _hotelNights.ToArray() : null,
             Companies = CaptureCompanies(), Utilities = CaptureUtilities(),
@@ -165,6 +168,8 @@ public sealed partial class GameSession
             {
                 var migrated = new GameSession(catalog, rules, locations);
                 var legacyWorld = ConstructionSaveCodec.Deserialize(catalog, source.GetRawText(), migrated.World.SiteWidth);
+                Require(legacyWorld.Rooms.All(r => catalog.Get(r.DefinitionId).Local is not { } design ||
+                    design.CanBuild(migrated.LocationId, legacyWorld.Rank)), "Invalid local room geography.");
                 migrated.World = legacyWorld;
                 Require(legacyWorld.SimulationClockTicks is null, "A standalone import cannot contain an active session clock.");
                 legacyWorld.SetSimulationClock(migrated.Tick);
@@ -262,7 +267,8 @@ public sealed partial class GameSession
             Require(save.SchemaVersion is 9 or 10 && (save.SchemaVersion == 9 || save.Population != null), "Unsupported session save version.");
             Require(save.TowerName == null || ValidTowerName(save.TowerName), "Invalid tower name.");
             Require(save.World != null, "Missing construction snapshot.");
-            var fingerprintRules = RulesForSavedCatalogue(catalog, save.World!, rules, save.Prestige == null);
+            var revision = ContentFingerprint.RevisionOf(catalog, save.World!);
+            var fingerprintRules = RulesForSavedCatalogue(catalog, revision, rules, save.Prestige == null);
             // Before schema 9 both connections were one bay. Later profiles widened
             // stairs and escalators separately, including in resaved no-gap towers.
             bool narrowStairs = legacyPlacement;
@@ -319,6 +325,7 @@ public sealed partial class GameSession
                 && save.TodayArrivals >= 0 && save.TodayDepartures >= 0 && save.TodayAbandoned >= 0, "Invalid session counters.");
             var site = locations.Get(save.LocationId).GetSite(save.SiteId);
             var world = ConstructionWorld.FromSnapshot(catalog, save.World!, site.BuildableBays);
+            Require(!save.HasStarterDeck || world.SiteWidth >= LocalTowerScenario.DeckWidth, "Starter deck exceeds the site.");
             Require(legacyClock || world.SimulationClockTicks == save.Tick, "Construction and session clocks disagree.");
             if (legacyClock) world.SetSimulationClock(save.Tick);
             Require(save.Transport!.SchemaVersion is 4 or 5 or 6 or 7, "Current sessions require the current transport schema.");
@@ -330,6 +337,7 @@ public sealed partial class GameSession
             var session = new GameSession(catalog, rules, locations, save.LocationId, save.SiteId, save.Sandbox)
             {
                 World = world, Transport = transport, Tick = save.Tick, _nextPersonId = save.NextPersonId, TowerName = save.TowerName,
+                HasStarterDeck = save.HasStarterDeck,
                 _randomState = save.RandomState, Reputation = save.Reputation, CompletedTrips = save.CompletedTrips,
                 PeakPopulation = save.PeakPopulation, _todayRevenue = save.TodayRevenue, _todayExpenses = save.TodayExpenses,
                 _todayArrivals = save.TodayArrivals, _todayDepartures = save.TodayDepartures, _todayAbandoned = save.TodayAbandoned
@@ -377,6 +385,8 @@ public sealed partial class GameSession
                 var op = session._operations[room.Id]; var rule = rules.For(room.DefinitionId);
                 Require(rule != null && session.ReservedCapacity(room.Id) <= session.FacilityCapacity(room.Id), "Room reservations exceed capacity.");
                 Require(op.ReservationPersonId == null || session._people.TryGetValue(op.ReservationPersonId.Value, out var guest) && session.AssignmentRoom(guest) == room.Id && guest.Role == "Guest", "Invalid hotel reservation.");
+                if (catalog.Get(room.DefinitionId).Local is { } local)
+                    Require(local.CanBuild(save.LocationId, world.Rank), "Invalid local room geography.");
                 if (room.DefinitionId == "dock") Require(locations.ValidateDock(save.LocationId, save.SiteId, world.Rank).Success && room.Floor == 0, "Invalid dock geography.");
                 // The new rank-four permit applies when buying a station. Previously built concourses
                 // remain on their original sites, including after a second save and reload.
@@ -398,7 +408,7 @@ public sealed partial class GameSession
                 Require(notice != null && notice.Tick >= 0 && notice.Tick <= save.Tick && !string.IsNullOrWhiteSpace(notice.Text) && !string.IsNullOrWhiteSpace(notice.Kind), "Invalid notification.");
                 session._notices.Add(notice!);
             }
-            session.RestoreFinances(save.Finance, legacyFinance);
+            session.RestoreFinances(save.Finance, legacyFinance, revision == CatalogueRevision.BeforeWorldwide);
             session.RestoreCompanyDirectory(save.Companies);
             session.RestoreManagementSnapshot(save.Management, legacyManagement, legacyOwnership, legacyRetail);
             session.ValidateWorkStock();

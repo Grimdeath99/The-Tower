@@ -32,7 +32,7 @@ Standard careers target **Landmark**. Choose **Global Icon** or **Seven-Star Des
 | 3 · District | 250 | 65 | 4 | 98% | ≤ 8 min | 40 | Basic hotels, express lifts, sky lobbies and bridges |
 | 4 · Metropolitan | 1,000 | 75 | 7 | 98% | ≤ 8 min | 70 | Conferences, landmark venues and eligible terminals |
 | 5 · Landmark | 2,500 | 80 | 7 | 98% | — | 250 | International demand and showcase contracts |
-| 6 · Global Icon | 2,500 | 85 | 7 | 99% | ≤ 6 min | 250 | Luxury hotel operations |
+| 6 · Global Icon | 2,500 | 85 | 7 | 99% | ≤ 6 min | 250 | Luxury hotel operations and [240 Worldwide imports](WORLDWIDE_ROOMS.md) |
 | 7 · Seven-Star Destination | 2,500 | 90 | 14 | 99% | Guest test below | 250 | Badge, gold trim, ceremony and elite visitors |
 
 **Every qualifying day must earn a positive operating result.** Midnight settlement covers all connected wings, regardless of the current selection. Each day must pass every daily test together. A failed daily test breaks the streak. A missing venue objective or expired international result can delay promotion while the streak continues. Only one promotion can be earned at a time. The next streak begins the following day.

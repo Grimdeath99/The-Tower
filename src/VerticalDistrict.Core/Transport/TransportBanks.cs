@@ -108,8 +108,8 @@ public sealed partial class TransportSystem
     {
         if (IsUnavailable(bank, car) && car.State != CarState.Traveling)
         {
-            if (HighCapacityLift.IsLarge(bank.Definition.TypeId)) ReleaseLargeCar(car);
-            else { Evacuate(bank, car); car.State = CarState.OutOfService; car.Timer = 0; }
+            Evacuate(bank, car);
+            ParkCar(car, CarState.OutOfService);
             // An outage can end a pending door cycle on a shared landing.
             if (car.Changing && ReconcileService(bank, car, car.PlannedStops(ActiveStandbyPeriod))) Changed();
         }

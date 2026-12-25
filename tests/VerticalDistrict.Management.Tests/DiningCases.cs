@@ -29,7 +29,7 @@ public static partial class Program
     private static void DiningRollCall()
     {
         string[] first = ["espresso-kiosk", "pizza-kitchen", "chefs-tasting-room"];
-        var venues = first.Concat(Catalog.Definitions.Where(d => d.Dining != null).Select(d => d.Id).Except(first));
+        var venues = first.Concat(Catalog.Definitions.Where(d => d.Local == null && d.Dining != null).Select(d => d.Id).Except(first));
         int count = 0;
         foreach (var id in venues)
         foreach (var product in Rules.ProductsForFacility(id))

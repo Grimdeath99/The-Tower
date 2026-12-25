@@ -36,7 +36,7 @@ public partial class Main
             RoomFact(body, "Daily asking rent", FinanceMoney(op.PriceMinor));
             long next = Session.RoomPriceDue(room.Id);
             RoomFact(body, "Next application", next < 0 || next == long.MaxValue ? "On hold" : DetailClock(next));
-            RoomFact(body, "Initial term", $"{_rules.Management.LeaseDays} days");
+            RoomFact(body, "Initial term", $"{LocalRoomCatalog.Find(room.DefinitionId)?.Demand ?? _rules.Management.LeaseDays} days");
             RoomFact(body, "Demand score", $"{Session.DemandFor(room.Id).Score} / 100");
             RoomNote(body, Session.DemandExplanation(room.Id));
             RoomNote(body, "Applications depend on affordability, demand, access and room readiness.");
@@ -123,6 +123,8 @@ public partial class Main
         body.AddChild(PricingAction("hotel-rate", "Set nightly rate", id));
         RoomFact(body, "Current room", Session.HotelStateFor(id).ToString());
         RoomFact(body, "New nightly rate", FinanceMoney(op.PriceMinor));
+        if (LocalRoomCatalog.Find(World.Rooms.First(r => r.Id == id).DefinitionId) != null)
+            RoomNote(body, "Check-in starts at 15:00. Guests pay at midnight and check out at 11:00.");
         RoomFact(body, "Cleanliness", $"{op.Cleanliness}%");
         if (Session.HotelBookingFor(id) is { } stay)
         {
@@ -170,7 +172,7 @@ public partial class Main
         {
             string need = item.Id == "shop-gifts" ? "Gifts" : shop.Need.Capitalize();
             RoomNote(body, $"Player-operated  ·  {need}  ·  {shop.Basket} basket");
-            RoomFact(body, "Trading today", $"{rule.OpenHour:00}:00–{Session.ShopCloseHour(id):00}:00");
+            RoomFact(body, "Trading today", Session.TradingHours(id));
             var extension = ManageButton("extend-shop", "", () => ExtendTrading(id));
             UpdateShopExtension(extension, id, rule);
             body.AddChild(extension);

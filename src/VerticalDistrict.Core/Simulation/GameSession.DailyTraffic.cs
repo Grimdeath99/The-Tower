@@ -84,6 +84,7 @@ public sealed partial class GameSession
 
     private bool AcceptsVisitorWindow(long id) => Room(id) is { } room &&
         (Rules.For(room.DefinitionId)?.Model is "Shop" or "Food" or "Leisure" ||
+            LocalRoomCatalog.Find(room.DefinitionId) is { HasVisitors: true } ||
             ServiceCatalog.Find(room.DefinitionId) is { IsOperations: false } && room.DefinitionId != "daycare");
     // Count each reserved slot even when a resident and an employee share a member.
     private long AllocatedSlots() => RegisteredPopulation + _residentByWorker.Count +
@@ -109,7 +110,11 @@ public sealed partial class GameSession
             if (!Ready(room, _operations[room.Id], rule)) continue;
             for (int i = 0; i < count; i++)
             {
-                if (rule.Model == "PublicService")
+                if (LocalRoomCatalog.Find(room.DefinitionId) != null)
+                {
+                    if (!ScheduleLocalVisit(room, rule, entry)) break;
+                }
+                else if (rule.Model == "PublicService")
                 {
                     if (!ServiceArrival(room.DefinitionId, requestedRoom: room.Id)) break;
                 }

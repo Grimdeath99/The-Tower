@@ -18,6 +18,18 @@ public sealed partial class GameSession
             var rule = Rules.For(room.DefinitionId);
             if (rule == null || !_operations.TryGetValue(room.Id, out var op)) continue;
             if (!AutoVisits(room.Id) || !Ready(room, op, rule)) continue;
+            if (LocalRoomCatalog.Find(room.DefinitionId) is { HasVisitors: true } local)
+            {
+                if (ExternalDemand(room.Id) && Entrance is { } lobby)
+                {
+                    int minute = Hour * 60 + Minute;
+                    long openingDay = minute < local.OpenMinute ? Day - 1 : Day;
+                    int requests = local.ScheduledVisits(minute, room.Id, openingDay);
+                    for (int i = 0; i < requests; i++)
+                        if (!ScheduleLocalVisit(room, rule, lobby)) break;
+                }
+                continue;
+            }
             var count = ReservedCapacity(room.Id);
             switch (rule.Model)
             {
@@ -51,6 +63,17 @@ public sealed partial class GameSession
                     break;
             }
         }
+    }
+
+    private bool ScheduleLocalVisit(RoomInstance room, BusinessRule rule, RoomInstance lobby)
+    {
+        // Each walk-in has a fresh visitor identity. Only entering the destination
+        // charges a ticket, so neither the clock rolling over nor a reload can sell it twice.
+        if (rule.Model == "LocalLeisure") return Spawn(room, "Audience", rule.VisitSeconds).HasValue;
+        CountCandidate();
+        if (rule.Model == "Food" && FoodFit(room, _nextPersonId, "Customer", lobby, 3 * 3600, null) <= 0)
+            return false;
+        return Spawn(room, "Customer", rule.VisitSeconds).HasValue;
     }
 
     private void ReceiveTerminalVisitors(RoomInstance terminal, BusinessRule rule, RoomOperation op)
@@ -169,7 +192,7 @@ public sealed partial class GameSession
         if (room == null || !_operations.TryGetValue(room.Id, out var op)) { BeginLeave(person); return; }
         var rule = Rules.For(room.DefinitionId)!;
         RecordTravelExperience(person);
-        if (!Ready(room, op, rule, false) || Occupancy(room.Id) >= rule.Capacity || rule.Model == "Hotel" && op.Dirty)
+        if (!Ready(room, op, rule, LocalRoomCatalog.Find(rule.Id) is { HasVisitors: true }) || Occupancy(room.Id) >= rule.Capacity || rule.Model == "Hotel" && op.Dirty)
         { BeginLeave(person); return; }
         // Arriving workers store their remaining shift length at creation. Preserve that save
         // format while anchoring departure to the original clock, rather than arrival time.
@@ -188,9 +211,11 @@ public sealed partial class GameSession
             duration -= Tick - person.CreatedAt;
             if (duration <= 0) { BeginLeave(person); return; }
         }
+        if (rule.Model == "LocalLeisure" && !PayAdmission(person, room.Id, "Sales.Leisure",
+            $"Audience #{person.Id}: {World.Catalog.Get(rule.Id).Name} admission.")) { BeginLeave(person); return; }
         if (rule.Model is "Cinema" or "Event" && !PayAdmission(person, room.Id, "Sales." + rule.Model, $"{person.Role} #{person.Id}: {rule.Model} admission/check-in.")) { BeginLeave(person); return; }
         op = _operations[room.Id];
-        if (rule.Model is "Cinema" or "Event") CountService();
+        if (rule.Model is "Cinema" or "Event" or "LocalLeisure") CountService();
         if (rule.Model == "Cinema") duration = Math.Max(1800, rule.VisitSeconds - op.Film * 1800);
         // Shared floors absorb wear in proportion to occupied area. A full shift
         // never exhausts an entire HQ before the last employee arrives.

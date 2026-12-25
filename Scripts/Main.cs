@@ -253,6 +253,7 @@ public partial class Main : Control
     {
         _cardStates.Clear();
         foreach (var child in _roomList.GetChildren()) { _roomList.RemoveChild(child); child.QueueFree(); }
+        if (!ShowCollectionFilters()) return;
         if (_sidebarCategory == "Decor") { RefreshDecorList(); return; }
         foreach (var d in FilteredCatalogue())
         {
@@ -263,10 +264,12 @@ public partial class Main : Control
                 _roomList.AddChild(CatalogueCard(d, gate));
                 continue;
             }
-            var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Service?.Name ?? d.Name}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
+            var location = d.Local is { } local ? $"\n{local.Role} · {local.Origin}" : "";
+            var b = Button(d.Id == "lobby" ? "Entrance Lobby\nDrag on G  ·  1–3 floors" : $"{d.Service?.Name ?? d.Name}{location}\n{d.Width} × {d.Height}  ·  {Money(d.CostMinor)}" + (gate.Length > 0 ? "\nLocked" : ""),
                 () =>
                 {
-                    if (DecorCatalog.IsRoom(d.Id)) FocusBuildEntry("Decor", d.Id);
+                    if (d.Local != null) FocusBuildEntry(CollectionFor(d.Local), d.Id);
+                    else if (DecorCatalog.IsRoom(d.Id)) FocusBuildEntry("Decor", d.Id);
                     else if (UtilityCatalog.IsRoom(d.Id)) FocusBuildEntry("Utilities", d.Id);
                     else if (d.Office != null) FocusBuildEntry("Offices", d.Id);
                     else if (d.Dining != null) FocusBuildEntry(DiningCategory, d.Id);
@@ -300,6 +303,8 @@ public partial class Main : Control
         {
             string empty = _sidebarCategory switch
             {
+                "Local" => $"No matching rooms in {HomeCountry}. Try another role or clear the search.",
+                "Worldwide" => "No matching imports. Try another country or clear the search.",
                 "Hotel" => "No matching hotel designs. Clear your search or change the filters.",
                 DiningCategory => "No matches in this tab. Try another tab or clear the filters.",
                 "Utilities" when _utilityFilter == "operations" && _favoriteCrewsOnly.ButtonPressed => "No matching crews. Star a crew room or turn off Favorites only.",
@@ -314,9 +319,9 @@ public partial class Main : Control
                 _ => "No matching facilities."
             };
             _roomList.AddChild(Wrap(empty, 14, Muted));
-            if (_sidebarCategory is DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities")
+            if (CollectionBrowser || _sidebarCategory is DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities")
             {
-                var reset = Button(_sidebarCategory switch { "Services" => "All services", "Offices" => "All offices", "Utilities" => "All utilities", _ => "Show all venues" }, () => ShowBuildCategory(_sidebarCategory, "all"));
+                var reset = Button(_sidebarCategory switch { "Local" => "All local rooms", "Worldwide" => "All imports", "Services" => "All services", "Offices" => "All offices", "Utilities" => "All utilities", _ => "Show all venues" }, () => ShowBuildCategory(_sidebarCategory, "all"));
                 reset.FocusMode = FocusModeEnum.All;
                 var actions = Column(0);
                 actions.AddChild(reset);
@@ -343,7 +348,14 @@ public partial class Main : Control
         {
             if (!Catalog.TryGet(definition, out _) && (LeisureCatalog.ResolvePackId(definition) ?? ServiceCatalog.ResolvePackId(definition) ?? OfficeCatalog.ResolvePackId(definition) ?? UtilityCatalog.ResolvePackId(definition)) is { } canonical) definition = canonical;
             var facility = Catalog.Get(definition);
-            string? category = UtilityCatalog.IsRoom(definition) || facility.Service is { IsOperations: true } ? "Utilities" :
+            if (!AvailableAtLocation(facility))
+            {
+                SetTool("select");
+                SetStatus(CatalogueGate(facility));
+                return;
+            }
+            string? category = facility.Local != null ? (CardCatalogueOpen && _roomList.HasNode(definition) ? _sidebarCategory : CollectionFor(facility.Local)) :
+                UtilityCatalog.IsRoom(definition) || facility.Service is { IsOperations: true } ? "Utilities" :
                 facility.Office != null ? "Offices" : definition == "subway" ? "Transport" : DecorCatalog.IsRoom(definition) ? "Decor" : IsHotel(facility) ? "Hotel" : IsHousing(facility) ? "Residential" : IsLeisure(facility) ? "Leisure" : IsServiceRoom(facility) ? "Services" : facility.Dining != null ? DiningCategory
                 : facility.Shop != null && _sidebarCategory == "Rooms" && _search.Text.Length > 0 ? "Shops" : null;
             if (category != null && (_sidebarCategory != category || !CardCatalogueOpen || !_roomList.HasNode(definition)))
@@ -383,6 +395,8 @@ public partial class Main : Control
             "pick-piece" => "Click a furnished bay. Repeat to select a different layer.",
             "room" when UtilityCatalog.Find(ActiveDefinition) is { } plant => plant.Connections,
             "room" when ActiveDefinition == "subway" => "24 × 3  ·  Click the bottom-left bay on B3 or deeper. Keep a two-way route from here to G.",
+            "room" when Catalog.Get(ActiveDefinition) is { Local: { } local } room =>
+                $"From {local.Origin}  ·  {room.Width} bays  ·  {ExactMoney(room.CostMinor)}  ·  Select the leftmost bay. Right-click to cancel.",
             "room" when Catalog.Get(ActiveDefinition).Office is { } office =>
                 $"{office.Width} × {office.Height}  ·  {ExactMoney(office.CostMinor)}  ·  Place the bottom-left bay. Every level needs a route to and from G.",
             "room" when Catalog.Get(ActiveDefinition).Service is { } service =>
@@ -584,6 +598,11 @@ public partial class Main : Control
         try
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (OS.GetCmdlineUserArgs().Contains("--local-rooms-smoke"))
+            {
+                await VerifyLocalRooms();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--activity-smoke"))
             {
                 await RunTowerActivitySmoke();

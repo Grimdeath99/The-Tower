@@ -41,7 +41,7 @@ public partial class Main
         await Layout();
         await ClickPlacementControl(_sidebarChoices["Services"].Row);
         var crews = ServiceCatalog.Rooms.Where(room => room.IsOperations).ToArray();
-        Check(_roomList.GetChildCount() == 19 && _roomList.HasNode("public-restroom") &&
+        Check(_roomList.GetChildCount() == 19 + ThemedRooms.Count(r => r.Role == "Service") && _roomList.HasNode("public-restroom") &&
             !_serviceTabs.ContainsKey("operations") && crews.All(room => !_roomList.HasNode(room.Id)),
             "Services should only contain public facilities");
         void CheckCard(ServiceDefinition room)

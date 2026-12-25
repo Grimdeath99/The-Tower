@@ -279,9 +279,9 @@ public partial class Main
         // Send two staggered groups through the installed bank for the guide.
         ShowSidebarHome(false);
         for (int i = 0; i < 18; i++) Build(Session.Transport.RequestJourney(100000 + i, 0, 10, 10, 10, stepFree: true));
-        Session.Advance(205);
+        Session.Advance(10);
         for (int i = 0; i < 26; i++) Build(Session.Transport.RequestJourney(200000 + i, 0, 13, 5, 13, stepFree: true));
-        Session.Advance(52);
+        Session.Advance(10);
         // Ordinary shafts share the same machinery layer, even over occupied rooms.
         Canvas.ChangeZoom(.94f / Canvas.Zoom);
         Canvas.Pan(new Vector2(Canvas.Size.X * .46f, Canvas.Size.Y * .49f) - Canvas.CellCenter(15, 5));
@@ -341,8 +341,7 @@ public partial class Main
                 "Eight-car edge purchase " + _status.Text);
             CheckMachinery(1, x, width, 10);
 
-            // Edit from the far edge of the bank. Every shaft moves, but a
-            // floor click changes only the selected car's passenger service.
+            // A shared route follows a single floor click across all shafts.
             Check(InspectTransportAt(31, 10) && SelectedCarId == shafts && !_editExtent.Disabled, "Edit extent unavailable");
             await ClickPlacementControl(_editExtent);
             Check(ActiveTool == "extend-elevator", "Inspector did not start shaft editing");
@@ -353,8 +352,24 @@ public partial class Main
             Check(before - World.CashMinor == shafts * model.ShaftLevelMinor
                 && _landingButtons[11] is { Disabled: false, ButtonPressed: false }, "New top landing " + _status.Text);
             await ClickPlacementControl(_landingButtons[11]);
-            Check(_landingButtons[11].ButtonPressed && Session.Transport.Cars.All(c => c.Stops.Contains(11) == (c.CarId == shafts)),
-                "Top stop did not apply to the selected car " + _status.Text);
+            Check(_landingButtons[11].ButtonPressed && Session.Transport.Cars.All(c => c.Stops.Contains(11))
+                && !Session.Transport.HasCustomStops(1), "Top stop did not apply to the whole bank " + _status.Text);
+            if (model.Express)
+            {
+                await ClickPlacementControl(_landingButtons[6]);
+                Check(Session.Transport.Cars.All(c => c.Stops.Contains(6)), "Shared intermediate express stop " + _status.Text);
+            }
+            _transportPanel.OpenFor(Session, 1, shafts);
+            _transportPanel.VerifySharedStopControls();
+            _transportPanel.Hide();
+
+            var trip = GameSession.Deserialize(Catalog, _rules, _locations, Session.Serialize());
+            Build(trip.Transport.RequestJourney(300000, 0, x, 11, x, stepFree: true));
+            trip.Advance(10);
+            Check(trip.Transport.Cars.Any(c => c.PassengerIds.Contains(300000)
+                && c is { State: CarState.Traveling, Floor: 0, TargetFloor: 11 }), "No direct ride to the added floor");
+            trip.Advance(30);
+            Check(trip.Transport.JourneyFor(300000) is { State: JourneyState.Arrived, Floor: 11 }, "Added floor was unreachable");
 
             var timetable = new StopSchedule([0, 5], [0, 5], [0, 5], [0, 5]);
             Build(Session.ConfigureCar(1, shafts, [0, 5], 5, stopSchedule: timetable));
@@ -365,6 +380,7 @@ public partial class Main
             await ClickPlacementControl(_landingButtons[-1]);
             var edited = Session.Transport.Cars.Single(c => c.CarId == shafts);
             Check(edited.StandbyFloor == 5 && edited.Stops.SequenceEqual([-1, 0, 5])
+                && Session.Transport.Cars.Where(c => c.CarId != shafts).All(c => !c.Stops.Contains(-1) && c.Stops.Contains(11))
                 && Enum.GetValues<StandbyPeriod>().Where(p => p != Session.Transport.ActiveStandbyPeriod)
                     .All(p => edited.StopSchedule!.For(p).SequenceEqual([0, 5])), "Timed floor edit " + _status.Text);
             var extended = Session.Serialize();

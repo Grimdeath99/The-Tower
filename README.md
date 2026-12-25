@@ -4,6 +4,8 @@ Build and operate a mixed-use tower in this offline, single-player Windows game.
 
 ## Play
 
+Choose **New Game**, a city and **Sandbox · furnished tower** to see 18 of that city's designs in use. **Build → Local** offers 90 domestic designs. **Build → Worldwide** adds 240 imports at Rank 6 · Global Icon, or immediately in Sandbox. [Local and Worldwide guide](docs/WORLDWIDE_ROOMS.md) · [Build menu](docs/local-rooms-collections.png) · [Cloud Cake Café in Tokyo](docs/local-rooms-cloud-cake.png)
+
 Press **F4** for [Tower Activity](docs/TOWER_ACTIVITY.md) to follow live visitors, room occupancy, sales, lift queues and shaft power. Select **Manage** on a shaft to edit it in F10.
 
 Choose any of the five elevators under **Build → Transport** and drag vertically to build. Rank 3 unlocks [high-capacity elevators](docs/HIGH_CAPACITY_ELEVATORS.md). Press **F9** to choose 1–4 physical shafts, 1–8 cars per shaft and optional express stops. Every shaft includes an automatic machinery room one level above its top.
@@ -70,7 +72,7 @@ Each Standard Office has six modern window panels. Move the placement preview fi
 
 [Download the editable PNGs and offline browser](artifacts/VerticalDistrict-Room-Sprites.zip) · [Editing guide](docs/ROOM_SPRITES.md) · [Room states](docs/sprite-tower.png)
 
-All 256 room types use sprite sheets in [Assets/Rooms](Assets/Rooms). Open the companion pack’s **Assets/Rooms/index.html** to find a frame. Windows players can replace an individual PNG beside the game without rebuilding.
+The [room artwork](Assets/Rooms) includes 450 individual Local and Worldwide interiors alongside the original sprite sheets. Open the companion pack’s **Assets/Rooms/index.html** to find a frame. Windows players can replace an individual PNG beside the game without rebuilding.
 
 In the project, open the [local sprite browser](artifacts/RoomSpriteBrowser.html) to preview the source PNGs. Run `tools/export-room-sprites.ps1` to rebuild the browser and the companion ZIP.
 

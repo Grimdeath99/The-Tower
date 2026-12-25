@@ -47,7 +47,7 @@ public partial class Main
             "The new shortcut displaced a saved key.");
         var d = Catalog.Get("hotel-room");
         var rule = _rules.For(d.Id)!;
-        var expected = Catalog.Definitions.Where(IsHotel).Select(f => f.Id).Order();
+        var expected = Catalog.Definitions.Where(IsHotel).Where(AvailableAtLocation).Select(f => f.Id).Order();
         var row = _sidebarChoices["Hotel"].Row;
         string[] Entries() => _roomList.GetChildren().OfType<Button>().Select(b => b.Name.ToString()).ToArray();
         Button Card() => _roomList.GetNode<Button>(d.Id);
@@ -109,7 +109,7 @@ public partial class Main
         Check(ActiveTool == "room" && ActiveDefinition == d.Id && Card().ButtonPressed, "Keyboard preview.");
         await Shortcut("residential");
         Check(ActiveTool == "select" && _sidebarCategory == "Residential" &&
-            Entries().Order().SequenceEqual(Catalog.Definitions.Where(IsHousing).Select(home => home.Id).Order()),
+            Entries().Order().SequenceEqual(Catalog.Definitions.Where(IsHousing).Where(AvailableAtLocation).Select(home => home.Id).Order()),
             "Residential route or preview cancellation.");
         ApplyInterfaceTextSize(textSize);
         if (capture) window.Size = size;

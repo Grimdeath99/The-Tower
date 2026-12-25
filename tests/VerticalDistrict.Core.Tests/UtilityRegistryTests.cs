@@ -12,7 +12,7 @@ internal static partial class Program
             root.Remove("includeUtilities");
         });
         Equal(256, old.Definitions.Count, "Pre-Utilities inventory");
-        Equal(286, _catalog.Definitions.Count, "Current inventory");
+        Equal(286, _catalog.Definitions.Count(d => d.Local == null), "Original inventory");
         Equal(ContentFingerprint.ForCatalog(old), ContentFingerprint.ForCatalog(_catalog, beforeUtilities: true), "Fixed lobby migration");
         Equal(ContentFingerprint.ForLobbyCatalog(old), ContentFingerprint.ForLobbyCatalog(_catalog, beforeUtilities: true), "Variable lobby migration");
         Equal(ContentFingerprint.ForSkyCatalog(old), ContentFingerprint.ForSkyCatalog(_catalog, beforeUtilities: true), "Skybridge migration");

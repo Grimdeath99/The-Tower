@@ -7,6 +7,51 @@ namespace VerticalDistrict.Game;
 
 internal partial class TitleTests
 {
+    private async Task CheckDroppedSave()
+    {
+        string path = Path.Combine(TestDirectory, "Hawaii.vdsave");
+        var source = File.ReadAllBytes(path);
+        int Count() => Directory.GetFiles(Library, "*.vdsave").Length;
+        int before = Count();
+        void Drop(params string[] files) => GetWindow().EmitSignal(Window.SignalName.FilesDropped, Variant.From(files));
+        Drop(path, path);
+        Drop(path + ".txt");
+        await Frames();
+        Check(!Browser.Visible && Count() == before, "Accepted an unsupported drop");
+        Drop(path);
+        var confirm = Find<ConfirmationDialog>("SaveConfirm");
+        await Until(() => confirm.Visible, "title drop confirmation");
+        Check(confirm.Title == "Import file" && confirm.DialogText.Contains("Hawaii.vdsave") &&
+            Count() == before && Game.Session == null, "Drop imported without consent");
+        Press(Key.Escape);
+        await Frames();
+        Check(!confirm.Visible && Count() == before, "Canceled drop created a slot");
+        Drop(path);
+        await Until(() => confirm.Visible, "retry after drop cancellation");
+        await Click(confirm.GetOkButton());
+        await Until(() => !Find<Button>("SavePrimary").Disabled && Count() == before + 1, "review imported tower");
+        Check(Browser.Visible && Game.Session == null, "Drop loaded without review");
+        await Click(Find<Button>("SavePrimary"));
+        await Until(() => Game.Canvas != null, "load from title drop");
+        Check(Game.Session!.TowerName == "Harbor Lights", "Wrong dropped tower");
+        var active = Game.Session;
+        Drop(path);
+        confirm = Find<ConfirmationDialog>("SaveConfirm");
+        await Until(() => confirm.Visible, "in-game drop confirmation");
+        await Click(confirm.GetOkButton());
+        await Until(() => !Find<Button>("SavePrimary").Disabled && Count() == before + 2, "independent second import");
+        await Click(Find<Button>("SavePrimary"));
+        Check(confirm.Visible && confirm.Title == "Load game", "Drop skipped active tower replacement warning");
+        Press(Key.Escape);
+        await Frames();
+        Check(Browser.Visible && Game.Session == active && File.ReadAllBytes(path).SequenceEqual(source),
+            "Drop replaced the active game or modified the source");
+        Press(Key.Escape);
+        await Frames();
+        await ReturnToTitle(false);
+        GD.Print("SAVE_DROP_PASS: title and in-game imports, cancellation, review and independent copies.");
+    }
+
     private async Task CheckSaveBrowser(string initial)
     {
         var confirm = Find<ConfirmationDialog>("SaveConfirm");

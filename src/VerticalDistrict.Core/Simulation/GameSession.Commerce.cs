@@ -91,8 +91,11 @@ public sealed partial class GameSession
         if (BookingForPerson(person.Id) is not { Status: HotelBookingStatus.Reserved } booking) return false;
         if (Tick > booking.CheckInDeadline || _operations[person.RoomId].Dirty || HotelClaimedWork(person.RoomId) != null)
         { CancelBooking(booking, "The assigned room was not ready before the check-in deadline."); return false; }
-        var charge = checked(booking.AgreedNightlyPriceMinor * booking.Nights);
-        if (!PayFromWallet(person.Id, new(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival.")))
+        bool nightly = IsLocalHotel(booking);
+        if (nightly && (Day != FirstNight(booking) || Hour < 15))
+        { CancelBooking(booking, "The local check-in window has closed."); return false; }
+        var charge = nightly ? 0 : checked(booking.AgreedNightlyPriceMinor * booking.Nights);
+        if (!nightly && !PayFromWallet(person.Id, new(person.RoomId, charge, "Sales.Hotel", $"Booking #{booking.Id}, guest #{person.Id}: {booking.Nights} nights at the agreed rate, paid on room arrival.")))
         { CancelBooking(booking, "The check-in charge could not be completed."); return false; }
         var checkout = HotelClock(FirstNight(booking) + booking.Nights,11);
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedIn, CheckedInAt = Tick, CheckoutAt = checkout, ChargedMinor = charge,
@@ -131,7 +134,7 @@ public sealed partial class GameSession
         RecordHotelDeparture(booking);
         // A demolition can already have redirected the guest. The inventory belongs to the booking.
         _hotelBookings[booking.Id] = booking with { Status = HotelBookingStatus.CheckedOut, FinishedAt = Tick,
-            EndReason = Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };
+            EndReason = IsLocalHotel(booking) ? "Checked out. Only occupied nights were billed." : Tick >= booking.CheckoutAt ? "Scheduled check-out; prepaid charge retained." : "Stay ended early; prepaid charge retained." };
         if (_operations.TryGetValue(booking.RoomId, out var op))
             SetOp(op with { Dirty = true, Cleanliness = Math.Min(op.Cleanliness, 20), ReservationPersonId = null });
         if (Room(booking.RoomId) != null) HotelLinenFor(booking);
@@ -160,7 +163,7 @@ public sealed partial class GameSession
             var serving = 0;
             foreach (var order in roomGroup.OrderBy(o => o.Id))
             {
-                if (op == null || !op.Open || rule == null || CounterStock(order.RoomId) == 0 || Hour >= ClosingHour(op, rule) || Hour < rule.OpenHour
+                if (op == null || !op.Open || rule == null || CounterStock(order.RoomId) == 0 || !DuringHours(op, rule)
                     || (Tick >= order.PatienceUntil && order.Status is FoodOrderStatus.Traveling or FoodOrderStatus.Queued)
                     || (order.MemberVisit && OutingFor(order.PersonId) is { } outing &&
                         (Tick >= outing.ResumeUntil || !_operations[outing.OriginRoomId].Open ||
@@ -274,7 +277,7 @@ public sealed partial class GameSession
             if (stay.Status == HotelBookingStatus.Reserved)
                 consequences.Add($"Cancel booking #{stay.Id} at no charge.");
             else
-                consequences.Add(FormattableString.Invariant($"End stay #{stay.Id}. Keep the prepaid ${stay.ChargedMinor / 100m:N2}."));
+                consequences.Add(IsLocalHotel(stay) ? $"End stay #{stay.Id}. No further nights will be charged." : FormattableString.Invariant($"End stay #{stay.Id}. Keep the prepaid ${stay.ChargedMinor / 100m:N2}."));
         }
         int holds = _hotelBookings.Values.Count(b => b.RoomId == roomId && b.Status == HotelBookingStatus.Scheduled);
         if (holds > 0) consequences.Add($"Move {holds} future reservations where possible. Unmatched holds are cancelled without charge.");
@@ -282,7 +285,7 @@ public sealed partial class GameSession
         if (orders > 0) consequences.Add(orders == 1 ? "Cancel 1 unpaid order." : $"Cancel {orders} unpaid orders.");
         if (OperationFor(roomId)?.EventPrepared == true)
             consequences.Add("Cancel the scheduled event. Preparation costs stay paid.");
-        else if (Room(roomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Cinema" or "Event" or "Leisure"
+        else if (Room(roomId) is { } room && Rules.For(room.DefinitionId)?.Model is "Cinema" or "Event" or "Leisure" or "LocalLeisure"
             && ReservedCapacity(roomId) > 0)
             consequences.Add("End the show. Keep completed admissions only.");
         if (ServiceTaskForRoom(roomId) != null) consequences.Add("Cancel service here at no charge.");

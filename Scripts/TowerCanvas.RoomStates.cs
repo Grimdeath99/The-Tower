@@ -170,11 +170,12 @@ public partial class TowerCanvas
         if (HotelCatalog.Find(room.DefinitionId) is { IsService: true } hotel)
             DrawHotelStaff(surface, hotel, view, x, b, w);
 
-        if (view.Room.DefinitionId == "hotel-room" &&
+        var definition = OwnerGame.Catalog.Get(room.DefinitionId);
+        if ((room.DefinitionId == "hotel-room" || definition.Local?.Role == "Hotel") &&
             view.Hotel is HotelReadiness.Dirty or HotelReadiness.Cleaning)
             surface.DrawTexture(RoomSprites.Get("props-states", "linen"), new(x + 17, b - 19));
 
-        if (OwnerGame.Catalog.Get(room.DefinitionId).Dining is { } dining)
+        if (definition.Dining is { } dining)
         {
             if (view.Powered && Zoom >= .4f)
                 DrawDiningService(surface, view, x, b, w, dining.Mode);
@@ -225,10 +226,10 @@ public partial class TowerCanvas
                         view.Powered ? Colors.White : RoomLight(view));
                 return;
             }
-            bool gate = view.Profile.Activity is RoomActivityPolicy.Counter || OwnerGame.Catalog.Get(room.DefinitionId).Leisure != null ||
-                OwnerGame.Catalog.Get(room.DefinitionId).Service != null ||
-                room.DefinitionId is "cinema" or "event-hall"
-                or "dock" or "parking" or "service-room";
+            // Only the original storefronts have matching roller-shutter sheets.
+            bool gate = definition.Local == null && (view.Profile.Activity is RoomActivityPolicy.Counter ||
+                definition.Leisure != null || definition.Service != null ||
+                room.DefinitionId is "cinema" or "event-hall" or "dock" or "parking" or "service-room");
             if (gate)
             {
                 bool passage = view.Inside + view.OutsideQueue > 0;

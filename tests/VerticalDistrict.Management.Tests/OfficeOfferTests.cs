@@ -34,7 +34,7 @@ public static partial class Program
     {
         foreach (var d in Catalog.Definitions.Where(d => d.Operations.Model == "Office"))
         {
-            var g = new GameSession(Catalog, Rules, Locations, sandbox: true);
+            var g = new GameSession(Catalog, Rules, Locations, d.Local?.OriginId ?? "tokyo", sandbox: true);
             Succeed(g.BuildLobby(0, 0, 4, 1));
             for (int level = 1; level < d.Height; level++)
             {

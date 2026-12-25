@@ -128,7 +128,7 @@ internal sealed class CopyCarSettingsPersistenceCases(ContentCatalog catalog, Si
         }
         for (int t = 0; t < 7200 && Slot(g, 1) is not { State: CarState.Traveling, PassengerCount: > 0 }; t++) g.Step();
         var moving = Slot(g, 1);
-        Check(moving is { State: CarState.Traveling, TargetFloor: 5, PassengerCount: > 0 }, "No office rider boarded.");
+        Check(moving is { State: CarState.Traveling, TargetFloor: 10, PassengerCount: > 0 }, "No direct office ride departed.");
         Good(g.CopyCarSettings(1, source));
         var copied = Slot(g, 1);
         Check(copied.Changing && copied.Stops.SequenceEqual(next) && copied.RunningStops.SequenceEqual([0, 5, 10])
@@ -154,7 +154,7 @@ internal sealed class CopyCarSettingsPersistenceCases(ContentCatalog catalog, Si
             var auto = Open().Auto(g.CaptureSnapshot(), tower, 1);
             var restored = Open().Load(auto).Game;
             Check(Open().Load(manual).Game.Serialize() == saved && restored.Serialize() == saved, "A portable save dropped the handoff.");
-            int remaining = moving.RemainingTicks + HighCapacityLift.ExpressLarge.DoorTicks + 5 * HighCapacityLift.ExpressLarge.TravelTicksPerFloor;
+            int remaining = moving.RemainingTicks + rules.Transport.DefaultDoorTicks + 1; // Open and unload.
             g.Advance(remaining);
             restored.Advance(remaining);
             Check(g.Serialize() == restored.Serialize() && Slot(g, 1) is { Floor: 10, PassengerCount: 0 }

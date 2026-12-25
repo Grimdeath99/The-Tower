@@ -10,6 +10,7 @@
     "includeExpandedCinema": true,
     "includeCinemaSeating": true,
     "includeUtilities": true,
+    "includeLocalRooms": true,
     "currencyCode":  "USD",
     "minorUnitsPerMajor":  100,
     "floorConstructionCostMinor":  500000,

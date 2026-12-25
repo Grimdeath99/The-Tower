@@ -71,48 +71,49 @@ internal static class StandbyScheduleCases
 
         cases.Add(("Standby: full express, overflow, future-only edit and two switches during a ride", () =>
         {
-            const int day = 480;
+            // Morning and Lunch fall on ticks 8 and 15, both during the first ride.
+            const int day = 32;
             var world = Tower(10);
             var t = new TransportSystem(world, ticksPerDay: day);
             Pass(t.InstallBank(HighCapacityLift.ExpressLarge.Definition(1, x, 0, 10, 1, [5])));
             int[] stops = [0, 5, 10];
             Pass(t.ConfigureCar(1, 1, stops, null, new(null, null, 0, 0)));
             for (int id = 1; id <= 33; id++) Pass(t.RequestJourney(id, 0, x, 5, x));
-            Advance(t, 20);
+            Advance(t, 6);
             var before = Save(t);
             var riders = t.Cars.Single().PassengerIds;
             var queue = t.ManagedCars.Single().AssignedCount;
             long cash = world.CashMinor;
             int topology = t.TopologyVersion;
-            var plan = new StandbySchedule(5, null, 0, 0);
+            var plan = new StandbySchedule(5, null, 10, 0);
             Pass(t.PreviewCarConfiguration(1, 1, stops, null, plan));
             Check(!t.ConfigureCar(1, 1, [0, 5], null, plan).Success &&
                 !t.ConfigureCar(1, 1, stops, null, plan with { Evening = 3 }).Success && Save(t) == before,
                 "Preview or an invalid change mutated passenger service.");
             Pass(t.ConfigureCar(1, 1, stops, null, plan));
-            Check(t.Cars.Single() is { Capacity: 32, PassengerCount: 32, RemainingTicks: 160, StandbyFloor: 0 }
+            Check(t.Cars.Single() is { Capacity: 32, PassengerCount: 32, State: CarState.Closing, RemainingTicks: 1, StandbyFloor: 0 }
                 && t.Cars.Single().PassengerIds.SequenceEqual(riders) && t.ManagedCars.Single().AssignedCount == queue
                 && queue == 1 && world.CashMinor == cash && t.TopologyVersion == topology,
                 "A schedule-only edit disturbed car occupancy, reservations, cost or timing.");
-            Advance(t, 120);
-            Check(t.Cars.Single() is { StandbyFloor: 5, State: CarState.Boarding, RemainingTicks: 60 },
-                "Morning did not take effect during boarding.");
-            Advance(t, 220);
-            Check(t.Cars.Single() is { StandbyFloor: null, PassengerCount: 32, TargetFloor: 5, RemainingTicks: 60 }
+            Advance(t, 8);
+            Check(t.Cars.Single() is { StandbyFloor: 5, State: CarState.Traveling, RemainingTicks: 9 },
+                "Morning did not take effect after departure.");
+            Advance(t, 15);
+            Check(t.Cars.Single() is { StandbyFloor: null, PassengerCount: 32, TargetFloor: 5, RemainingTicks: 2 }
                 && t.JourneyFor(33) is { State: JourneyState.Waiting, WaitSinceTick: 0, CarId: 1 },
                 "Lunch Hold changed a ride or reset the remaining hall call.");
             Pass(t.ConfigureCar(1, 1, stops, null, plan with { Lunch = 10, Night = 5 }));
-            Check(t.Cars.Single() is { StandbyFloor: 10, TargetFloor: 5, RemainingTicks: 60 } &&
+            Check(t.Cars.Single() is { StandbyFloor: 10, TargetFloor: 5, RemainingTicks: 2 } &&
                 t.Cars.Single().PassengerIds.SequenceEqual(riders), "An in-flight edit diverted an occupied car.");
-            Advance(t, 280);
+            Advance(t, 23);
             Check(t.Cars.Single() is { Floor: 5, TargetFloor: 0, StandbyFloor: 10, Returning: false },
-                "The empty car ignored a waiting passenger in favor of its new lunch destination.");
-            Advance(t, 560);
-            Check(t.JourneyFor(33) is { State: JourneyState.Riding, TotalWaitTicks: 560 } && t.Metrics.WaitSampleCount == 33,
+                "The empty car ignored a waiting passenger in favor of its standby destination.");
+            Advance(t, 37);
+            Check(t.JourneyFor(33) is { State: JourneyState.Riding, TotalWaitTicks: 37 } && t.Metrics.WaitSampleCount == 33,
                 "The overflow rider lost their original place.");
-            Advance(t, 840);
+            Advance(t, 55);
             Check(t.Journeys.All(j => j.State == JourneyState.Arrived) &&
-                t.Cars.Single() is { Returning: true, Floor: 5, TargetFloor: 0, StandbyFloor: 0 },
+                t.Cars.Single() is { Returning: true, Floor: 5, TargetFloor: 10, StandbyFloor: 10 },
                 "The empty car did not adopt the latest evening destination.");
         }));
 
@@ -120,34 +121,39 @@ internal static class StandbyScheduleCases
         {
             cases.Add(($"Standby: saved return crosses lunch into {(lunch == null ? "Hold" : "a waiting pickup")}", () =>
             {
-                const int origin = 11 * 3600 - 50;
+                const int origin = 11 * 3600 - 5;
                 var world = Tower(15);
                 var t = new TransportSystem(world, clockOriginSeconds: origin);
                 Pass(t.InstallBank(HighCapacityLift.ExpressLarge.Definition(1, x, 0, 15, 1, [5, 10])));
                 Pass(t.ConfigureCar(1, 1, [0, 5, 10, 15], null, new(15, lunch, 10, null)));
-                Advance(t, 49);
+                Advance(t, 4);
                 var copy = Reload(world, t, origin);
                 Check(copy.StandbyTime == "10:59" && copy.ActiveStandbyPeriod == StandbyPeriod.Morning
-                    && copy.Cars.Single() is { Returning: true, StandbyFloor: 15, TargetFloor: 5, RemainingTicks: 51 }
+                    && copy.Cars.Single() is { Returning: true, StandbyFloor: 15, TargetFloor: 5, RemainingTicks: 6 }
                     && Save(copy) == Save(t), "The paused view disagrees with the restored segment.");
                 foreach (var run in new[] { t, copy })
                 {
-                    Advance(run, 50);
+                    Advance(run, 5);
                     Check(run.StandbyTime == "11:00" && run.ActiveStandbyPeriod == StandbyPeriod.Lunch &&
                         run.Cars.Single().StandbyFloor == lunch &&
-                        run.Cars.Single() is { Returning: true, TargetFloor: 5, RemainingTicks: 50 },
+                        run.Cars.Single() is { Returning: true, TargetFloor: 5, RemainingTicks: 5 },
                         "Lunch retargeted the car before the next served landing.");
                     if (lunch != null) Pass(run.RequestJourney(1, 5, x, 10, x));
-                    Advance(run, 100);
+                    Advance(run, 10);
                     if (lunch == null)
                     {
                         Check(run.Cars.Single() is { State: CarState.Idle, Floor: 5, Returning: false },
                             "Hold should cancel the rest of the empty return.");
                         Pass(run.RequestJourney(1, 5, x, 10, x));
                     }
-                    else Check(run.JourneyFor(1)?.State == JourneyState.Riding,
-                        "The waiting passenger lost priority to the new standby target.");
-                    Advance(run, 580);
+                    else
+                    {
+                        Check(run.Cars.Single() is { State: CarState.Opening, Floor: 5, Returning: false },
+                            "The waiting passenger lost priority to the new standby target.");
+                        Advance(run, 14);
+                        Check(run.JourneyFor(1)?.State == JourneyState.Riding, "The waiting passenger did not board.");
+                    }
+                    Advance(run, 55);
                     Check(run.JourneyFor(1)?.State == JourneyState.Arrived &&
                         run.Cars.Single().Floor == (lunch ?? 10), "Car did not serve its stops and then respect lunch.");
                 }
@@ -173,11 +179,11 @@ internal static class StandbyScheduleCases
                 "An unavailable car moved or missed the evening switch.");
             t = Reload(world, t, origin);
             t.ApplyPower(new HashSet<TransportSystem.Drive>());
-            Advance(t, 102);
+            Advance(t, 12);
             Check(t.Cars[0] is { Floor: 5, TargetFloor: 10, Returning: true } &&
                 t.Cars[1] is { Floor: 0, State: CarState.OutOfService }, "Power restoration resumed a suspended car.");
             Pass(t.SetCarOutOfService(1, second.CarId, false));
-            Advance(t, 202);
+            Advance(t, 22);
             Check(t.Cars[0].Floor == 10 && t.Cars[1].Floor == 5 && t.Cars.All(c => c.State == CarState.Idle),
                 "Resumed cars did not honor their own active preferences.");
         }));

@@ -8,6 +8,8 @@ public partial class Main
     private static readonly (string Name, string Icon, string Contents)[] SidebarCategories =
     [
         ("Rooms", "cube", "Search all\nFloors, lobby"),
+        ("Local", "location", "Country rooms"),
+        ("Worldwide", "globe", "Global Icon"),
         ("Structure", "layers", "Floors, lobbies,\nskybridges"),
         ("Offices", "office", "Suites, corporate,\nheadquarters"),
         ("Shops", "storefront", "Retail stores"),
@@ -157,6 +159,8 @@ public partial class Main
         if (content.Length != 0)
         {
             var note = Wrap(content, 13, new Color("b8c5d5"));
+            if (category == "Local") _localCountry = note;
+            if (category == "Worldwide") _worldwideStatus = note;
             note.AddThemeConstantOverride("line_spacing", 0);
             captions.AddChild(note);
         }
@@ -169,6 +173,7 @@ public partial class Main
 
     private void RefreshSidebarSelection()
     {
+        RefreshCollections();
         foreach (var category in SidebarCategories)
         {
             var (row, marker, icon, tile) = _sidebarChoices[category.Name];
@@ -230,6 +235,8 @@ public partial class Main
         };
         _sidebarPalette.AddChild(BuildDecorTabs());
         _sidebarPalette.AddChild(_search);
+        _localFilter = CatalogueSelector("LocalRooms", "All rooms", []);
+        _sidebarPalette.AddChild(_localFilter);
         _sidebarPalette.AddChild(BuildUtilityTabs());
         _sidebarPalette.AddChild(BuildDecorFilters());
         _shopGroup = CatalogueSelector("ShopGroup", "All shop groups",
@@ -324,7 +331,7 @@ public partial class Main
     private static string CatalogueGroup(FacilityDefinition d) =>
         IsOffice(d) ? "Offices" : IsHotel(d) ? "Hotel" : IsHousing(d) ? "Residential" : d.Dining != null ? DiningCategory : IsLeisure(d) ? "Leisure" :
         d.Service is { IsOperations: true } ? "Utilities" : IsServiceRoom(d) ? "Services" : d.Category;
-    private bool UsesCards => _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities";
+    private bool UsesCards => CollectionBrowser || _sidebarCategory is "Decor" or "Shops" or "Residential" or "Hotel" or DiningCategory or "Leisure" or "Services" or "Offices" or "Utilities";
     private bool CardCatalogueOpen => (UsesCards || _sidebarCategory == "Transport") && _sidebarPalette.IsVisibleInTree();
     private bool ShopsOpen => _sidebarCategory == "Shops" && _sidebarPalette.IsVisibleInTree();
 
@@ -354,8 +361,11 @@ public partial class Main
             SetTool("select");
         _sidebarCategory = category;
         _sidebarPaletteTitle.Text = UsesCards ? category.ToUpperInvariant() : category;
+        if (CollectionBrowser) PopulateLocalFilter();
         _search.PlaceholderText = category switch
         {
+            "Local" => "Room, city or role…",
+            "Worldwide" => "Room, country or role…",
             "Shops" => "Search name or tag…",
             "Residential" => "Search homes, features…",
             "Hotel" => "Room, beds, service…",
@@ -392,13 +402,14 @@ public partial class Main
         _favoriteHomesOnly.Visible = category == "Residential";
         _favoriteHomesOnly.SetPressedNoSignal(false);
         _catalogueSort.Visible = UsesCards;
+        _catalogueSort.SetItemText(0, category == "Local" ? "Home city first" : category is "Worldwide" or "Utilities" ? "Default order" : "Local first");
         _catalogueSort.TooltipText = "";
         _catalogueCategory.Visible = !UsesCards;
         PopulateCategoryFilter();
         _catalogueFilter.SetItemText(0, UsesCards ? "All ranks" : "All facilities");
         _catalogueFilter.SetItemText(2, category switch
         {
-            "Hotel" or "Services" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
+            "Local" or "Worldwide" or "Hotel" or "Services" => "Locked rooms", "Residential" => "Locked homes", "Shops" => "Locked shops",
             "Offices" => "Locked offices", "Utilities" => "Locked utilities",
             DiningCategory or "Leisure" => "Locked venues",
             _ => "Management models"
@@ -425,8 +436,9 @@ public partial class Main
         if (UsesCards) _categoryBack.GrabFocus();
     }
 
-    private bool InSidebarCategory(FacilityDefinition d) => _sidebarCategory switch
+    private bool InSidebarCategory(FacilityDefinition d) => AvailableAtLocation(d) && _sidebarCategory switch
     {
+        "Local" or "Worldwide" => d.Local is { } room && CollectionFor(room) == _sidebarCategory,
         "Shops" => d.Operations.Model == "Shop",
         "Residential" => IsHousing(d),
         "Hotel" => IsHotel(d),
@@ -436,7 +448,7 @@ public partial class Main
         "Leisure" => IsLeisure(d),
         "Services" => IsServiceRoom(d) && d.Service?.IsOperations != true,
         "Offices" => IsOffice(d),
-        "Decor" => DecorCatalog.IsRoom(d.Id) || d.Id is "atrium" or "billboard",
+        "Decor" => d.Local?.Role == "Decor room" || DecorCatalog.IsRoom(d.Id) || d.Id is "atrium" or "billboard",
         _ => true
     };
 
@@ -448,7 +460,8 @@ public partial class Main
         if (!Catalog.TryGet(id, out _) && (LeisureCatalog.ResolvePackId(id) ?? ServiceCatalog.ResolvePackId(id) ?? OfficeCatalog.ResolvePackId(id) ?? UtilityCatalog.ResolvePackId(id)) is { } canonical) id = canonical;
         if (Catalog.TryGet(id, out var facility) && facility != null)
         {
-            if (facility.Dining is { } venue) category = venue.Group;
+            if (facility.Local != null) category = CollectionFor(facility.Local);
+            else if (facility.Dining is { } venue) category = venue.Group;
             else if (IsLeisure(facility)) category = LeisureGroup(facility);
             else if (IsServiceRoom(facility)) category = ServiceGroup(facility);
             else if (IsOffice(facility)) category = OfficeGroup(facility);

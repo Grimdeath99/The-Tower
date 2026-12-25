@@ -95,6 +95,12 @@ public partial class Main
         if (game.IsCivicCenter) _runner.SetSpeed(0);
         if (start.Scenario is DistrictScenario.Morning or DistrictScenario.Inhabited) SelectOpeningOffice();
         Refresh();
+        if (start.Scenario == DistrictScenario.Furnished || game.HasStarterDeck)
+        {
+            // On a fresh launch the sidebars finish layout after the title screen closes.
+            if (_initialized) Canvas.FrameStarterTower();
+            else Callable.From(Canvas.FrameStarterTower).CallDeferred();
+        }
         SetStatus(start.Description);
     }
 

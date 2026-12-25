@@ -34,7 +34,8 @@ public partial class Main
         {
             if (File.Exists(_decorFavoritesPath))
                 foreach (var id in File.ReadLines(_decorFavoritesPath))
-                    if (DecorCatalog.IsPiece(id) || DecorCatalog.IsRoom(id)) _decorFavorites.Add(id);
+                    if (DecorCatalog.IsPiece(id) || DecorCatalog.IsRoom(id) ||
+                        Catalog.TryGet(id, out var d) && d?.Local?.Role == "Decor room") _decorFavorites.Add(id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -153,7 +154,9 @@ public partial class Main
         _search.PlaceholderText = pieces ? "Piece or mount…" : "Room or feature…";
         _decorGroup.Clear();
         var designs = pieces ? DecorCatalog.Pieces : DecorCatalog.Rooms;
-        _decorGroup.AddItem($"All ({designs.Count})");
+        int localCount = pieces ? 0 : LocalRooms.Count(r => r.Role == "Decor room");
+        int imports = pieces ? 0 : ImportedRooms.Count(r => r.Role == "Decor room");
+        _decorGroup.AddItem($"All ({designs.Count + localCount + imports})");
         foreach (var group in designs.GroupBy(d => d.Group).OrderBy(g => DecorGroupOrder(g.Key)))
         {
             _decorGroup.AddItem(group.Key switch
@@ -163,6 +166,16 @@ public partial class Main
                 _ => $"{group.Key} ({group.Count()})"
             });
             _decorGroup.SetItemMetadata(_decorGroup.ItemCount - 1, group.Key);
+        }
+        if (localCount > 0)
+        {
+            _decorGroup.AddItem($"Local ({localCount})");
+            _decorGroup.SetItemMetadata(_decorGroup.ItemCount - 1, "Local");
+        }
+        if (imports > 0)
+        {
+            _decorGroup.AddItem($"Worldwide ({imports})");
+            _decorGroup.SetItemMetadata(_decorGroup.ItemCount - 1, "Worldwide");
         }
         if (!pieces) _decorGroup.AddItem("Original tools (2)");
         var restore = pieces ? null : _decorBookmark;
@@ -228,6 +241,10 @@ public partial class Main
         var matches = new List<string>();
         if (!classic)
         {
+            if (!_piecesPage && group is null or "Local" or "Worldwide")
+                foreach (var room in ThemedRooms.Where(r => r.Role == "Decor room" && (group == null || CollectionFor(r) == group)))
+                    if ((!_decorStars.ButtonPressed || _decorFavorites.Contains(room.Id)) && Matches(LocalTerms(room)))
+                        matches.Add(room.Id);
             var designs = _piecesPage ? DecorCatalog.Pieces.OrderBy(d => d.Rank)
                 : DecorCatalog.Rooms.OrderBy(d => DecorGroupOrder(d.Group));
             foreach (var design in designs)
@@ -253,7 +270,7 @@ public partial class Main
         _decorNext.Disabled = _decorPage == pages - 1;
         foreach (string id in matches.Skip(_decorPage * DecorPageSize).Take(_piecesPage ? matches.Count : DecorPageSize))
         {
-            if (id is "atrium" or "billboard")
+            if (id is "atrium" or "billboard" || !_piecesPage && Catalog.Get(id).Local != null)
             {
                 var old = Catalog.Get(id);
                 _roomList.AddChild(CatalogueCard(old, CatalogueGate(old)));

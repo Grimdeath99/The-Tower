@@ -10,6 +10,8 @@ Give each car its own [daily passenger stops](#passenger-stops-by-time) and [sta
 
 **Select on the map.** Cars share one visible shaft and run on separate paths in depth. They can pass each other and use the same landing at the same time. Zoom in to see the numbered car bands. Double-click a band to open that car, or double-click the surrounding shaft to select its fleet. A floor has doors if any installed car in the shaft serves it.
 
+**Change shared stops.** Click a floor in the shaft inspector to enable or skip it for the bank. This works on both [high-capacity models](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops). If you've set individual routes, the inspector identifies the car and period the change will affect. Cars pass enabled floors unless they have a pickup or drop-off there.
+
 ![Two adjacent shafts at G with eight numbered cars in each](lift-management-bands.png)
 
 ## Copy to shafts

@@ -49,7 +49,7 @@ public partial class Main
         await Layout();
         var row = _sidebarChoices["Shops"].Row;
         var definition = Catalog.Get("shop");
-        var retailers = Catalog.Definitions.Where(d => d.Operations.Model == "Shop").ToArray();
+        var retailers = Catalog.Definitions.Where(d => d.Operations.Model == "Shop" && AvailableAtLocation(d)).ToArray();
         var expected = retailers.Select(d => d.Id).Order();
         var original = Session.Serialize();
         Check(row.IsVisibleInTree(), "Missing top-level category.");
@@ -57,7 +57,7 @@ public partial class Main
         await ClickPlacementControl(row);
         Check(_sidebarPaletteTitle.Text == "SHOPS" && _roomList.IsVisibleInTree() && Entries().SequenceEqual(expected),
             "Retail catalogue is missing an entry, duplicates a room or includes another business.");
-        Check(retailers.Length == 32 && _shopGroup.ItemCount == 8 && _shopGroup.IsVisibleInTree(), "Shop profile coverage.");
+        Check(retailers.Length == 32 + ThemedRooms.Count(r => r.Role == "Shop") && _shopGroup.ItemCount == 8 && _shopGroup.IsVisibleInTree(), "Shop profile coverage.");
         Check(_roomList.GetChildren().OfType<Button>().All(b =>
             b.FindChild("Merchandise", true, false) is TextureRect { Texture: not null } &&
             b.FindChild("Interior", true, false) is TextureRect { Texture: not null } &&
@@ -104,7 +104,7 @@ public partial class Main
         await Capture("home-large");
         ApplyInterfaceTextSize(normalSize);
         await ClickPlacementControl(_sidebarChoices["Leisure"].Row);
-        Check(Entries().SequenceEqual(Catalog.Definitions.Where(IsLeisure).Select(d => d.Id).Order()) && original == Session.Serialize(),
+        Check(Entries().SequenceEqual(Catalog.Definitions.Where(IsLeisure).Where(AvailableAtLocation).Select(d => d.Id).Order()) && original == Session.Serialize(),
             "Category navigation changed the world or moved other venues.");
 
         StartSite(false);

@@ -85,10 +85,10 @@ internal sealed class CopyShaftSettingsPersistenceCases(ContentCatalog catalog, 
             Good(g.SetManagedCarEnabled(c.BankId, c.CarId, false));
         g.Step();
         Check(Car(g, 1, 1) is { Returning: true, TargetFloor: 1 } local &&
-            local.RemainingTicks == HighCapacityLift.Large.TravelTicksPerFloor - 1 &&
+            local.RemainingTicks == rules.Transport.DefaultTravelTicksPerFloor - 1 &&
             Car(g, 2, 1) is { Returning: true, TargetFloor: 1 } express &&
-            express.RemainingTicks == HighCapacityLift.ExpressLarge.TravelTicksPerFloor - 1,
-            $"Different equipment should retain its own timing. {Car(g, 1, 1)} and {Car(g, 2, 1)}.");
+            express.RemainingTicks == rules.Transport.DefaultTravelTicksPerFloor - 1,
+            $"Both cars should use standard elevator timing. {Car(g, 1, 1)} and {Car(g, 2, 1)}.");
         Replay(g);
     }
 
@@ -134,7 +134,8 @@ internal sealed class CopyShaftSettingsPersistenceCases(ContentCatalog catalog, 
     private void LunchRide()
     {
         var g = Tower();
-        Good(g.BuildLargeBank(HighCapacityLift.ExpressLarge.Definition(1, 10, 0, 10, 1, [])));
+        Good(g.BuildLargeBank(HighCapacityLift.ExpressLarge.Definition(1, 42, 0, 10, 1, [])));
+        Good(g.ConfigureCar(1, 1, [0, 10], 0));
         Good(g.BuildLargeBank(HighCapacityLift.Large.Definition(2, 20, 0, 10, 2, [])));
         Good(g.BuildRoom("utility-room", 6, 0));
         Good(g.BuildRoom("event-hall", 0, 10));
@@ -142,10 +143,10 @@ internal sealed class CopyShaftSettingsPersistenceCases(ContentCatalog catalog, 
         Good(g.ConfigureCar(2, 1, next, null, serviceSchedule: new(true, false, true, true)));
         Good(g.SetManagedCarEnabled(2, 2, false));
         int lunch = 11 * 3600 - g.ClockOriginSeconds;
-        // A 10:55 event lets the express depart before lunch and arrive after the closure.
-        g.Advance(lunch - 65 * 60);
+        // The 10:59 crowd walks 42 bays, then boards a direct ride across the lunch boundary.
+        g.Advance(lunch - 61 * 60);
         Good(g.ScheduleEvent(g.World.Rooms.Single(r => r.DefinitionId == "event-hall").Id));
-        g.Advance(65 * 60 - 1);
+        g.Advance(61 * 60 - 1);
         var moving = Car(g, 1, 1);
         Check(moving is { State: CarState.Traveling, TargetFloor: 10, PassengerCount: > 0 },
             $"No event riders aboard before lunch. {moving.State}, {moving.PassengerCount} riders.");
@@ -161,8 +162,9 @@ internal sealed class CopyShaftSettingsPersistenceCases(ContentCatalog catalog, 
             after.Stops.SequenceEqual(next) && after.PassengerIds.SequenceEqual(moving.PassengerIds) &&
             after.RemainingTicks == moving.RemainingTicks - 1, "Lunch interrupted the accepted trip.");
         var restored = Replay(g);
-        g.Advance(after.RemainingTicks);
-        restored.Advance(after.RemainingTicks);
+        int untilUnload = after.RemainingTicks + rules.Transport.DefaultDoorTicks + 1;
+        g.Advance(untilUnload);
+        restored.Advance(untilUnload);
         Check(restored.Serialize() == g.Serialize() && Car(g, 1, 1) is { Floor: 10, PassengerCount: 0, ScheduledOff: true } &&
             moving.PassengerIds.All(id => g.Transport.JourneyFor(id)?.Floor == 10),
             "An accepted rider lost their original landing or arrival time after reload.");

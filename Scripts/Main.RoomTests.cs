@@ -139,6 +139,19 @@ public partial class Main
             await SaveBroadcastOfficeGallery();
             await CaptureBroadcastDistrict();
         }
+        StartDistrict(new(DistrictScenario.Furnished));
+        _runner.SetSpeed(0);
+        Session.Advance(9 * 3600 - Session.ClockOriginSeconds);
+        FramePlacement(18, 7);
+        await Draw("local-morning");
+        Canvas.VerifyOccupantAnchors();
+        var workers = Session.RoomPresentations.Values
+            .Where(view => Catalog.Get(view.Room.DefinitionId).Local?.Role == "Office")
+            .SelectMany(view => view.Occupants).Where(actor => actor.Role == "Worker").ToArray();
+        var desks = workers.Select(actor => Canvas.PersonScreenPosition(actor.Id)).ToArray();
+        Check(workers.Length != 0 && !desks.Contains(null) && desks.Distinct().Count() == workers.Length,
+            "Missing or overlapping local office workers.");
+        GD.Print($"LOCAL_ART_PASS: {LocalRoomCatalog.All.Count} interiors and {workers.Length} occupied office posts.");
         GD.Print($"ROOMS_SMOKE_PASS: {Catalog.Definitions.Count} definitions, {roomCount} rooms, " +
             $"{World.SiteWidth} bays, {floors} floors. Presence, queues, layout, pause, clock and save isolation.");
     }
@@ -154,9 +167,16 @@ public partial class Main
         {
             foreach (var d in Catalog.Definitions)
             {
-                // Use a real room at a permitted site, independently of the player's tower.
-                Session = new GameSession(Catalog, _rules, _locations, d.Id == "dock" ? "hawaii" : "tokyo",
-                    d.Id == "dock" ? "waterfront" : "transit", sandbox: true);
+                // Build every exportable design abroad. Its interior still belongs to the origin city.
+                string city = d.Local switch
+                {
+                    { Worldwide: true, Country: "Japan" } => "seoul",
+                    { Worldwide: true } => "tokyo",
+                    { } local => local.OriginId,
+                    _ => d.Id == "dock" ? "hawaii" : "tokyo"
+                };
+                Session = new GameSession(Catalog, _rules, _locations, city,
+                    d.Local != null ? "central" : d.Id == "dock" ? "waterfront" : "transit", sandbox: true);
                 check(Session.BuildRoom("lobby", 0, 0).Success, "Sprite fixture lobby");
                 int floor = d.Id is "subway" or "parking" or "pneumatic-waste-hub" ? -d.Height :
                     d.Id is "waste-chute-inlet" or "lift-machinery-room" ? 1 : 0;
@@ -197,6 +217,8 @@ public partial class Main
                 check(preview.GetWidth() == d.Width * 27 - 3 && preview.GetHeight() == d.Height * 64 - 8
                     && live.GetSize() == preview.GetSize(), "Sprite geometry " + d.Id);
                 check(preview == Canvas.RoomPreview(d) && live == Canvas.RoomArtwork(view), "Unshared " + d.Id);
+                if (d.Local != null)
+                    check(preview == live && !sheets.Contains(((AtlasTexture)live).Atlas), "Unique local interior " + d.Id);
                 sheets.Add(((AtlasTexture)preview).Atlas);
                 sheets.Add(((AtlasTexture)live).Atlas);
             }

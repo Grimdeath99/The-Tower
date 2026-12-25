@@ -261,15 +261,15 @@ internal static class CopyShaftSettingsCases
             Check(Car(t, 2, 1, 1).Stops.SequenceEqual([-1, 0, 1, 2, 3, 4]),
                 "A signed floor or adjacent supported express stop was dropped.");
             Pass(t.RequestJourney(1, -1, east, 4, east));
-            Advance(t, 1);
+            Advance(t, 7);
             Check(t.JourneyFor(1) is { BankId: 2, NextStopFloor: 4 } &&
-                Car(t, 2, 1, 1) is { TargetFloor: 0, RemainingTicks: 179, Capacity: 32 },
-                "The route selected the wrong wing or copied local timing.");
-            Advance(t, 999);
-            Check(t.JourneyFor(1)?.State == JourneyState.Riding, "Skipped an express stop or dwell.");
-            Advance(t, 1000);
+                Car(t, 2, 1, 1) is { State: CarState.Traveling, TargetFloor: 4, RemainingTicks: 10, Capacity: 32 },
+                "The route selected the wrong wing or stopped at an unrequested floor.");
+            Advance(t, 19);
+            Check(t.JourneyFor(1)?.State == JourneyState.Riding, "Passenger left before unloading.");
+            Advance(t, 20);
             Check(t.JourneyFor(1) is { State: JourneyState.Arrived, Floor: 4, X: east },
-                "Express travel did not take five 180 + 20 second segments.");
+                "Copied stops delayed the direct five-floor ride.");
         }));
 
         cases.Add(("Shaft copy: a source finishing an old ride transfers its pending fixed plan", () =>
@@ -280,7 +280,7 @@ internal static class CopyShaftSettingsCases
             Pass(t.InstallBank(local.Definition(2, east, 0, 10, 1, [])));
             Pass(t.ConfigureCar(1, 1, [0, 2], null));
             Pass(t.RequestJourney(1, 0, west, 10, west));
-            Advance(t, 200);
+            Advance(t, 12);
             Pass(t.CopyCarSettings(1, 1));
             t = Reload(world, t);
             var source = Car(t, 1, 1, 2);
@@ -294,13 +294,13 @@ internal static class CopyShaftSettingsCases
             Check(Car(t, 2, 1, 1).RunningStops.SequenceEqual([0, 2]) &&
                 JsonSerializer.Serialize(source) == JsonSerializer.Serialize(Car(t, 1, 1, 2)),
                 "Copy moved the source or used the physical route.");
-            Advance(t, 380);
+            Advance(t, 30);
             Check(t.JourneyFor(1)?.State == JourneyState.Arrived, "The original passenger missed the destination.");
         }));
 
         cases.Add(("Shaft copy: occupied lunch closure reroutes overflow identically on one and four workers", () =>
         {
-            const int origin = 11 * 3600 - 250;
+            const int origin = 11 * 3600 - 25;
             var world = Tower(10);
             var serial = new TransportSystem(world, clockOriginSeconds: origin);
             Pass(serial.InstallBank(express.Definition(1, west, 0, 10, 2, [], carsPerShaft: 8)));
@@ -326,7 +326,7 @@ internal static class CopyShaftSettingsCases
                 Check(Save(serial) == Save(parallel), $"Parallel copy diverged at {tick}.");
             }
 
-            CompareAt(210);
+            CompareAt(21);
             Check(serial.Metrics is { Riding: 1024, Waiting: 32 }, "All 32 cars should be full with 32 waiting.");
             foreach (var run in new[] { serial, parallel })
             {
@@ -335,15 +335,15 @@ internal static class CopyShaftSettingsCases
                 Check(run.Cars.Zip(before).All(pair => pair.First.RemainingTicks == pair.Second.RemainingTicks &&
                     pair.First.PassengerIds.SequenceEqual(pair.Second.PassengerIds)), "The copy interrupted a ride.");
             }
-            CompareAt(280);
+            CompareAt(30);
             var waiting = serial.Journeys.Where(j => j.State == JourneyState.Waiting).ToArray();
             Check(serial.Cars.Where(c => c.ShaftId == 1).All(c => c.ScheduledOff && c.PassengerCount == 32) &&
                 waiting.Length == 32 && waiting.All(j => j.WaitSinceTick == 7 &&
                     serial.Cars.Any(c => c.BankId == j.BankId && c.ShaftId == 2 && c.CarId == j.CarId)),
                 "Closing at lunch lost riders, reset queue ages or kept calls assigned to Off cars.");
-            CompareAt(400);
-            CompareAt(810);
-            CompareAt(1300);
+            CompareAt(40);
+            CompareAt(81);
+            CompareAt(130);
             Check(first.Count == 1056 && first.Select(r => r.Id).Distinct().Count() == 1056 &&
                 first.SequenceEqual(second) && serial.Metrics is { AbandonedTrips: 0, WaitSampleCount: 1056 },
                 "Queue reassignment or passenger outcomes differed between worker counts.");
