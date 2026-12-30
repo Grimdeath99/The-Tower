@@ -209,7 +209,7 @@ Select **Remove transport** to take out one flight at a time. Click the missing 
 
 ### Change stops and check service
 
-Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens car management. **Remove transport** leaves the room intact.
+Use **Inspect transport** to select a shaft. **Hide shaft** reveals rooms behind it. Click a floor number to change service once cars have stopped and unloaded. **Edit extent** lets you drag the top or bottom handle. New landings start with service disabled, marked ×. **Configure bank** opens shared settings in [Elevator Management](ELEVATOR_MANAGEMENT.md#configure-bank). Switch to **Cars** for individual routes and schedules. **Remove transport** leaves the room intact.
 
 The **Traffic** overlay shows where people move through your tower. The bank inspector shows calls, people aboard, destinations and waits. **Manage → District → People and journeys** lets you locate a person even when they are inside a room or car. Depot staff commuting to work and crew members on an active repair have different travel permissions. Duty routes need stairs or service elevators.
 

@@ -359,9 +359,14 @@ public partial class Main
                 await ClickPlacementControl(_landingButtons[6]);
                 Check(Session.Transport.Cars.All(c => c.Stops.Contains(6)), "Shared intermediate express stop " + _status.Text);
             }
-            _transportPanel.OpenFor(Session, 1, shafts);
-            _transportPanel.VerifySharedStopControls();
-            _transportPanel.Hide();
+            OpenLiftManagement(1, shafts, configureBank: true);
+            Check(_lmConfiguringBank && _lmShaftId == shafts && !_lmCapacity.Editable && _lmAccess.Disabled &&
+                !_lmAll.Disabled && _lmFloors.Count == 12, "Shared stop editor or fixed model settings");
+            _lmAll.EmitSignal(BaseButton.SignalName.Pressed);
+            if (!_lmApply.Disabled) _lmApply.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(Session.Transport.Cars.All(c => c.Stops.SequenceEqual(Enumerable.Range(0, 12))),
+                "All floors did not update every shaft " + _lmNotice.Text);
+            _lmWindow.Hide();
 
             var trip = GameSession.Deserialize(Catalog, _rules, _locations, Session.Serialize());
             Build(trip.Transport.RequestJourney(300000, 0, x, 11, x, stepFree: true));

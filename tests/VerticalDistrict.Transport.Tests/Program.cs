@@ -35,6 +35,7 @@ var cases = new List<(string, Action)>
     ("Individual car outage lands riders safely while its bank continues serving", IndividualOutage),
     ("Unavailable car reassignment preserves an older hall call's age", ReassignmentAge),
     ("Busy car removal and bank configuration reject atomically", CoordinatedEdits),
+    ("Bank previews preserve the access policy and suspended cars until applied", BankConfigurationPreview),
     ("Route diagnostics separate disabled service permissions and missing stop geometry", RouteDiagnostics),
     ("Active multi-car travel and transfer queues resume exactly after saving", CoordinatedSave),
     ("Unrelated idle bank seats cannot hide pressure at a congested bank", BankPressure),
@@ -578,10 +579,25 @@ void CoordinatedEdits()
     Assert(!system.RemoveCar(1, 2).Success && !system.RemoveBank(1).Success);
     Assert(JsonSerializer.Serialize(system.CaptureSnapshot()) == before);
     Until(system, () => system.Cars.Any(car => car.State == CarState.Traveling)); before = JsonSerializer.Serialize(system.CaptureSnapshot());
-    Assert(!system.ConfigureBank(system.Banks[0].Definition with { Capacity = 2 }).Success);
+    var edit = system.Banks[0].Definition with { Capacity = 2 };
+    var rejected = system.PreviewBankConfiguration(edit);
+    Assert(!rejected.Success && rejected == system.ConfigureBank(edit));
     Assert(!system.RemoveBank(1, true).Success && JsonSerializer.Serialize(system.CaptureSnapshot()) == before);
     Until(system, () => system.Journeys.All(j => j.State == JourneyState.Arrived));
     Assert(system.RemoveCar(1, 2).Success && system.Cars.Count == 1);
+}
+
+void BankConfigurationPreview()
+{
+    var system = System();
+    Assert(system.SetCarOutOfService(1, 1, true).Success);
+    var before = JsonSerializer.Serialize(system.CaptureSnapshot());
+    var edit = system.Banks[0].Definition with { TypeId = "service", ServiceOnly = true, Stops = [0, 5] };
+    Assert(!system.PreviewBankConfiguration(edit with { ServiceOnly = false }).Success);
+    Assert(system.PreviewBankConfiguration(edit).Success && JsonSerializer.Serialize(system.CaptureSnapshot()) == before);
+    Assert(system.ConfigureBank(edit).Success && system.Cars[0].Suspended);
+    Assert(system.SetCarOutOfService(1, 1, false).Success);
+    Assert(!system.CanReach(0, 1, 5, 1) && system.CanReach(0, 1, 5, 1, true));
 }
 
 void RouteDiagnostics()

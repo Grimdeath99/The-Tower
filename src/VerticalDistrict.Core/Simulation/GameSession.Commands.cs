@@ -221,7 +221,7 @@ public sealed partial class GameSession
     public CommandResult TriggerLiftDisruption(int bankId)
     {
         var result = Transport.SetBankOutOfService(bankId, true);
-        if (result.Success) Notice($"Elevator bank {bankId} is out of service. Use Restore service in transport controls.", "Warning");
+        if (result.Success) Notice($"Elevator bank {bankId} is out of service. Choose Elevator Management → Configure bank → Restore service.", "Warning");
         return result;
     }
 }

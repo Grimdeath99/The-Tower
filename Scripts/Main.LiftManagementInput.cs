@@ -65,7 +65,8 @@ public partial class Main
                 return true;
             }
         }
-        if (_lmPending != FleetAction.None || _lmLandings.Length == 0) return false;
+        if (_lmPending != FleetAction.None || _lmLandings.Length == 0 || focus is LineEdit ||
+            _lmConfiguringBank && _lmIndividualRoutes) return false;
         int columns = _lmGrid.Columns;
         int page = columns * Math.Max(1, (int)(_lmGridScroll.Size.Y / (_lmFloors[_lmLandings[0]].Size.Y + 6)));
         int next = key.Keycode switch
@@ -130,7 +131,16 @@ public partial class Main
                     _lmScroll.EnsureControlVisible(next);
             }).CallDeferred();
         }
-        else if (_lmScroll.IsAncestorOf(next)) _lmScroll.EnsureControlVisible(next);
+        else if (_lmScroll.IsAncestorOf(next))
+        {
+            // FollowFocus may already be scrolling to the preceding field.
+            // Measure after layout to avoid applying the same offset twice.
+            Callable.From(() =>
+            {
+                if (IsInstanceValid(next) && next.HasFocus() && next.IsVisibleInTree())
+                    _lmScroll.EnsureControlVisible(next);
+            }).CallDeferred();
+        }
     }
 
     // The entire floor matrix is one tab stop. With 250 floors the user
@@ -148,12 +158,19 @@ public partial class Main
         }
         else if (_lmBanks.ItemCount != 0)
         {
-            order.Add(_lmBanks);
+            order.AddRange([_lmCarsTab, _lmBankTab, ActiveFleetPicker]);
+            if (_lmConfiguringBank)
+            {
+                order.Add(_lmBankService);
+                if (_lmCapacity.Editable) order.AddRange([_lmCapacity, _lmTravel, _lmDoors]);
+                order.AddRange([_lmAccess, _lmExtent, _lmRemoveBank]);
+            }
             order.AddRange(_lmCars.Values);
             order.AddRange([_lmAdd, _lmRemove, _lmService, _lmStopsAllDay, _lmStopsByTime]);
             order.AddRange(_lmStopTabs.Values);
             order.AddRange([_lmAll, _lmEnds]);
             if (_lmLandings.Length > 0) order.Add(_lmFloors[_lmLandings[_lmCursor]]);
+            order.Add(_lmMaintain);
             order.Add(_lmStandby);
             order.AddRange(_lmPeriods.Values);
             order.AddRange([_lmAllDay, _lmByTime]);

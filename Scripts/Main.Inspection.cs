@@ -331,9 +331,10 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (SelectedBankId != 1 || !_inspector.Text.Contains("Passengers"))
             throw new InvalidOperationException("Viewport elevator selection failed.");
-        OpenSelectedFacility();
-        if (!_transportPanel.Visible) throw new InvalidOperationException("Selected bank did not open configuration.");
-        _transportPanel.Hide();
+        _manageSelection.EmitSignal(BaseButton.SignalName.Pressed);
+        if (!LiftManagementOpen || !_lmConfiguringBank || _lmBankId != 1)
+            throw new InvalidOperationException("Configure bank did not open the selected bank in Elevator Management.");
+        _lmWindow.Hide();
         Canvas.ChangeZoom(1.1f); Canvas.Pan(new Vector2(15, 25));
         if (Session.Serialize() != unchanged) throw new InvalidOperationException("Inspection, camera or paused frames changed the simulation.");
         for (var i = 0; i < 1200 && !Session.Transport.Journeys.Any(j => j.State == JourneyState.Riding); i++) Session.Step();

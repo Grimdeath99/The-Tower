@@ -10,7 +10,7 @@
 
 | Target | What comes out |
 |---|---|
-| Local, express or service elevator | The entire bank, including every shaft, car and stop. A pending maintenance order ends without a parts charge. To remove just one extra car, use **Configure bank → Remove empty car**. |
+| Local, express or service elevator | The entire bank, including every shaft, car and stop. A pending maintenance order ends without a parts charge. To remove just one extra car, use **F10 → Cars → Remove car**. |
 | Stairs | One flight between the named floors. At a shared landing the hammer selects the flight that starts there. |
 | Escalator | Both lanes of one flight. Adjacent flights remain in place. |
 

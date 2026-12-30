@@ -226,7 +226,13 @@ public sealed partial class TransportSystem
         return new CommandResult(true, "Elevator bank installed.", valid.CostMinor, definition.Id);
     }
 
-    public CommandResult ConfigureBank(BankDefinition definition)
+    public CommandResult PreviewBankConfiguration(BankDefinition definition) =>
+        ChangeBankConfiguration(definition, commit: false);
+
+    public CommandResult ConfigureBank(BankDefinition definition) =>
+        ChangeBankConfiguration(definition, commit: true);
+
+    private CommandResult ChangeBankConfiguration(BankDefinition definition, bool commit)
     {
         if (definition is null) return Fail("An elevator definition is required.");
         if (!_banks.TryGetValue(definition.Id, out var bank)) return Fail("Bank does not exist.");
@@ -260,6 +266,7 @@ public sealed partial class TransportSystem
             return Fail("Edit individual scheduled stops in Elevator Management first.");
         if (!replaceStops && bank.Cars.Values.Any(c => c.Stops.Except(LandingsFor(definition)).Any()))
             return Fail("A car serves a landing that would be removed.");
+        if (!commit) return topology;
         bank.Definition = Clone(definition);
         if (replaceStops)
             foreach (var car in bank.Cars.Values)

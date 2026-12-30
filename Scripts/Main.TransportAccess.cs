@@ -35,11 +35,21 @@ public partial class Main
         await CaptureManagementView("transport-access-blocked"); _facility.Hide();
         if (Session.Serialize() != before) throw new Exception("Blocked-duty inspection changed paused state.");
         Must(Session.Transport.InstallBank(new(2, 25, 0, 1, [0, 1]), _rules.ElevatorCostMinor));
-        _transportPanel.OpenFor(Session, 2);
-        _transportPanel.VerifyAccessControl(2, true);
+        SelectBank(2);
+        _transportPanel.OpenFor(Session);
+        ((Button)_transportPanel.FindChild("ConfigureBank", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!LiftManagementOpen || !_lmConfiguringBank || _lmBankId != 2 || _lmAccess.Disabled)
+            throw new Exception("Transport did not open the selected bank in Elevator Management.");
+        _lmAccess.Select(1);
+        _lmAccess.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+        _lmApply.EmitSignal(BaseButton.SignalName.Pressed);
+        if (!_lmConfirm.Visible || !_lmAccessInfo.Text.Contains("Housekeeping duty") || _lmBank.Definition.ServiceOnly)
+            throw new Exception("Duty access should preview the affected routes before confirmation.");
+        _lmConfirm.EmitSignal(BaseButton.SignalName.Pressed);
         if (!BlocksWorldInput || Session.DiagnoseServiceAccess(roomId).Status != RouteStatus.Reachable || !Session.IsAccessible(roomId))
             throw new Exception("Service access control did not preserve separate public and duty routes.");
-        before = Session.Serialize(); await CaptureManagementView("transport-access-service"); _transportPanel.Hide();
+        before = Session.Serialize(); await CaptureManagementView("transport-access-service"); _lmWindow.Hide();
         if (Session.Serialize() != before) throw new Exception("Transport access inspection changed paused state.");
         Must(Session.RepairRoom(roomId));
         var worker = Session.ServiceTaskForRoom(roomId)!.WorkerPersonId!.Value;

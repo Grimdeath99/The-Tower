@@ -55,9 +55,20 @@ public partial class Main
             long price = game.LiftServicePrice(false);
             Check(_liftCondition.Text == "99%" && !_maintainLift.Disabled && _maintainLift.Text.Contains(Money(price)), "Heavy traffic cap and service quote");
             long balance = World.CashMinor;
+            OpenLiftManagement(1, configureBank: true);
+            Check(_lmConditionBar.Value == 99 && !_lmMaintain.Disabled && _lmMaintain.Text.Contains(Money(price)),
+                "Bank tab should show condition and maintenance quote");
+            _lmMaintain.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(_lmConfirm.Visible && _lmNotice.Text.Contains(Money(price)), "Review maintenance cost");
+            _lmCancel.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(game.Transport.MaintenanceFor(1)?.WorkRemaining == 0 && World.CashMinor == balance, "Cancel maintenance");
+            _lmWindow.Hide();
             await ClickPlacementControl(_maintainLift);
             Check(game.Transport.MaintenanceFor(1)?.WorkRemaining == LiftMaintenance.ServiceMinutes
                 && _maintainLift.Disabled && _findLiftCrew.Visible && World.CashMinor == balance, "Queued service without a crew");
+            OpenLiftManagement(1, configureBank: true);
+            Check(_lmMaintain.Disabled && _lmCondition.Text.Contains("Waiting for a crew"), "Show pending service in bank editor");
+            _lmWindow.Hide();
             await ClickPlacementControl(_findLiftCrew);
             Check(_sidebarCategory == "Utilities" && _roomList.HasNode("service-room"), "Crew link");
             var depot = game.BuildRoom("service-room", 8, 0);

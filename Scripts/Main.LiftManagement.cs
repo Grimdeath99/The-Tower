@@ -8,7 +8,7 @@ public partial class Main
 {
     // Only the paused editor owns a draft. The published simulation remains the
     // source of prices, physical landings, car IDs and saved assignments.
-    private enum FleetAction { None, Save, Add, Remove, Service, Copy }
+    private enum FleetAction { None, Save, Add, Remove, Service, Copy, BankService, Maintain }
     private FleetAction _lmPending;
     private Control? _lmReturnFocus, _lmActionFocus;
     private int _lmBankId, _lmShaftId, _lmCarId;
@@ -22,27 +22,33 @@ public partial class Main
     private int _lmCursor;
     private CommandResult _lmPurchase = null!, _lmRemoval = null!;
     private bool LiftManagementOpen => _lmWindow?.Visible == true;
-    private bool FleetDirty => _lmCurrent != null &&
+    private bool FleetDirty => _lmConfiguringBank ? BankDraftChanged() : _lmCurrent != null &&
         (_lmSchedule != _lmCurrent.StandbySchedule || _lmHold != _lmCurrent.StandbyFloor ||
          _lmServiceSchedule != _lmCurrent.ServiceSchedule || StopDraftChanged());
     private bool FleetLocked => _lmPending != FleetAction.None || FleetDirty;
 
-    private void OpenLiftManagement(int? bankId = null, int? carId = null, int? shaftId = null)
+    private void OpenLiftManagement(int? bankId = null, int? carId = null, int? shaftId = null, bool configureBank = false)
     {
         if (LiftManagementOpen || BlocksWorldInput) return;
-        if (IsPlanning) { SetStatus("Finish or discard the blueprint before managing cars."); return; }
+        if (IsPlanning) { SetStatus("Finish or discard the blueprint before managing elevators."); return; }
         _lmReturnFocus = GetViewport().GuiGetFocusOwner();
         if (_lmWindow == null) BuildLiftManagement();
         _lmPending = FleetAction.None;
         _lmScroll.ScrollVertical = 0;
         _lmBanks.Clear();
+        _lmBankPicker.Clear();
         _lmShafts.Clear();
         foreach (var b in Session.Transport.Banks.OrderBy(item => item.Definition.Id))
+        {
+            _lmBankPicker.AddItem(FleetBankName(b.Definition), b.Definition.Id);
             foreach (var shaft in Session.Transport.PhysicalShafts(b.Definition))
             {
                 _lmBanks.AddItem(FleetBankName(b.Definition, shaft));
                 _lmShafts.Add((b.Definition.Id, shaft));
             }
+        }
+        _lmConfiguringBank = configureBank && _lmShafts.Count > 0;
+        _lmCopy.Visible = _lmCopyShaft.Visible = !_lmConfiguringBank && _lmShafts.Count > 0;
         _lmPickerBar.Visible = _lmWorkspace.Visible = _lmFoot.Visible = _lmShafts.Count > 0;
         _lmEmpty.Visible = _lmShafts.Count == 0;
         _lmCopy.Disabled = _lmCopyShaft.Disabled = true;
@@ -63,7 +69,7 @@ public partial class Main
         {
             if (!LiftManagementOpen) return;
             if (_lmBanks.ItemCount == 0) _lmClose.GrabFocus();
-            else _lmBanks.GrabFocus();
+            else ActiveFleetPicker.GrabFocus();
         }).CallDeferred();
     }
 
@@ -77,6 +83,7 @@ public partial class Main
         _lmSchedule = null;
         _lmStopSchedule = null;
         _lmCurrent = null!;
+        _lmConfiguringBank = false;
         _lmActionFocus = null;
         var target = _lmReturnFocus;
         _lmReturnFocus = null;
@@ -127,11 +134,24 @@ public partial class Main
         _lmBankId = id;
         _lmShaftId = shaft.Id;
         _lmBanks.Select(index);
-        LoadFleetDestinations(roster);
         _lmCash.Text = $"{Money(World.CashMinor)} available";
+        _lmFleetPanel.Visible = _lmBanks.Visible = _lmStandbyPanel.Visible = _lmStopHeader.Visible = !_lmConfiguringBank;
+        _lmBankPanel.Visible = _lmBankPicker.Visible = _lmBankHeader.Visible = _lmBankEquipment.Visible = _lmConfiguringBank;
+        _lmCoveragePanel.Visible = !_lmConfiguringBank && _lmFleet.Length > 0;
+        _lmVacancy.Visible = !_lmConfiguringBank && _lmFleet.Length == 0;
+        _lmRouteBody.Visible = !_lmVacancy.Visible;
+        var selected = _lmFleet.FirstOrDefault(c => c.CarId == requestedCar) ?? _lmFleet.FirstOrDefault();
+        if (_lmConfiguringBank)
+        {
+            _lmCurrent = selected!;
+            _lmCarId = selected?.CarId ?? shaft.Id;
+            LoadBankSettings(roster.Where(c => c.BankId == id).ToArray());
+            if (selected != null && (!Managing || _manageInspector)) SelectBank(id, _lmCarId);
+            else Refresh();
+            return;
+        }
+        LoadFleetDestinations(roster);
         _lmBankInfo.Text = $"{_lmFleet.Length} / {TransportSystem.MaxCarsPerShaft} installed   ·   {_lmFleet.Sum(c => c.Capacity)} seats   ·   {_lmFleet.Sum(c => c.AssignedCount)} assigned";
-        _lmRouteBody.Visible = _lmCoveragePanel.Visible = _lmFleet.Length > 0;
-        _lmVacancy.Visible = _lmFleet.Length == 0;
         _lmHoursPanel.Visible = _lmFleet.Length > 0;
 
         Clear(_lmCoverageStrip);
@@ -198,7 +218,7 @@ public partial class Main
             Refresh();
             return;
         }
-        SelectFleetCar(_lmFleet.FirstOrDefault(c => c.CarId == requestedCar) ?? _lmFleet[0]);
+        SelectFleetCar(selected!);
         _lmCarScroll.EnsureControlVisible(_lmCars[_lmCarId]);
     }
 
@@ -215,16 +235,26 @@ public partial class Main
         _lmCarTitle.Text = $"Car {car.Slot} stops   ·   {FleetState(car)}";
         _lmRouteInfo.Text = $"Bay {car.X + 1}   ·   {FloorName(d.MinFloor)} – {FloorName(d.MaxFloor)}   ·   {car.Capacity} seats" +
             (model == null ? "" : $"   ·   {Money(model.DailyUpkeepMinor)}/day");
-        if (model != null) _lmImage.Texture = HighLiftArt.Preview(model.Express);
-        else
-        {
-            var sheet = HighLiftArt.Machinery(d.TypeId);
-            _lmImage.Texture = new AtlasTexture { Atlas = sheet, Region = new Rect2(0, 0, sheet.GetWidth() / 5, sheet.GetHeight()) };
-        }
-        _lmService.Visible = model != null;
+        _lmImage.Texture = FleetArt(d);
+        _lmService.Visible = true;
         _lmService.Text = car.Suspended ? "Resume car" : "Suspend car";
         _lmPrice.Text = _lmPurchase.Success ? $"Add car   ·   {Money(_lmPurchase.CostMinor)}" : _lmPurchase.Message;
         if (!_lmRemoval.Success) _lmPrice.Text += "\n" + _lmRemoval.Message;
+        BuildFleetFloorButtons();
+        ResetFleetCar();
+        if (!Managing || _manageInspector) SelectBank(_lmBankId, _lmCarId);
+        else Refresh();
+    }
+
+    private static Texture2D FleetArt(BankDefinition d)
+    {
+        if (HighCapacityLift.Find(d.TypeId) is { } model) return HighLiftArt.Preview(model.Express);
+        var sheet = HighLiftArt.Machinery(d.TypeId);
+        return new AtlasTexture { Atlas = sheet, Region = new Rect2(0, 0, sheet.GetWidth() / 5, sheet.GetHeight()) };
+    }
+
+    private void BuildFleetFloorButtons()
+    {
         _lmCursor = 0;
         _lmGridScroll.ScrollVertical = 0;
         Clear(_lmGrid);
@@ -240,9 +270,6 @@ public partial class Main
             _lmFloors.Add(level, button);
             _lmGrid.AddChild(button);
         }
-        ResetFleetCar();
-        if (!Managing || _manageInspector) SelectBank(_lmBankId, _lmCarId);
-        else Refresh();
     }
 
     private void ResetFleetCar()
@@ -282,10 +309,20 @@ public partial class Main
 
     private void RefreshFleetDraft()
     {
-        string cleared = SyncFleetStandby();
+        string cleared = _lmConfiguringBank ? "" : SyncFleetStandby();
         bool dirty = FleetDirty;
         bool pending = _lmPending != FleetAction.None;
-        _lmBanks.Disabled = pending || dirty;
+        _lmCarsTab.SetPressedNoSignal(!_lmConfiguringBank);
+        _lmBankTab.SetPressedNoSignal(_lmConfiguringBank);
+        _lmCarsTab.Disabled = _lmBankTab.Disabled = ActiveFleetPicker.Disabled = pending || dirty;
+        _lmApply.Visible = _lmReset.Visible = !pending && (_lmConfiguringBank || _lmFleet.Length > 0);
+        _lmConfirm.Visible = _lmCancel.Visible = pending;
+        _lmApply.Disabled = _lmReset.Disabled = !dirty;
+        if (_lmConfiguringBank)
+        {
+            RefreshBankDraft(dirty, pending);
+            return;
+        }
         _lmCopy.Disabled = pending || dirty || _lmFleet.Length < 2;
         _lmCopyShaft.Disabled = pending || dirty || _lmFleet.Length == 0 || _lmDestinations.Count == 0;
         DistrictHints.Set(_lmCopyShaft, _lmFleet.Length == 0 ? "Install a car in this shaft first." :
@@ -301,8 +338,6 @@ public partial class Main
         _lmAdd.Disabled = pending || dirty || _lmFleet.Length >= TransportSystem.MaxCarsPerShaft || !_lmPurchase.Success;
         _lmRemove.Disabled = pending || dirty || !_lmRemoval.Success;
         _lmService.Disabled = pending || dirty;
-        _lmApply.Visible = _lmReset.Visible = !pending && _lmFleet.Length > 0;
-        _lmConfirm.Visible = _lmCancel.Visible = pending;
         if (_lmFleet.Length == 0)
         {
             if (!pending) FleetNotice("Select Add car to refit this shaft.");
@@ -312,22 +347,8 @@ public partial class Main
         RefreshStandbyControls(pending);
         RefreshFleetCoverage();
         RefreshFleetStopModes(pending);
-        int? marker = ViewedStandby;
-        _lmAll.Disabled = _lmEnds.Disabled = pending || _lmLandings.Length < 2;
-        foreach (var (floor, button) in _lmFloors)
-        {
-            bool served = _lmStops.Contains(floor);
-            string state = floor == marker ? "Standby" : served ? "Served" : "Bypassed";
-            button.Text = (floor == marker ? "S  " : served ? "●  " : "") + FloorName(floor);
-            button.AccessibilityName = $"Floor {FloorName(floor)}, {state}";
-            button.SetPressedNoSignal(served);
-            var active = floor == marker ? _lmBaseBox : _lmServedBox;
-            button.AddThemeStyleboxOverride("pressed", active);
-            button.AddThemeStyleboxOverride("hover_pressed", active);
-            button.Disabled = pending;
-        }
+        RefreshFleetFloors(pending, ViewedStandby);
         if (pending) return;
-        _lmApply.Disabled = _lmReset.Disabled = !dirty;
         if (!dirty) FleetNotice("Arrow keys move between floors. Enter toggles a stop.");
         else
         {
@@ -338,6 +359,23 @@ public partial class Main
             FleetNotice(validation.Success
                 ? cleared + "Apply or reset your draft before selecting another car."
                 : cleared + validation.Message, !validation.Success);
+        }
+    }
+
+    private void RefreshFleetFloors(bool locked, int? marker)
+    {
+        _lmAll.Disabled = _lmEnds.Disabled = locked || _lmLandings.Length < 2;
+        foreach (var (floor, button) in _lmFloors)
+        {
+            bool served = _lmStops.Contains(floor);
+            string state = floor == marker ? "Standby" : served ? "Served" : "Bypassed";
+            button.Text = (floor == marker ? "S  " : served ? "●  " : "") + FloorName(floor);
+            button.AccessibilityName = $"Floor {FloorName(floor)}, {state}";
+            button.SetPressedNoSignal(served);
+            var active = floor == marker ? _lmBaseBox : _lmServedBox;
+            button.AddThemeStyleboxOverride("pressed", active);
+            button.AddThemeStyleboxOverride("hover_pressed", active);
+            button.Disabled = locked;
         }
     }
 
@@ -372,7 +410,7 @@ public partial class Main
     private void SubmitFleetDraft()
     {
         if (!FleetDirty || _lmApply.Disabled || _lmPending != FleetAction.None) return;
-        if (FleetLoss(FleetAction.Save).Length == 0) RunFleetAction(FleetAction.Save);
+        if ((_lmConfiguringBank ? BankChangeWarning() : FleetLoss(FleetAction.Save)).Length == 0) RunFleetAction(FleetAction.Save);
         else OfferFleetAction(FleetAction.Save);
     }
 
@@ -382,6 +420,10 @@ public partial class Main
         if (action == FleetAction.Add && _lmAdd.Disabled) return;
         string notice = action switch
         {
+            FleetAction.Save when _lmConfiguringBank => BankChangeWarning(),
+            FleetAction.BankService when _lmBank.IsOutOfService => $"Restore service to bank {_lmBankId}? Individually suspended cars will stay suspended.",
+            FleetAction.BankService => $"Pause every shaft in bank {_lmBankId}? Riders will exit safely and seek another route.",
+            FleetAction.Maintain => $"Order maintenance for bank {_lmBankId}? Parts cost {Money(Session.LiftServicePrice(false))} on completion.",
             FleetAction.Add when _lmFleet.Length == 0 => $"{Money(_lmPurchase.CostMinor)}   ·   Refit shaft {_lmShaftId} with original stops, Hold and all-day service.",
             FleetAction.Add => $"{Money(_lmPurchase.CostMinor)}   ·   Add a car to shaft {_lmShaftId}? Copy car {_lmCurrent.Slot}’s stops. Start with Hold and all-day service.",
             FleetAction.Remove => $"Remove car {_lmCurrent.Slot} without a refund? Its slot stays available. " + FleetLoss(action),
@@ -412,6 +454,10 @@ public partial class Main
         var game = EditSession();
         var result = action switch
         {
+            FleetAction.Save when _lmConfiguringBank => game.Transport.ConfigureBank(BankDraft()),
+            FleetAction.BankService => _lmBank.IsOutOfService
+                ? game.Transport.SetBankOutOfService(bank, false) : game.TriggerLiftDisruption(bank),
+            FleetAction.Maintain => game.RequestLiftService(bank),
             FleetAction.Save => game.ConfigureCar(bank, car, CurrentDraftStops,
                 FixedStandby, _lmSchedule, _lmStopSchedule, allDayStops: UseAllDayStops,
                 serviceSchedule: _lmServiceSchedule, allDayService: UseAllDayService),
@@ -439,7 +485,8 @@ public partial class Main
         {
             int? next = action == FleetAction.Add ? (int?)result.EntityId : car;
             LoadFleet(_lmBanks.Selected, next);
-            if (action == FleetAction.Copy) previousFocus?.GrabFocus();
+            if (_lmConfiguringBank) _lmBankPicker.GrabFocus();
+            else if (action == FleetAction.Copy) previousFocus?.GrabFocus();
             else if (_lmCars.TryGetValue(_lmCarId, out var selected)) selected.GrabFocus();
             else _lmAdd.GrabFocus();
             Canvas.QueueRedraw();
@@ -449,6 +496,9 @@ public partial class Main
         if (!result.Success) FleetNotice(result.Message, true);
         else FleetNotice(action switch
         {
+            FleetAction.Save when _lmConfiguringBank => $"Bank {bank} settings saved.",
+            FleetAction.BankService => $"Bank {bank} service {(_lmBank.IsOutOfService ? "paused" : "restored")}.",
+            FleetAction.Maintain => result.Message,
             FleetAction.Copy => result.Message,
             FleetAction.Add => $"Car {_lmCurrent.Slot} added to shaft {_lmShaftId}.",
             FleetAction.Remove => $"Car removed from shaft {_lmShaftId}. Its slot is available.",

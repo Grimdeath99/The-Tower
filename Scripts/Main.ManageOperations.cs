@@ -135,7 +135,7 @@ public partial class Main
             foreach (var bank in Session.Transport.Banks.Where(b => b.AvailableCarCount == 0))
             {
                 int id = bank.Definition.Id;
-                body.AddChild(ManageButton("offline-" + id,$"Bank {id} offline · Inspect transport",() => _transportPanel.OpenFor(Session,id)));
+                body.AddChild(ManageButton("offline-" + id,$"Bank {id} offline · Configure bank",() => OpenLiftManagement(id, configureBank: true)));
             }
             body.AddChild(ManageButton("health-reports","View all active tower alerts",OpenAlerts));
         }
@@ -208,7 +208,7 @@ public partial class Main
         body.AddChild(ManageButton("tower-activity", $"Tower Activity  ·  {BoundKey("tower_activity")}", OpenTowerActivity));
         body.AddChild(ManageButton("lift-management", $"Elevator Management  ·  {BoundKey("lift_management")}",
             () => OpenLiftManagement()));
-        RoomNote(body, "Select a car to set stops and standby, change its service or expand the bank.");
+        RoomNote(body, "Use Cars for individual routes and schedules. Choose Configure bank for shared stops, access and maintenance.");
         if (banks.Count == 0)
             RoomNote(body, $"Build your first elevator under Build → Transport or press {BoundKey("elevators")} for bank options.");
         var occupants = Session.Transport.ManagedCars.ToLookup(c => (c.BankId, c.ShaftId));
@@ -243,7 +243,7 @@ public partial class Main
             card.AddChild(Heading($"Bank {bank.Id}  ·  {(bank.ServiceOnly ? "Duty access" : "Public access")}",23));
             RoomNote(card,$"{FloorName(bank.MinFloor)} to {FloorName(bank.MaxFloor)}  ·  {b.AvailableCarCount} / {b.CarCount} cars available");
             card.AddChild(Wrap("Permitted travel  ·  " + string.Join(", ",uses),15,Ink));
-            card.AddChild(ManageButton("bank-policy-" + bank.Id,"Review or change bank access",() => _transportPanel.OpenFor(Session,bank.Id)));
+            card.AddChild(ManageButton("bank-policy-" + bank.Id,"Review or change bank access",() => OpenLiftManagement(bank.Id, configureBank: true)));
             body.AddChild(Surface(card,"10263b",10,8));
         }
         if (!Session.Transport.Banks.Any()) RoomNote(body,"No elevator banks are installed. Access can be configured after a bank is built.");

@@ -21,7 +21,7 @@ General maintenance uses housekeeping permissions as an explicit project extensi
 
 A service depot must be open, staffed and reachable from the entrance by commuting staff. Actual service coverage starts **at that depot**, with the task's duty permissions. A public route from the entrance to a room is insufficient. An upstairs depot can therefore be reachable by a public elevator while its duty network starts upstairs. `DiagnoseServiceAccess` measures connectivity from eligible depots regardless of current workload; assignment separately checks available workers.
 
-The room panel separates public access and duty access from a staffed depot. Transport controls show profile-derived permitted activities; **Service duties only** applies the validated bank command. Person inspection shows current journey purpose. The staff panel identifies staff-commute connectivity. Existing queue lengths, oldest wait and recent boarding-wait samples remain distinct from lifetime completed journeys.
+The room panel separates public access and duty access from a staffed depot. **F10 → Configure bank → Access** lists permitted activities. Choose **Service duties only**, then **Apply** and **Confirm** to change the bank's access. Person inspection shows current journey purpose. The staff panel identifies staff-commute connectivity. Existing queue lengths, oldest wait and recent boarding-wait samples remain distinct from lifetime completed journeys.
 
 ## Profile and safe persistence
 

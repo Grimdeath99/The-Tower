@@ -188,12 +188,18 @@ public partial class Main
         if (Canvas.HasTransportDraft || ActiveTool != "select" || before != Session.Serialize())
             throw new Exception("Escape did not cancel a non-authoritative shaft preview.");
         SetTool("elevator"); await PointerMove(17, 0); await PointerButton(17, 0, true);
-        _transportPanel.OpenFor(Session, 1); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        OpenLiftManagement(1, 1); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await PointerClick(17, 2);
         if (before != Session.Serialize() || Canvas.HasTransportDraft) throw new Exception("A modal panel leaked a construction gesture.");
-        _transportPanel.VerifyCompactCarControl(1); _transportPanel.Hide();
-        var columns = Session.Transport.Cars.Where(car => car.BankId == 1).Select(car => car.X).Distinct().ToArray();
-        if (columns.Length != 1) throw new Exception("Adding a car widened the installation.");
+        if (!LiftManagementOpen || _lmConfiguringBank || _lmBankId != 1 || !_lmAdd.IsVisibleInTree() || _lmAdd.Disabled)
+            throw new Exception("Elevator Management did not offer to add a car to the existing shaft.");
+        var fleet = Session.Transport.Cars.Where(car => car.BankId == 1).ToArray();
+        _lmAdd.EmitSignal(BaseButton.SignalName.Pressed);
+        _lmConfirm.EmitSignal(BaseButton.SignalName.Pressed);
+        _lmWindow.Hide();
+        var expanded = Session.Transport.Cars.Where(car => car.BankId == 1).ToArray();
+        if (fleet.Length == 0 || expanded.Length != fleet.Length + 1 || expanded.Any(car => car.X != fleet[0].X))
+            throw new Exception("Adding a car failed to preserve the installation footprint.");
 
         var sharedLayout = Session.Serialize();
         if (GameSession.Deserialize(Catalog, _rules, _locations, sharedLayout).Serialize() != sharedLayout)

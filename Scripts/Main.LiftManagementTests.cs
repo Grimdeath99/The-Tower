@@ -144,7 +144,64 @@ public partial class Main
         await Click((Button)_liftPicker.FindChild("LiftPickerManage", true, false));
         Check(!LiftPickerOpen && LiftManagementOpen && _lmBanks.ItemCount == 3, "Manage from F9");
         Pick(_lmBanks, 2);
-        Check(_lmCarId == 1 && _lmBankId == 2 && !_lmService.Visible && _lmRemove.Disabled, "Legacy bank controls");
+        Check(_lmCarId == 1 && _lmBankId == 2 && _lmService.Visible && _lmRemove.Disabled, "Legacy bank controls");
+        await Click(_lmBankTab);
+        Check(_lmConfiguringBank && _lmBankPicker.ItemCount == 2 && _lmBankPicker.GetSelectedId() == 2
+            && _lmBankPanel.IsVisibleInTree() && !_lmCopy.Visible && !_lmCoveragePanel.Visible
+            && _lmCapacity.Editable && !_lmAccess.Disabled && _lmMaintain.Disabled, "Bank editor from Cars");
+        await Capture("-bank");
+        string bankStart = Session.Serialize();
+        void SetNumber(LineEdit field, int n)
+        {
+            field.Text = n.ToString();
+            field.EmitSignal(LineEdit.SignalName.TextChanged, field.Text);
+        }
+        SetNumber(_lmCapacity, 257);
+        Check(_lmApply.Disabled && !_lmReset.Disabled && _lmBankPicker.Disabled && _lmCarsTab.Disabled &&
+            _lmBankService.Disabled && _lmRemoveBank.Disabled, "Invalid bank draft should lock unrelated actions");
+        await Click(_lmReset);
+        Check(!FleetDirty && !_lmBankPicker.Disabled && Session.Serialize() == bankStart, "Reset bank settings");
+        _lmCapacity.GrabFocus();
+        await Press(Key.End);
+        Check(_lmCapacity.HasFocus(), "Bank text field lost focus to floor grid");
+        await Press(Key.Tab);
+        Check(_lmTravel.HasFocus(), "Bank field tab order");
+        SetNumber(_lmCapacity, 13);
+        SetNumber(_lmTravel, 4);
+        SetNumber(_lmDoors, 5);
+        await Click(_lmEnds);
+        Activate(_lmFloors[0]);
+        Check(_lmApply.Disabled && Session.Serialize() == bankStart, "Missing shared stop must block Apply");
+        Activate(_lmFloors[0]);
+        await Press(Key.Enter, ctrl: true);
+        Check(_lmConfirm.Visible && !_lmCapacity.Editable && Session.Serialize() == bankStart, "Shared service reduction warning");
+        await Press(Key.Escape);
+        Check(_lmConfiguringBank && FleetDirty && !_lmConfirm.Visible, "Cancel retains bank draft");
+        await Click(_lmApply);
+        await Click(_lmConfirm);
+        Check(!FleetDirty && _lmBank.Definition is { Capacity: 13, TravelTicksPerFloor: 4, DoorTicks: 5 }
+            && _lmCurrent.Stops.SequenceEqual([0, 6]), "Shared settings commit " + _lmNotice.Text);
+        Activate(_lmCarsTab);
+        Activate(_lmFloors[1]);
+        Pick(_lmStandby, 2);
+        Activate(_lmFloors[1]);
+        Check(!FleetDirty && !_lmBankTab.Disabled, "Clearing a temporary standby must unlock the tabs");
+        Activate(_lmBankTab);
+        Activate(_lmAll);
+        Activate(_lmApply);
+        foreach (bool paused in new[] { true, false })
+        {
+            Activate(_lmBankService);
+            Check(_lmConfirm.Visible && _lmBank.IsOutOfService != paused, "Bank service preview");
+            Activate(_lmConfirm);
+            Check(_lmBank.IsOutOfService == paused && !_lmCurrent.Suspended, "Bank vs individual suspension");
+        }
+        Pick(_lmBankPicker, 0);
+        Check(_lmBankId == 1 && !_lmCapacity.Editable && _lmAccess.Disabled && _lmFloors.Count == 28, "Fixed bank");
+        Pick(_lmBankPicker, 1);
+        await Click(_lmCarsTab);
+        Check(!_lmConfiguringBank && _lmCurrent.Capacity == 13 && _lmStops.Count == 7 && _lmCopy.Visible,
+            "Car editor must reload the bank settings");
         Pick(_lmBanks, 1);
         Check(_lmShaftId == 2 && _lmCars.Count == 8 && _lmAdd.Disabled && _lmCars.ContainsKey(Car(8, 2).CarId),
             "Second shaft should have its own slots");
@@ -163,7 +220,7 @@ public partial class Main
         Pick(_lmStandby, 2);
         Check(_lmHold == 1, "Standby choice");
         await Click(_lmFloors[1]);
-        Check(_lmHold == null && _lmStandby.Selected == 0 && _lmCars[1].Disabled && _lmBanks.Disabled
+        Check(_lmHold == null && _lmStandby.Selected == 0 && _lmCars[1].Disabled && _lmBanks.Disabled && _lmBankTab.Disabled
             && Session.Serialize() == saved, "Stop removal should reset standby and only change the draft");
         await Click(_lmReset);
         Check(_lmFloors[1].ButtonPressed && !_lmCars[1].Disabled && _lmHold == null, "Reset");
@@ -262,6 +319,16 @@ public partial class Main
         await Press(Key.Escape);
         await DoubleClick(point);
         Check(LiftManagementOpen && _lmShaftId == 2 && _lmCars.Count == 0, "Empty shaft selection");
+        Activate(_lmBankTab);
+        Check(_lmConfiguringBank && _lmShaftId == 2 && _lmAll.Disabled && _lmFloors.Values.All(b => b.Disabled)
+            && _lmApply.Disabled && _lmSharedHint.Text.Contains("Individual"), "Protect custom routes from empty shaft");
+        Activate(_lmExtent);
+        Check(!LiftManagementOpen && ActiveTool == "extend-elevator" &&
+            Math.Abs(Canvas.CellCenter(12, 27).Y - Canvas.Size.Y * .5f) < 1, "Focus the top handle of a vacant shaft");
+        SetTool("select");
+        OpenLiftManagement(1, shaftId: 2, configureBank: true);
+        Activate(_lmCarsTab);
+        Check(_lmVacancy.Visible && _lmShaftId == 2, "Switching tabs lost the empty shaft");
         await Click(_lmAdd);
         await Press(Key.Enter, ctrl: true);
         Check(_lmShaftId == 2 && Car(1, 2).Stops.Length == 28 && _lmCars.Count == 1 && _lmCurrent.Slot == 1,
@@ -276,6 +343,14 @@ public partial class Main
         Check(!_lmFloors[27].HasFocus(), "Page up");
         await Press(Key.Home);
         Check(_lmFloors[0].HasFocus(), "Home");
+        Activate(_lmBankTab);
+        Pick(_lmBankPicker, 1);
+        await Layout();
+        _lmAccess.GrabFocus();
+        await Press(Key.Tab);
+        await Capture("-bank-compact");
+        Check(_lmExtent.HasFocus() && _lmScroll.GetGlobalRect().Encloses(_lmExtent.GetGlobalRect()),
+            $"Scaled bank focus {_lmWindow.GuiGetFocusOwner()?.Name}, extent {_lmExtent.GetGlobalRect()} in {_lmScroll.GetGlobalRect()}");
         await Press(Key.Escape);
         PreviewSizing(_appliedSizing);
         await Layout();

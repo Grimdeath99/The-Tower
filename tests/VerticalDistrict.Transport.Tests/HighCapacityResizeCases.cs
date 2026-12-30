@@ -30,10 +30,20 @@ internal static class HighCapacityResizeCases
                     bank with { Capacity = bank.Capacity + 1 }, bank with { DoorTicks = bank.DoorTicks + 1 },
                     bank with { TravelTicksPerFloor = bank.TravelTicksPerFloor + 1 }, bank with { AdditionalShafts = [] }
                 })
-                    Check(!t.ConfigureBank(invalid).Success, "Bank edits accepted an unsupported stop or equipment change.");
+                {
+                    var rejected = t.PreviewBankConfiguration(invalid);
+                    Check(!rejected.Success && rejected == t.ConfigureBank(invalid),
+                        "Preview and commit must reject unsupported stops and equipment changes alike.");
+                }
                 Check(before == JsonSerializer.Serialize(t.CaptureSnapshot()), "A rejected bank edit changed the fleet.");
 
-                Good(t.ConfigureBank(bank with { Stops = [5, 0, 3] }));
+                var draft = bank with { Stops = [5, 0, 3] };
+                var cash = world.CashMinor;
+                var preview = t.PreviewBankConfiguration(draft);
+                Good(preview);
+                Check(preview.CostMinor == 0 && world.CashMinor == cash && draft.Stops.SequenceEqual([5, 0, 3])
+                    && before == JsonSerializer.Serialize(t.CaptureSnapshot()), "A bank preview changed the fleet, funds or draft.");
+                Good(t.ConfigureBank(draft));
                 Good(t.AddManagedCar(1, 2));
                 t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
                 bank = t.Banks.Single().Definition;
@@ -45,11 +55,13 @@ internal static class HighCapacityResizeCases
 
                 var sharedEdit = bank with { Stops = [0, 5] };
                 Good(t.ConfigureCar(1, 2, [0, 4]));
-                Check(!t.ConfigureBank(sharedEdit).Success && t.Cars.Single(c => c.CarId == 2).Stops.SequenceEqual([0, 4]),
+                Check(!t.PreviewBankConfiguration(sharedEdit).Success && !t.ConfigureBank(sharedEdit).Success
+                    && t.Cars.Single(c => c.CarId == 2).Stops.SequenceEqual([0, 4]),
                     "A bank edit replaced a custom car route.");
                 var plan = new StopSchedule(bank.Stops, bank.Stops, bank.Stops, bank.Stops);
                 Good(t.ConfigureCar(1, 2, bank.Stops, null, stopSchedule: plan));
-                Check(!t.ConfigureBank(sharedEdit).Success && t.Cars.Single(c => c.CarId == 2).StopSchedule != null,
+                Check(!t.PreviewBankConfiguration(sharedEdit).Success && !t.ConfigureBank(sharedEdit).Success
+                    && t.Cars.Single(c => c.CarId == 2).StopSchedule != null,
                     "A bank edit replaced a timed route.");
             }));
 

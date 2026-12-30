@@ -20,7 +20,8 @@ public partial class Main
     private ScrollContainer _lmScroll = null!, _lmGridScroll = null!, _lmCarScroll = null!;
     private GridContainer _lmList = null!;
     private Control _lmRouteBody = null!, _lmVacancy = null!;
-    private Control _lmFleetPanel = null!, _lmPill = null!, _lmPickerBar = null!;
+    private Control _lmFleetPanel = null!, _lmPill = null!, _lmStandbyPanel = null!;
+    private GridContainer _lmPickerBar = null!;
     private readonly StyleBoxFlat _lmStopBox = CompactStopBox("12304c", "426586"),
         _lmServedBox = CompactStopBox("154f72", "5fc9f7"), _lmBaseBox = CompactStopBox("155451", "66d6ba");
 
@@ -120,23 +121,39 @@ public partial class Main
         _lmScroll.AddChild(content);
         _lmEmpty = Wrap("No elevator banks yet. Choose Build → Transport and drag an elevator between two floors.", 18, Muted);
         content.AddChild(_lmEmpty);
+        _lmPickerBar = new GridContainer { Columns = 2 };
+        _lmPickerBar.AddThemeConstantOverride("h_separation", 12);
+        _lmPickerBar.AddThemeConstantOverride("v_separation", 8);
+        _lmCarsTab = FleetButton("Cars", "Cars", () => SwitchFleetTab(false));
+        _lmBankTab = FleetButton("ConfigureBank", "Configure bank", () => SwitchFleetTab(true));
+        _lmPickerBar.AddChild(FleetModeButtons(_lmCarsTab, _lmBankTab));
         var bankLine = Row(12);
-        bankLine.AddChild(Text("SHAFT", 14, Accent));
+        bankLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lmBanks = FleetChoice("Shafts", "Elevator shaft");
         _lmBanks.ItemSelected += index =>
         {
             if (!FleetLocked && index >= 0) LoadFleet((int)index, null);
         };
         bankLine.AddChild(_lmBanks);
+        _lmBankPicker = FleetChoice("Banks", "Elevator bank");
+        _lmBankPicker.ItemSelected += index =>
+        {
+            if (FleetLocked || index < 0) return;
+            int id = _lmBankPicker.GetItemId((int)index);
+            if (_lmBankId != id) LoadFleet(_lmShafts.FindIndex(e => e.BankId == id), null);
+        };
+        bankLine.AddChild(_lmBankPicker);
         _lmCash = Text("", 16, new("90ebbf"));
         bankLine.AddChild(_lmCash);
-        content.AddChild(_lmPickerBar = bankLine);
+        _lmPickerBar.AddChild(bankLine);
+        content.AddChild(_lmPickerBar);
 
         _lmWorkspace = new GridContainer { Columns = 2, SizeFlagsVertical = SizeFlags.ExpandFill };
         _lmWorkspace.AddThemeConstantOverride("h_separation", 12);
         _lmWorkspace.AddThemeConstantOverride("v_separation", 12);
         content.AddChild(_lmWorkspace);
         BuildFleetList();
+        BuildBankSettings();
         BuildFleetStops();
 
         var coverage = Column(6);
@@ -157,7 +174,11 @@ public partial class Main
         _lmFoot.AddChild(_lmNotice);
         var controls = Row(8);
         controls.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        _lmReset = FleetButton("Reset", "Reset", ResetFleetCar);
+        _lmReset = FleetButton("Reset", "Reset", () =>
+        {
+            if (_lmConfiguringBank) ResetBankDraft();
+            else ResetFleetCar();
+        });
         _lmApply = FleetButton("Apply", "Apply", SubmitFleetDraft, true);
         _lmCancel = FleetButton("Cancel", "Cancel", CancelFleetAction);
         _lmConfirm = FleetButton("Confirm", "Confirm", () => RunFleetAction(_lmPending), true);
@@ -214,12 +235,7 @@ public partial class Main
         routePanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lmWorkspace.AddChild(routePanel);
         var overview = Row(12);
-        _lmImage = new TextureRect
-        {
-            CustomMinimumSize = new(115, 58), TextureFilter = TextureFilterEnum.Nearest,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize
-        };
-        overview.AddChild(_lmImage);
+        overview.AddChild(_lmImage = FleetPicture());
         var summary = Column(3);
         summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _lmCarTitle = Heading("", 22);
@@ -229,6 +245,7 @@ public partial class Main
         summary.AddChild(_lmRouteInfo);
         overview.AddChild(summary);
         BuildFleetStopModes(route, overview);
+        route.AddChild(_lmBankHeader);
 
         var tools = Row(8);
         _lmStopCount = Wrap("", 16, Accent);
@@ -250,11 +267,20 @@ public partial class Main
         _lmGrid.AddThemeConstantOverride("v_separation", 6);
         _lmGridScroll.AddChild(_lmGrid);
         route.AddChild(_lmGridScroll);
-        route.AddChild(Wrap("●  Served      S  Standby      Unmarked  Bypassed", 14, Accent));
-        BuildFleetStandby(route);
+        var standby = Column(8);
+        route.AddChild(_lmStandbyPanel = standby);
+        standby.AddChild(Wrap("●  Served      S  Standby      Unmarked  Bypassed", 14, Accent));
+        BuildFleetStandby(standby);
         _lmHelp = Wrap("", 14, Muted);
-        route.AddChild(_lmHelp);
+        standby.AddChild(_lmHelp);
+        route.AddChild(_lmBankEquipment);
     }
+
+    private static TextureRect FleetPicture() => new()
+    {
+        CustomMinimumSize = new(115, 58), TextureFilter = TextureFilterEnum.Nearest,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize
+    };
 
     private void FitLiftManagement()
     {
@@ -262,13 +288,14 @@ public partial class Main
         var width = _lmWindow.Size.X / _lmWindow.ContentScaleFactor;
         float unit = width / UiTextFactor;
         _lmWorkspace.Columns = unit < 920 ? 1 : 2;
+        _lmPickerBar.Columns = unit < 720 ? 1 : 2;
         _lmList.Columns = unit < 430 ? 1 : 2;
-        _lmFleetPanel.CustomMinimumSize = new(_lmWorkspace.Columns == 1 ? 0 : 418 * UiTextFactor, 0);
+        _lmBankPanel.CustomMinimumSize = _lmFleetPanel.CustomMinimumSize = new(_lmWorkspace.Columns == 1 ? 0 : 418 * UiTextFactor, 0);
         _lmFoot.Columns = unit < 670 ? 1 : 2;
         _lmActions.Columns = unit < 330 ? 1 : 2;
         _lmCash.Visible = unit >= 560;
         bool reviewing = _lmCopyReview.Visible;
-        _lmHeader.Vertical = unit < 675 && !reviewing;
+        _lmHeader.Vertical = unit < 675 && !reviewing && !_lmConfiguringBank;
         _lmPill.Visible = unit >= 880 || reviewing && unit >= 540;
         _lmCopy.Text = unit < 420 ? "Copy to cars" : "Copy to all cars";
         _lmCopy.AccessibilityName = "Copy to all cars";
@@ -280,7 +307,7 @@ public partial class Main
         _lmClose.Text = reviewing || unit < 775 ? "Close" : "Close  ·  Esc";
         _lmHeading.Text = reviewing && _lmAcrossShafts ? "Copy to shafts" :
             unit < 395 || unit is >= 675 and < 760 ? "Elevators" : "Elevator Management";
-        _lmImage.Visible = unit >= 440;
+        _lmBankImage.Visible = _lmImage.Visible = unit >= 440;
         FitFleetStandby();
         FitFleetGrid();
     }

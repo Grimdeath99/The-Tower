@@ -202,6 +202,16 @@ public partial class Main
 
     internal void ManageCar(CarView car) => OpenLiftManagement(car.BankId, car.CarId);
 
+    private void StartTransportTool(string tool, int? bankId, int? shaftX = null)
+    {
+        SetTool(tool);
+        if (bankId is not int id || Session.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id) is not { } bank) return;
+        // Extent handles belong to shafts, even when every car has been removed.
+        var d = bank.Definition;
+        int floor = tool == "extend-elevator" ? d.MaxFloor : d.MinFloor;
+        Canvas.Pan(new Vector2(Canvas.Size.X * .5f, Canvas.Size.Y * .5f) - Canvas.CellCenter(shaftX ?? d.X, floor));
+    }
+
     internal bool ManageElevatorAt(int x, int floor)
     {
         if (ElevatorOrMachineryAt(x, floor) is not { } bank || !ShowShaft(bank.Definition.Id)) return false;

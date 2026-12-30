@@ -47,7 +47,7 @@ Both models use the same placement rules as ordinary public elevators.
 
 Select a car and choose **Edit extent**, or open **Build → Transport → Edit shaft extent**. Drag the **TOP** or **BOTTOM** handle to a supported floor. All shafts in the bank extend together. Each added level costs **$2,400 per Large Capacity shaft** or **$3,400 per Express Large Capacity shaft**. The machinery moves automatically.
 
-Existing cars keep their routes. Click a floor marked **×** in the inspector to enable it. Click again to skip it. Both models can serve consecutive floors. When cars share the bank route, a click changes every car. You can also choose **Configure bank → Serve all landings** and apply the change.
+Existing cars keep their routes. Click a floor marked **×** in the inspector to enable it. Click again to skip it. Both models can serve consecutive floors. When cars share the bank route, a click changes every car. You can also choose **F10 → Configure bank → All floors** and apply the change.
 
 For individual routes, the inspector shows which car and period you are editing. A click changes only that selection. Use **F10** to edit other periods or cars.
 
@@ -74,7 +74,7 @@ Increase **Cars per shaft** to eight and compare the preview. From G to 25 the t
 
 Use **Inspect transport** to check a shaft, or double-click a numbered car to see its riders, stops and queue. The crowd marker appears during boarding when at least three quarters of the seats are occupied. Bypassed floors have no doors. For a transfer, make sure both banks stop at the same accessible landing.
 
-- **Power.** Four enabled express cars draw 152 kW. If the grid cannot supply them all, expand supply or use **Configure bank** to pause individual cars. A paused or unpowered car stops accepting riders. Passengers leave at the current landing during boarding or at the next served stop during travel and seek a new route.
+- **Power.** Four enabled express cars draw 152 kW. If the grid cannot supply them all, expand supply or use **F10 → Cars → Suspend car** to pause individual cars. A paused or unpowered car stops accepting riders. Passengers leave at the current landing during boarding or at the next served stop during travel and seek a new route.
 - **Costs.** Every installed car incurs upkeep at midnight, including paused and unpowered cars. Electricity is billed separately. Construction is a one-time expense.
 - **Service.** Inspect the shaft for condition and [maintenance and removal options](DEMOLITION.md#maintain-an-elevator). Press **F10** for [Elevator Management](ELEVATOR_MANAGEMENT.md) to edit stops and standby, add cars, suspend service or remove an empty car. Removing a car keeps its shaft for a lower-cost refit.
 - **Saves.** Normal tower saves keep the bank, passengers and progress of each car. Keep a separate save if you plan to return to an older version of the game.

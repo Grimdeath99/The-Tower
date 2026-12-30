@@ -66,7 +66,9 @@ public partial class Main
     {
         _transportPanel = new TransportPanel(); AddChild(_transportPanel); _managementWindows.Add(_transportPanel);
         _transportPanel.Changed += message => { EditSession(); SetStatus(message); Refresh(); };
-        _transportPanel.ConstructionRequested += tool => { SetTool(tool); if (SelectedBankId is { } bank) Canvas.FocusBank(bank); };
+        _transportPanel.ConstructionRequested += (tool, bankId) => StartTransportTool(tool, bankId);
+        _transportPanel.ConfigureBankRequested += bankId =>
+            Callable.From(() => OpenLiftManagement(bankId, configureBank: true)).CallDeferred();
         BuildDemolitionDialog();
         BuildManageEdits();
         BuildPeopleBrowser();
@@ -132,7 +134,7 @@ public partial class Main
     private void OpenNewGame() => _newGame.PopupCentered();
     private void OpenSelectedFacility()
     {
-        if (SelectedBankId is { } bankId) { _transportPanel.OpenFor(Session, bankId, SelectedCarId ?? 1); return; }
+        if (SelectedBankId is { } bankId) { OpenLiftManagement(bankId, SelectedCarId, configureBank: true); return; }
         if (SelectedId is not { } id || Session.OperationFor(id) is not { } op) return;
         if (World.Rooms.FirstOrDefault(r => r.Id == id) is { } roomAt && UtilityCatalog.IsRoom(roomAt.DefinitionId))
         { OpenUtilityControls(id); return; }

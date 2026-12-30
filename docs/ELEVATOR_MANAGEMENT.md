@@ -14,6 +14,19 @@ Give each car its own [daily passenger stops](#passenger-stops-by-time) and [sta
 
 ![Two adjacent shafts at G with eight numbered cars in each](lift-management-bands.png)
 
+## Configure bank
+
+Press **F10 → Configure bank** or select a shaft in the tower and choose **Configure bank** in its inspector. The picker lists each bank once. Switch back to **Cars** to return to the same shaft and car.
+
+![Configure bank in Elevator Management with shared stops, equipment settings, public access and maintenance](lift-management-bank.png)
+
+- Under **Shared stops**, choose at least two floors for every shaft in the bank. You can also use **All floors** or **Endpoints**. If cars have individual routes or timed stops, the grid shows the bank defaults and stays locked. Edit those routes under **Cars**.
+- Use **Car settings** to set seats per car, travel time per floor and door time. **Access** shows which journeys can use the bank. High-capacity models have fixed equipment and access.
+- Switching an express or deluxe bank to **Service duties only** converts it to a service elevator. Switching back to public access makes it a local elevator.
+- **Apply** validates the whole bank. Review any loss of stops or change in access before confirming. **Reset** discards your edits. Apply or reset before switching tabs or banks.
+- **Pause service** affects the whole bank. Close the window and run the clock to let cars land and unload before editing. **Restore service** keeps individually suspended cars suspended. A faulted bank needs repairs first.
+- **Maintenance** shows equipment condition, the cost of parts and any work in progress. **Edit extent** takes you to the shaft handle in the tower. **Remove bank** opens the [demolition review](DEMOLITION.md).
+
 ## Copy to shafts
 
 1. Open **F10** and choose the source shaft. To use one car as a template, select it. **Apply** or **Reset** any pending edits.
@@ -190,7 +203,7 @@ These choices fit the routes above. You can mix scheduled and all-day cars, incl
 - **Direct edits to all-day stops** require a stationary car with no riders or assigned queue. Keep at least two distinct landings, including the car's current floor. To drop the current floor, first apply a different standby floor, then run the tower until the car gets there.
 - If a **floor is missing**, check that the shaft reaches it and has a supported landing there. You can [extend either high-capacity model](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops) and enable consecutive stops.
 - **Standby** can change during a trip. It preserves riders, assignments and elapsed travel time. A returning car finishes its current segment before responding to a new call. It skips empty door cycles. Hold position cancels further automatic returns.
-- **Suspend car** lets a high-capacity car clear safely. Confirm, close the panel and advance time. Riders get off at a safe landing and waiting passengers seek another route. Choose **Resume car** after editing. Suspension stops power demand and keeps daily upkeep. A power outage also lets a moving car finish its current segment.
+- **Suspend car** lets one car clear safely. Confirm, close the panel and advance time. Riders get off at a safe landing and waiting passengers seek another route. Choose **Resume car** after editing. Suspension stops power demand and keeps daily upkeep. A power outage also lets a moving car finish its current segment.
 - **Remove car** requires a stopped, empty car without assigned passengers. Leave at least one car in the bank. Use [demolition](DEMOLITION.md) to remove a whole bank.
 
 ## Add or replace cars

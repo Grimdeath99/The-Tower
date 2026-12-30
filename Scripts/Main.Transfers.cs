@@ -16,13 +16,24 @@ public partial class Main
             throw new Exception("Transfer scenario did not use both coordinated cars for real workers.");
         var before = Session.Serialize();
         SelectBank(1, 2); Canvas.FocusBank(1, 2); OpenSelectedFacility();
-        if (!BlocksWorldInput || secondCar is not { ShaftId: 2, Slot: 1 } ||
+        if (!BlocksWorldInput || !LiftManagementOpen || !_lmConfiguringBank || _lmBankId != 1 ||
+            _lmShaftId != 2 || _lmCarId != 2 || secondCar is not { ShaftId: 2, Slot: 1 } ||
             !_inspector.Text.Contains("CAR 1") || !_inspector.Text.Contains("Shaft 2 · bay 29"))
             throw new Exception("Additional-car inspection did not identify its physical shaft.");
         await CaptureManagementView("transport-bank");
         if (Session.Serialize() != before) throw new Exception("Bank inspection changed paused authoritative state.");
-        _transportPanel.VerifyCarControls(1, 2);
-        _transportPanel.Hide();
+        _lmCarsTab.EmitSignal(BaseButton.SignalName.Pressed);
+        if (_lmConfiguringBank || _lmBankId != 1 || _lmShaftId != 2 || _lmCarId != 2 ||
+            !_lmService.IsVisibleInTree() || _lmService.Disabled)
+            throw new Exception("Car controls did not retain the selected shaft and car.");
+        foreach (bool suspended in new[] { true, false })
+        {
+            _lmService.EmitSignal(BaseButton.SignalName.Pressed);
+            _lmConfirm.EmitSignal(BaseButton.SignalName.Pressed);
+            if (Session.Transport.Cars.Single(c => c.BankId == 1 && c.CarId == 2).IsOutOfService != suspended)
+                throw new Exception("Elevator Management failed to change service for the selected car.");
+        }
+        _lmWindow.Hide();
         var saved = Session.Serialize(); Session = GameSession.Deserialize(Catalog, _rules, _locations, saved);
         if (Session.Serialize() != saved) throw new Exception("Coordinated-car state changed when loading through the game adapter.");
         for (var second = 0; second < 1800 && !Session.Transport.Journeys.Any(j => j.State == JourneyState.Waiting && j.BankId == 2); second++) Session.Step();

@@ -101,6 +101,12 @@ public partial class Main
         var replacement = DraftBank(new("elevator", lift, 0, top));
         Build(Session.Transport.InstallBank(replacement));
         Check(InspectTransportAt(lift, 2), "Inspect replacement bank");
+        OpenLiftManagement(replacement.Id, configureBank: true);
+        await Click(_lmRemoveBank);
+        Check(!LiftManagementOpen && _pendingTransportDemolition?.Offer.BankId == replacement.Id,
+            "Bank editor did not open the demolition review");
+        await Click(_demolitionConfirm.GetCancelButton());
+        Check(ElevatorAt(lift, 2) != null && SelectedBankId == replacement.Id, "Cancel bank removal");
         await Layout();
         await ClickPlacementControl(_demolishSelection);
         Check(_pendingTransportDemolition?.Offer.BankId == replacement.Id, "Inspector bank removal missing");
