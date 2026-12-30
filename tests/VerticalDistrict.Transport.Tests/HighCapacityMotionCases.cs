@@ -59,9 +59,12 @@ internal static class HighCapacityMotionCases
                 Check(system.Cars.Single().RemainingTicks == rules.DefaultDoorTicks, "Incorrect door duration.");
                 Until(system, () => system.Cars.Single().State == CarState.Traveling);
                 system = TransportSystem.RestoreSnapshot(world, system.CaptureSnapshot(), rules);
-                Check(system.Cars.Single().RemainingTicks == 5 * rules.DefaultTravelTicksPerFloor,
-                    "The car did not travel directly to the requested floor at the tower's speed.");
+                Check(system.Cars.Single().RemainingTicks == (spec.Express ? 2 : 1) * rules.DefaultTravelTicksPerFloor
+                    && system.NextPassengerStop(1, 1) == (5, true), "Unexpected first segment or passenger stop.");
+                long departure = system.CurrentTick;
                 Until(system, () => system.JourneyFor(1)?.State == JourneyState.Arrived);
+                Check(system.CurrentTick - departure == 5 * rules.DefaultTravelTicksPerFloor + rules.DefaultDoorTicks + 1,
+                    "An unused landing delayed the trip.");
                 Pass(system.RemoveBank(1));
             }));
 
@@ -81,8 +84,8 @@ internal static class HighCapacityMotionCases
                 Pass(system.RequestJourney(1, -1, 10, 3, 10));
                 Until(system, () => system.Cars.Single() is { State: CarState.Traveling, DrawFloor: 2 });
                 var car = system.Cars.Single();
-                Check(car is { Floor: -1, TargetFloor: 3, PassengerCount: 1 },
-                    "A car stopped at an unrequested lobby or in the open atrium.");
+                Check(car is { Floor: 0, TargetFloor: 3, PassengerCount: 1 } && system.NextPassengerStop(1, 1) == (3, true),
+                    "The segment across the open atrium must run from the lobby to floor 3.");
                 system = Reload(world, system);
                 Until(system, () => system.JourneyFor(1)?.State == JourneyState.Arrived);
                 Check(system.JourneyFor(1) is { State: JourneyState.Arrived, Floor: 3 },
@@ -117,8 +120,9 @@ internal static class HighCapacityMotionCases
                     }
                     var car = system.Cars.Single();
                     var normal = ordinary.Cars.Single();
-                    Check((car.State, car.TargetFloor, car.DrawFloor, car.RemainingTicks) ==
-                        (normal.State, normal.TargetFloor, normal.DrawFloor, normal.RemainingTicks),
+                    Check(car.State == normal.State && Math.Abs(car.DrawFloor - normal.DrawFloor) < 1e-9 &&
+                        (car.State == CarState.Traveling ? system.NextPassengerStop(1, 1) == (normal.TargetFloor, true) :
+                            car.RemainingTicks == normal.RemainingTicks),
                         $"Unexpected movement or door phase at tick {system.CurrentTick}.");
                     if (!loaded && car.State == CarState.Closing)
                     {
@@ -153,10 +157,11 @@ internal static class HighCapacityMotionCases
                 Until(system, () => system.Cars.Single().PassengerCount == 1);
                 Pass(system.RequestJourney(2, 5, x, 15, x));
                 Until(system, () => system.Cars.Single().State == CarState.Traveling);
-                Check(system.Cars.Single().TargetFloor == 5, "A waiting passenger was bypassed.");
+                Check(system.NextPassengerStop(1, 1) == (5, false), "A waiting passenger was bypassed.");
                 Until(system, () => system.Cars.Single().PassengerCount == 2);
                 Until(system, () => system.Cars.Single().State == CarState.Traveling);
-                Check(system.Cars.Single() is { Floor: 5, TargetFloor: 15 }, "The car stopped at an unused landing.");
+                Check(system.Cars.Single().Floor == 5 && system.NextPassengerStop(1, 1) == (15, true),
+                    "The car planned a stop at an unused landing.");
                 Advance(system, 100);
                 Check(system.Journeys.All(j => j.State == JourneyState.Arrived), "An en-route pickup lost a rider.");
             }));

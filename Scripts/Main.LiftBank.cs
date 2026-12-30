@@ -9,12 +9,12 @@ public partial class Main
     private Control _lmBankPanel = null!, _lmBankHeader = null!, _lmBankEquipment = null!;
     private OptionButton _lmBankPicker = null!, _lmAccess = null!;
     private OptionButton ActiveFleetPicker => _lmConfiguringBank ? _lmBankPicker : _lmBanks;
-    private LineEdit _lmCapacity = null!, _lmTravel = null!, _lmDoors = null!;
+    private LineEdit _lmTravel = null!, _lmDoors = null!;
     private Button _lmCarsTab = null!, _lmBankTab = null!, _lmBankService = null!, _lmMaintain = null!;
     private Button _lmExtent = null!, _lmRemoveBank = null!;
     private Label _lmBankTitle = null!, _lmBankStatus = null!, _lmBankSummary = null!, _lmAccessInfo = null!;
     private Label _lmSettingsHint = null!, _lmExtentInfo = null!, _lmSharedHint = null!, _lmCondition = null!;
-    private Label _lmBankActivity = null!;
+    private Label _lmBankActivity = null!, _lmCapacity = null!;
     private TextureRect _lmBankImage = null!;
     private ProgressBar _lmConditionBar = null!;
     private bool _lmCanRemoveBank, _lmCanMaintain, _lmBankFaulted;
@@ -37,22 +37,31 @@ public partial class Main
         settings.AddChild(new HSeparator());
         settings.AddChild(Text("CAR SETTINGS", 14, Accent));
         var fields = Row(8);
-        LineEdit Number(string name, string label)
+        void Field(string label, Control value)
         {
             var column = Column(5);
             column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             column.AddChild(Wrap(label, 15, Muted));
+            column.AddChild(value);
+            fields.AddChild(column);
+        }
+        LineEdit Number(string name, string label)
+        {
             var value = new LineEdit
             {
                 Name = name, MaxLength = 3, SelectAllOnFocus = true, Alignment = HorizontalAlignment.Center,
                 CustomMinimumSize = new(0, 38), AccessibilityName = label
             };
             value.TextChanged += _ => RefreshFleetDraft();
-            column.AddChild(value);
-            fields.AddChild(column);
+            Field(label, value);
             return value;
         }
-        _lmCapacity = Number("BankCapacity", "Seats per car");
+        _lmCapacity = Heading("", 20);
+        _lmCapacity.Name = "BankCapacity";
+        _lmCapacity.HorizontalAlignment = HorizontalAlignment.Center;
+        _lmCapacity.VerticalAlignment = VerticalAlignment.Center;
+        _lmCapacity.CustomMinimumSize = new(0, 38);
+        Field("Seats per car", _lmCapacity);
         _lmTravel = Number("BankTravel", "Sec / floor");
         _lmDoors = Number("BankDoors", "Door seconds");
         settings.AddChild(fields);
@@ -61,6 +70,7 @@ public partial class Main
         _lmAccess = FleetChoice("BankAccess", "Bank access");
         _lmAccess.AddItem("Public access");
         _lmAccess.AddItem("Service duties only");
+        _lmAccess.AddItem("Maintenance / freight");
         _lmAccess.ItemSelected += _ => RefreshFleetDraft();
         settings.AddChild(_lmAccess);
         settings.AddChild(_lmAccessInfo = Wrap("", 15, Ink));
@@ -157,8 +167,10 @@ public partial class Main
         if (model != null && Session.InspectLargeBank(d.Id) is { } report)
             _lmBankActivity.Text += $"\n{report.EnabledPower} kW supplied   ·   {Money(report.DailyUpkeepMinor)}/day";
         _lmBankService.Text = _lmBank.IsOutOfService ? "Restore service" : "Pause service";
+        _lmCapacity.Text = d.Capacity.ToString();
+        _lmCapacity.AccessibilityName = $"{d.Capacity} seats per car";
         _lmSettingsHint.Text = _lmFixedEquipment ? "This model has fixed capacity, timing and access."
-            : "1–256 seats per car and 1–120 seconds for each timing.";
+            : "Seats per car are fixed. Set each timing to 1–120 seconds.";
         long cost = model?.ShaftLevelMinor ?? World.Catalog.FloorConstructionCostMinor;
         _lmExtentInfo.Text = $"{FloorName(d.MinFloor)} – {FloorName(d.MaxFloor)}   ·   Machinery on {FloorName(d.MachineryFloor)}" +
             $"\nExtension costs {Money(cost)} per floor per shaft.";
@@ -177,35 +189,36 @@ public partial class Main
     private void ResetBankDraft()
     {
         var d = _lmBank.Definition;
-        _lmCapacity.Text = d.Capacity.ToString();
         _lmTravel.Text = d.TravelTicksPerFloor.ToString();
         _lmDoors.Text = d.DoorTicks.ToString();
-        _lmAccess.Select(d.ServiceOnly ? 1 : 0);
+        _lmAccess.Select(BankAccessIndex(d));
         _lmStops.Clear();
         _lmStops.UnionWith(d.Stops);
         RefreshFleetDraft();
     }
 
     private static int BankNumber(LineEdit field) => int.TryParse(field.Text, out int value) ? value : 0;
+    private static int BankAccessIndex(BankDefinition d) => d.TypeId == "freight" ? 2 : d.ServiceOnly ? 1 : 0;
 
     private bool BankDraftChanged()
     {
         var d = _lmBank.Definition;
         return !_lmStops.SetEquals(d.Stops) || !_lmFixedEquipment &&
-            (BankNumber(_lmCapacity) != d.Capacity || BankNumber(_lmTravel) != d.TravelTicksPerFloor ||
-             BankNumber(_lmDoors) != d.DoorTicks || (_lmAccess.Selected == 1) != d.ServiceOnly);
+            (BankNumber(_lmTravel) != d.TravelTicksPerFloor ||
+             BankNumber(_lmDoors) != d.DoorTicks || _lmAccess.Selected != BankAccessIndex(d));
     }
 
     private BankDefinition BankDraft()
     {
         var d = _lmBank.Definition with { Stops = [.. _lmStops] };
         if (_lmFixedEquipment) return d;
-        bool service = _lmAccess.Selected == 1;
+        bool service = _lmAccess.Selected != 0;
         return d with
         {
-            Capacity = BankNumber(_lmCapacity), TravelTicksPerFloor = BankNumber(_lmTravel),
+            TravelTicksPerFloor = BankNumber(_lmTravel),
             DoorTicks = BankNumber(_lmDoors), ServiceOnly = service,
-            TypeId = service == d.ServiceOnly ? d.TypeId : service ? "service" : "local"
+            TypeId = _lmAccess.Selected == BankAccessIndex(d) ? d.TypeId :
+                _lmAccess.Selected == 2 ? "freight" : service ? "service" : "local"
         };
     }
 
@@ -213,10 +226,12 @@ public partial class Main
     {
         var d = _lmBank.Definition;
         var messages = new List<string>();
-        if ((_lmAccess.Selected == 1) != d.ServiceOnly)
-            messages.Add(d.ServiceOnly ? "Switch to public access? Duty routes may be lost." :
-                d.TypeId is "express" or "deluxe" ? $"Convert this {d.TypeId} bank to service only? Switching back gives it local service."
-                : "Switch to service duties only? Public routes may be lost.");
+        if (_lmAccess.Selected != BankAccessIndex(d))
+        {
+            string effect = d.TypeId is "express" or "deluxe" ? $"This replaces the {d.TypeId} model. Switching back gives it local service."
+                : _lmAccess.Selected == 0 ? "Duty routes may be lost." : d.ServiceOnly ? "Staff routes may change." : "Public routes may be lost.";
+            messages.Add($"Switch to {_lmAccess.Text.ToLowerInvariant()}? {effect}");
+        }
         var removed = d.Stops.Except(_lmStops).ToArray();
         if (removed.Length > 0)
         {
@@ -251,19 +266,19 @@ public partial class Main
         _lmBankService.Disabled = locked || _lmBankFaulted;
         _lmMaintain.Disabled = locked || !_lmCanMaintain;
         _lmRemoveBank.Disabled = locked || !_lmCanRemoveBank;
-        _lmCapacity.Editable = _lmTravel.Editable = _lmDoors.Editable = !pending && !_lmFixedEquipment;
+        _lmTravel.Editable = _lmDoors.Editable = !pending && !_lmFixedEquipment;
         _lmAccess.Disabled = pending || _lmFixedEquipment;
-        var family = _lmAccess.Selected == 1 ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
+        var proposed = BankDraft();
         var rules = Session.Transport.Ruleset;
         _lmAccessInfo.Text = string.Join("   ·   ", Enum.GetValues<TransportActivity>()
-            .Where(a => rules.Allows(a, family)).Select(TransportRuleset.ActivityName));
+            .Where(a => rules.Allows(a, proposed)).Select(TransportRuleset.ActivityName));
         _lmStopCount.Text = $"{_lmStops.Count} / {_lmLandings.Length} stops";
         RefreshFleetFloors(pending || _lmIndividualRoutes, null);
         if (pending) return;
         if (!dirty) FleetNotice("Bank settings apply to all shafts. Cars must be stopped and empty to save changes.");
         else
         {
-            var validation = Session.Transport.PreviewBankConfiguration(BankDraft());
+            var validation = Session.Transport.PreviewBankConfiguration(proposed);
             _lmApply.Disabled = !validation.Success;
             FleetNotice(validation.Success ? "Apply or reset your changes before leaving this bank." : validation.Message, !validation.Success);
         }

@@ -97,9 +97,10 @@ public partial class Main
 
     private string FleetBankName(BankDefinition d, ShaftDefinition? shaft = null, bool twoLines = false)
     {
-        string type = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.ServiceOnly ? "Service elevator" : d.TypeId switch
+        string type = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.TypeId switch
         {
-            "local" => "Local elevator", "express" => "Express elevator", "deluxe" => "Deluxe elevator",
+            "local" => "Local elevator", "express" => "Express elevator", "deluxe" => "Deluxe quiet local",
+            "freight" => "Maintenance / freight", "service" => "Service elevator",
             _ => d.TypeId + " elevator"
         });
         int x = shaft?.X ?? d.X;

@@ -8,11 +8,38 @@ Give each car its own [daily passenger stops](#passenger-stops-by-time) and [sta
 
 **Manage with F10.** Open **Manage → Transport → Elevator Management**. You can also choose **Manage** in F9 or use **Elevator Management** in the shaft inspector. The tower pauses while this window is open. Close it to restore the previous game speed and keyboard focus.
 
-**Select on the map.** Cars share one visible shaft and run on separate paths in depth. They can pass each other and use the same landing at the same time. Zoom in to see the numbered car bands. Double-click a band to open that car, or double-click the surrounding shaft to select its fleet. A floor has doors if any installed car in the shaft serves it.
+## River Gate
+
+Press **F5** in the Godot editor or choose **New Game → River Gate · Elevator rush**. Tokyo opens at 07:55 with two 24-seat cars at Bay 17. Workers arriving at 08:00 take the escalator to F1. Choose **Inspect** and click the shaft to the right of the escalator. The panel shows all 48 seats, both queue directions and the oldest outstanding call. Select a car in the panel to open its settings.
+
+![River Gate with both cars full and a line of workers at F1](elevator-cars.png)
+
+For a comparison, save before the rush. In **F10 → Configure bank**, enable **G** and apply. Under **Cars**, change one morning standby to **G** and leave the other near the transfer landing. Compare the queues and longest wait in **F4** at the same game time in both runs. Standby moves only empty cars with no calls.
+
+**Read the queue.** People to the left are going up and people to the right are going down on their next ride. White fades to pink over 12 game minutes and reaches red at 30. Zoom in to see elapsed time. Each direction shows up to ten figures where space permits. The inspector counts everyone. Switch out of **Utilities** to see passenger details.
+
+**Read the cars.** Each car uses the full width of its shaft. The arrow shows direction and the bar shows occupied seats. Parallel cars can pass. At the same visible height, a multiplier such as **×3** combines the loads of three cars. Select the shaft to see them separately. A route such as **F2 to F3 · Drop-off F7** shows the current segment and the next planned passenger stop. A compatible new call can add a nearer stop.
+
+**Follow a ride.** Dispatch compares powered cars serving both stops and can move a waiting rider to a better car in the same shaft without resetting their wait. Cars unload first, then board the oldest compatible callers. An empty car can pick up riders on its way to an older call while reserving seats for that landing. Passing an unused floor takes no door time. Boarding during an existing pause keeps the original timer.
+
+**Interruptions.** A scheduled shutdown lets passengers finish their rides. A power cut releases riders at the boarding landing or, during travel, at the end of the current segment. People can replan or wait for service. Saved rides keep their committed travel segment, passengers and schedules.
 
 **Change shared stops.** Click a floor in the shaft inspector to enable or skip it for the bank. This works on both [high-capacity models](HIGH_CAPACITY_ELEVATORS.md#extend-a-shaft-and-add-stops). If you've set individual routes, the inspector identifies the car and period the change will affect. Cars pass enabled floors unless they have a pickup or drop-off there.
 
-![Two adjacent shafts at G with eight numbered cars in each](lift-management-bands.png)
+![Two shafts with eight cars and 192 seats each at G](lift-management-bands.png)
+
+## Elevator models
+
+| Model | Seats per car | Typical use |
+|---|---:|---|
+| Local | 12 | Nearby floors |
+| Deluxe quiet local | 16 | Homes and hotels |
+| Express | 20 | Selected stops |
+| Maintenance / freight | 10 | Staff and service crews |
+| Large Capacity | 24 | Busy local routes |
+| Express Large Capacity | 32 | Busy express routes |
+
+Seats per car are fixed when a bank is built. Existing towers keep their installed values. Add another car in **F10 → Cars** to carry more people. Freight serves staff commutes, security and service duties. Tenants and visitors still need a public route.
 
 ## Configure bank
 
@@ -21,7 +48,7 @@ Press **F10 → Configure bank** or select a shaft in the tower and choose **Con
 ![Configure bank in Elevator Management with shared stops, equipment settings, public access and maintenance](lift-management-bank.png)
 
 - Under **Shared stops**, choose at least two floors for every shaft in the bank. You can also use **All floors** or **Endpoints**. If cars have individual routes or timed stops, the grid shows the bank defaults and stays locked. Edit those routes under **Cars**.
-- Use **Car settings** to set seats per car, travel time per floor and door time. **Access** shows which journeys can use the bank. High-capacity models have fixed equipment and access.
+- **Car settings** shows the installed seat count. You can adjust travel and door times on standard models. **Access** lists the permitted journeys. High-capacity models also have fixed timing and access.
 - Switching an express or deluxe bank to **Service duties only** converts it to a service elevator. Switching back to public access makes it a local elevator.
 - **Apply** validates the whole bank. Review any loss of stops or change in access before confirming. **Reset** discards your edits. Apply or reset before switching tabs or banks.
 - **Pause service** affects the whole bank. Close the window and run the clock to let cars land and unload before editing. **Restore service** keeps individually suspended cars suspended. A faulted bank needs repairs first.

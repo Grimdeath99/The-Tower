@@ -94,9 +94,9 @@ public sealed partial class TransportSystem
                 definition = definition with { TravelTicksPerFloor = profile.DefaultTravelTicksPerFloor,
                     DoorTicks = profile.DefaultDoorTicks };
             else Require(profileTiming || !HighCapacityLift.IsLarge(definition.TypeId), "Invalid high-capacity elevator timing.");
-            Require(definition.CarsPerShaft == 1 && definition.Landings != null && (definition.TypeId is "local" or "express" or "service" or "deluxe"
+            Require(definition.CarsPerShaft == 1 && definition.Landings != null && (definition.TypeId is "local" or "express" or "service" or "freight" or "deluxe"
                 || HighCapacityLift.IsLarge(definition.TypeId))
-                && definition.ServiceOnly == (definition.TypeId == "service"), "Missing or inconsistent installation type and landings.");
+                && definition.ServiceOnly == (definition.TypeId is "service" or "freight"), "Missing or inconsistent installation type and landings.");
             var valid = result.ValidateBank(definition);
             Require(valid.Success, valid.Message);
             var copied = result.Clone(definition);
@@ -507,7 +507,7 @@ public sealed partial class TransportSystem
             {
                 var bank = snapshot.Banks.FirstOrDefault(b => b?.Definition?.Id == leg.BankId);
                 Require(bank != null, "Legacy rider has no bank.");
-                admission = !profile.Allows(activity, bank.Definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator);
+                admission = !profile.Allows(activity, bank.Definition);
             }
             if (journey.Service && journey.State == JourneyState.Walking && leg?.Kind == RouteKind.Stair)
             {

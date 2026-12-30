@@ -60,6 +60,27 @@ public sealed record TransportRuleset
         TransportActivity.WasteDuty => "Waste duty", TransportActivity.MaintenanceDuty => "Maintenance duty", _ => "Unknown activity" };
     public bool Allows(TransportActivity activity, TransportFamily family)
         => Enum.IsDefined(activity) && _access.Any(rule => rule.Family == family && rule.Activities.Contains(activity));
+
+    // Freight also admits the staff trips that can use a public elevator.
+    // A saved duty-only bank keeps its original, narrower access policy.
+    public bool AllowsFreight(TransportActivity activity) =>
+        activity != TransportActivity.Public && (Allows(activity, TransportFamily.ServiceElevator) ||
+            activity is TransportActivity.StaffCommute or TransportActivity.SecurityDuty && Allows(activity, TransportFamily.PublicElevator));
+
+    public bool Allows(TransportActivity activity, BankDefinition bank) =>
+        bank.TypeId == "freight" ? AllowsFreight(activity)
+            : Allows(activity, bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator);
+
+    // Equipment offered for new builds. Installed capacities, custom banks
+    // and the historical prototype defaults in older saves remain untouched.
+    public int SeatsFor(string typeId) => typeId switch
+    {
+        "local" => DefaultElevatorCapacity == PrototypeElevatorCapacity ? 12 : DefaultElevatorCapacity,
+        "deluxe" => 16,
+        "express" => 20,
+        "freight" or "service" => 10,
+        _ => HighCapacityLift.Find(typeId)?.Capacity ?? DefaultElevatorCapacity
+    };
     public TransportRuleset DetachedCopy()
     {
         Validate();

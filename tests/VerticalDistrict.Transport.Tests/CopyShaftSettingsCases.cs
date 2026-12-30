@@ -263,7 +263,8 @@ internal static class CopyShaftSettingsCases
             Pass(t.RequestJourney(1, -1, east, 4, east));
             Advance(t, 7);
             Check(t.JourneyFor(1) is { BankId: 2, NextStopFloor: 4 } &&
-                Car(t, 2, 1, 1) is { State: CarState.Traveling, TargetFloor: 4, RemainingTicks: 10, Capacity: 32 },
+                Car(t, 2, 1, 1) is { State: CarState.Traveling, TargetFloor: 0, RemainingTicks: 2, Capacity: 32 }
+                && t.NextPassengerStop(2, 1) == (4, true),
                 "The route selected the wrong wing or stopped at an unrequested floor.");
             Advance(t, 19);
             Check(t.JourneyFor(1)?.State == JourneyState.Riding, "Passenger left before unloading.");

@@ -19,6 +19,7 @@ public partial class TowerCanvas : Control
     private ulong _overlayInterval;
     private int _overlayStructure, _overlayTransport;
     private readonly Dictionary<long, int> _overlayValues = [];
+    private readonly List<(RoomInstance Room, FacilityDefinition Definition)> _utilityRooms = [];
     private Control? _buildSidebar, _propertySidebar, _floatingStatus;
     private const int Bay = 27, Story = 64;
     private float _streetHeight = .80f;
@@ -231,6 +232,7 @@ public partial class TowerCanvas : Control
         }
         BeginRoomFrame();
         RefreshPassages();
+        _utilityRooms.Clear();
         foreach (var room in OwnerGame.World.Rooms)
         {
             if (room.X >= _visibleEnd || room.X + world.RoomWidth(room) <= _visibleFirst) continue;
@@ -238,7 +240,8 @@ public partial class TowerCanvas : Control
             var y = -(room.Floor + OwnerGame.World.RoomHeight(room)) * Story;
             if (-room.Floor * Story * Zoom + Origin.Y < 0 || (y - 36) * Zoom + Origin.Y > Size.Y) continue;
             DrawRoom(room, def, OwnerGame.Session.PresentationFor(room.Id));
-            DrawOverlay(room, def);
+            if (OwnerGame.Overlay == "Utilities") _utilityRooms.Add((room, def));
+            else DrawOverlay(room, def);
         }
         DrawSkyStructures();
         _visibleFlights.Clear();
@@ -247,6 +250,7 @@ public partial class TowerCanvas : Control
         DrawPeople();
         foreach (var flight in _visibleFlights) DrawFlightLayer(flight, 1, Colors.White);
         DrawSkyFronts();
+        foreach (var (room, definition) in _utilityRooms) DrawServiceMap(room, definition);
         if (OwnerGame.AnalyticsLevel is int inspected)
         {
             foreach (var (first,end) in ConstructionWorld.Runs(world.FloorMask(inspected) & visible))
@@ -439,7 +443,6 @@ public partial class TowerCanvas : Control
     private void DrawOverlay(RoomInstance room, FacilityDefinition definition)
     {
         if (OwnerGame.Overlay is "None" or "Traffic") return;
-        if (OwnerGame.Overlay == "Utilities") { DrawServiceMap(room, definition); return; }
         var session = OwnerGame.Session; var op = session.OperationFor(room.Id);
         ulong interval = Time.GetTicksMsec() / 300;
         if (_overlaySession != session.RuntimeIdentity || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
@@ -522,24 +525,7 @@ public partial class TowerCanvas : Control
         foreach (var (owner, column, installed) in lanes)
         {
             if (!installed.Any() || !VisibleSpan(column * Bay, (column + OwnerGame.Session.Transport.LaneWidth(owner.Definition)) * Bay)) continue;
-            var large = HighCapacityLift.Find(owner.Definition.TypeId);
-            int depth = installed.Max(c => c.Slot);
-            foreach (var car in installed)
-            {
-                var area = CarDrawingRect(car, owner.Definition, depth);
-                if (area.Position.Y * Zoom + Origin.Y > Size.Y || area.End.Y * Zoom + Origin.Y < 0) continue;
-                if (large != null) DrawLargeCar(large, car, area, owner.IsOutOfService);
-                else DrawLiftCar(car, area);
-                if (depth > 1 && Zoom >= 1.65f && area.Size.X >= 4)
-                {
-                    float center = area.GetCenter().X;
-                    Rect(area.Position.X, area.Position.Y - 12, area.Size.X, 9, "091725");
-                    Caption(new Vector2(center - 2, area.Position.Y - 5), car.Slot.ToString(), 7, C("d5efff"));
-                }
-                if (OwnerGame.SelectedBankId == car.BankId && (OwnerGame.SelectedCarId ?? 1) == car.CarId
-                    || OwnerGame.SelectedPersonId is { } personId && car.PassengerIds.Contains(personId))
-                    DrawRect(area.Grow(1), C("b1f0cc"), false, depth == 1 ? 2 : 1);
-            }
+            DrawShaftCars(owner, installed);
         }
         foreach (var stair in OwnerGame.Session.Transport.Stairs)
         {
@@ -579,7 +565,9 @@ public partial class TowerCanvas : Control
                 DrawResident(this, visual);
                 DrawRect(visual.Pose == PersonPose.Spectator ? new Rect2(x - 5, y - 13, 11, 14) :
                     new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
-                Caption(new Vector2(x - 8, y - 34), "#" + person.Id, 10, C("b1f0cc"));
+                string wait = journey.State == JourneyState.Waiting && Zoom >= 1.4f &&
+                    _queueFigures.TryGetValue(person.Id, out var figure) ? $" · {figure.Seconds}s" : "";
+                Caption(new Vector2(x - 8, y - 34), $"#{person.Id}{wait}", 10, C("b1f0cc"));
             }
             else if (Zoom >= .65f && visual.Pose != PersonPose.Spectator) DrawActivityMark(person, journey, visual.Position.Round());
         }

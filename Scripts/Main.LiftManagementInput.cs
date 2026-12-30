@@ -162,7 +162,7 @@ public partial class Main
             if (_lmConfiguringBank)
             {
                 order.Add(_lmBankService);
-                if (_lmCapacity.Editable) order.AddRange([_lmCapacity, _lmTravel, _lmDoors]);
+                if (_lmTravel.Editable) order.AddRange([_lmTravel, _lmDoors]);
                 order.AddRange([_lmAccess, _lmExtent, _lmRemoveBank]);
             }
             order.AddRange(_lmCars.Values);

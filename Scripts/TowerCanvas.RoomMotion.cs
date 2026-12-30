@@ -54,7 +54,7 @@ public partial class TowerCanvas
         if (state == RoomVisualState.Construction) return;
         DrawRoomFixtures(surface, x, y, w, h, view, out var padlock);
         if (state == RoomVisualState.Closed && clear &&
-            (room.DefinitionId != "electronics" || !ElectronicsMoving(room.Id)) &&
+            (!HasStoreVariants(room.DefinitionId) || !StoreShutterMoving(room.Id)) &&
             (room.DefinitionId != "daycare" || OwnerGame.Session.DaycareSlots(room.Id).Length == 0))
             RoomSprites.DrawMotion(surface, target, room.DefinitionId, state, phase);
         if (padlock is { } position) surface.DrawTexture(RoomPlaque("lock"), position);

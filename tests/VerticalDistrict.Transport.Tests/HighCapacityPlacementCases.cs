@@ -17,6 +17,31 @@ internal static class HighCapacityPlacementCases
             return world;
         }
 
+        cases.Add(("Seats per car are fixed for all six models and older installations", () =>
+        {
+            foreach (var (type, seats) in new[] { ("local", 12), ("deluxe", 16), ("express", 20), ("freight", 10),
+                (local.Id, 24), (express.Id, 32), ("service", 8), ("local", 6) })
+            {
+                var world = Site(6);
+                var t = new TransportSystem(world);
+                var definition = HighCapacityLift.Find(type)?.Definition(1, 2, 0, 5, 1, []) ??
+                    new BankDefinition(1, 2, 0, 5, [0, 5], seats, ServiceOnly: type is "service" or "freight", TypeId: type);
+                Good(t.InstallBank(definition));
+                t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
+                var installed = t.Banks.Single().Definition;
+                var before = JsonSerializer.Serialize(t.CaptureSnapshot());
+                foreach (int count in new[] { seats - 1, seats + 1 })
+                {
+                    var edit = installed with { Capacity = count };
+                    var preview = t.PreviewBankConfiguration(edit);
+                    Check(!preview.Success && preview == t.ConfigureBank(edit) &&
+                        JsonSerializer.Serialize(t.CaptureSnapshot()) == before, $"Changed {type} seats from {seats} to {count}.");
+                }
+                Good(t.ConfigureBank(installed with { Stops = [0, 2, 5] }));
+                Check(t.Cars.Single().Capacity == seats, $"Editing stops changed the seat count on {type}.");
+            }
+        }));
+
         cases.Add(("Large lifts: inclusive F25 prices, four real lanes and automatic rooftop machinery", () =>
         {
             var world = Site(25, 3);

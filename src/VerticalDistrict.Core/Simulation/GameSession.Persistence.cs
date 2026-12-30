@@ -80,9 +80,9 @@ public sealed partial class GameSession
                     && !(type.Type == typeof(PopulationSnapshot) && p.Name == "decorVisits")
                     && !(type.Type == typeof(LedgerEntry) && p.Name is "decor" or "addedFloorMask" or "addedLobbyMask"
                         or "previousLobbyMask" or "lobbyHeight" or "lobbyVariantId" or "expandedSubway" or "expandedCinema" or "expandedShop"
-                        or "expandedElectronics" or "companyId" or "sky")
+                        or "expandedElectronics" or "expandedVideoGames" or "companyId" or "sky")
                     && !(type.Type == typeof(RoomInstance) && p.Name is "lobbyWidth" or "lobbyHeight" or "legacySubway" or "legacyCinema"
-                        or "legacyShop" or "legacyElectronics")
+                        or "legacyShop" or "legacyElectronics" or "legacyVideoGames")
                     && !(type.Type == typeof(LiftMaintenance) && p.Name is "wearUnits" or "windowUsed" or "windowStart")
                     && !(type.Type == typeof(BankSnapshot) && p.Name is "liftMaintenance" or "emptyLanes");
         });

@@ -10,6 +10,25 @@ public partial class Main
     private DistrictAudio _audio = null!;
     private ConfirmationDialog _returnPrompt = null!;
     private Control? _returnPauseFocus;
+    private static bool _openedStartupScene;
+
+    private bool OpenElevatorExample()
+    {
+        if (_openedStartupScene) return false;
+        _openedStartupScene = true;
+        var args = OS.GetCmdlineUserArgs();
+        // Godot consumes --editor-pid before exposing arguments to the game.
+        // F5 and plain project runs open the example. Exports keep the title.
+        if (!args.Contains("--river-gate") && !(OS.HasFeature("editor") && args.Length == 0)) return false;
+        var start = new DistrictStart(DistrictScenario.RiverGate);
+        Session = start.Create(Catalog, _rules, _locations);
+        BuildInterface();
+        BuildManagementDialogs();
+        EnterNewDistrict(Session, start);
+        _initialized = true;
+        GD.Print("River Gate opened at 07:55 in Tokyo.");
+        return true;
+    }
 
     private void InitializeServices()
     {
@@ -93,6 +112,16 @@ public partial class Main
         Session = game;
         ResetSessionView();
         if (game.IsCivicCenter) _runner.SetSpeed(0);
+        if (start.Scenario == DistrictScenario.RiverGate)
+        {
+            SelectBank(1);
+            Callable.From(() =>
+            {
+                if (!IsInsideTree() || Session != game) return;
+                Canvas.ChangeZoom(1.45f / Canvas.Zoom);
+                Canvas.Pan(Canvas.Size * new Vector2(.46f, .46f) - Canvas.CellCenter(RiverGateScenario.LiftX, 4));
+            }).CallDeferred();
+        }
         if (start.Scenario is DistrictScenario.Morning or DistrictScenario.Inhabited) SelectOpeningOffice();
         Refresh();
         if (start.Scenario == DistrictScenario.Furnished || game.HasStarterDeck)

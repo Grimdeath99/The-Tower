@@ -28,19 +28,29 @@ Keep the height at 56 pixels. Multiply the width in bays by 27 and subtract 3 fo
 
 To rebuild every themed PNG, its frame index and the Windows export list from the palette and scene definitions, run `node tools/draw-local-rooms.cjs --gallery` with Node.js 24 from the project root. This overwrites manual edits to local PNGs. The optional gallery flag writes labeled preview sheets to **artifacts**, with up to 18 interiors per page. For example, **local-tokyo.png** shows the earlier Tokyo collection and **local-tokyo-2.png** starts the new designs. Reimport the sprites in Godot after editing.
 
+## Video Game Store
+
+[Browse the 20 interiors](video-game-stores.png) and [compare the closed signs](video-game-shutters.png). The full-size store is 213 × 56 pixels. Older six-bay stores use 159 × 56 frames. **Assets/Rooms/Shops/video-games.png** has four columns and four groups of five rows. Read each group from left to right, starting at design 0. The groups are open, closed, compact open and compact closed. Keep unused pixels to the right of each compact frame transparent.
+
+Each brand has a two-color 13 × 9 pixel logo. Use it at native size on the overhead sign and checkout wall. Triple it to 39 × 27 on the closed panel. Line up two shutters on each side and extend the lower rail to the last row, including over the left door. Both moving shutters start at y = 1120 on the sheet.
+
+Run `node tools/draw-video-games.cjs` from the project root to rebuild the interiors, logos, shutters and galleries. The demo screen and checkout effects use the shared six-frame motion pipeline in `tools/room-motion-standard.cjs`. The game loads the finished PNGs.
+
 ## Electronics Store
 
 [Browse the 20 showrooms](electronics-stores.png). **Assets/Rooms/Shops/electronics.png** holds four groups of four rows. Each row has five designs, read from left to right. The groups are open, closed, compact open and compact closed. The full interiors measure 321 × 56 pixels. Compact interiors measure 213 × 56 pixels. Keep the remaining width transparent in compact cells.
 
 The first bay includes the angled glass entrance and mat. Display islands and shoppers leave this area clear. The till stays at the right edge. Each open frame contains the first TV image at pixel (25, 17). Three additional 32 × 18 screen frames per design occupy the two rows starting at y = 896. The frame index uses `screen-{design}-{phase}` with designs 0–19 and phases 1–3. Both sizes share the screen frames.
 
-[Compare the 20 logos after closing](electronics-shutters.png). Match the 11 × 7 logo on the overhead sign and till to the 33 × 21 emblem on the ribbed center panel. The four spotlights illuminate the logo above the red CLOSED plaque. At y = 936, `roller` has three 33-pixel shutters on either side of a 99-pixel sign. `compact-roller` has two 27-pixel shutters on either side of an 81-pixel sign. Both are 39 pixels high. Their top left corner sits at (20, 13) in the room. Keep the lower rails aligned across every panel. The animation reveals the sprite from the bottom and fades in the illuminated artwork only after the rails reach the sill.
+[Compare the 20 logos after closing](electronics-shutters.png). Match the 11 × 7 logo on the overhead sign and till to the 33 × 21 emblem on the ribbed center panel. The four spotlights illuminate the logo above the red CLOSED plaque. At y = 936, `roller` measures 321 × 44 pixels and `compact-roller` measures 213 × 44. The standard store has three 37-pixel shutters on each side of a 99-pixel logo panel. The compact store has two 33-pixel shutters on each side of an 81-pixel panel. Center the overhead sign and logo on the same axis. The animation reveals the sprite from the bottom and fades in the illuminated artwork once the lower rails reach the floor.
 
 ## Convenience Store
 
-[Browse the 20 storefronts](convenience-stores.png). The sheet at **Assets/Rooms/Shops/convenience.png** has four columns. Each group of five rows contains 20 designs, read from left to right. The groups show open stores, closed stores, open compact stores and closed compact stores. Use **Assets/Rooms/frames.json** to locate individual frames under `shop`. The open and closed frames share the same sign, floor and angled door in the left wall. Godot reveals the shutter as the store closes.
+[Browse the 20 storefronts](convenience-stores.png). The sheet at **Assets/Rooms/Shops/convenience.png** has four columns. Each group of five rows contains 20 designs, read from left to right. The groups show open stores, closed stores, open compact stores and closed compact stores. Use **Assets/Rooms/frames.json** to locate individual frames under `shop`. The sign stays visible in [all 20 closed designs](convenience-shutters.png). At y = 1120, `roller` measures 213 × 44 pixels and `compact-roller` measures 105 × 44.
 
-New stores measure 213 × 56 pixels. Compact stores in older saves use their own 105 × 56 artwork. Keep the empty space to the right of each compact frame transparent. The first 27 pixels contain the recessed side entrance and mat. Keep this space clear of display islands and the shutter clear of the door frame. Shoppers and animated receipts appear during play.
+New stores measure 213 × 56 pixels. Compact stores in older saves use their own 105 × 56 artwork. Keep the empty space to the right of each compact frame transparent. The first 27 pixels contain the recessed side entrance and mat. Keep this space clear of display islands. Shoppers and animated receipts appear during play.
+
+For all three stores, the top 12 pixels hold the fascia. The shutter spans the entire width from (0, 12) to the last row at y = 55. Keep the shutter opaque across the left doorway, mat and floor. Match the edges and bottom rail in the moving and closed frames so the signs can light up without a jump.
 
 ## Change a room in the Windows game
 

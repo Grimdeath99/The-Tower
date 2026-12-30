@@ -16,7 +16,8 @@ public partial class TransportPanel : AcceptDialog
     private OptionButton _bank = null!, _connectorType = null!;
     private VBoxContainer _installed = null!;
     private Button _configure = null!;
-    private SpinBox _x = null!, _min = null!, _max = null!, _capacity = null!, _travel = null!, _doors = null!;
+    private SpinBox _x = null!, _min = null!, _max = null!, _travel = null!, _doors = null!;
+    private Label _seats = null!;
     private SpinBox _stairFloor = null!, _stairX = null!;
     private LineEdit _stops = null!;
     private CheckBox _service = null!;
@@ -111,7 +112,7 @@ public partial class TransportPanel : AcceptDialog
             var bank = _session?.Transport.Banks.FirstOrDefault(b => b.Definition.Id == SelectedBankId)?.Definition;
             if (bank == null) return;
             var tool = HighCapacityLift.Find(bank.TypeId)?.Id ?? (bank.ServiceOnly ? "elevator-service"
-                : bank.TypeId == "express" ? "elevator-express" : "elevator");
+                : bank.TypeId == "express" ? "elevator-express" : bank.TypeId == "deluxe" ? "elevator-deluxe" : "elevator");
             StartConstruction(tool, bank.Id);
         }));
         placement.AddChild(ActionButton("Edit shaft extent", () => StartConstruction("extend-elevator", SelectedBankId)));
@@ -125,11 +126,12 @@ public partial class TransportPanel : AcceptDialog
         _x = Number(1, ConstructionWorld.Width, 1);
         _min = Number(ConstructionWorld.MinFloor, ConstructionWorld.MaxFloor - 1, 0);
         _max = Number(ConstructionWorld.MinFloor + 1, ConstructionWorld.MaxFloor, 1);
-        _capacity = Number(1, 256, 8);
+        _seats = Label("", 16, "8ed9bd");
+        _seats.Name = "NewBankSeats";
         _travel = Number(1, 120, 2);
         _doors = Number(1, 120, 2);
         Field(grid, "Shaft bay", _x); Field(grid, "Bottom floor", _min); Field(grid, "Top floor", _max);
-        Field(grid, "Capacity", _capacity); Field(grid, "Seconds / floor", _travel); Field(grid, "Door seconds", _doors);
+        Field(grid, "Seats per car", _seats); Field(grid, "Seconds / floor", _travel); Field(grid, "Door seconds", _doors);
         content.AddChild(grid);
 
         var stopRow = new HBoxContainer();
@@ -145,8 +147,8 @@ public partial class TransportPanel : AcceptDialog
             _stops.Text = string.Join(", ", ProposedLandings((int)_x.Value - 1, low, high, _service.ButtonPressed));
         }));
         content.AddChild(stopRow);
-        _service = new CheckBox { Text = "Service duties only" };
-        DistrictHints.Set(_service, "Select the duty elevator profile. Staff commuting and security use public access.");
+        _service = new CheckBox { Name = "NewBankFreight", Text = "Maintenance / freight" };
+        DistrictHints.Set(_service, "Staff and service crews only. Provide a public route for tenants and visitors.");
         _service.Toggled += _ => RefreshAccess();
         content.AddChild(_service);
         _accessInfo = Wrap(""); content.AddChild(_accessInfo);
@@ -208,7 +210,7 @@ public partial class TransportPanel : AcceptDialog
         foreach (var bank in _session.Transport.Banks)
         {
             var d = bank.Definition;
-            string kind = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.ServiceOnly ? "Service" : d.TypeId == "express" ? "Express" : d.TypeId == "deluxe" ? "Deluxe" : "Local");
+            string kind = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.TypeId == "freight" ? "Freight" : d.ServiceOnly ? "Service" : d.TypeId == "express" ? "Express" : d.TypeId == "deluxe" ? "Deluxe" : "Local");
             if (d.Id == selectedId) selected = _bank.ItemCount;
             _bank.AddItem($"Bank {d.Id} · {kind} · {bank.CarCount} {(bank.CarCount == 1 ? "car" : "cars")} · {d.MinFloor} to {d.MaxFloor}", d.Id);
         }
@@ -237,7 +239,7 @@ public partial class TransportPanel : AcceptDialog
         {
             var landings = ProposedLandings(bay, lower, upper, false);
             return new(id, bay, lower, upper, profile.LocalStopsAtEveryFloor ? landings : [lower, upper],
-                profile.DefaultElevatorCapacity, profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
+                profile.SeatsFor("local"), profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
                 Landings: landings);
         }
         var definition = Enumerable.Range(0, _session.World.SiteWidth).Select(Proposal)
@@ -245,7 +247,7 @@ public partial class TransportPanel : AcceptDialog
         _x.Value = definition.X + 1; _min.Value = definition.MinFloor; _max.Value = definition.MaxFloor;
         _costs.Text = $"Installation {Main.Money(_session.Rules.ElevatorCostMinor)} · Extension per shaft-floor {Main.Money(_session.World.Catalog.FloorConstructionCostMinor)}\n" +
             $"Stairs {Main.Money(_session.Rules.StairCostMinor)} · Escalator {Main.Money(_session.Rules.EscalatorCostMinor)}";
-        _capacity.Value = definition.Capacity; _travel.Value = definition.TravelTicksPerFloor; _doors.Value = definition.DoorTicks;
+        _travel.Value = definition.TravelTicksPerFloor; _doors.Value = definition.DoorTicks;
         _stops.Text = string.Join(", ", definition.Stops);
         _service.ButtonPressed = definition.ServiceOnly;
         RefreshAccess();
@@ -271,6 +273,7 @@ public partial class TransportPanel : AcceptDialog
     private bool TryDefinition(int id, out BankDefinition definition)
     {
         definition = null!;
+        if (_session == null) return false;
         var parts = _stops.Text.Split(',', StringSplitOptions.TrimEntries);
         var floors = new List<int>();
         foreach (var part in parts)
@@ -282,8 +285,8 @@ public partial class TransportPanel : AcceptDialog
         if (floors.Count < 2 || floors.Distinct().Count() != floors.Count)
         { Report(new CommandResult(false, "Select at least two different floors; remove duplicate numbers.")); return false; }
         definition = new BankDefinition(id, (int)_x.Value - 1, (int)_min.Value, (int)_max.Value, floors.ToArray(),
-            (int)_capacity.Value, (int)_travel.Value, (int)_doors.Value, _service.ButtonPressed,
-            TypeId: _service.ButtonPressed ? "service" : "local");
+            _session.Rules.Transport.SeatsFor(NewBankModel), (int)_travel.Value, (int)_doors.Value, _service.ButtonPressed,
+            TypeId: NewBankModel);
         return true;
     }
 
@@ -332,14 +335,18 @@ public partial class TransportPanel : AcceptDialog
                 $"oldest {report.OldestWaitTicks}s · {report.EnabledPower} kW supplied · {Main.Money(report.DailyUpkeepMinor)}/day.";
     }
 
+    private string NewBankModel => _service.ButtonPressed ? "freight" : "local";
+
     private void RefreshAccess()
     {
         if (_session == null || _accessInfo == null) return;
         var profile = _session.Transport.Ruleset;
-        var family = _service.ButtonPressed ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
+        _seats.Text = profile.SeatsFor(NewBankModel).ToString();
         string Allowed(TransportFamily mode) => string.Join(", ", Enum.GetValues<TransportActivity>()
             .Where(activity => profile.Allows(activity, mode)).Select(TransportRuleset.ActivityName));
-        _accessInfo.Text = "Elevator access: " + Allowed(family) + ".\nStairs: " + Allowed(TransportFamily.Stair)
+        var elevator = _service.ButtonPressed ? string.Join(", ", Enum.GetValues<TransportActivity>()
+            .Where(profile.AllowsFreight).Select(TransportRuleset.ActivityName)) : Allowed(TransportFamily.PublicElevator);
+        _accessInfo.Text = "Elevator access: " + elevator + ".\nStairs: " + Allowed(TransportFamily.Stair)
             + ".\nEscalators: " + Allowed(TransportFamily.Escalator) + ". Changing this setting affects actual routes and boarding.";
     }
 

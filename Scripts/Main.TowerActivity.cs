@@ -363,6 +363,7 @@ public partial class Main
             string model = s.TypeId switch
             {
                 "express" => "Express", "service" => "Service", "local" => "Local",
+                "freight" => "Freight", "deluxe" => "Deluxe",
                 HighCapacityLift.ExpressLargeId => "Express large", HighCapacityLift.LargeId => "Large", _ => s.TypeId
             };
             row.Model.Text = $"Bay {s.X + 1}   ·   {model}";

@@ -234,13 +234,15 @@ const region = () => groups[current.id].frames[frame];
 
 // Match the native interior chosen by draw-room-motion.cjs. Utilities keep
 // their animation strips in a separate folder. Their top row is the interior.
-function interior() {
+function interior(state) {
   const {sheets,frames} = groups[current.id];
   if (current.group === "Utilities") return ["../../vd_utilities/sprites/"+current.id+".png",0,0];
+  // Electronics and convenience stores have fully lit shutters beneath the motion layer.
+  const shutter = state === "closed" && frames["closed-0"];
   const key = ["day-0","tokyo-station","tower-0","tower-"+layout+"-quiet-0"].find(k => frames[k]) ||
     Object.keys(frames).find(k => k.startsWith("tower-") && k.includes("quiet") && k.endsWith("-0"));
-  const [page,x,y] = frames[key];
-  return [sheets[page],x,y];
+  const [page,x,y] = shutter || frames[key];
+  return [sheets[page],x,y,!!shutter];
 }
 
 function filter() {
@@ -367,7 +369,7 @@ function show(key) {
   }
   $("isolated").disabled = !state;
   $("interior").hidden = !state;
-  if (state) $("baseLink").setAttribute("href",interior()[0]);
+  if (state) $("baseLink").setAttribute("href",interior(state)[0]);
   frame = key;
   $("frame").value = key;
   $("sequence").value = family(key);
@@ -404,7 +406,7 @@ function draw() {
   ctx.clearRect(0,0,w,h);
   const state = stateOf(frame);
   if (state && !$("isolated").checked) {
-    const [path,left,top] = interior();
+    const [path,left,top,prelit] = interior(state);
     if (!images.has(path)) {
       const base = new Image();
       images.set(path,base);
@@ -416,7 +418,7 @@ function draw() {
     if (left+w > base.naturalWidth || top+h > base.naturalHeight)
       return fail("Missing or incomplete interior PNG. Check "+path);
     ctx.drawImage(base,left,top,w,h,0,0,w,h);
-    if (state === "closed" || state === "vacant") {
+    if (!prelit && (state === "closed" || state === "vacant")) {
       // Tint the room and restore the alpha mask before adding the animation.
       // Blending works on file:// pages without reading back canvas pixels.
       ctx.save();

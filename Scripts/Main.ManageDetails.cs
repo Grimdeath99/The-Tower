@@ -253,7 +253,7 @@ public partial class Main
         var id = room.Id;
         var view = Session.PresentationFor(id);
         int present = view.VisitorsInside, capacity = view.Capacity;
-        if (room.DefinitionId is "shop" or "electronics") present += view.OutsideQueue;
+        if (TowerCanvas.HasStoreVariants(room.DefinitionId)) present += view.OutsideQueue;
         var metrics = Column(4);
         void Fact(string caption, string value, string icon) => RoomFact(metrics, caption, value, icon);
         if (ServiceCatalog.Find(room.DefinitionId) is { } service && Session.ServiceFor(id) is { } current)
@@ -378,7 +378,8 @@ public partial class Main
                 room.LegacySubway ? SubwayArt.Compact(Session.LocationId) :
                 room.DefinitionId == "subway" || rule.Model == "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId)
                     ? PropertyPhoto(room.DefinitionId) : Canvas.RoomArtwork(view),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure" || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId is "subway" or "shop" or "electronics"
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = rule.Model is "Home" or "Condo" or "Leisure"
+                || ServiceCatalog.IsRoom(room.DefinitionId) || room.DefinitionId == "subway" || TowerCanvas.HasStoreVariants(room.DefinitionId)
                 ? TextureRect.StretchModeEnum.KeepAspectCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
             CustomMinimumSize = new(116, 64), ClipContents = true, TextureFilter = TextureFilterEnum.Nearest,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore

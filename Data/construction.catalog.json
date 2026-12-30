@@ -1440,7 +1440,7 @@
                            "id": "video-games",
                            "name": "Video Game Store",
                            "category": "Shopping",
-                           "width": 6,
+                           "width": 8,
                            "height": 1,
                            "costMinor": 3500000,
                            "minimumRank": 3,
@@ -1462,7 +1462,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 3300,
-                               "capacity": 8,
+                               "capacity": 20,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "10:00-23:00",
@@ -1473,7 +1473,7 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Twenty original pixel-art storefronts with individual logos and shutters."
                            }
                        },
                        {

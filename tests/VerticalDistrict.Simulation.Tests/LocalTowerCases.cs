@@ -1,7 +1,9 @@
+using System.Text.Json;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
 using VerticalDistrict.Core.Persistence;
 using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
 
 internal static class LocalTowerCases
 {
@@ -70,6 +72,61 @@ internal static class LocalTowerCases
                     Check(game.OperationFor(room.Id) is { Open: true } op && op.Staff >= rules.For(design.Id)!.Staff &&
                         op.PriceMinor == design.PriceMinor, "Operating defaults for " + design.Name);
                 }
+            }
+        }));
+        cases.Add(("Local towers: occupied legacy elevator saves continue across all 13 furnished locations", () =>
+        {
+            foreach (var city in locations.Locations)
+            {
+                var game = LocalTowerScenario.Furnished(catalog, rules, locations, city.Id, city.Sites[0].Id);
+                var local = game.Transport.Banks.Single(b => b.Definition.TypeId == "local").Definition;
+                var express = game.Transport.Banks.Single(b => b.Definition.TypeId == "express").Definition;
+                var freight = game.Transport.Banks.Single(b => b.Definition.TypeId == "freight").Definition;
+                Check(local.Capacity == 12 && express.Capacity == 20 && freight.Capacity == 10, city.Name);
+                // Recreate a prior installation at the save boundary. Its original
+                // equipment predates the new fixed capacities and freight access.
+                var previous = game.CaptureSnapshot();
+                for (int i = 0; i < previous.Transport.Banks.Length; i++)
+                {
+                    var original = previous.Transport.Banks[i];
+                    var d = original.Definition;
+                    previous.Transport.Banks[i] = original with { Definition = d with
+                        { Capacity = 8, TypeId = d.ServiceOnly ? "service" : d.TypeId } };
+                }
+                game = GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(previous, SimulationRules.JsonOptions));
+                local = game.Transport.Banks.Single(b => b.Definition.TypeId == "local").Definition;
+                // Generate a real occupied G–8F leg and its timers with just the endpoints
+                // enabled. The earlier dispatcher saved this same direct trip on all-stop cars.
+                Check(game.Transport.ConfigureBank(local with { Stops = [0, 8] }).Success, city.Name);
+                CarView Car(GameSession session) => session.Transport.Cars.Single(c => c.BankId == local.Id);
+                for (int tick = 0; tick < 3600 && Car(game) is not
+                     { State: CarState.Traveling, Floor: 0, TargetFloor: 8, PassengerCount: > 0 }; tick++) game.Step();
+                var snapshot = game.CaptureSnapshot();
+                int index = Array.FindIndex(snapshot.Transport.Banks, b => b.Definition.Id == local.Id);
+                var bank = snapshot.Transport.Banks[index];
+                var ride = bank.Car;
+                Check(ride is { State: CarState.Traveling, Floor: 0, TargetFloor: 8, Passengers.Length: > 0, Stops: null },
+                    $"No occupied local departure in {city.Name}");
+                snapshot.Transport.Banks[index] = bank with { Definition = local };
+                var legacy = JsonSerializer.Serialize(snapshot, SimulationRules.JsonOptions);
+                var resumed = GameSession.Deserialize(catalog, rules, locations, legacy);
+                resumed.Step();
+                var moving = Car(resumed);
+                Check(moving.Capacity == 8 && moving.Stops.SequenceEqual(Enumerable.Range(0, 9)) &&
+                    moving.TargetFloor == 8 && moving.RemainingTicks == ride.Timer - 1 &&
+                    moving.PassengerIds.SequenceEqual(ride.Passengers), $"Legacy ride changed in {city.Name}");
+
+                string saved = resumed.Serialize();
+                var copy = GameSession.Deserialize(catalog, rules, locations, saved);
+                Check(copy.Serialize() == saved, $"Occupied elevator changed on reload in {city.Name}");
+                int throughUnload = moving.RemainingTicks + local.DoorTicks + 1;
+                resumed.Advance(throughUnload);
+                copy.Advance(throughUnload);
+                Check(ride.Passengers.All(id => copy.Transport.JourneyFor(id) is { Floor: 8, State: not JourneyState.Riding }),
+                    $"Original riders did not unload on 8F in {city.Name}");
+                resumed.Advance(120);
+                copy.Advance(120);
+                Check(copy.Serialize() == resumed.Serialize(), $"Elevator continuation diverged in {city.Name}");
             }
         }));
         cases.Add(("Local towers: a visiting design survives an active furnished save", () =>

@@ -128,7 +128,8 @@ internal sealed class CopyCarSettingsPersistenceCases(ContentCatalog catalog, Si
         }
         for (int t = 0; t < 7200 && Slot(g, 1) is not { State: CarState.Traveling, PassengerCount: > 0 }; t++) g.Step();
         var moving = Slot(g, 1);
-        Check(moving is { State: CarState.Traveling, TargetFloor: 10, PassengerCount: > 0 }, "No direct office ride departed.");
+        Check(moving is { State: CarState.Traveling, Floor: 0, TargetFloor: 5, PassengerCount: > 0 }
+            && g.Transport.NextPassengerStop(1, moving.CarId) == (10, true), "No office ride departed for F10 via F5.");
         Good(g.CopyCarSettings(1, source));
         var copied = Slot(g, 1);
         Check(copied.Changing && copied.Stops.SequenceEqual(next) && copied.RunningStops.SequenceEqual([0, 5, 10])
@@ -154,11 +155,21 @@ internal sealed class CopyCarSettingsPersistenceCases(ContentCatalog catalog, Si
             var auto = Open().Auto(g.CaptureSnapshot(), tower, 1);
             var restored = Open().Load(auto).Game;
             Check(Open().Load(manual).Game.Serialize() == saved && restored.Serialize() == saved, "A portable save dropped the handoff.");
-            int remaining = moving.RemainingTicks + rules.Transport.DefaultDoorTicks + 1; // Open and unload.
+            g.Advance(moving.RemainingTicks);
+            restored.Advance(moving.RemainingTicks);
+            var passing = Slot(g, 1);
+            Check(g.Serialize() == restored.Serialize()
+                && passing is { Changing: true, State: CarState.Traveling, Floor: 5, TargetFloor: 10 }
+                && passing.RemainingTicks == 5 * rules.Transport.DefaultTravelTicksPerFloor
+                && passing.PassengerIds.SequenceEqual(moving.PassengerIds)
+                && g.Transport.NextPassengerStop(1, passing.CarId) == (10, true),
+                "The pending route interrupted the accepted ride at F5 or opened unused doors.");
+            int remaining = passing.RemainingTicks + rules.Transport.DefaultDoorTicks + 1; // Open and unload.
             g.Advance(remaining);
             restored.Advance(remaining);
             Check(g.Serialize() == restored.Serialize() && Slot(g, 1) is { Floor: 10, PassengerCount: 0 }
-                && g.Transport.JourneyFor(moving.PassengerIds[0])?.Floor == 10, "The accepted rider missed the original landing time.");
+                && moving.PassengerIds.All(id => g.Transport.JourneyFor(id)?.Floor == 10),
+                "An accepted rider missed the original landing time.");
             g = Replay(g);
             g.Advance(150);
             if (timed)

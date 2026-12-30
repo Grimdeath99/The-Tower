@@ -56,10 +56,185 @@ internal static class LiveDispatchCases
             Check(t.JourneyFor(52) is { State: JourneyState.Waiting, CarId: 1 },
                 "Two equivalent offers should use the first car.");
             Advance(t, 8);
-            Check(t.Cars[0] is { State: CarState.Traveling, TargetFloor: 7, PassengerCount: 1 },
-                "The local car should run directly to the requested floor.");
+            Check(t.Cars[0] is { State: CarState.Traveling, TargetFloor: 1, PassengerCount: 1 }
+                && t.NextPassengerStop(1, 1) == (7, true), "The next physical landing and passenger stop disagree.");
             Advance(t, 24);
             Check(t.JourneyFor(52)?.State == JourneyState.Arrived, "The direct trip should be finished.");
+        }));
+
+        cases.Add(("Live dispatch: four adjacent segments and one departure pause take ten ticks", () =>
+        {
+            var world = Floors(5);
+            var t = new TransportSystem(world);
+            Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, 3, 0, 4, 1, [])));
+            Pass(t.RequestJourney(1, 0, 3, 4, 3));
+            Advance(t, 5);
+            long boarded = t.CurrentTick;
+            Check(t.Cars[0] is { State: CarState.Closing, RemainingTicks: 2, PassengerCount: 1 },
+                "The first passenger must start the timed departure pause.");
+            Pass(t.RequestJourney(2, 0, 3, 4, 3));
+            Advance(t, 6);
+            Check(t.Cars[0] is { State: CarState.Closing, RemainingTicks: 1, PassengerCount: 2 },
+                "A late passenger restarted the departure timer or missed the car.");
+            for (int floor = 0; floor < 4; floor++)
+            {
+                Advance(t, 7 + floor * 2);
+                var car = t.Cars[0];
+                Check(car is { State: CarState.Traveling, RemainingTicks: 2, PassengerCount: 2 } &&
+                    car.Floor == floor && car.TargetFloor == floor + 1 && t.NextPassengerStop(1, 1) == (4, true),
+                    $"Unexpected dwell, segment or drop-off over floor {floor}.");
+                if (floor == 2) t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
+            }
+            Advance(t, 15);
+            Check(t.CurrentTick - boarded == 10 && t.Cars[0] is { Floor: 4, State: CarState.Opening },
+                "Passenger arrival should take one two-tick departure pause and four two-tick segments.");
+            Advance(t, 18);
+            Check(t.Journeys.All(j => j.State == JourneyState.Arrived), "Passengers did not unload at the destination.");
+        }));
+
+        cases.Add(("Live dispatch: a moving car collects a new compatible call and leaves the opposite direction waiting", () =>
+        {
+            var t = new TransportSystem(Floors(6));
+            Pass(t.InstallBank(new(1, 3, 0, 6, [0, 1, 2, 3, 4, 5, 6], 2)));
+            Pass(t.RequestJourney(1, 0, 3, 6, 3));
+            Advance(t, 8);
+            Check(t.NextPassengerStop(1, 1) == (6, true), "Expected a direct ride.");
+            Pass(t.RequestJourney(2, 3, 3, 0, 3));
+            Pass(t.RequestJourney(3, 3, 3, 5, 3));
+            Advance(t, 9);
+            Check(t.NextPassengerStop(1, 1) == (3, false), "The nearer pickup was missed.");
+            Advance(t, 17);
+            Check(t.Cars[0].PassengerIds.SequenceEqual([1L, 3L]) && t.NextPassengerStop(1, 1) == (5, true)
+                && t.JourneyFor(2)?.State == JourneyState.Waiting, "An opposite-direction pickup displaced a rider.");
+            Advance(t, 90);
+            Check(t.Journeys.All(j => j.State == JourneyState.Arrived), "The down call was lost.");
+        }));
+
+        cases.Add(("Live dispatch: en-route boarding reserves the oldest seat and reuses an alighting seat", () =>
+        {
+            var t = new TransportSystem(Floors(6));
+            Pass(t.InstallBank(new(1, 3, 0, 6, [0, 1, 2, 3, 4, 5, 6], 2)));
+            Pass(t.RequestJourney(9, 4, 3, 6, 3));
+            Advance(t, 1);
+            Pass(t.RequestJourney(1, 1, 3, 5, 3));
+            Pass(t.RequestJourney(2, 1, 3, 5, 3));
+            Pass(t.RequestJourney(3, 1, 3, 4, 3));
+            Advance(t, 7);
+            Check(t.Cars[0].PassengerIds.SequenceEqual([1L, 3L]) && t.JourneyFor(2)?.State == JourneyState.Waiting,
+                "A through passenger took the reserved seat or a compatible short trip was missed.");
+            Advance(t, 19);
+            Check(t.JourneyFor(3)?.State == JourneyState.Arrived && t.Cars[0].PassengerIds.SequenceEqual([1L, 9L]),
+                "The oldest caller did not board after the shorter ride ended.");
+            Advance(t, 90);
+            Check(t.Journeys.All(j => j.State == JourneyState.Arrived), "The deferred trip did not finish.");
+        }));
+
+        cases.Add(("Live dispatch: a long approach walk does not park an occupied car", () =>
+        {
+            var world = Floors(6);
+            var t = new TransportSystem(world);
+            int[] stops = [0, 1, 2, 3, 4, 5, 6];
+            Pass(t.InstallBank(new(1, 1, 0, 6, stops, 1)));
+            Pass(t.InstallBank(new(2, 12, 0, 6, stops, 4)));
+            Pass(t.RequestJourney(1, 0, 1, 6, 1));
+            Pass(t.RequestJourney(2, 0, 12, 6, 12));
+            Advance(t, 8);
+            Pass(t.RequestJourney(3, 2, 1, 6, 1));
+            Pass(t.RequestJourney(4, 2, 12, 6, 12));
+            Advance(t, 15);
+            Check(t.JourneyFor(3) is { State: JourneyState.Walking, BankId: 2 } &&
+                t.Cars[1].PassengerIds.SequenceEqual([2L, 4L]), "An approaching caller blocked the current trip.");
+            t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
+            Advance(t, 100);
+            Check(t.Journeys.All(j => j.State == JourneyState.Arrived), "The approach reservation was lost.");
+        }));
+
+        cases.Add(("Live dispatch: a better same-shaft car takes the call without changing its age", () =>
+        {
+            var t = new TransportSystem(Floors(6));
+            Pass(t.InstallBank(new(1, 3, 0, 6, [0, 2, 4, 6], 2, AdditionalShafts: [new(2, 3)])));
+            Pass(t.ConfigureCar(1, 2, [0, 2, 4, 6], 4));
+            Advance(t, 9);
+            Pass(t.SetCarOutOfService(1, 2, true));
+            Pass(t.RequestJourney(1, 4, 3, 6, 3));
+            Advance(t, 10);
+            Check(t.JourneyFor(1) is { CarId: 1, WaitSinceTick: 9 }, "The remote car did not take the request.");
+            Pass(t.SetCarOutOfService(1, 2, false));
+            Advance(t, 11);
+            Check(t.JourneyFor(1) is { State: JourneyState.Waiting, CarId: 2, WaitSinceTick: 9, X: 3 },
+                "The passenger missed the closer car or lost their queue age.");
+            Advance(t, 14);
+            Check(t.Cars[0] is { State: CarState.Idle, Floor: 2 }, "A withdrawn call opened empty doors.");
+            Advance(t, 35);
+            Check(t.JourneyFor(1) is { State: JourneyState.Arrived, TotalWaitTicks: 6 }, "The wait was not counted once.");
+        }));
+
+        cases.Add(("Live dispatch: an older direct-flight save preserves its rider, progress and remaining distance", () =>
+        {
+            var world = Floors(5);
+            var t = new TransportSystem(world);
+            Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, 3, 0, 4, 1, [])));
+            Pass(t.RequestJourney(1, 0, 3, 4, 3));
+            Advance(t, 8);
+            var snapshot = t.CaptureSnapshot();
+            var bank = snapshot.Banks[0];
+            // Before adjacent segments, the entire run was one travel timer.
+            snapshot.Banks[0] = bank with { Car = bank.Car with { TargetFloor = 4, Duration = 8, Timer = 7 } };
+            t = TransportSystem.RestoreSnapshot(world, snapshot);
+            Check(t.Cars[0] is { DrawFloor: 0.5, PassengerCount: 1 } && t.NextPassengerStop(1, 1) == (4, true),
+                "A saved rider's position or destination changed.");
+            Advance(t, 18);
+            Check(t.JourneyFor(1)?.State == JourneyState.Arrived, "The old trip did not finish on time.");
+            Pass(t.RequestJourney(2, 4, 3, 0, 3));
+            Advance(t, 21);
+            Check(t.Cars[0] is { State: CarState.Traveling, Floor: 4, TargetFloor: 3 } && t.NextPassengerStop(1, 1) == (0, true),
+                "A restored car did not use the new dispatch rules on departure.");
+        }));
+
+        cases.Add(("Live dispatch: power loss releases a boarding rider now and a moving rider at the next landing", () =>
+        {
+            foreach (int tick in new[] { 5, 8 })
+            {
+                var world = Floors(5);
+                var t = new TransportSystem(world);
+                Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, 3, 0, 4, 1, [])));
+                Pass(t.RequestJourney(1, 0, 3, 4, 3));
+                Advance(t, tick);
+                t.ApplyPower(t.Drives().ToHashSet());
+                if (tick == 8) Check(t.Cars[0] is { State: CarState.Traveling, PassengerCount: 1, PowerLost: true }
+                    && t.NextPassengerStop(1, 1) == (1, true), "A rider was released between landings.");
+                else Check(t.Cars[0] is { Floor: 0, State: CarState.OutOfService, PassengerCount: 0 },
+                    "A boarding passenger was trapped in a disabled car.");
+                t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot());
+                Advance(t, 11);
+                Check(t.JourneyFor(1) is { State: JourneyState.Unreachable } stranded && stranded.Floor == (tick == 5 ? 0 : 1)
+                    && t.Cars[0].PassengerCount == 0, "The rider did not wait at the safe landing.");
+                t.ApplyPower(new HashSet<TransportSystem.Drive>());
+                Advance(t, 42);
+                Check(t.JourneyFor(1) is { State: JourneyState.Arrived, Floor: 4 }, "Service restoration lost a rider.");
+            }
+        }));
+
+        cases.Add(("Live dispatch: scheduling off finishes the current ride without taking new calls", () =>
+        {
+            var world = Floors(5);
+            const int origin = 11 * 3600 - 8;
+            var t = new TransportSystem(world, clockOriginSeconds: origin);
+            Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, 3, 0, 4, 1, [])));
+            Pass(t.ConfigureCar(1, 1, [0, 1, 2, 3, 4], null, serviceSchedule: new(true, false, true, true)));
+            Pass(t.RequestJourney(1, 0, 3, 4, 3));
+            Advance(t, 6);
+            Pass(t.RequestJourney(2, 2, 3, 4, 3));
+            Advance(t, 7);
+            Check(t.NextPassengerStop(1, 1) == (2, false), "The intermediate call was not accepted in service hours.");
+            Advance(t, 8);
+            Check(t.Cars[0] is { ScheduledOff: true, PassengerCount: 1 } && t.NextPassengerStop(1, 1) == (4, true),
+                "An off-duty car kept a new call or lost its current rider.");
+            t = TransportSystem.RestoreSnapshot(world, t.CaptureSnapshot(), clockOriginSeconds: origin);
+            Advance(t, 24);
+            Check(t.JourneyFor(1)?.State == JourneyState.Arrived && t.JourneyFor(2) is
+                { State: JourneyState.Waiting, WaitSinceTick: 6, CarId: null } && t.Metrics.WaitSampleCount == 1,
+                "Draining the car interrupted a ride or took an unscheduled passenger.");
         }));
 
         cases.Add(("Live dispatch: saturated cars share additional calls in proportion to their capacities", () =>

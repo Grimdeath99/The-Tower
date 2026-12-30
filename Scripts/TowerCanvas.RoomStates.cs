@@ -89,11 +89,11 @@ public partial class TowerCanvas
         return pose.Opening ? 1 - elapsed : elapsed;
     }
 
-    internal bool ElectronicsMoving(long id) =>
+    internal bool StoreShutterMoving(long id) =>
         _entrances.TryGetValue(id, out var pose) && pose.MotionStart is double start &&
         _decorSeconds - start < ShutterSeconds;
 
-    private EntrancePose ElectronicsEntrance(RoomPresentation view, bool world)
+    private EntrancePose StoreEntrance(RoomPresentation view, bool world)
     {
         // Start lowering only once the last customer is clear. The portrait follows
         // the same motion without advancing or replacing the world pose.
@@ -114,7 +114,7 @@ public partial class TowerCanvas
         return new(state, now - 20, false);
     }
 
-    private void DrawElectronicsShutter(CanvasItem surface, int x, int y, RoomPresentation view, float position)
+    private void DrawStoreShutter(CanvasItem surface, int x, int y, RoomPresentation view, float position)
     {
         var closed = StoreArt(view.Room, true);
         var tint = view.Powered ? Colors.White : RoomLight(view);
@@ -124,21 +124,16 @@ public partial class TowerCanvas
             return;
         }
 
-        // The frame and left wall stay put. Draw from the bottom of the roller
-        // sprite so the handles and lower rail travel with the slats.
-        const int left = 20, top = 13;
+        // Only the fascia stays put. Reveal the bottom of the full-width sprite
+        // first so the handles and lower rail travel over the door and floor.
         const float landed = .84f;
-        var roller = RoomSprites.Get("electronics", view.Room.LegacyElectronics ? "compact-roller" : "roller");
-        int width = roller.GetWidth(), height = roller.GetHeight(), full = closed.GetWidth();
-        void Frame(int u, int v, int width, int height) =>
-            surface.DrawTextureRectRegion(closed, new(x + u, y + v, width, height), new(u, v, width, height), tint);
-        Frame(0, 0, full, top);
-        Frame(0, top, left, height);
-        Frame(left + width, top, full - left - width, height);
-        Frame(0, top + height, full, closed.GetHeight() - top - height);
+        bool compact = CompactStore(view.Room);
+        var roller = RoomSprites.Get(view.Room.DefinitionId, compact ? "compact-roller" : "roller");
+        int width = roller.GetWidth(), height = roller.GetHeight(), top = closed.GetHeight() - height;
+        surface.DrawTextureRectRegion(closed, new(x, y, width, top), new(0, 0, width, top), tint);
         int drop = Mathf.RoundToInt(height * Math.Min(1, position / landed));
         if (drop > 0)
-            surface.DrawTextureRectRegion(roller, new(x + left, y + top, width, drop), new(0, height - drop, width, drop), tint);
+            surface.DrawTextureRectRegion(roller, new(x, y + top, width, drop), new(0, height - drop, width, drop), tint);
         if (position > landed)
             surface.DrawTexture(closed, new(x, y), new Color(tint, (position - landed) / (1 - landed)));
     }
@@ -191,13 +186,13 @@ public partial class TowerCanvas
 
         // The small plaques are physical props. Keep the doorway clear if staff
         // or visitors are still leaving. Room names and warning overlays go above.
-        bool electronics = room.DefinitionId == "electronics";
-        var pose = electronics ? ElectronicsEntrance(view, surface == this) : EntranceFor(view, surface == this);
+        bool store = HasStoreVariants(room.DefinitionId);
+        var pose = store ? StoreEntrance(view, surface == this) : EntranceFor(view, surface == this);
         if (surface == this) _entrances[room.Id] = pose;
-        if (electronics)
+        if (store)
         {
             float position = ShutterPosition(pose);
-            if (position > 0) DrawElectronicsShutter(surface, x, y, view, position);
+            if (position > 0) DrawStoreShutter(surface, x, y, view, position);
             if (closed || position > 0) return;
         }
         if (room.DefinitionId == "multiplex-cinema")
@@ -216,18 +211,8 @@ public partial class TowerCanvas
             if (!room.LegacyCinema) return;
         }
         float t = Mathf.Clamp((OwnerGame.Session.Tick - pose.Since) / 20f, 0, 1);
-        if (!electronics && (closed || pose.Opening && t < 1))
+        if (!store && (closed || pose.Opening && t < 1))
         {
-            if (room.DefinitionId == "shop")
-            {
-                // Leave the entire frontage open for the last customers on their way out.
-                if (view.Inside + view.OutsideQueue != 0) return;
-                int rows = Mathf.RoundToInt(h * (closed ? t : 1 - t));
-                if (rows > 0)
-                    surface.DrawTextureRectRegion(StoreArt(room, true), new(x, y, w, rows), new(0, 0, w, rows),
-                        view.Powered ? Colors.White : RoomLight(view));
-                return;
-            }
             // Only the original storefronts have matching roller-shutter sheets.
             bool gate = definition.Local == null && (view.Profile.Activity is RoomActivityPolicy.Counter ||
                 definition.Leisure != null || definition.Service != null ||

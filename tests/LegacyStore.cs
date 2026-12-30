@@ -5,8 +5,22 @@ namespace VerticalDistrict;
 // Keep synthetic historical catalogues independent of the runtime fingerprint projection.
 internal static class LegacyStore
 {
+    internal static void BeforeVideoGames(JsonObject catalog)
+    {
+        var games = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "video-games")!;
+        games["width"] = 6;
+        games["operations"]!["capacity"] = 8;
+        games["provenance"]!["visualStatus"] = "Original modular pixel art.";
+    }
+
+    internal static void BeforeVideoGamesRule(JsonObject rules)
+    {
+        rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "video-games")!["capacity"] = 8;
+    }
+
     internal static void BeforeElectronics(JsonObject catalog)
     {
+        BeforeVideoGames(catalog);
         catalog.Remove("includeLocalRooms");
         catalog["ranks"] = JsonNode.Parse("""
             [
@@ -38,6 +52,7 @@ internal static class LegacyStore
 
     internal static void RestoreRule(JsonObject rules)
     {
+        BeforeVideoGamesRule(rules);
         rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "electronics")!["capacity"] = 10;
         rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "shop")!["capacity"] = 6;
     }

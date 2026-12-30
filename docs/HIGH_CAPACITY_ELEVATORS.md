@@ -1,8 +1,8 @@
 # High-capacity elevators
 
-Open **Build → Transport**. Local, Express, Service, Large Capacity and Express Large Capacity elevators are grouped together. Pick an elevator, hold the left mouse button on the first floor, drag up or down and release on the last floor. The shaft stays in the column where you started. The tool stays selected so you can build another shaft. Press **Esc** when finished.
+Open **Build → Transport** and choose one of the [six elevator models](ELEVATOR_MANAGEMENT.md#elevator-models). Hold the left mouse button on the first floor, drag up or down and release on the last floor. The shaft stays in the column where you started. The tool stays selected so you can build another shaft. Press **Esc** when finished.
 
-![All five elevator tools in the Transport sidebar](high-lift-transport.png)
+![All six elevator tools in the Transport sidebar](high-lift-transport.png)
 
 The two high-capacity models unlock at **Rank 3 · District**. Dragging builds one shaft with one car. Large Capacity starts with every usable landing enabled. Express Large Capacity starts with the two endpoints enabled. Use **Bank options** or **F9** for extra express stops, multiple shafts, up to eight cars per shaft or keyboard placement.
 
@@ -72,7 +72,7 @@ Increase **Cars per shaft** to eight and compare the preview. From G to 25 the t
 
 ![Two powered express lanes with riders and the second lane selected](high-lift-bank.png)
 
-Use **Inspect transport** to check a shaft, or double-click a numbered car to see its riders, stops and queue. The crowd marker appears during boarding when at least three quarters of the seats are occupied. Bypassed floors have no doors. For a transfer, make sure both banks stop at the same accessible landing.
+Use **Inspect transport** to check a shaft and select a car in its panel to open the settings. The seat bar shows the combined load of cars at the same height. Bypassed floors have no doors. For a transfer, make sure both banks stop at the same accessible landing.
 
 - **Power.** Four enabled express cars draw 152 kW. If the grid cannot supply them all, expand supply or use **F10 → Cars → Suspend car** to pause individual cars. A paused or unpowered car stops accepting riders. Passengers leave at the current landing during boarding or at the next served stop during travel and seek a new route.
 - **Costs.** Every installed car incurs upkeep at midnight, including paused and unpowered cars. Electricity is billed separately. Construction is a one-time expense.

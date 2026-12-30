@@ -7,6 +7,92 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
+    private async Task VerifyElevatorCars()
+    {
+        static void Check(bool success, string detail)
+        {
+            if (!success) throw new InvalidOperationException("Elevator cars · " + detail);
+        }
+        StartDistrict(new(DistrictScenario.RiverGate));
+        _runner.SetSpeed(0);
+        for (int i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Check(Session.TowerName == "River Gate" && Session is { Hour: 7, Minute: 55, LocationId: "tokyo" }
+            && SelectedBankId == 1 && _shaftCarButtons.Count == 2, "River Gate opening or two-car selection");
+        var transport = Session.Transport;
+        var bank = transport.Banks.First().Definition;
+        Check(bank.X == 16 && bank.Capacity == 24 && transport.Cars.Count(c => c.BankId == bank.Id) == 2
+            && transport.Stairs.Any(f => f.Direction != 0 && f.LowerFloor == 0 && f.X < bank.X), "Bay 17 installation");
+        Check(transport.CanReach(0, 20, 7, 20, TransportActivity.SecurityDuty)
+            && transport.CanReach(0, 20, 7, 20, TransportActivity.StaffCommute), "Freight access");
+        Check(TowerCanvas.QueueTint(0) == Colors.White && TowerCanvas.QueueTint(720).IsEqualApprox(new Color("ff9cbd"))
+            && TowerCanvas.QueueTint(1800).IsEqualApprox(new Color("ff3838")) &&
+            TowerCanvas.QueueTint(3600) == TowerCanvas.QueueTint(1800), "Queue age colors");
+        var expected = new[] { ("elevator", 12), ("elevator-deluxe", 16), ("elevator-express", 20),
+            ("elevator-service", 10), (HighCapacityLift.LargeId, 24), (HighCapacityLift.ExpressLargeId, 32) };
+        foreach (var (tool, seats) in expected)
+        {
+            var draft = DraftBank(new(tool, 6, 0, 8));
+            Check(_toolButtons.ContainsKey(tool) && draft.Capacity == seats && transport.ValidateInstallBank(draft).Success,
+                $"Build choice {tool} · {draft.Capacity} seats");
+        }
+        _transportPanel.OpenFor(Session);
+        var newSeats = (Label)_transportPanel.FindChild("NewBankSeats", true, false);
+        var freight = (CheckBox)_transportPanel.FindChild("NewBankFreight", true, false);
+        Check(newSeats.Text == "12" && newSeats.FocusMode == FocusModeEnum.None, "Fixed new local seats");
+        freight.ButtonPressed = true;
+        Check(newSeats.Text == "10", "Fixed new freight seats");
+        _transportPanel.Hide();
+        var before = Session.Serialize();
+        var comparison = GameSession.Deserialize(Catalog, _rules, _locations, before);
+        Check(comparison.Serialize() == before, "Pre-rush save");
+        var stops = Enumerable.Range(0, 9).ToArray();
+        Check(comparison.Transport.ConfigureBank(bank with { Stops = stops }).Success &&
+            comparison.ConfigureCar(bank.Id, transport.Cars.First().CarId, stops, null,
+                new StandbySchedule(0, 1, 7, null)).Success, "Enable G and try a morning standby there");
+        int peak = 0, oldest = 0;
+        bool split = false, captured = false;
+        for (int i = 0; i < 700; i++)
+        {
+            Session.Step();
+            var cars = transport.Cars.Where(c => c.BankId == 1).ToArray();
+            var queue = transport.ElevatorQueue().Where(q => q.BankId == 1).ToArray();
+            peak = Math.Max(peak, queue.Length);
+            if (queue.Length != 0) oldest = Math.Max(oldest, (int)queue.Max(q => q.Seconds));
+            split |= cars[0].Floor != cars[1].Floor;
+            if (captured || queue.Length < 20 || Math.Abs(cars[0].DrawFloor - cars[1].DrawFloor) < 1.5 ||
+                !cars.All(c => c.PassengerCount > 0) || !cars.Any(c => c.State == CarState.Traveling)) continue;
+            Canvas.VerifyElevatorQueues();
+            var view = Session.InspectShaft(1, cars[0].CarId)!;
+            Check(view.HallCalls.Sum(c => c.WaitingCount) == queue.Length &&
+                queue.All(q => q.X == RiverGateScenario.LiftX && q.Direction == Math.Sign(transport.JourneyFor(q.PersonId)!.NextStopFloor!.Value - q.Floor)),
+                "Directional hall calls disagree with actual journeys");
+            string save = Session.Serialize();
+            var copy = GameSession.Deserialize(Catalog, _rules, _locations, save);
+            Check(copy.Serialize() == save, "Occupied save");
+            Refresh();
+            Check(_shaftOldest.Text.Contains("Oldest call") && _shaftLoad.Text.Contains("/ 48")
+                && _shaftWaiting.Text.EndsWith(queue.Length.ToString()) && _shaftCarButtons.Values.Any(b => b.Text.Contains("Drop-off")),
+                "Shaft dashboard totals");
+            if (DisplayServer.GetName() != "headless" && OS.GetCmdlineUserArgs().Contains("--elevator-cars-captures"))
+            {
+                _statusPanel.Hide();
+                for (int frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath("res://artifacts"));
+                Check(image.SavePng("res://artifacts/elevator-cars.png") == Error.Ok, "Capture");
+            }
+            _shaftCarButtons[cars[1].CarId].EmitSignal(BaseButton.SignalName.Pressed);
+            Check(LiftManagementOpen && _lmCarId == cars[1].CarId && !_lmConfiguringBank, "Second car settings");
+            _lmWindow.Hide();
+            Check(Session.Serialize() == save, "Inspection changed a ride");
+            captured = true;
+        }
+        Check(captured && split && oldest > 0 && Session.CompletedTrips > 0,
+            $"Rush did not serve a real queue · peak {peak}, oldest {oldest}s, split {split}, trips {Session.CompletedTrips}");
+        GD.Print($"ELEVATOR_CARS_PASS: six models, Bay 17, two cars, peak {peak} waiting, oldest {oldest}s, {Session.CompletedTrips} trips, occupied reload.");
+    }
+
     private async Task VerifyHighLifts()
     {
         static void Check(bool success, string detail)
@@ -111,7 +197,7 @@ public partial class Main
         _sidebarScroll.ScrollVertical = 0;
         GetViewport().PushInput(new InputEventMouseMotion { Position = new Vector2(4, 4) }, true);
         await Layout();
-        foreach (var id in new[] { "elevator", "elevator-express", "elevator-service", HighCapacityLift.LargeId, HighCapacityLift.ExpressLargeId })
+        foreach (var id in new[] { "elevator", "elevator-deluxe", "elevator-express", "elevator-service", HighCapacityLift.LargeId, HighCapacityLift.ExpressLargeId })
         {
             var choice = _toolButtons[id];
             Check(_sidebarTransport.IsAncestorOf(choice) && choice.IsVisibleInTree() && !choice.Disabled
@@ -119,7 +205,7 @@ public partial class Main
         }
         await Capture("transport");
         var save = Session.Serialize();
-        // All five sidebar tools start a drag immediately. Only F9 opens the planner.
+        // All six sidebar tools start a drag immediately. Only F9 opens the planner.
         await ChooseTransportTool(HighCapacityLift.LargeId);
         Check(!LiftPickerOpen && !PlacingLargeBank && PlacementWidth(ActiveTool) == 2, "All-stop drag tool");
         long balance = World.CashMinor;
@@ -360,7 +446,8 @@ public partial class Main
                 Check(Session.Transport.Cars.All(c => c.Stops.Contains(6)), "Shared intermediate express stop " + _status.Text);
             }
             OpenLiftManagement(1, shafts, configureBank: true);
-            Check(_lmConfiguringBank && _lmShaftId == shafts && !_lmCapacity.Editable && _lmAccess.Disabled &&
+            Check(_lmConfiguringBank && _lmShaftId == shafts && _lmCapacity.Text == model.Capacity.ToString() &&
+                !_lmTravel.Editable && !_lmDoors.Editable && _lmAccess.Disabled &&
                 !_lmAll.Disabled && _lmFloors.Count == 12, "Shared stop editor or fixed model settings");
             _lmAll.EmitSignal(BaseButton.SignalName.Pressed);
             if (!_lmApply.Disabled) _lmApply.EmitSignal(BaseButton.SignalName.Pressed);
@@ -372,7 +459,9 @@ public partial class Main
             Build(trip.Transport.RequestJourney(300000, 0, x, 11, x, stepFree: true));
             trip.Advance(10);
             Check(trip.Transport.Cars.Any(c => c.PassengerIds.Contains(300000)
-                && c is { State: CarState.Traveling, Floor: 0, TargetFloor: 11 }), "No direct ride to the added floor");
+                && c.State == CarState.Traveling && c.TargetFloor == c.Floor + 1
+                && trip.Transport.NextPassengerStop(c.BankId, c.CarId) is { Floor: 11, DropOff: true }),
+                "No direct ride to the added floor");
             trip.Advance(30);
             Check(trip.Transport.JourneyFor(300000) is { State: JourneyState.Arrived, Floor: 11 }, "Added floor was unreachable");
 

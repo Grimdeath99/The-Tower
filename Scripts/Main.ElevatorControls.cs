@@ -1,4 +1,5 @@
 using Godot;
+using VerticalDistrict.Core.Simulation;
 using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Game;
@@ -6,6 +7,10 @@ namespace VerticalDistrict.Game;
 public partial class Main
 {
     private VBoxContainer _elevatorControls = null!;
+    private Label _shaftTitle = null!, _shaftCount = null!, _shaftLoad = null!, _shaftWaiting = null!;
+    private Label _shaftUp = null!, _shaftDown = null!, _shaftOldest = null!;
+    private VBoxContainer _shaftRoster = null!;
+    private readonly Dictionary<int, Button> _shaftCarButtons = [];
     private Label _landingHint = null!;
     private Button _showShaft = null!, _editExtent = null!;
     private Button _maintainLift = null!, _findLiftCrew = null!;
@@ -25,6 +30,7 @@ public partial class Main
         _elevatorControls = Column(6);
         _elevatorControls.Visible = false;
         content.AddChild(_elevatorControls);
+        BuildShaftActivity();
         _elevatorControls.AddChild(PropertyButton("Elevator Management", "lift", () =>
             OpenLiftManagement(SelectedBankId, SelectedCarId)));
         BuildLiftMaintenance();
@@ -64,7 +70,11 @@ public partial class Main
         var target = individual ? $"shaft {selected?.ShaftId}, car {selected?.Slot} · {period}" : $"bank #{id}";
         _landingHint.Text = $"Click to change stops for {target}. × means skipped. F10 for schedules and hours.";
         _landingHint.Text += $"  ·  Machinery on {FloorName(bank.MachineryFloor)}";
-        _propertyTenant.Text = spec?.Name ?? bank.TypeId switch { "express" => "Express elevator", "service" => "Service elevator", _ => "Local elevator" };
+        _propertyTenant.Text = spec?.Name ?? bank.TypeId switch
+        {
+            "express" => "Express elevator", "service" => "Service elevator",
+            "deluxe" => "Deluxe quiet local", "freight" => "Maintenance / freight", _ => "Local elevator"
+        };
         _showShaft.Text = _hiddenShafts.Contains(id) ? "Show shaft" : "Hide shaft";
         var floors = individual && selected != null ? Session.Transport.AvailableCarLandings(id, selected.CarId)
             : Session.Transport.AvailableBankLandings(id);
@@ -100,6 +110,102 @@ public partial class Main
             button.Disabled = individual && selected == null;
             DistrictHints.Set(button, (enabled ? "Skip " : "Enable ") + FloorName(floor) + " on " + target);
             button.SetPressedNoSignal(enabled);
+        }
+    }
+
+    private void BuildShaftActivity()
+    {
+        var card = Column(5);
+        _elevatorControls.AddChild(PropertyFrame(card, "10283d", "355774", 3, 10, 8));
+        var header = Row(7);
+        header.AddChild(PropertyIcon("lift", 20, "7dd6ff"));
+        _shaftTitle = PropertyLabel("", 21, PropertyInk, true);
+        _shaftTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _shaftTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        header.AddChild(_shaftTitle);
+        header.AddChild(_shaftCount = PropertyLabel("", 14, PropertyMuted));
+        card.AddChild(header);
+        PropertyLine(card);
+
+        var totals = Row(6);
+        var directions = Row(6);
+        _shaftLoad = Wrap("", 17, PropertyGreen);
+        _shaftWaiting = Wrap("", 17, Accent);
+        _shaftUp = Wrap("", 15, PropertyInk);
+        _shaftDown = Wrap("", 15, PropertyInk);
+        foreach (var label in new[] { _shaftLoad, _shaftWaiting, _shaftUp, _shaftDown })
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        totals.AddChild(_shaftLoad);
+        totals.AddChild(_shaftWaiting);
+        directions.AddChild(_shaftUp);
+        directions.AddChild(_shaftDown);
+        card.AddChild(totals);
+        card.AddChild(directions);
+        card.AddChild(_shaftOldest = Wrap("", 14, PropertyMuted));
+        card.AddChild(_shaftRoster = Column(4));
+    }
+
+    private static string ShaftFloor(int floor) => floor > 0 ? $"F{floor}" : FloorName(floor);
+
+    private string ShaftCarRoute(CarView car)
+    {
+        string arrow = car.Direction switch { > 0 => "↑ ", < 0 => "↓ ", _ => "" };
+        string route = arrow + ShaftFloor(car.Floor);
+        if (car.State == CarState.Traveling) route += " to " + ShaftFloor(car.TargetFloor);
+        if (Session.Transport.NextPassengerStop(car.BankId, car.CarId) is { } stop)
+            route += $"   ·   {(stop.DropOff ? "Drop-off" : "Pickup")} {ShaftFloor(stop.Floor)}";
+        else if (car.StandbyFloor is int home && (car.Returning || car.State == CarState.Idle))
+            route += $"   ·   Standby {ShaftFloor(home)}";
+        return route;
+    }
+
+    private void RefreshShaftActivity(BankInspection view)
+    {
+        var selected = view.Car;
+        int up = view.HallCalls.Where(call => call.Direction > 0).Sum(call => call.WaitingCount);
+        int down = view.HallCalls.Where(call => call.Direction < 0).Sum(call => call.WaitingCount);
+        var oldest = view.HallCalls.MaxBy(call => call.OldestWaitTicks);
+        _shaftTitle.Text = $"Shaft {selected.ShaftId}  ·  Bay {selected.X + 1}";
+        _shaftCount.Text = view.Cars.Count == 1 ? "1 car" : $"{view.Cars.Count} cars";
+        _shaftLoad.Text = $"Aboard  {view.Cars.Sum(c => c.PassengerCount)} / {view.Cars.Sum(c => c.Capacity)}";
+        _shaftWaiting.Text = $"Waiting  {up + down}";
+        _shaftUp.Text = $"↑  Going up  {up}";
+        _shaftDown.Text = $"↓  Going down  {down}";
+        _shaftOldest.Text = oldest == null ? "No outstanding calls" :
+            $"Oldest call   {ShaftFloor(oldest.Floor)} {(oldest.Direction > 0 ? "↑" : "↓")}   ·   {ActivityDuration(oldest.OldestWaitTicks)}";
+        _shaftOldest.AddThemeColorOverride("font_color", oldest == null ? PropertyMuted : new Color("ffcd81"));
+
+        // Keep focus while the simulation updates the same roster. A slot number
+        // is local to this shaft, but settings are addressed by bank-wide car ID.
+        var cars = view.Cars.OrderBy(c => c.Slot).ToArray();
+        if (_shownBank != selected.BankId || !_shaftCarButtons.Keys.SequenceEqual(cars.Select(c => c.CarId)))
+        {
+            _propertyScroll.ScrollVertical = 0;
+            Clear(_shaftRoster);
+            _shaftCarButtons.Clear();
+            foreach (var car in cars)
+            {
+                int bank = car.BankId, id = car.CarId;
+                var button = PropertyButton("", "edit", () => OpenLiftManagement(bank, id));
+                button.Name = $"ShaftCar{car.Slot}";
+                button.Alignment = HorizontalAlignment.Left;
+                button.IconAlignment = HorizontalAlignment.Right;
+                button.ToggleMode = true;
+                button.CustomMinimumSize = new(0, 51);
+                button.AddThemeStyleboxOverride("pressed", PropertyStyle("184263", "67cfff", 2, 8, 3));
+                button.AddThemeStyleboxOverride("hover_pressed", PropertyStyle("1d4d70", "81dcff", 2, 8, 3));
+                DistrictHints.Set(button, $"Edit stops, standby and service hours for car {car.Slot}.");
+                _shaftCarButtons.Add(id, button);
+                _shaftRoster.AddChild(button);
+            }
+        }
+        foreach (var car in cars)
+        {
+            var button = _shaftCarButtons[car.CarId];
+            button.Disabled = IsPlanning;
+            button.SetPressedNoSignal(car.CarId == selected.CarId);
+            button.Text = $"Car {car.Slot}   ·   {car.PassengerCount}/{car.Capacity} aboard   ·   {FleetState(car)}\n{ShaftCarRoute(car)}";
+            button.AccessibilityName = $"Open settings for {button.Text}";
         }
     }
 

@@ -90,7 +90,7 @@ public sealed partial class TransportSystem
 
     private static long LegacyCarPrice(BankDefinition d) => d.LegacyCarCents > 0 ? d.LegacyCarCents : d.TypeId switch
     {
-        "express" => 4_000_000, "deluxe" => 3_200_000, "service" => 2_500_000, _ => 2_000_000
+        "express" => 4_000_000, "deluxe" => 3_200_000, "service" or "freight" => 2_500_000, _ => 2_000_000
     };
 
     private CommandResult BuyCar(int bankId, int sourceCarId, bool commit)

@@ -278,7 +278,7 @@ public sealed partial class GameSession
                 foreach (var person in occupants)
                     if (person.Role != "Staff") present++;
             // These stores include customers in line in their "At store" count.
-            if (room.DefinitionId is "shop" or "electronics") present += waiting;
+            if (room.DefinitionId is "shop" or "electronics" or "video-games") present += waiting;
             return (room.X, present, capacity, waiting);
         }
 

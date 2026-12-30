@@ -251,6 +251,25 @@ module.exports = function drawStandard(g, r, state, t) {
       if(busy)sheen(4,17,14,23,2,ice);
       return;
     }
+    if(id==='video-games'){
+      // The display, controllers and checkout line up across all 20 layouts.
+      // Keep every shooting star inside the bounds of the demo screen.
+      const center=w>>1;
+      for(let j=0;j<b;j++){
+        const step=phase(j*3),x=center-22+step*8,y=17+step+j*5;
+        box(x-3,y-1,4,1,tint(ice,130));box(x,y,3,1,white);
+        box(x+1,y-1,1,3,ice);box(x+1,y,1,1,white);
+      }
+      box(center-27,14+3*t,55,1,tint(blue,45));
+      for(const s of [-1,1])box(center+s*16-3,46,2+wave(s+1)*2,1,s<0?blue:mint);
+      if(busy){
+        sheen(3,18,12,23,1,ice);
+        box(w-30,30,3+t,1,ice);
+        box(w-30,32,8-t,1,mint);
+        box(w-14,37,5,1,tint(red,90+65*wave(1)));
+      }
+      return;
+    }
     const till=w-26;
     box(till,28,10,5,'1c344b');
     for(let i=0;i<3;i++)box(till+1,29+i,2+phase(i+a),1,i===2?mint:ice);
@@ -265,22 +284,15 @@ module.exports = function drawStandard(g, r, state, t) {
           const x=[25,79,106,160,52][j];meter(x,31,17,8,j,j%2?purple:blue);
         }
         break;
-      case 'video-games': case 'toy-shop':
+      case 'toy-shop':
         for(let j=0;j<b;j++){
-          const x=35+j*54, y=19+wave(j)*2;
-          if(id==='video-games') {
-            disc(x,y,6,3,pink);box(x-4,y-5,8,3,red);
-            box(x-3,y+1,6,4,cream);box(x-2,y+2,1,2,ink);box(x+1,y+2,1,2,ink);
-            sparkle(x+7,y-4,gold,j);
-            box(x-6+phase(j)*2,y+7,4,1,mint);
-          }else{
-            // The bear's spring-loaded ears tip each way.
-            for(let s of [-1,1]){
-              const u=x+s*7,v=18+wave(j+(s===1?2:0));
-              disc(u,v,3,3,honey);disc(u,v,1,1,pink);
-            }
-            sparkle(x+9,27,cream,j+1);
+          const x=35+j*54;
+          // The bear's spring-loaded ears tip each way.
+          for(let s of [-1,1]){
+            const u=x+s*7,v=18+wave(j+(s===1?2:0));
+            disc(u,v,3,3,honey);disc(u,v,1,1,pink);
           }
+          sparkle(x+9,27,cream,j+1);
         }
         break;
       case 'music-records': case 'watch-boutique':

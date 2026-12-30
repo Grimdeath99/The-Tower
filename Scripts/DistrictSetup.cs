@@ -5,11 +5,11 @@ using VerticalDistrict.Core.Simulation;
 
 namespace VerticalDistrict.Game;
 
-internal enum DistrictScenario { Empty, LobbyOnly, SandboxLobby, Furnished, Compact, Tall, Commute, Transfer, Tutorial, Morning, Inhabited }
+internal enum DistrictScenario { Empty, LobbyOnly, SandboxLobby, Furnished, Compact, Tall, Commute, Transfer, Tutorial, Morning, Inhabited, RiverGate }
 
 // Immutable choices can cross the loading boundary without reading any UI on the worker.
 internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenario.Empty, string? TowerName = null,
-    string Location = "tokyo", string Site = "central", bool Sandbox = false, int Offices = 3, int Capacity = 6,
+    string Location = "tokyo", string Site = "central", bool Sandbox = false, int Offices = 3,
     int Goal = 5, string Difficulty = "Standard")
 {
     internal GameSession Create(ContentCatalog catalog, SimulationRules rules, LocationCatalog locations)
@@ -22,11 +22,12 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
             DistrictScenario.Furnished => LocalTowerScenario.Furnished(catalog, rules, locations, Location, Site),
             DistrictScenario.Compact or DistrictScenario.Tall => OperatingExampleScenario.Create(catalog, rules, locations,
                 Location, Site, Sandbox, Scenario == DistrictScenario.Tall ? 20 : 4),
-            DistrictScenario.Commute => OfficeCommuteScenario.Create(catalog, rules, locations, Offices, Capacity, Location, Site),
+            DistrictScenario.Commute => OfficeCommuteScenario.Create(catalog, rules, locations, Offices, rules.Transport.SeatsFor("local"), Location, Site),
             DistrictScenario.Transfer => TransferScenario.Create(catalog, rules, locations, Location, Site),
             DistrictScenario.Tutorial => new GameSession(catalog, rules, locations, LocationCatalog.CivicCenterId),
             DistrictScenario.Inhabited => InhabitedScenario.Create(catalog, rules, locations),
             DistrictScenario.Morning => MorningDistrictScenario.Create(catalog, rules, locations),
+            DistrictScenario.RiverGate => RiverGateScenario.Create(catalog, rules, locations),
             _ => throw new ArgumentOutOfRangeException(nameof(Scenario))
         };
         if (!session.Sandbox && Scenario is DistrictScenario.Empty or DistrictScenario.LobbyOnly or DistrictScenario.Compact or DistrictScenario.Tall)
@@ -36,7 +37,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
             if (Difficulty != session.CareerDifficulty && session.SetCareerDifficulty(Difficulty) is { Success: false } difficulty)
                 throw new InvalidOperationException(difficulty.Message);
         }
-        session.SetTowerName(TowerName);
+        if (Scenario != DistrictScenario.RiverGate || !string.IsNullOrWhiteSpace(TowerName)) session.SetTowerName(TowerName);
         return session;
     }
 
@@ -52,6 +53,7 @@ internal sealed record DistrictStart(DistrictScenario Scenario = DistrictScenari
         DistrictScenario.Tutorial => "Civic Center starts paused at 06:00 with $350,000. Build eight offices and qualify on two consecutive days.",
         DistrictScenario.Inhabited => "Tokyo sandbox at 07:55. Watch the office rush, lunch, hotel check-ins and evening move-ins.",
         DistrictScenario.Morning => "Tokyo Central during the morning rush. Inspect an office in a working 12-floor tower.",
+        DistrictScenario.RiverGate => "Tokyo at 07:55. Watch two cars carry the office rush from the escalator on floor 1. Inspect Bay 17 to follow each car.",
         _ => ""
     };
 }
@@ -66,7 +68,8 @@ internal static class DistrictSetup
         var scenario = new OptionButton { Name = "Scenario" };
         foreach (var label in new[] { "Empty foundation", "Career · lobby only", "Sandbox · lobby only", "Sandbox · furnished tower",
                      "Operating example · 4 floors", "Operating example · 20 floors",
-                     "Office commute", "Two-bank transfer", "Civic Center tutorial", "Tokyo Central · Morning rush", "Inhabited tower · Tokyo" })
+                     "Office commute", "Two-bank transfer", "Civic Center tutorial", "Tokyo Central · Morning rush", "Inhabited tower · Tokyo",
+                     "River Gate · Elevator rush" })
             scenario.AddItem(label);
         var city = new OptionButton { Name = "Location" };
         foreach (var location in locations.Locations) city.AddItem(location.Name);
@@ -79,7 +82,6 @@ internal static class DistrictSetup
         var difficulty = new OptionButton { Name = "CareerDifficulty" };
         foreach (var level in new[] { "Standard", "Relaxed", "Expert" }) difficulty.AddItem(level);
         var offices = new SpinBox { MinValue = 1, MaxValue = 6, Value = 3 };
-        var capacity = new SpinBox { MinValue = 1, MaxValue = 256, Value = 6 };
         var notes = new Label { Name = "SiteNotes", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         notes.AddThemeColorOverride("font_color", new Color("b7c8da"));
         VBoxContainer Field(string label, Control control)
@@ -100,7 +102,6 @@ internal static class DistrictSetup
         var goalField = Field("Career goal", goal);
         var difficultyField = Field("Difficulty", difficulty);
         var officeField = Field("Offices", offices);
-        var capacityField = Field("Elevator capacity", capacity);
         body.AddChild(notes);
         var submit = new Button { Name = "StartGame", Text = "Start Game", CustomMinimumSize = new(0, 56),
             MouseDefaultCursorShape = Control.CursorShape.PointingHand };
@@ -113,18 +114,18 @@ internal static class DistrictSetup
         {
             var location = locations.Locations[city.Selected];
             var kind = (DistrictScenario)scenario.Selected;
-            bool sandbox = kind is DistrictScenario.Furnished or DistrictScenario.SandboxLobby || modeField.Visible && mode.Selected == 1;
+            bool sandbox = kind is DistrictScenario.Furnished or DistrictScenario.SandboxLobby or DistrictScenario.RiverGate || modeField.Visible && mode.Selected == 1;
             return new(kind, tower.Text, location.Id, location.Sites[site.Selected].Id,
-                sandbox, (int)offices.Value, (int)capacity.Value,
+                sandbox, (int)offices.Value,
                 goal.Selected + 5, difficulty.GetItemText(difficulty.Selected));
         }
         void Refresh()
         {
             var kind = (DistrictScenario)scenario.Selected;
-            cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning or DistrictScenario.Inhabited);
+            cityField.Visible = siteField.Visible = kind is not (DistrictScenario.Tutorial or DistrictScenario.Morning or DistrictScenario.Inhabited or DistrictScenario.RiverGate);
             modeField.Visible = kind is DistrictScenario.Empty or DistrictScenario.Compact or DistrictScenario.Tall;
             goalField.Visible = difficultyField.Visible = kind == DistrictScenario.LobbyOnly || modeField.Visible && mode.Selected == 0;
-            officeField.Visible = capacityField.Visible = kind == DistrictScenario.Commute;
+            officeField.Visible = kind == DistrictScenario.Commute;
             var choice = Choice();
             notes.Text = choice.Description;
             if (difficultyField.Visible)

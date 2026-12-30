@@ -157,7 +157,7 @@ public partial class TowerCanvas
             // Stand clear of the service counter. The café till is on the left,
             // the shop till on the right, with the head of the queue facing it.
             bool cafe = room.DefinitionId == "cafe";
-            x = room.DefinitionId is "shop" or "electronics" ? StoreQueueX(width, rank, view.Capacity)
+            x = HasStoreVariants(room.DefinitionId) ? StoreQueueX(width, rank, view.Capacity)
                 : cafe ? 42 + 12 * rank : width - 47 - 12 * rank;
             if (x > width - 8 || x < 8) x = 10 + 12 * (rank % 2);
             inset = 5;
@@ -186,7 +186,7 @@ public partial class TowerCanvas
             var definition = OwnerGame.Catalog.Get(room.DefinitionId);
             if (definition.Service != null) x = ServiceAisle(definition, width, job.Kind);
             else if (job.Kind == ServiceTaskKind.Assistance)
-                x = room.DefinitionId is "shop" or "electronics" ? StoreAisleStart : 10;
+                x = HasStoreVariants(room.DefinitionId) ? StoreAisleStart : 10;
             else if (job.Kind == ServiceTaskKind.Linen) x = width - 10;
             else if (job.Kind == ServiceTaskKind.Recycling) x = width / 3;
         }
@@ -194,9 +194,8 @@ public partial class TowerCanvas
         {
             var posts = OccupantPosts(room.DefinitionId);
             bool retail = view.Profile.Activity == RoomActivityPolicy.Counter && room.DefinitionId != "cafe";
-            // The first two slots are checkout positions. All 30 electronics
-            // customers can be browsing before the first order reaches the till.
-            bool store = room.DefinitionId is "shop" or "electronics";
+            // Keep two checkout slots separate so everyone can browse before the first sale.
+            bool store = HasStoreVariants(room.DefinitionId);
             int count = store ? view.Capacity + 2 : retail ? 3 + (width - 56) / 14 : posts.Length;
             if (count == 0) return false;
             if (_boundRooms.Add(room.Id)) BindOccupants(view, count, focus);
@@ -206,7 +205,7 @@ public partial class TowerCanvas
             if (store && slot >= 2)
             {
                 // Spread early arrivals between display islands before filling
-                // adjacent positions. Eleven is coprime to both capacities.
+                // adjacent positions. Eleven is coprime to all three capacities.
                 int aisle = (slot - 2) * 11 % view.Capacity;
                 x = StoreQueueX(width, aisle, view.Capacity);
                 inset = 9 + aisle % 2 * 6;

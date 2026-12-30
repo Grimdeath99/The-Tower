@@ -181,9 +181,10 @@ public sealed partial class TransportSystem
         if (definition.Stops is not { Length: >= 2 } || definition.Stops.Distinct().Count() != definition.Stops.Length
             || definition.Stops.Any(s => s < definition.MinFloor || s > definition.MaxFloor))
             return Fail("Select at least two unique stops within the shaft.");
-        if (large == null && definition.TypeId is not ("local" or "express" or "service" or "deluxe")
-            || definition.TypeId == "service" && !definition.ServiceOnly || definition.TypeId == "express" && definition.ServiceOnly)
-            return Fail("Elevator type must be local, express, or service with a matching access policy.");
+        if (large == null && definition.TypeId is not ("local" or "deluxe" or "express" or "service" or "freight")
+            || definition.TypeId is "service" or "freight" && !definition.ServiceOnly
+            || definition.TypeId is "express" or "deluxe" && definition.ServiceOnly)
+            return Fail("Choose an elevator model with a matching access policy.");
         var landings = LandingsFor(definition);
         if (landings.Length < 2 || landings.Distinct().Count() != landings.Length
             || landings.Any(floor => floor < definition.MinFloor || floor > definition.MaxFloor)
@@ -237,9 +238,11 @@ public sealed partial class TransportSystem
         if (definition is null) return Fail("An elevator definition is required.");
         if (!_banks.TryGetValue(definition.Id, out var bank)) return Fail("Bank does not exist.");
         var installed = bank.Definition;
+        if (definition.Capacity != installed.Capacity)
+            return Fail("Seats per car are fixed at installation. Add another car for more seats.");
         if (HighCapacityLift.IsLarge(installed.TypeId) || HighCapacityLift.IsLarge(definition.TypeId))
         {
-            if (definition.TypeId != installed.TypeId || definition.Capacity != installed.Capacity
+            if (definition.TypeId != installed.TypeId
                 || definition.TravelTicksPerFloor != installed.TravelTicksPerFloor || definition.DoorTicks != installed.DoorTicks
                 || definition.ServiceOnly != installed.ServiceOnly || definition.CarsPerShaft != installed.CarsPerShaft)
                 return Fail("Keep the installed elevator model, equipment and access policy.");
@@ -484,19 +487,24 @@ public sealed partial class TransportSystem
         while (car.Floor != home)
         {
             car.Direction = Math.Sign(home - car.Floor);
-            int index = Array.BinarySearch(car.Stops, car.Floor);
-            // Legacy bank-wide edits may have bypassed the parked floor.
-            int next = index >= 0 ? index + car.Direction : car.Direction > 0 ? ~index : ~index - 1;
-            car.TravelStartFloor = car.Floor;
-            car.TargetFloor = car.Stops[next];
             car.Returning = true;
-            Phase(car, CarState.Traveling, Math.Abs(car.TargetFloor - car.Floor) * bank.Definition.TravelTicksPerFloor);
+            StartSegment(bank, car);
             if (!tickAvailable || --car.Timer > 0) return;
             // A one-tick legacy segment can finish on the dispatch tick.
             tickAvailable = false;
             FinishSegment(bank, car);
             ParkCar(car, CarState.Idle);
         }
+    }
+
+    private static void StartSegment(Bank bank, Car car)
+    {
+        int index = Array.BinarySearch(car.Stops, car.Floor);
+        // A bank-wide edit may have bypassed the parked floor.
+        int next = index >= 0 ? index + car.Direction : car.Direction > 0 ? ~index : ~index - 1;
+        car.TravelStartFloor = car.Floor;
+        car.TargetFloor = car.Stops[next];
+        Phase(car, CarState.Traveling, Math.Abs(car.TargetFloor - car.Floor) * bank.Definition.TravelTicksPerFloor);
     }
 
     private void FinishSegment(Bank bank, Car car)
@@ -515,16 +523,16 @@ public sealed partial class TransportSystem
 
     private void TickCar(Bank bank, Car car)
     {
+        // A late arrival can join before departure without extending the dwell.
+        if (car.State == CarState.Closing && QueueAtDispatch > 0) BoardWaiting(bank, car);
         if (car.Timer > 0 && --car.Timer > 0) return;
         switch (car.State)
         {
             case CarState.Idle: Dispatch(bank, car); break;
             case CarState.Traveling:
-                bool returning = car.Returning;
                 FinishSegment(bank, car);
                 if (IsUnavailable(bank, car)) { Evacuate(bank, car); ParkCar(car, CarState.OutOfService); }
-                else if (returning) { ParkCar(car, CarState.Idle); Dispatch(bank, car); }
-                else Phase(car, CarState.Opening, bank.Definition.DoorTicks);
+                else Dispatch(bank, car);
                 break;
             case CarState.Opening: Phase(car, CarState.Unloading, 1); break;
             case CarState.Unloading:
@@ -561,21 +569,13 @@ public sealed partial class TransportSystem
 
     private void BoardWaiting(Bank bank, Car car)
     {
-        if (car.RejectingCalls) return;
-        var queue = Waiting(bank.Definition.Id, car.Id).Where(j => j.Floor == car.Floor && j.X == car.X
-            && CanEnterElevator(j, j.CurrentLeg!, bank))
-            .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).ToArray();
-        // Recheck oldest-call ownership after alighting. A continuous stream at terminal
-        // floors must not refill an empty car forever while an older intermediate call waits.
-        if (car.Passengers.Count == 0 && Waiting(bank.Definition.Id, car.Id)
-            .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).FirstOrDefault() is { } oldest
-            && oldest.Floor != car.Floor) queue = [];
-        if (car.Passengers.Count == 0 && queue.Length > 0)
-            car.Direction = Math.Sign(queue[0].CurrentLeg!.ToFloor - car.Floor);
+        var queue = CarCalls(bank, car);
+        if (queue.Length == 0 || AwaitingApproach(car, queue)) return;
+        if (car.Passengers.Count == 0) car.Direction = PickupDirection(car.Floor, queue[0]);
         foreach (var journey in queue)
         {
             if (car.Passengers.Count >= bank.Definition.Capacity) break;
-            if (Math.Sign(journey.CurrentLeg!.ToFloor - car.Floor) != car.Direction) continue;
+            if (journey.Floor != car.Floor || !CanCollect(bank, car, queue, journey, car.Direction)) continue;
             var wait = checked((int)(CurrentTick - journey.WaitSinceTick));
             journey.TotalWaitTicks += wait;
             _waitSamples.Enqueue(wait);
@@ -590,36 +590,22 @@ public sealed partial class TransportSystem
     private void Dispatch(Bank bank, Car car)
     {
         if (IsUnavailable(bank, car)) { car.State = CarState.OutOfService; return; }
-        int target;
-        if (car.Passengers.Count != 0)
+        var calls = CarCalls(bank, car);
+        var stop = PlanPassengerStop(bank, car, car.Floor, calls);
+        if (stop is not { } next || AwaitingApproach(car, calls))
         {
-            target = car.Passengers.Select(id => _journeys[id].CurrentLeg!.ToFloor)
-                .OrderBy(f => Math.Abs(f - car.Floor)).ThenBy(f => f).First();
-            car.Direction = Math.Sign(target - car.Floor);
-            if (car.Passengers.Count < bank.Definition.Capacity)
-            {
-                var pickup = Waiting(bank.Definition.Id, car.Id).Where(j => j.Floor != car.Floor
-                    && Math.Sign(j.Floor - car.Floor) == car.Direction && Math.Abs(j.Floor - car.Floor) < Math.Abs(target - car.Floor)
-                    && Math.Sign(j.CurrentLeg!.ToFloor - j.Floor) == car.Direction)
-                    .OrderBy(j => Math.Abs(j.Floor - car.Floor)).ThenBy(j => j.PersonId).FirstOrDefault();
-                if (pickup is not null) target = pickup.Floor;
-            }
+            ParkCar(car, CarState.Idle);
+            return;
+        }
+        if (next.Floor == car.Floor)
+        {
+            if (car.Passengers.Count == 0) car.Direction = PickupDirection(car.Floor, calls[0]);
+            Phase(car, CarState.Opening, bank.Definition.DoorTicks);
         }
         else
         {
-            var oldest = AssignedOrWaiting(bank.Definition.Id).Where(j => j.AssignedCarId == car.Id)
-                .OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId).FirstOrDefault();
-            if (oldest is null) { car.Direction = 0; return; }
-            target = oldest.Floor;
-            car.Direction = target == car.Floor ? Math.Sign(HallJourneyLeg(oldest)!.ToFloor - car.Floor) : Math.Sign(target - car.Floor);
-            if (target == car.Floor && oldest.State != JourneyState.Waiting) return;
-        }
-        car.TargetFloor = target;
-        if (target == car.Floor) Phase(car, CarState.Opening, bank.Definition.DoorTicks);
-        else
-        {
-            car.TravelStartFloor = car.Floor;
-            Phase(car, CarState.Traveling, Math.Abs(target - car.Floor) * bank.Definition.TravelTicksPerFloor);
+            car.Direction = Math.Sign(next.Floor - car.Floor);
+            StartSegment(bank, car);
         }
     }
 

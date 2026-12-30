@@ -51,7 +51,7 @@ public sealed partial class TransportSystem
     }
 
     private bool Allows(TransportActivity activity, Bank bank)
-        => _ruleset.Allows(activity, bank.Definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator);
+        => _ruleset.Allows(activity, bank.Definition);
 
     private bool Allows(TransportActivity activity, StairDefinition connection)
         => _ruleset.Allows(activity, connection.Direction == 0 ? TransportFamily.Stair : TransportFamily.Escalator);

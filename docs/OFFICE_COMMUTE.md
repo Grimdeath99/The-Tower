@@ -4,9 +4,9 @@ This continuation preserves the existing Godot 4.7.2 .NET/C# project, transport 
 
 ## Scenario and controls
 
-Open **Menu → New district** and find **Office commute scenario**. Choose the location/site, office count and elevator capacity, then choose **Start office commute** and confirm replacing the current district. Defaults are **three offices, 24 workers and six seats**. The scenario always uses normal rules and the normal $2.5 million starting budget; ordinary construction commands spend $173,000 and leave $2,327,000 in the default configuration.
+Open **Menu → New district → Office commute**. Choose the site and office count, then start the scenario and confirm replacing the current district. The default has **three offices, 24 workers and one 12-seat local elevator**. Construction costs $173,000 out of the normal $2.5 million starting budget.
 
-The shared `OfficeCommuteScenario.Create` factory builds floors G–3, a ground lobby, one elevator at column 27 serving every floor, and offices on floor 3. Choosing four through six offices adds offices on floor 2. Each office currently supplies eight workers. Office count is configurable from 1–6 and seats from 1–256. There are **no stairs** or alternative vertical routes: every office commute must use the elevator. Small capacities can produce worse waits or abandonment; the all-worker acceptance result applies to the default configuration.
+The tower has floors G–3, a ground lobby, one elevator at column 27 serving every floor, and offices on floor 3. Choosing four through six offices adds offices on floor 2. Each office supplies eight workers. Every commuter takes the elevator. Seats per car are fixed, so adding offices increases demand on the same car.
 
 The clock starts at 07:55. Workers enter through the lobby at 08:00, walk to the lift, queue and board only as seats become available, walk into their assigned office, and begin returning at 18:00. Completing the return requires another elevator trip and walking to the lobby exit. The corrected office schedule uses an absolute shift deadline; a longer inbound journey no longer postpones departure. A worker arriving after the shift ends turns back without entering the office or creating rent. Rent follows the existing occupied-office contract rule, once per office per day.
 

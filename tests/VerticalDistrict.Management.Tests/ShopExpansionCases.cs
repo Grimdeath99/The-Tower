@@ -11,6 +11,8 @@ public static partial class Program
             () => StoreCapacity("shop", 18, 12 * 60));
         test("Electronics Store: train arrivals fill all 30 places and shoppers check out",
             () => StoreCapacity("electronics", 30, 9 * 60 + 9));
+        test("Video Game Store: train arrivals fill all 20 places and shoppers check out",
+            () => StoreCapacity("video-games", 20, 17 * 60 + 9));
         test("Shops expansion: browsing, queue, frozen terms, overtime and cancellation", ShopStages);
         test("Shops expansion: shared household allowance and rebuild cooldown", ShopHouseholds);
         test("Shops expansion: location gates, upstairs access and real late shift", ShopAccess);
@@ -44,7 +46,7 @@ public static partial class Program
         for (int tick = 0; tick < 500; tick++)
         {
             g.Step();
-            int present = type == "electronics" ? g.PresentationFor(store).VisitorsInside : g.Occupancy(store);
+            int present = type is "electronics" or "video-games" ? g.PresentationFor(store).VisitorsInside : g.Occupancy(store);
             peak = Math.Max(peak, present);
         }
         Check(peak == places && g.RetailPerformanceFor(store)!.Completed > 0,
@@ -61,6 +63,8 @@ public static partial class Program
             && Rules.For("shop")!.Capacity == 18, "Convenience Store catalogue and live capacity must agree.");
         Check(Catalog.Get("electronics") is { Name: "Electronics Store", Width: 12, Height: 1, Operations.Capacity: 30 }
             && Rules.For("electronics")!.Capacity == 30, "Electronics Store catalogue and live capacity must agree.");
+        Check(Catalog.Get("video-games") is { Name: "Video Game Store", Width: 8, Height: 1, Operations.Capacity: 20 }
+            && Rules.For("video-games")!.Capacity == 20, "Video Game Store catalogue and live capacity must agree.");
         int checkedOut = 0;
         foreach (var d in retail.OrderBy(d => d.Shop!.BrowseSeconds))
         {

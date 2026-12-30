@@ -7,6 +7,7 @@ internal static class TransportAccessCases
     internal static void Register(List<(string, Action)> cases, ContentCatalog catalog)
     {
         cases.Add(("Activity access: every matrix cell agrees between planning and actual traversal", Matrix));
+        cases.Add(("Activity access: freight admits staff and excludes the public after resizing and reloading", Freight));
         cases.Add(("Activity access: one person's commute and duty use different routes without replacing active travel", ActivityChanges));
         cases.Add(("Activity access: permission edits prevent both approaching and queued passengers from boarding", ElevatorEntry));
         cases.Add(("Activity access: replacing an approached stair with an escalator cannot admit a duty worker", ConnectionEntry));
@@ -20,6 +21,29 @@ internal static class TransportAccessCases
             var world = new ConstructionWorld(catalog, 2_000_000_000, 5);
             for (var floor = 1; floor <= top; floor++) Must(world.BuildFloor(floor));
             return world;
+        }
+
+        void Freight()
+        {
+            var world = World();
+            var system = new TransportSystem(world);
+            Must(system.InstallBank(new(1, 2, 0, 2, [0, 1, 2], system.Ruleset.SeatsFor("freight"),
+                ServiceOnly: true, TypeId: "freight")));
+            Must(system.ResizeBank(1, 0, 3, 5));
+            Check(system.Banks.Single().Definition is { TypeId: "freight", Capacity: 10, ServiceOnly: true });
+            foreach (var activity in Enum.GetValues<TransportActivity>())
+            {
+                Check(system.CanReach(0, 2, 2, 2, activity) == (activity != TransportActivity.Public),
+                    $"Unexpected freight access for {activity}.");
+                Must(system.RequestJourney(1 + (int)activity, 0, 2, 2, 2, activity));
+            }
+            Until(system, () => system.Cars.Single().State == CarState.Traveling);
+            Check(system.Cars.Single().PassengerCount == 5 && system.JourneyFor(1)!.State == JourneyState.Unreachable);
+            var restored = TransportSystem.RestoreSnapshot(world, system.CaptureSnapshot());
+            Check(Snapshot(restored) == Snapshot(system));
+            Step(restored, 20);
+            Check(restored.Journeys.All(j => j.State == (j.Activity == TransportActivity.Public
+                ? JourneyState.Unreachable : JourneyState.Arrived)));
         }
 
         void Matrix()

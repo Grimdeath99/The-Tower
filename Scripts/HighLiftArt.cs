@@ -19,7 +19,7 @@ internal static class HighLiftArt
         HighCapacityLift.LargeId => "large-plant",
         HighCapacityLift.ExpressLargeId => "express-plant",
         "express" => "express-standard-plant",
-        "service" => "service-plant",
+        "service" or "freight" => "service-plant",
         _ => "local-plant"
     });
 
@@ -54,33 +54,6 @@ public partial class TowerCanvas
         int door = open ? 3 : 0;
         if (car.State == CarState.Opening) door = car.RemainingTicks > 1 ? 1 : 2;
         if (car.State == CarState.Closing) door = car.RemainingTicks > 1 ? 2 : 1;
-        if (area.Size.X < spec.Width * Bay - 8)
-        {
-            // Keep the full source frame when the cutaway compresses several
-            // cars into one opening. Each band has its own doors and load lamp.
-            var sheet = HighLiftArt.Sprite(spec.Express, "car");
-            int width = sheet.GetWidth() / 5;
-            void Layer(int frame) => DrawTextureRectRegion(sheet, area,
-                new Rect2(frame * width, 0, width, sheet.GetHeight()), tint);
-            Layer(0);
-            if (!off && crowded) DrawTextureRect(HighLiftArt.Sprite(spec.Express, "crowd"), area, false);
-            else if (!off && car.PassengerCount > 0)
-            {
-                var people = HighLiftArt.Sprite(spec.Express, "riders");
-                int shown = Math.Min(car.PassengerCount, Math.Max(1, (int)area.Size.X / 8));
-                float w = Math.Min(8, area.Size.X / shown);
-                for (int i = 0; i < shown; i++)
-                {
-                    var pos = area.GetCenter() + new Vector2((i - shown * .5f) * w, -area.Size.Y * .22f);
-                    DrawTextureRectRegion(people, new Rect2(pos, new(w, area.Size.Y * .54f)),
-                        new Rect2(car.PassengerIds[i] % 8 * 9, 0, 9, 23));
-                }
-            }
-            Layer(1 + door);
-            Rect(area.Position.X, area.Position.Y - 3, area.Size.X, 2,
-                off ? "bd726c" : crowded ? "ffb64f" : open ? "88e6bd" : spec.Express ? "ffcb7a" : "75d2ef");
-            return;
-        }
         HighLiftTile(spec, "car", 0, area, tint);
         if (!off && crowded) HighLiftTile(spec, "crowd", 0, area);
         else if (!off)

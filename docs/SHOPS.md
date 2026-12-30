@@ -4,6 +4,18 @@ Open **Build → Shops**. Search by name or merchandise, pick a group, or use **
 
 ![A shopper browsing the Bookshop, with the construction group and inspector visible](shops-books.png)
 
+## Video Game Store
+
+At rank 3, open **Build → Shops → Technology & Specialist → Video Game Store**. Allow **8 × 1 bays** and **$35,000**. One staff member runs the checkout from 10:00 to 23:00. The store holds **20 shoppers**.
+
+![A modern game store with a demo screen, controllers, headsets and a checkout](shops-games.png)
+
+Move the placement preview eight bays along a floor to cycle through [20 designs](video-game-stores.png). Each has its own name, logo, colors and merchandise displays. The same logo appears above the entrance, at checkout and on the [closed storefront](video-game-shutters.png). After the last shopper leaves, the shutters cover the side door and floor.
+
+Customers browse for 165 game seconds before joining the [checkout line](shops-games-checkout.png). The inspector shows how many are browsing, paying or waiting. [All 20 places can fill](shops-games-rush.png) before the first purchase. Changing the design has no effect on sales.
+
+Stores built in older saves keep their six bays and gain the new capacity and artwork. New stores use eight bays.
+
 ## Electronics Store
 
 Choose **Build → Shops → Technology & Specialist → Electronics Store** at rank 4. A new showroom costs **$56,000**, spans **12 bays on one floor** and admits **30 shoppers**. It needs two staff members and normally opens from 09:00 to 22:00.
@@ -16,7 +28,7 @@ The entrance is in the left wall. The TV beside it plays a short pixel-art loop.
 
 Move the preview by 12 bays to see the next of [20 showroom designs](electronics-stores.png). Changing floors also changes the design. Each brand has its own pixel logo above the shop, at the checkout and on the closed shutters. Display islands, devices and screen art also vary. Pricing and product rules are the same in all designs. Pausing the game freezes the screen. Reduced motion keeps the still image.
 
-Once the last shopper leaves, the [shutters roll down together](shops-electronics-moving.png). Four spotlights illuminate the store logo on the [ribbed center panel](shops-electronics-closed.png) when the rails reach the floor. The red CLOSED sign sits just below it. [Compare all 20 illuminated logos](electronics-shutters.png). Reduced motion skips the transition.
+Once the last shopper leaves, the [shutters roll down together](shops-electronics-moving.png), covering the left door and the entire floor. Four spotlights illuminate the store logo on the [ribbed center panel](shops-electronics-closed.png) when the rails reach the floor. The red CLOSED sign sits just below it. [Compare all 20 illuminated logos](electronics-shutters.png). Reduced motion skips the transition.
 
 Stores in older saves keep their eight bays and use compact versions of the artwork. They also receive the full 30 places. Existing orders keep their accepted prices.
 
@@ -28,7 +40,7 @@ Build an **8 × 1** store for **$17,000** at rank 2. Each store has space for **
 
 [See all 18 places in use after a subway arrival](shops-convenience-rush.png).
 
-Move the placement preview eight bays horizontally or one floor vertically to change the design. You can cycle through [all 20 storefronts](convenience-stores.png) along a single floor. Every design has a glass door set into the left wall, shelves along the back and a checkout on the right. Signs, shelf arrangements, colours and product displays vary. The design has no effect on sales or staffing. The shutter lowers after the last customer clears the doorway and rises again at opening.
+Move the placement preview eight bays horizontally or one floor vertically to change the design. You can cycle through [all 20 storefronts](convenience-stores.png) along a single floor. Every design has a glass door set into the left wall, shelves along the back and a checkout on the right. Signs, shelf arrangements, colours and product displays vary. The design has no effect on sales or staffing. After the last customer leaves, the [shutters cover the left door and floor](convenience-shutters.png). They rise again at opening. Reduced motion skips the transition.
 
 **Existing towers** keep their four-bay stores, prices and orders. Those stores receive 18 places and matching compact artwork. To use the full-size design, build a new store on eight free bays.
 
@@ -119,7 +131,7 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
 | Electronics Store `electronics` | 4 | 12 | $56,000 | 2 / 30 | 9–22 | Premium $94 | 56% | 195 / 170 | technology 60h | $170 |
 | Mobile Accessories Shop `mobile-accessories` | 2 | 4 | $20,000 | 1 / 6 | 8–22 | Value $22 | 39% | 40 / 63 | technology 20h | $67 |
-| Video Game Store `video-games` | 3 | 6 | $35,000 | 1 / 8 | 10–23 | Standard $52 | 49% | 165 / 125 | recreation 42h | $87 |
+| Video Game Store `video-games` | 3 | 8 | $35,000 | 1 / 20 | 10–23 | Standard $52 | 49% | 165 / 125 | recreation 42h | $87 |
 | Sporting Goods Store `sporting-goods` | 3 | 8 | $38,000 | 1 / 9 | 9–21 | Standard $62 | 47% | 185 / 143 | recreation 54h | $89 |
 | Computer Store `computer-store` | 4 | 8 | $61,000 | 2 / 8 | 10–21 | Premium $109 | 55% | 265 / 215 | technology 96h | $184 |
 

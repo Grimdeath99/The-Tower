@@ -34,6 +34,10 @@ public sealed record RoomInstance(
     // Older Electronics Stores occupy eight bays, even beside new twelve-bay stores.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyElectronics { get; init; }
+
+    // Existing Video Game Stores keep their six paid bays and the larger capacity.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyVideoGames { get; init; }
 }
 
 /// <summary>
@@ -82,6 +86,8 @@ public sealed record LedgerEntry(
     public bool ExpandedShop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ExpandedElectronics { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedVideoGames { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkyChange? Sky { get; init; }
 }
@@ -101,6 +107,7 @@ public sealed partial class ConstructionWorld
     internal const int LegacyCinemaWidth = 6, LegacyCinemaHeight = 2;
     internal const int LegacyShopWidth = 4;
     internal const int LegacyElectronicsWidth = 8;
+    internal const int LegacyVideoGamesWidth = 6;
     public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
     public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
     public int SiteWidth { get; }
@@ -263,6 +270,8 @@ public sealed partial class ConstructionWorld
             transaction = transaction with { ExpandedShop = true };
         if (definitionId == "electronics" && Catalog.Get(definitionId).Width > LegacyElectronicsWidth)
             transaction = transaction with { ExpandedElectronics = true };
+        if (definitionId == "video-games" && Catalog.Get(definitionId).Width > LegacyVideoGamesWidth)
+            transaction = transaction with { ExpandedVideoGames = true };
         _rooms.Add(room);
         _nextRoomId = nextRoomId;
         Commit(transaction);

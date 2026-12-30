@@ -11,7 +11,10 @@ The first corrective slice replaces the old “service staff may use public tran
 | Stairs | Allowed | Allowed |
 | Escalators | Allowed | Denied |
 | Public normal/express elevators | Allowed | Denied |
-| Service elevators | Denied | Allowed |
+| Service duties only | Denied | Allowed |
+| Maintenance / freight | Staff commutes and security only | Allowed |
+
+New installations use the [fixed seats for each model](ELEVATOR_MANAGEMENT.md#elevator-models). The eight-seat setting in the original profile below remains available for compatibility. Saved installations retain their seat count and access policy.
 
 **Every escalator carries passengers both ways.** The lanes move in opposite directions between red handrails. Ordinary floors show mirrored diagonals from the side. Only lobbies show the lanes from the front, with the up lane on the left and the down lane on the right. [Two- and three-floor lobby runs](TRANSPORT_PLACEMENT.md#double-and-triple-lobbies) extend the pair through the full height of the hall. Older towers retain their original escalator widths and gain both directions without a new purchase.
 

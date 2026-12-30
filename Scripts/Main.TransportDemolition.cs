@@ -40,7 +40,11 @@ public partial class Main
         var transport = Session.Transport;
         var d = bank.Definition;
         var check = transport.ValidateRemoveBank(d.Id);
-        string name = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.ServiceOnly ? "Service elevator" : d.TypeId == "express" ? "Express elevator" : "Local elevator");
+        string name = HighCapacityLift.Find(d.TypeId)?.Name ?? (d.TypeId switch
+        {
+            "freight" => "Freight elevator", "service" => "Service elevator", "express" => "Express elevator",
+            "deluxe" => "Deluxe quiet local", _ => "Local elevator"
+        });
         var parts = transport.FootprintsFor(d).Where(p => p.Channel == PlacementChannel.TransportInstallation).ToArray();
         string cars = bank.CarCount == 1 ? "1 car" : $"{bank.CarCount} cars";
         string shafts = parts.Length == 1 ? "1 shaft" : $"{parts.Length} shafts";

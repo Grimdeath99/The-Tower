@@ -4,9 +4,29 @@ public sealed record ShaftActivity(int BankId, int ShaftId, int X, string TypeId
     int Riders, int Capacity, int Waiting, long OldestSeconds, int[] Floors, int Kilowatts, int UnpoweredKw);
 public sealed record TravelActivity(int Walking, int Stairs, int Escalators, int Riding, int Waiting,
     int Disconnected, long OldestSeconds, ShaftActivity[] Shafts);
+public readonly record struct ElevatorWait(long PersonId, int BankId, int X, int Floor, int Direction, long Seconds);
 
 public sealed partial class TransportSystem
 {
+    // A transfer can reverse direction. Both the cutaway and the inspector use
+    // the current ride's landing and destination, never the final itinerary.
+    public IEnumerable<ElevatorWait> ElevatorQueue()
+    {
+        foreach (var journey in _journeys.Values)
+        {
+            if (journey.State != JourneyState.Waiting || journey.CurrentLeg is not { } leg) continue;
+            yield return new(journey.PersonId, leg.BankId, leg.FromX, leg.FromFloor,
+                Math.Sign(leg.ToFloor - leg.FromFloor), Math.Max(0, CurrentTick - journey.WaitSinceTick));
+        }
+    }
+
+    internal IEnumerable<int> PassengerStops(CarView car)
+    {
+        foreach (long person in car.PassengerIds)
+            if (_journeys.TryGetValue(person, out var journey) && journey.CurrentLeg is { } leg)
+                yield return leg.ToFloor;
+    }
+
     internal bool IsTransferBoarding(long id, int previousRides) =>
         _journeys.TryGetValue(id, out var journey) && journey.CompletedRides > previousRides;
 

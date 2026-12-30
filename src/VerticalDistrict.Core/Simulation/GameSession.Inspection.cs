@@ -63,20 +63,24 @@ public sealed partial class GameSession
     }
 
     /// <summary>Hall calls and passenger requests are derived from current logical ownership, including transfer legs.</summary>
-    public BankInspection? InspectBank(int id)
+    public BankInspection? InspectBank(int id) => ReadElevators(id, null);
+
+    /// <summary>Limit the roster, hall calls and destinations to the selected car's physical shaft.</summary>
+    public BankInspection? InspectShaft(int bankId, int carId) => ReadElevators(bankId, carId);
+
+    private BankInspection? ReadElevators(int id, int? carId)
     {
         var bank = Transport.Banks.FirstOrDefault(view => view.Definition.Id == id);
         var cars = Transport.Cars.Where(view => view.BankId == id).ToArray();
-        var car = cars.FirstOrDefault();
+        var car = carId.HasValue ? cars.FirstOrDefault(c => c.CarId == carId) : cars.FirstOrDefault();
         if (bank is null || car is null) return null;
-        var journeys = Transport.Journeys.Where(journey => journey.BankId == id).ToArray();
-        var hallCalls = journeys.Where(journey => journey.State == JourneyState.Waiting && journey.NextStopFloor.HasValue)
-            .GroupBy(journey => (journey.Floor, Direction: Math.Sign(journey.NextStopFloor!.Value - journey.Floor)))
+        if (carId.HasValue) cars = cars.Where(c => c.ShaftId == car.ShaftId).ToArray();
+        var hallCalls = Transport.ElevatorQueue().Where(q => q.BankId == id && (!carId.HasValue || q.X == car.X))
+            .GroupBy(q => (q.Floor, q.Direction))
             .OrderBy(group => group.Key.Floor).ThenBy(group => group.Key.Direction)
             .Select(group => new HallCallInspection(group.Key.Floor, group.Key.Direction, group.Count(),
-                group.Max(journey => Math.Max(0, Tick - journey.WaitSinceTick)))).ToArray();
-        var stops = journeys.Where(journey => journey.State == JourneyState.Riding && journey.NextStopFloor.HasValue)
-            .Select(journey => journey.NextStopFloor!.Value).Distinct()
+                group.Max(q => q.Seconds))).ToArray();
+        var stops = cars.SelectMany(Transport.PassengerStops).Distinct()
             .OrderBy(floor => car.Direction < 0 ? -floor : floor).ToArray();
         return new BankInspection(bank, car, Array.AsReadOnly(hallCalls), Array.AsReadOnly(stops), Array.AsReadOnly(cars));
     }

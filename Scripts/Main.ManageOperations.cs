@@ -237,10 +237,9 @@ public partial class Main
         foreach (var b in Session.Transport.Banks)
         {
             var bank = b.Definition;
-            var family = bank.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator;
-            var uses = Enum.GetValues<TransportActivity>().Where(a => ruleset.Allows(a,family)).Select(TransportRuleset.ActivityName);
+            var uses = Enum.GetValues<TransportActivity>().Where(a => ruleset.Allows(a,bank)).Select(TransportRuleset.ActivityName);
             var card = Column(5);
-            card.AddChild(Heading($"Bank {bank.Id}  ·  {(bank.ServiceOnly ? "Duty access" : "Public access")}",23));
+            card.AddChild(Heading($"Bank {bank.Id}  ·  {(bank.TypeId == "freight" ? "Staff and freight" : bank.ServiceOnly ? "Duty access" : "Public access")}",23));
             RoomNote(card,$"{FloorName(bank.MinFloor)} to {FloorName(bank.MaxFloor)}  ·  {b.AvailableCarCount} / {b.CarCount} cars available");
             card.AddChild(Wrap("Permitted travel  ·  " + string.Join(", ",uses),15,Ink));
             card.AddChild(ManageButton("bank-policy-" + bank.Id,"Review or change bank access",() => OpenLiftManagement(bank.Id, configureBank: true)));

@@ -11,7 +11,8 @@ public partial class Main
     private const string RoomTransportHint = "Elevator stops, stairs and escalators can share any floor of this room.";
     public (int Floor, int X)? SelectedConnection { get; private set; }
     private static readonly (string Tool, string Label)[] ConstructionTools = [
-        ("elevator", "Local elevator"), ("elevator-express", "Express elevator"), ("elevator-service", "Service elevator"),
+        ("elevator", "Local elevator"), ("elevator-deluxe", "Deluxe quiet local"),
+        ("elevator-express", "Express elevator"), ("elevator-service", "Maintenance / freight"),
         (HighCapacityLift.LargeId, HighCapacityLift.Large.Name),
         (HighCapacityLift.ExpressLargeId, HighCapacityLift.ExpressLarge.Name),
         ("stair", "Stairs · 3 bays"), ("escalator", "Escalator · 3 bays"),
@@ -30,7 +31,9 @@ public partial class Main
                 ? $"{large.Width} × 1 bays  ·  {large.Capacity} seats  ·  Rank 3. Drag to build. Starts with {(large.Express ? "both endpoints" : "all usable floors")} enabled. Stops on request."
                 : tool == "stair" ? $"Click the leftmost bay. Stairs span entrance and Sky Lobbies when the floor above is in place. {Money(_rules.StairCostMinor)} per floor."
                 : IsConnectionTool(tool) ? $"Both directions in one installation. Click the lower left bay. Escalators fit entrance and Sky Lobbies once the floor above is built. {Money(_rules.EscalatorCostMinor)} per floor."
-                : IsElevatorBuildTool(tool) ? "Drag vertically through rooms and Sky Lobbies. Open atrium levels have no stops. " + Money(_rules.ElevatorCostMinor) + " per installation."
+                : IsElevatorBuildTool(tool) ? $"{_rules.Transport.SeatsFor(StandardModel(tool))} seats per car  ·  {Money(_rules.ElevatorCostMinor)} per installation. " +
+                    (tool == "elevator-service" ? "Staff and service crews only. Provide a public route for tenants and visitors." :
+                        "Drag vertically through rooms and Sky Lobbies. Open atrium levels have no stops.")
                 : tool == "extend-elevator" ? "Drag the top or bottom of a shaft to change its extent."
                 : tool == "inspect-room" ? "Select the room behind transport." : "Target transport only. Rooms are preserved.";
             AddTool(library, tool, label, hint);
@@ -62,7 +65,11 @@ public partial class Main
     }
 
     public static bool IsTransportTool(string tool) => ConstructionTools.Any(choice => choice.Tool == tool) && tool != "inspect-room";
-    public static bool IsElevatorBuildTool(string tool) => HighCapacityLift.IsLarge(tool) || tool is "elevator" or "elevator-express" or "elevator-service";
+    public static bool IsElevatorBuildTool(string tool) => HighCapacityLift.IsLarge(tool) || tool is "elevator" or "elevator-deluxe" or "elevator-express" or "elevator-service";
+    private static string StandardModel(string tool) => tool switch
+    {
+        "elevator-deluxe" => "deluxe", "elevator-express" => "express", "elevator-service" => "freight", _ => "local"
+    };
     public static int ConnectionDirection(string tool) => tool == "escalator" ? 1 : 0;
     private long FlightCost(string tool) => tool == "stair" ? _rules.StairCostMinor : _rules.EscalatorCostMinor;
     public static bool IsConnectionTool(string tool) => tool is "stair" or "escalator";
@@ -89,10 +96,10 @@ public partial class Main
         var all = Enumerable.Range(draft.MinFloor, Math.Max(1, draft.MaxFloor - draft.MinFloor + 1))
             .Where(floor => !Session.Transport.CrossesLobbyVoid(draft.X, floor, DraftFamily(draft.Tool))).ToArray();
         var everyFloor = draft.Tool == "elevator-express" ? profile.ExpressStopsAtEveryFloor : profile.LocalStopsAtEveryFloor;
+        string model = StandardModel(draft.Tool);
         return new(id, draft.X, draft.MinFloor, draft.MaxFloor, everyFloor ? all : [draft.MinFloor, draft.MaxFloor],
-            profile.DefaultElevatorCapacity, profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
-            draft.Tool == "elevator-service", Landings: all,
-            TypeId: draft.Tool == "elevator-service" ? "service" : draft.Tool == "elevator-express" ? "express" : "local");
+            profile.SeatsFor(model), profile.DefaultTravelTicksPerFloor, profile.DefaultDoorTicks,
+            draft.Tool == "elevator-service", Landings: all, TypeId: model);
     }
 
     public CommandResult PreviewTransportDraft(TransportDraft draft)

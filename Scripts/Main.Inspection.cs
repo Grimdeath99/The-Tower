@@ -190,33 +190,38 @@ public partial class Main
             return true;
         }
         if (SelectedBankId is not { } bankId) return false;
-        var view = Session.InspectBank(bankId);
+        var view = Session.InspectShaft(bankId, SelectedCarId ?? 1);
+        if (view == null && Session.Transport.Cars.FirstOrDefault(c => c.BankId == bankId) is { } replacement)
+            view = Session.InspectShaft(bankId, replacement.CarId);
         if (view == null) { ClearEntitySelection(); return false; }
-        var car = view.Cars.FirstOrDefault(c => c.CarId == SelectedCarId) ?? view.Car; var definition = view.Bank.Definition;
+        var car = view.Car;
+        var definition = view.Bank.Definition;
         _locateSelection.Disabled = false;
         _manageSelection.Disabled = false; _manageSelection.Text = "Configure bank";
         SelectedCarId = car.CarId;
+        RefreshShaftActivity(view);
         var stops = string.Join(", ", car.Stops.Select(FloorName));
         if (car.StopSchedule != null) stops = $"{Session.Transport.ActiveStandbyPeriod} · {stops}";
         if (car.Changing) stops += $"\nRunning stops: {string.Join(", ", car.RunningStops.Select(FloorName))}";
         var standby = car.StandbyFloor is int floor ? FloorName(floor) : "Hold position";
         if (car.StandbySchedule != null) standby = $"{Session.Transport.ActiveStandbyPeriod} · {standby}";
-        var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : string.Join("\n", view.HallCalls.Select(q =>
-            $"{FloorName(q.Floor)} {(q.Direction > 0 ? "↑" : "↓")}: {q.WaitingCount} waiting · oldest {q.OldestWaitTicks}s"));
-        string extra = Session.InspectLargeBank(bankId) is { } high ?
+        var hallCalls = view.HallCalls.Count == 0 ? "No waiting hall calls" : "Shaft calls\n" + string.Join("\n", view.HallCalls.Select(q =>
+            $"{ShaftFloor(q.Floor)} {(q.Direction > 0 ? "↑" : "↓")}   {q.WaitingCount} waiting · oldest {ActivityDuration(q.OldestWaitTicks)}"));
+        string extra = HighCapacityLift.Find(definition.TypeId) != null && Session.InspectLargeBank(bankId) is { } high ?
             $"Bank load {high.Onboard}/{high.Seats} · {high.Waiting} queued · oldest {high.OldestWaitTicks}s\n" +
             $"Phase remaining {car.RemainingTicks}s · {high.EnabledPower} kW supplied\n" +
             $"Installed value {Money(high.ConstructionMinor)} · {Money(high.DailyUpkeepMinor)}/day\n" : "";
         if (car.ServiceSchedule != null)
             extra += $"{Session.Transport.ActiveStandbyPeriod} service · {(car.ScheduledOff ? "Scheduled off" : "On")}\n";
-        _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{(car.Changing ? "Changing stops" : car.Returning ? "Returning" : car.State.ToString())} · Standby: {standby}\nFloor {car.DrawFloor:0.0} → {FloorName(car.TargetFloor)}\n" +
+        var ruleset = Session.Transport.Ruleset;
+        _inspector.Text = extra + $"BANK {bankId} · CAR {car.Slot}\nShaft {car.ShaftId} · bay {car.X + 1}\n{FleetState(car)} · Standby: {standby}\n{ShaftCarRoute(car)}\n" +
             $"Passengers {car.PassengerCount}/{car.Capacity}\nExtent: {FloorName(definition.MinFloor)} to {FloorName(definition.MaxFloor)}\nLandings: {string.Join(", ", Session.Transport.AvailableCarLandings(bankId, car.CarId).Select(FloorName))}\nEnabled stops: {stops}\n" +
             $"Bank fleet: {view.Bank.AvailableCarCount}/{view.Bank.CarCount} available\n" +
             $"Travel {definition.TravelTicksPerFloor}s/floor · doors {definition.DoorTicks}s\n" +
-            "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => Session.Transport.Ruleset.Allows(activity,
-                definition.ServiceOnly ? TransportFamily.ServiceElevator : TransportFamily.PublicElevator)).Select(TransportRuleset.ActivityName)) +
+            "Access: " + string.Join(", ", Enum.GetValues<TransportActivity>().Where(activity => ruleset.Allows(activity, definition))
+                .Select(TransportRuleset.ActivityName)) +
             "\n\n" + hallCalls + "\n\nOnboard IDs: " + (car.PassengerIds.Count == 0 ? "none" : string.Join(", ", car.PassengerIds.Select(id => "#" + id))) +
-            "\nBank requested stops: " + (view.PassengerStops.Count == 0 ? "none" : string.Join(", ", view.PassengerStops.Select(FloorName)));
+            "\nShaft requested stops: " + (view.PassengerStops.Count == 0 ? "none" : string.Join(", ", view.PassengerStops.Select(ShaftFloor)));
         return true;
     }
 
@@ -331,13 +336,26 @@ public partial class Main
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (SelectedBankId != 1 || !_inspector.Text.Contains("Passengers"))
             throw new InvalidOperationException("Viewport elevator selection failed.");
+        int waitingCount = Session.Transport.Journeys.Count(j => j.State == JourneyState.Waiting);
+        if (!_shaftUp.Text.EndsWith($"  {waitingCount}") || !_shaftDown.Text.EndsWith("  0") ||
+            !_shaftOldest.Text.Contains("G ↑") || !_shaftCarButtons.TryGetValue(1, out var carButton))
+            throw new InvalidOperationException("The shaft inspector omitted the lobby's upward call.");
+        await ClickPlacementControl(carButton);
+        if (!LiftManagementOpen || _lmConfiguringBank || _lmBankId != 1 || _lmShaftId != 1 || _lmCarId != 1)
+            throw new InvalidOperationException("The shaft row did not open the selected car's settings.");
+        _lmWindow.Hide();
         _manageSelection.EmitSignal(BaseButton.SignalName.Pressed);
         if (!LiftManagementOpen || !_lmConfiguringBank || _lmBankId != 1)
             throw new InvalidOperationException("Configure bank did not open the selected bank in Elevator Management.");
         _lmWindow.Hide();
         Canvas.ChangeZoom(1.1f); Canvas.Pan(new Vector2(15, 25));
         if (Session.Serialize() != unchanged) throw new InvalidOperationException("Inspection, camera or paused frames changed the simulation.");
-        for (var i = 0; i < 1200 && !Session.Transport.Journeys.Any(j => j.State == JourneyState.Riding); i++) Session.Step();
+        for (var i = 0; i < 1200 && Session.Transport.Cars.Single().State != CarState.Traveling; i++) Session.Step();
+        Refresh();
+        var moving = Session.Transport.Cars.Single();
+        if (!carButton.Text.Contains("↑ G to F1") || !carButton.Text.Contains("Drop-off F3") ||
+            !_shaftLoad.Text.Contains($"{moving.PassengerCount} / {moving.Capacity}"))
+            throw new InvalidOperationException("The shaft inspector lost the current segment, drop-off or onboard count.");
         var rider = Session.Transport.Journeys.First(j => j.State == JourneyState.Riding);
         SelectPerson(rider.PersonId); OpenPeople(); _peopleFilter.Select(2); RefreshPeopleBrowser();
         if (!_listedPeople.Contains(rider.PersonId) || !_personDetails.Text.Contains("Riding"))

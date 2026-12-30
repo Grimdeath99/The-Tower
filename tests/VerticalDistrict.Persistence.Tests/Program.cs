@@ -26,6 +26,7 @@ internal static class Program
         _locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataDirectory, "locations.json")));
         (string Name, Action Test)[] cases =
         [
+            ("Six-bay Video Game Stores retain their neighbours alongside new eight-bay stores", () => VideoGameStoreMigration(rulesJson)),
             ("Unpaid country invoices survive migration at their previous rates", CountryInvoice),
             ("Country rooms migrate in place and unlock eligible foreign designs", WorldwideMigration),
             ("Pre-country towers keep their city, ledger, active leases and layouts", () => CountryMigration(rulesJson)),
@@ -94,6 +95,48 @@ internal static class Program
         return failures == 0 ? 0 : 1;
     }
 
+    private static (ContentCatalog Catalog, SimulationRules Rules) BeforeVideoGames(string rulesJson, bool beforeLocalRooms = false)
+    {
+        var old = JsonNode.Parse(_catalogJson)!.AsObject();
+        var balances = JsonNode.Parse(rulesJson)!.AsObject();
+        LegacyStore.BeforeVideoGames(old);
+        LegacyStore.BeforeVideoGamesRule(balances);
+        if (beforeLocalRooms) Require(old.Remove("includeLocalRooms"));
+        var prior = ContentCatalog.Load(old.ToJsonString());
+        return (prior, SimulationRules.Load(balances.ToJsonString(), prior));
+    }
+
+    private static void VideoGameStoreMigration(string rulesJson)
+    {
+        var (prior, rules) = BeforeVideoGames(rulesJson);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeVideoGameStore: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeVideoGameStore: true));
+        Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeVideoGameStore: true));
+        var source = new GameSession(prior, rules, _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 6, 1));
+        Success(source.BuildRoom("video-games", 6, 0));
+        Success(source.BuildRoom("electronics", 12, 0));
+        Success(source.BuildRoom("video-games", 250, 0));
+        var game = ReadSession(source.Serialize());
+        Require(source.World.Ledger.SequenceEqual(game.World.Ledger));
+        var existing = game.World.Rooms.Where(r => r.DefinitionId == "video-games").ToArray();
+        Require(existing.Length == 2 && existing.All(r => r.LegacyVideoGames && game.World.RoomWidth(r) == 6
+            && game.PresentationFor(r.Id).Capacity == 20));
+        var neighbour = game.World.Rooms.Single(r => r.DefinitionId == "electronics");
+        Require(!neighbour.LegacyElectronics && game.World.RoomWidth(neighbour) == 12 && neighbour.X == 12);
+        Require(!game.ValidateRoom("video-games", 243, 0).Success);
+        Success(game.BuildRoom("video-games", 242, 0));
+        Require(game.World.Ledger[^1].ExpandedVideoGames);
+        var mixed = game.Serialize();
+        Equal(mixed, ReadSession(mixed).Serialize());
+        var invalid = JsonNode.Parse(mixed)!;
+        invalid["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedVideoGames");
+        Throws<SaveValidationException>(() => ReadSession(invalid.ToJsonString()));
+        Success(game.DemolishRoom(existing.Single(r => r.X == 250).Id));
+        Require(!game.ValidateRoom("video-games", 250, 0).Success);
+        Equal(game.Serialize(), ReadSession(game.Serialize()).Serialize());
+    }
+
     private static void CountryInvoice()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "schema10-country-billing.json");
@@ -130,14 +173,12 @@ internal static class Program
 
     private static void CountryMigration(string rulesJson)
     {
-        var old = JsonNode.Parse(_catalogJson)!.AsObject();
-        Require(old.Remove("includeLocalRooms"));
-        var prior = ContentCatalog.Load(old.ToJsonString());
+        var (prior, rules) = BeforeVideoGames(rulesJson, beforeLocalRooms: true);
         Equal(286, prior.Definitions.Count);
         Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeLocalRooms: true));
         Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeLocalRooms: true));
         Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeLocalRooms: true));
-        var source = new GameSession(prior, SimulationRules.Load(rulesJson, prior), _locations, "osaka", sandbox: true);
+        var source = new GameSession(prior, rules, _locations, "osaka", sandbox: true);
         Success(source.BuildLobby(0, 0, 6, 1));
         Success(source.BuildRoom("office", 6, 0));
         Success(source.BuildRoom("cafe", 12, 0));

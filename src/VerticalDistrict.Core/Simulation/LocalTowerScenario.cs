@@ -28,10 +28,11 @@ public static class LocalTowerScenario
         // Keep the lift core clear of local interiors, including the express drive on 8.
         int[] levels = Enumerable.Range(0, 9).ToArray();
         Build(game.Transport.InstallBank(new BankDefinition(1, 16, 0, 7, [0, 7],
-            Landings: levels[..8], TypeId: "express"), rules.ElevatorCostMinor));
-        Build(game.Transport.InstallBank(new BankDefinition(2, 18, 0, 8, levels), rules.ElevatorCostMinor));
+            rules.Transport.SeatsFor("express"), Landings: levels[..8], TypeId: "express"), rules.ElevatorCostMinor));
+        Build(game.Transport.InstallBank(new BankDefinition(2, 18, 0, 8, levels,
+            rules.Transport.SeatsFor("local")), rules.ElevatorCostMinor));
         Build(game.Transport.InstallBank(new BankDefinition(3, 20, 0, 8, levels,
-            ServiceOnly: true, TypeId: "service"), rules.ElevatorCostMinor));
+            rules.Transport.SeatsFor("freight"), ServiceOnly: true, TypeId: "freight"), rules.ElevatorCostMinor));
         for (int level = 0; level < 8; level++)
             Build(game.Transport.BuildStair(level, 31, rules.StairCostMinor));
 

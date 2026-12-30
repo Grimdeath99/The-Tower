@@ -79,9 +79,11 @@ internal static class RoomDisplacementCases
             var source = OfficeCommuteScenario.Create(catalog, rules, locations, officeCount: 1, elevatorCapacity: 3);
             var game = RemoveAt(source, j => j.State == JourneyState.Riding && j.DrawFloor % 1 != 0, "moving car");
             var passenger = game.Transport.Cars.Single().PassengerIds.First();
+            int landing = game.Transport.Cars.Single().TargetFloor;
             Must(game.Transport.SetBankOutOfService(OfficeCommuteScenario.BankId, true));
             Until(game, () => game.People.Any(p => p.Id == passenger && p.Activity == PersonActivity.Stranded), "stranded at upper stop");
-            Check(game.Transport.JourneyFor(passenger)!.Floor == OfficeCommuteScenario.TopFloor, "Stranded passenger moved to the lobby.");
+            Check(landing == 1 && game.Transport.JourneyFor(passenger)!.Floor == landing,
+                "The moving car should finish its current segment and release the stranded passenger on floor 1.");
             game = Restore(game);
             var edited = game.CaptureSnapshot();
             edited = edited with { People = edited.People.Select(p => p.Id == passenger ? p with { DisplacedFromRoomId = long.MaxValue } : p).ToArray() };

@@ -134,13 +134,13 @@ internal static class ManagementMotionCases
                 "Fixture requires two full cars and overflow.");
             Pass(system.SetCarOutOfService(1, 1, true));
             Advance(system, 10);
-            Check(system.Cars[0] is { State: CarState.Traveling, PassengerCount: 24, TargetFloor: 6 } &&
+            Check(system.Cars[0] is { State: CarState.Traveling, PassengerCount: 24, TargetFloor: 2 } &&
                 system.Journeys.All(j => j.State != JourneyState.Waiting || j.CarId == 2),
                 "Suspension lost a rider or retained an assigned queue.");
             system = Reload(world, system);
             Advance(system, 24);
-            Check(system.Cars[0] is { State: CarState.OutOfService, PassengerCount: 0, Floor: 6 },
-                "The suspended car should finish its committed trip to F6.");
+            Check(system.Cars[0] is { State: CarState.OutOfService, PassengerCount: 0, Floor: 2 },
+                "The suspended car should finish its committed segment to F2.");
             Pass(system.ConfigureCar(1, 1, [2, 6], 2));
             Pass(system.SetCarOutOfService(1, 1, false));
             Advance(system, 200);

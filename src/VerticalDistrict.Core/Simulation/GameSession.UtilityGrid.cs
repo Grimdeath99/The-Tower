@@ -192,7 +192,7 @@ public sealed partial class GameSession
                     continue;
                 }
                 if (op==null) continue;
-                int width=r.LegacyShop || r.LegacyElectronics ? World.RoomWidth(r) : def.Width;
+                int width=r.LegacyShop || r.LegacyElectronics || r.LegacyVideoGames ? World.RoomWidth(r) : def.Width;
                 consumers.Add((r,op,width,def.Operations.Model is "Home" or "Condo" or "Hotel",def.Dining!=null,
                     people.GetValueOrDefault(r.Id),InventoryFor(r.Id)));
             }

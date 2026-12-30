@@ -10,7 +10,7 @@ The reference is **English Windows Yoot Tower / Tower II**. The [reference ledge
 | --- | --- |
 | Stairs | Click the **leftmost bay on the lower floor**. One flight spans three bays and connects adjacent levels in both directions. In a double or triple lobby, the preview can offer the entire run from G in one click. |
 | Escalator · 3 bays | Click the **leftmost bay on the lower floor** to build both lanes together. One click on G can span a two- or three-floor lobby. |
-| All five elevator models | Press at either end and drag vertically. The initial bay remains fixed. Release to buy one installation with one car. Solid squares show enabled stops and hollow squares show available landings. |
+| All six elevator models | Press at either end and drag vertically. The initial bay remains fixed. Release to buy one installation with one car. Solid squares show enabled stops and hollow squares show available landings. |
 | Edit shaft extent | Drag the labeled top or bottom handle. The other end stays fixed. Use the elevator build tool to start a separate installation. |
 | Inspect transport | Click an installation. At a shared landing, the unit **starting** on that floor takes priority. Hover to check the highlighted floor pair. Click the lower landing of the unit below to select that one. |
 | Inspect room | Temporarily hide transport and click the tenant behind it. Escape returns to ordinary selection. |

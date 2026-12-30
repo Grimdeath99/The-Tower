@@ -116,7 +116,8 @@ public partial class Main
                 Build(Session.BuildRoom(f % 4 == 0 ? "cafe" : f < 14 ? "office" : "studio", x, f));
         }
         Build(Session.BuildLargeBank(HighCapacityLift.Large.Definition(1, 10, 0, 27, 2, [], carsPerShaft: 8)));
-        Build(Session.Transport.InstallBank(new BankDefinition(2, 29, 0, 6, [0, 1, 2, 3, 4, 5, 6]), _rules.ElevatorCostMinor));
+        var legacyBank = new BankDefinition(2, 29, 0, 6, [0, 1, 2, 3, 4, 5, 6]);
+        Build(Session.Transport.InstallBank(legacyBank, _rules.ElevatorCostMinor));
         ResetSessionView();
         _runner.SetSpeed(0);
         await Layout();
@@ -148,7 +149,8 @@ public partial class Main
         await Click(_lmBankTab);
         Check(_lmConfiguringBank && _lmBankPicker.ItemCount == 2 && _lmBankPicker.GetSelectedId() == 2
             && _lmBankPanel.IsVisibleInTree() && !_lmCopy.Visible && !_lmCoveragePanel.Visible
-            && _lmCapacity.Editable && !_lmAccess.Disabled && _lmMaintain.Disabled, "Bank editor from Cars");
+            && _lmCapacity.Text == legacyBank.Capacity.ToString() && _lmCapacity.FocusMode == FocusModeEnum.None
+            && _lmTravel.Editable && _lmDoors.Editable && !_lmAccess.Disabled && _lmMaintain.Disabled, "Bank editor from Cars");
         await Capture("-bank");
         string bankStart = Session.Serialize();
         void SetNumber(LineEdit field, int n)
@@ -156,17 +158,29 @@ public partial class Main
             field.Text = n.ToString();
             field.EmitSignal(LineEdit.SignalName.TextChanged, field.Text);
         }
-        SetNumber(_lmCapacity, 257);
+        Pick(_lmAccess, 2);
+        var freight = BankDraft();
+        Check(freight is { TypeId: "freight", ServiceOnly: true } && freight.Capacity == legacyBank.Capacity
+            && _lmAccessInfo.Text.Contains("Staff commute") && _lmAccessInfo.Text.Contains("Security duty")
+            && !_lmAccessInfo.Text.Contains("Public travel"), "Freight access must keep the installed seats");
+        SetNumber(_lmTravel, 121);
         Check(_lmApply.Disabled && !_lmReset.Disabled && _lmBankPicker.Disabled && _lmCarsTab.Disabled &&
             _lmBankService.Disabled && _lmRemoveBank.Disabled, "Invalid bank draft should lock unrelated actions");
+        SetNumber(_lmTravel, 4);
+        Check(!_lmApply.Disabled, "Correcting travel time should allow Apply");
+        SetNumber(_lmDoors, 0);
+        Check(_lmApply.Disabled, "Zero door time should block Apply");
         await Click(_lmReset);
-        Check(!FleetDirty && !_lmBankPicker.Disabled && Session.Serialize() == bankStart, "Reset bank settings");
-        _lmCapacity.GrabFocus();
-        await Press(Key.End);
-        Check(_lmCapacity.HasFocus(), "Bank text field lost focus to floor grid");
+        Check(!FleetDirty && !_lmBankPicker.Disabled && _lmAccess.Selected == 0
+            && BankNumber(_lmTravel) == legacyBank.TravelTicksPerFloor && BankNumber(_lmDoors) == legacyBank.DoorTicks
+            && Session.Serialize() == bankStart, "Reset bank settings");
+        _lmBankService.GrabFocus();
         await Press(Key.Tab);
-        Check(_lmTravel.HasFocus(), "Bank field tab order");
-        SetNumber(_lmCapacity, 13);
+        Check(_lmTravel.HasFocus(), "Tab should skip the fixed seat count");
+        await Press(Key.End);
+        Check(_lmTravel.HasFocus(), "Bank text field lost focus to floor grid");
+        await Press(Key.Tab);
+        Check(_lmDoors.HasFocus(), "Bank field tab order");
         SetNumber(_lmTravel, 4);
         SetNumber(_lmDoors, 5);
         await Click(_lmEnds);
@@ -174,12 +188,14 @@ public partial class Main
         Check(_lmApply.Disabled && Session.Serialize() == bankStart, "Missing shared stop must block Apply");
         Activate(_lmFloors[0]);
         await Press(Key.Enter, ctrl: true);
-        Check(_lmConfirm.Visible && !_lmCapacity.Editable && Session.Serialize() == bankStart, "Shared service reduction warning");
+        Check(_lmConfirm.Visible && !_lmTravel.Editable && !_lmDoors.Editable
+            && Session.Serialize() == bankStart, "Shared service reduction warning");
         await Press(Key.Escape);
         Check(_lmConfiguringBank && FleetDirty && !_lmConfirm.Visible, "Cancel retains bank draft");
         await Click(_lmApply);
         await Click(_lmConfirm);
-        Check(!FleetDirty && _lmBank.Definition is { Capacity: 13, TravelTicksPerFloor: 4, DoorTicks: 5 }
+        Check(!FleetDirty && _lmBank.Definition is { TravelTicksPerFloor: 4, DoorTicks: 5 }
+            && _lmBank.Definition.Capacity == legacyBank.Capacity
             && _lmCurrent.Stops.SequenceEqual([0, 6]), "Shared settings commit " + _lmNotice.Text);
         Activate(_lmCarsTab);
         Activate(_lmFloors[1]);
@@ -197,10 +213,11 @@ public partial class Main
             Check(_lmBank.IsOutOfService == paused && !_lmCurrent.Suspended, "Bank vs individual suspension");
         }
         Pick(_lmBankPicker, 0);
-        Check(_lmBankId == 1 && !_lmCapacity.Editable && _lmAccess.Disabled && _lmFloors.Count == 28, "Fixed bank");
+        Check(_lmBankId == 1 && _lmCapacity.Text == HighCapacityLift.Large.Capacity.ToString()
+            && !_lmTravel.Editable && !_lmDoors.Editable && _lmAccess.Disabled && _lmFloors.Count == 28, "Fixed bank");
         Pick(_lmBankPicker, 1);
         await Click(_lmCarsTab);
-        Check(!_lmConfiguringBank && _lmCurrent.Capacity == 13 && _lmStops.Count == 7 && _lmCopy.Visible,
+        Check(!_lmConfiguringBank && _lmCurrent.Capacity == legacyBank.Capacity && _lmStops.Count == 7 && _lmCopy.Visible,
             "Car editor must reload the bank settings");
         Pick(_lmBanks, 1);
         Check(_lmShaftId == 2 && _lmCars.Count == 8 && _lmAdd.Disabled && _lmCars.ContainsKey(Car(8, 2).CarId),
@@ -280,12 +297,13 @@ public partial class Main
             && Car(4).Stops.SequenceEqual(Car(6).Stops) && Car(8).CarId == eighth && _lmAdd.Disabled
             && World.CashMinor == balance - price.CostMinor, "Paid middle-slot replacement " + _lmNotice.Text);
         await Press(Key.Escape);
-        // All eight cars share exactly the same landing. Drawing and hit testing
-        // must agree on each depth band, including the two edge bands.
+        // All eight cars share one full-width drawing with separate hit targets.
         Canvas.ChangeZoom(2.4f / Canvas.Zoom);
         FramePlacement(11, 0);
         await Layout();
-        await Capture("-bands");
+        var stack = Canvas.CarDisplay(1, Car(1).CarId);
+        Check(stack is { Count: 8, Capacity: 192, Occupied: 0, Area.Size.X: 46 }, "Full-width grouped car and seat totals");
+        await Capture("-stack");
         async Task DoubleClick(Vector2 position)
         {
             GetViewport().PushInput(new InputEventMouseMotion { Position = position }, true);
@@ -297,9 +315,10 @@ public partial class Main
         foreach (int slot in Enumerable.Range(1, 8))
         {
             int id = Car(slot).CarId;
+            Check(Canvas.CarDisplay(1, id)?.Area == stack?.Area, "Aligned cars must share the same bounds");
             var center = Canvas.BankScreenPosition(1, id)!.Value;
             await DoubleClick(Canvas.GetGlobalTransformWithCanvas() * center);
-            Check(LiftManagementOpen && _lmShaftId == 1 && _lmCarId == id, $"Map band {slot} selected {_lmCarId} at {center}");
+            Check(LiftManagementOpen && _lmShaftId == 1 && _lmCarId == id, $"Map car {slot} selected {_lmCarId} at {center}");
             await Press(Key.Escape);
         }
         int right = Car(1, 2).X;

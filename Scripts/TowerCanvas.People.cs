@@ -30,7 +30,10 @@ public partial class TowerCanvas
         new("ffd8b0", "b55237", "ff9e56", "d83042", "862440")
     ];
 
-    private readonly record struct PersonFrame(int Variant, bool Staff, PersonPose Pose, int Frame);
+    private readonly record struct PersonFrame(int Variant, bool Staff, PersonPose Pose, int Frame)
+    {
+        public bool ElevatorQueue { get; init; }
+    }
     private readonly Dictionary<PersonFrame, ImageTexture> _personFrames = [];
     private ImageTexture? _walkSheet;
 
@@ -80,7 +83,8 @@ public partial class TowerCanvas
             _ => 26
         };
         int frame = pose is PersonPose.Stand or PersonPose.Sleep or PersonPose.EscalatorUp or PersonPose.EscalatorDown ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
-        var key = new PersonFrame(variant, person.Role == "Staff", pose, frame);
+        bool queued = visual.Journey.State == JourneyState.Waiting && _queueFigures.ContainsKey(person.Id);
+        var key = new PersonFrame(variant, person.Role == "Staff", pose, frame) { ElevatorQueue = queued };
         var at = (feet - new Vector2(8, 29)).Round();
         if (pose != PersonPose.Sleep) Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
         if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
@@ -93,8 +97,9 @@ public partial class TowerCanvas
             return;
         }
         var sprite = ResidentSprite(key);
-        if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false);
-        else surface.DrawTexture(sprite, at);
+        var tint = queued ? _queueFigures[person.Id].Tint : Colors.White;
+        if (left) surface.DrawTextureRect(sprite, new Rect2(at, new Vector2(-16, 29)), false, tint);
+        else surface.DrawTexture(sprite, at, tint);
     }
 
     private ImageTexture ResidentSprite(PersonFrame key)
@@ -209,6 +214,7 @@ public partial class TowerCanvas
         var (variant, staff, pose, frame) = key;
         var look = Wardrobe[variant];
         string skin = look.Skin, coat = staff ? "378bd4" : look.Coat, shade = staff ? "23407c" : look.Shade;
+        if (key.ElevatorQueue) { coat = "ffffff"; shade = "d1dce8"; }
         if (pose is PersonPose.EscalatorUp or PersonPose.EscalatorDown)
         {
             PaintEscalatorRider(p, key, look, coat, shade);
@@ -453,12 +459,13 @@ public partial class TowerCanvas
             Rect(x + 1, y, 8, 10, "301f2a");
             Rect(x + 4, y + 1, 2, 5, "ff9286"); Rect(x + 4, y + 7, 2, 2, "ff9286");
         }
-        else if (journey.State == JourneyState.Waiting || person.Activity == PersonActivity.WaitingForService)
+        else if (journey.State == JourneyState.Waiting && _queueFigures.TryGetValue(person.Id, out var figure))
+            DrawQueueMark(figure);
+        else if (person.Activity == PersonActivity.WaitingForService)
         {
             // A full line shares one wait marker so the badges cannot cover the storefront.
-            if (person.Activity == PersonActivity.WaitingForService &&
-                OwnerGame.Session.RoomForPerson(person.Id) is { Room.DefinitionId: "shop" or "electronics", OutsideQueue: > 1 } store &&
-                store.WaitingOutside[0].Id != person.Id) return;
+            if (OwnerGame.Session.RoomForPerson(person.Id) is { OutsideQueue: > 1 } store &&
+                HasStoreVariants(store.Room.DefinitionId) && store.WaitingOutside[0].Id != person.Id) return;
             Rect(x, y, 11, 7, "182638");
             for (int i = 0; i < 3; i++) Rect(x + 1 + i * 3, y + 2, 2, 2, "ffcc79");
         }

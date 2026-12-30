@@ -19,23 +19,7 @@ public partial class TowerCanvas
         var viewport = new Rect2(-Origin / Zoom, Size / Zoom).Grow(44);
         // Queue spacing is cosmetic. Physical positions, capacity and dispatch remain in the core.
         var queueOffsets = new Dictionary<long, Vector2>();
-        foreach (var group in journeys.Values.Where(j => j.State == JourneyState.Waiting).GroupBy(j => (j.Floor, j.BankId, Bay: (int)j.X)))
-        {
-            // Form the queue on the side with room. Never draw people floating over
-            // a gap or beyond either edge, even for an isolated one-bay landing.
-            int spaceLeft = 0, spaceRight = 0;
-            while (spaceLeft < 3 && OwnerGame.World.HasFloor(group.Key.Floor, group.Key.Bay - spaceLeft - 1)) spaceLeft++;
-            while (spaceRight < 3 && OwnerGame.World.HasFloor(group.Key.Floor, group.Key.Bay + spaceRight + 1)) spaceRight++;
-            int side = spaceLeft >= spaceRight ? -1 : 1;
-            int across = Math.Clamp(Math.Max(spaceLeft, spaceRight) * Bay / 10, 1, 6);
-            var index = 0;
-            foreach (var j in group.OrderBy(j => j.WaitSinceTick).ThenBy(j => j.PersonId))
-            {
-                var distance = across == 1 ? 5 : 17 + 10 * (index % across);
-                queueOffsets[j.PersonId] = new Vector2(side * distance, -5 * (index / across % 3));
-                index++;
-            }
-        }
+        PlaceElevatorQueues(focus ?? OwnerGame.SelectedPersonId);
         // A lift can unload a whole group on one tick. Spread its walkers within
         // their current span, converging at the doors. Hit testing uses this same pass.
         if (OwnerGame.World.SkyStructures.Count > 0)
@@ -67,6 +51,15 @@ public partial class TowerCanvas
             if (focus != person.Id && (position.Y < viewport.Position.Y ||
                 position.Y > viewport.End.Y + (journey.State == JourneyState.Arrived ? 2 * Story : 0))) continue;
             bool left = journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { } next && next.ToX < next.FromX;
+            if (journey.State == JourneyState.Waiting)
+            {
+                if (_queueFigures.TryGetValue(person.Id, out var figure))
+                {
+                    position = figure.Feet;
+                    left = !figure.Up;
+                }
+                else if (focus != person.Id) continue;
+            }
             var pose = journey.State == JourneyState.Walking ? PersonPose.Walk :
                 journey.State == JourneyState.Waiting ? PersonPose.Wait : PersonPose.Stand;
             if (journey.State == JourneyState.Walking && journey.RemainingRoute?.FirstOrDefault() is { Kind: RouteKind.Stair } leg)
@@ -141,55 +134,6 @@ public partial class TowerCanvas
     {
         var visual = PersonVisuals(focus: id).Find(p => p.Person.Id == id);
         return visual.Person == null ? null : Origin + visual.Position * Zoom;
-    }
-
-    public Vector2? BankScreenPosition(int id, int carId = 1)
-    {
-        var cars = OwnerGame.Session.Transport.Cars;
-        var car = cars.FirstOrDefault(c => c.BankId == id && c.CarId == carId);
-        var bank = OwnerGame.Session.Transport.Banks.FirstOrDefault(b => b.Definition.Id == id);
-        if (car == null || bank == null) return null;
-        int depth = cars.Where(c => c.BankId == id && c.ShaftId == car.ShaftId).Max(c => c.Slot);
-        return Origin + CarDrawingRect(car, bank.Definition, depth).GetCenter() * Zoom;
-    }
-
-    // Depth is shown as horizontal bands within a single shaft. Use the same
-    // pixel boundaries for drawing and hit testing, even when cars cross.
-    private Rect2 CarDrawingRect(CarView car, BankDefinition bank, int depth)
-    {
-        var large = HighCapacityLift.Find(bank.TypeId);
-        float y = (float)(-(car.DrawFloor + 1) * Story);
-        var opening = large != null
-            ? new Rect2(car.X * Bay + 4, y, large.Width * Bay - 8, Story)
-            : CoreOpening(car.X, car.Floor, OwnerGame.Session.Transport.LaneWidth(bank) * Bay);
-        if (depth == 1)
-            return large != null ? new Rect2(opening.Position.X, Mathf.Round(y + 12), opening.Size.X, 46)
-                : new Rect2(opening.Position.X + opening.Size.X * .13f, y + 11, opening.Size.X * .74f, 46);
-        float band = opening.Size.X / depth;
-        float left = Mathf.Round(opening.Position.X + (car.Slot - 1) * band);
-        float right = Mathf.Round(opening.Position.X + car.Slot * band);
-        float height = Mathf.Clamp(Mathf.Round(band * 1.6f), 18, 46);
-        return new Rect2(left, Mathf.Round(y + 58 - height), Math.Max(1, right - left - 1), height);
-    }
-
-    private CarView? CarAtPoint(Vector2 point)
-    {
-        var local = (point - Origin) / Zoom;
-        var cars = OwnerGame.Session.Transport.Cars;
-        var banks = OwnerGame.Session.Transport.Banks.ToDictionary(b => b.Definition.Id);
-        foreach (var group in cars.GroupBy(c => (c.BankId, c.ShaftId)))
-        {
-            if (!OwnerGame.ShowShaft(group.Key.BankId)) continue;
-            var bank = banks[group.Key.BankId].Definition;
-            int depth = group.Max(c => c.Slot);
-            foreach (var car in group)
-            {
-                var area = CarDrawingRect(car, bank, depth);
-                if (depth > 1 && Zoom >= 1.65f && area.Size.X >= 4) area = area.GrowSide(Side.Top, 12);
-                if (area.HasPoint(local)) return car;
-            }
-        }
-        return null;
     }
 
     public void FocusPerson(long id)

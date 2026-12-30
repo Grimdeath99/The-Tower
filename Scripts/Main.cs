@@ -53,7 +53,7 @@ public partial class Main : Control
             InitializeSettingsChecks();
             if (!IsSkyExample && IsInGroup("player_start") && !OS.GetCmdlineUserArgs().Contains("--construction-smoke"))
             {
-                OpenTitle();
+                if (!OpenElevatorExample()) OpenTitle();
                 return;
             }
             var placementFixture = IsInGroup("transport_fixture");
@@ -411,7 +411,7 @@ public partial class Main : Control
             "room" => "Move over a floor to preview placement, including over transport. Left click to build. Right click to cancel.",
             "stair" => "Click the lower left bay. Build the floor above an entrance or Sky Lobby for full-height stairs.",
             "escalator" => "Click the lower left bay for both lanes. Build the floor above a lobby for a full-height run.",
-            "elevator" or "elevator-express" or "elevator-service" => "Drag up or down through any room. Stops need built floors. Inspect the elevator to change its stops.",
+            "elevator" or "elevator-express" or "elevator-service" or "elevator-deluxe" => "Drag up or down through any room. Stops need built floors. Inspect the elevator to change its stops.",
             HighCapacityLift.LargeId or HighCapacityLift.ExpressLargeId =>
                 $"Drag up or down through rooms and lobbies. Stops need built floors. {BoundKey("elevators")} for bank options.",
             "extend-elevator" => "Drag an elevator's top or bottom handle to change its extent. Existing stops and cars are preserved; new landings begin disabled.",
@@ -609,6 +609,11 @@ public partial class Main : Control
             {
                 await RunTowerActivitySmoke();
                 GD.Print("TOWER_ACTIVITY_PASS: live refresh, physical shafts, scaled controls, F10 handoff and empty tower.");
+                GetTree().Quit(); return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--elevator-cars-smoke"))
+            {
+                await VerifyElevatorCars();
                 GetTree().Quit(); return;
             }
             if (OS.GetCmdlineUserArgs().Contains("--lift-management-smoke"))

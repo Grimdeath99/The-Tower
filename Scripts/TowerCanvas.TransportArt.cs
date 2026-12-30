@@ -9,6 +9,7 @@ public partial class TowerCanvas
     // Enclosed shafts obscure furniture. Open stair flights leave the room visible.
     // Index physical bays only. Landing clearances and spacing still show room art.
     private readonly Dictionary<(int X, int Floor), int> _passages = [];
+    private readonly Dictionary<int, int> _shaftWidths = [];
     private TransportSystem? _passageTransport;
     private int _passageVersion, _passageWorldVersion;
     private readonly Dictionary<(int X, int Floor), (int Base, int Height)> _lobbyStairRuns = [];
@@ -51,13 +52,17 @@ public partial class TowerCanvas
             if (!hall.IsBridge)
                 IndexHall(hall.X, hall.End, hall.Floor, hall.Height);
         _passages.Clear();
+        _shaftWidths.Clear();
         foreach (var bank in transport.Banks)
-        foreach (var part in transport.FootprintsFor(bank.Definition))
         {
-            if (part.Channel != PlacementChannel.TransportInstallation) continue;
-            for (int bay = part.X; bay < part.X + part.Width; bay++)
-            for (int floor = part.Floor; floor < part.Floor + part.Height; floor++)
-                _passages[(bay, floor)] = bank.Definition.Id;
+            _shaftWidths.Add(bank.Definition.Id, transport.LaneWidth(bank.Definition));
+            foreach (var part in transport.FootprintsFor(bank.Definition))
+            {
+                if (part.Channel != PlacementChannel.TransportInstallation) continue;
+                for (int bay = part.X; bay < part.X + part.Width; bay++)
+                for (int floor = part.Floor; floor < part.Floor + part.Height; floor++)
+                    _passages[(bay, floor)] = bank.Definition.Id;
+            }
         }
         // A complete aligned stack shares one sprite, even when built flight by flight
         // or loaded from a save. Missing flights leave the others individually visible.
@@ -157,21 +162,15 @@ public partial class TowerCanvas
         Rect(x, y + Story - 5, w, 5, "141b20"); Rect(x + 1, y + Story - 5, w - 2, 1, "7a7f7c");
     }
 
-    private void DrawLiftCar(CarView car, Rect2 body)
+    private void DrawLiftCar(CarView car, Rect2 body, string type)
     {
         float x = body.Position.X, y = body.Position.Y, w = body.Size.X, h = body.Size.Y;
-        bool disabled = car.State == CarState.OutOfService;
-        if (w < 10)
-        {
-            DrawRect(body, C(disabled ? "8a7973" : "91acba"));
-            Rect(x, y + 3, w, 3, disabled ? "af9690" : "d4f4fa");
-            Rect(x, y + h - 5, w, 3, "426e86");
-            return;
-        }
+        bool disabled = car.IsOutOfService || car.PowerLost || car.State == CarState.OutOfService;
+        string trim = type switch { "deluxe" => "efc977", "freight" or "service" => "f0a363", _ => "91acba" };
         DrawRect(body.Grow(1), C("0c151c"));
-        DrawRect(body, C(disabled ? "8a7973" : "91acba"));
+        DrawRect(body, C(disabled ? "8a7973" : trim));
         Rect(x + 1, y + 1, w - 2, 3, disabled ? "af9690" : "d4f4fa");
-        Rect(x + 2, y + 5, w - 4, h - 9, disabled ? "514d50" : "426e86");
+        Rect(x + 2, y + 5, w - 4, h - 9, disabled ? "514d50" : type == "deluxe" ? "4b4269" : "426e86");
         Rect(x + 3, y + 6, w - 6, 4, disabled ? "665d60" : "96c7da");
         Rect(x + 4, y + 11, Math.Max(1, w * .28f), h - 17, disabled ? "77676b" : "6798ae");
         Rect(x + w * .68f, y + 10, Math.Max(1, w * .13f), h - 19, disabled ? "77676b" : "86b9cc");
@@ -181,6 +180,9 @@ public partial class TowerCanvas
             Rect(x + w * .32f, y + 10, w * .35f, 4, "c1b19a");
         }
         else Rect(x + w * .5f, y + 6, 1, h - 10, "2c485b");
+        if (!disabled && type is ("freight" or "service"))
+            for (float i = 3; i < w - 3; i += 5)
+                DrawLine(new Vector2(x + i, y + 5), new Vector2(x + i + 2, y + 8), C("2c3944"), 2);
         Rect(x + 2, y + h - 4, w - 4, 2, disabled ? "ac8b80" : "bfdce2");
         // A compact window view follows the actual passenger manifest. The
         // count includes riders behind the first row in a crowded car.
@@ -196,11 +198,6 @@ public partial class TowerCanvas
             Rect(px, py + 7, 8, 10, "1c344b");
             Rect(px + 1, py + 7, 6, 9, outfit.Coat);
             Rect(px + 3, py + 7, 2, 3, "d7d0bc");
-        }
-        if (w >= 14 && (car.PassengerCount > 0 || OwnerGame.SelectedBankId == car.BankId || OwnerGame.Overlay == "Traffic"))
-        {
-            Rect(x + 3, y + h - 16, 13, 10, "193448");
-            Caption(new Vector2(x + 4, y + h - 8), car.PassengerCount.ToString(), 9, Colors.White);
         }
     }
 

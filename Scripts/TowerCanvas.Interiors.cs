@@ -10,12 +10,19 @@ public partial class TowerCanvas
     // A proposed room and its saved counterpart have the same location.
     private static int StandardOfficeStyle(int x, int floor) => Mathf.PosMod(x / 5 + floor * 7, 20);
 
+    // These stores share the aisle, checkout, and full-width roller layout.
+    internal const int StoreVariantCount = 20;
+    internal static bool HasStoreVariants(string id) => id is "shop" or "electronics" or "video-games";
+
+    private static bool CompactStore(RoomInstance room) =>
+        room.LegacyShop || room.LegacyElectronics || room.LegacyVideoGames;
+
     private static int StoreStyle(string id, int x, int floor) =>
-        Mathf.PosMod(x / (id == "electronics" ? 12 : 8) + floor * 7, 20);
+        Mathf.PosMod(x / (id == "electronics" ? 12 : 8) + floor * 7, StoreVariantCount);
 
     private static Texture2D StoreArt(RoomInstance room, bool closed)
     {
-        bool compact = room.LegacyShop || room.LegacyElectronics;
+        bool compact = CompactStore(room);
         string prefix = compact ? (closed ? "compact-closed-" : "compact-") : (closed ? "closed-" : "day-");
         return RoomSprites.Get(room.DefinitionId, prefix + StoreStyle(room.DefinitionId, room.X, room.Floor));
     }
@@ -23,7 +30,7 @@ public partial class TowerCanvas
     public Texture2D RoomPreview(FacilityDefinition definition, int x = 0, int floor = 0) =>
         Interior(definition, false, definition.Office is { } office ? OfficeArt.Style(office, x, floor)
             : definition.Id == "office" ? StandardOfficeStyle(x, floor)
-            : definition.Id is "shop" or "electronics" ? StoreStyle(definition.Id, x, floor) : 0);
+            : HasStoreVariants(definition.Id) ? StoreStyle(definition.Id, x, floor) : 0);
 
     internal Texture2D RoomArtwork(RoomPresentation view)
     {
@@ -33,7 +40,7 @@ public partial class TowerCanvas
                 : SubwayArt.IsDark(view) ? SubwayArt.Closed(OwnerGame.Session.LocationId)
                 : SubwayArt.Preview(OwnerGame.Session.LocationId);
         if (room.LobbyHeight.HasValue) return LobbyArtwork(room);
-        if (room.DefinitionId is "shop" or "electronics") return StoreArt(room, false);
+        if (HasStoreVariants(room.DefinitionId)) return StoreArt(room, false);
         var definition = OwnerGame.Catalog.Get(room.DefinitionId);
         // The per-design motion sheet sits over the original furnishings.
         if (definition.Local != null) return RoomPreview(definition);
@@ -99,8 +106,9 @@ public partial class TowerCanvas
                 Caption(new Vector2(band.X + 10, y + 16), "SKY LOUNGE", 12, C("ffe3a2"));
             }
         }
-        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.SpriteState != RoomVisualState.Vacant && definition.Leisure == null && definition.Service == null && definition.Office == null && definition.Id is not ("subway" or "shop" or "electronics")
-            && !DecorCatalog.IsSmallRoom(definition.Id))
+        else if (OwnerGame.SelectedId == room.Id && Zoom >= .75f && view.SpriteState != RoomVisualState.Vacant
+            && definition.Leisure == null && definition.Service == null && definition.Office == null
+            && definition.Id != "subway" && !HasStoreVariants(definition.Id) && !DecorCatalog.IsSmallRoom(definition.Id))
         {
             string name = definition.Id switch
             {

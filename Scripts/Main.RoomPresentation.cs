@@ -34,7 +34,7 @@ public partial class Main
             if (view.Capacity > 0) details.Add($"{who} {view.VisitorsInside} / {view.Capacity}");
             else if (view.VisitorsInside > 0) details.Add($"{who} {view.VisitorsInside}");
         }
-        if (view.Room.DefinitionId == "electronics")
+        if (view.Room.DefinitionId is "electronics" or "video-games")
             details.Add($"{view.VisitorsInside - view.Workload} browsing · {view.Workload} at checkout · {view.OutsideQueue} in line");
         else if (view.Room.DefinitionId == "shop")
             details.Add($"{view.VisitorsInside} at checkout · {view.OutsideQueue} waiting outside");

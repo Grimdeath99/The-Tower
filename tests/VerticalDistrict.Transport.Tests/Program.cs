@@ -195,11 +195,12 @@ void Disconnected()
 void StopsChanged()
 {
     var system = System();
+    var installed = system.Banks.Single().Definition;
     Assert(system.RequestJourney(1, 2, 1, 5, 1).Success);
-    Assert(system.ConfigureBank(new BankDefinition(1, 1, 0, 5, [0, 5])).Success);
+    Assert(system.ConfigureBank(installed with { Stops = [0, 5] }).Success);
     Advance(system, 1);
     Assert(system.Journeys[0].State == JourneyState.Unreachable && system.Journeys[0].Floor == 2);
-    Assert(system.ConfigureBank(new BankDefinition(1, 1, 0, 5, [0, 2, 5])).Success);
+    Assert(system.ConfigureBank(installed with { Stops = [0, 2, 5] }).Success);
     Until(system, () => system.Journeys[0].State == JourneyState.Arrived);
 }
 
@@ -213,9 +214,9 @@ void Breakdown()
     Assert(system.SetBankOutOfService(1, true).Success);
     Assert(system.Cars[0].DrawFloor == position && system.Journeys[0].State == JourneyState.Riding);
     Until(system, () => system.Cars[0].State == CarState.OutOfService);
-    Assert(system.Cars[0].Floor == 5 && system.Cars[0].PassengerCount == 0);
+    Assert(system.Cars[0].Floor == 2 && system.Cars[0].PassengerCount == 0);
     Advance(system, 1);
-    Assert(system.Journeys[0].State == JourneyState.Arrived);
+    Assert(system.Journeys[0] is { Floor: 2, State: JourneyState.Unreachable });
     Assert(system.RequestJourney(2, 0, 1, 5, 1).Success);
     Assert(system.Journeys.Single(j => j.PersonId == 2).State == JourneyState.Unreachable);
     Assert(system.SetBankOutOfService(1, false).Success);

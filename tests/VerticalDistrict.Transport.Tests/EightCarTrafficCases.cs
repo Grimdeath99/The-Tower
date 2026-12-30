@@ -70,6 +70,36 @@ internal static class EightCarTrafficCases
                 "The shared shaft did not settle with all eight cars ready.");
         }));
 
+        cases.Add(("Shared local shaft: 500 outbound and 180 return riders clear a three-floor shuttle within 68 ticks", () =>
+        {
+            const int x = 6, top = 3;
+            var world = Tower(top);
+            var t = new TransportSystem(world);
+            Pass(t.InstallBank(HighCapacityLift.Large.Definition(1, x, 0, top, 1, [], carsPerShaft: 8)));
+            for (int id = 1; id <= 500; id++) Pass(t.RequestJourney(id, 0, x, top, x));
+            for (int tick = 1; tick <= 68; tick++)
+            {
+                if (tick == 8)
+                    for (int id = 501; id <= 680; id++) Pass(t.RequestJourney(id, top, x, 0, x));
+                if (tick == 14) t.ApplyPower(t.Drives().Take(2).ToHashSet());
+                if (tick == 17) t.ApplyPower(new HashSet<TransportSystem.Drive>());
+                t.Step(tick);
+                var cars = t.Cars;
+                var journeys = t.Journeys;
+                var passengers = cars.SelectMany(c => c.PassengerIds).Order().ToArray();
+                Check(cars.Count(c => c.PowerLost) == (tick is >= 14 and < 17 ? 2 : 0) &&
+                    cars.All(c => c.PassengerCount <= 24) && journeys.Count == (tick < 8 ? 500 : 680) &&
+                    passengers.SequenceEqual(journeys.Where(j => j.State == JourneyState.Riding).Select(j => j.PersonId).Order()) &&
+                    journeys.All(j => j.State is JourneyState.Waiting or JourneyState.Riding or JourneyState.Arrived),
+                    $"A passenger or car had an invalid state on tick {tick}.");
+                if (tick == 7) Check(passengers.SequenceEqual(Enumerable.Range(1, 192).Select(id => (long)id)),
+                    "The first departure did not carry the oldest 192 passengers.");
+                if (tick == 15) t = Load(world, t);
+            }
+            Check(t.Journeys.All(j => j.State == JourneyState.Arrived && j.Floor == j.DestinationFloor),
+                $"After 68 ticks {t.Metrics.Waiting} people were waiting and {t.Metrics.Riding} were riding.");
+        }));
+
         cases.Add(("Shared local shaft: 192 riders use eight independent routes and standby floors", () =>
         {
             const int x = 6;

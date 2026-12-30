@@ -1801,7 +1801,7 @@
     {
       "id": "video-games",
       "model": "Shop",
-      "capacity": 8,
+      "capacity": 20,
       "priceMinor": 5200,
       "upkeepMinor": 3300,
       "staffSalaryMinor": 5400,
