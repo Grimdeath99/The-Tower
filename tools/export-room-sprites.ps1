@@ -62,7 +62,8 @@ foreach ($entry in $sets.PSObject.Properties) {
     }
 }
 if (!$motions) { throw 'No animated sheets found. Run tools/draw-room-motion.cjs first.' }
-$guides = @('ROOM_SPRITES.md','video-game-stores.png','video-game-shutters.png','electronics-stores.png','electronics-shutters.png','convenience-stores.png','convenience-shutters.png','sprite-tower.png','standard-offices.png','broadcast-offices.png',
+$guides = @('ROOM_SPRITES.md','clothing-stores.png','clothing-shutters.png','shoes-stores.png','shoes-shutters.png','kids-stores.png','kids-shutters.png','bags-stores.png','bags-shutters.png',
+    'computer-stores.png','computer-shutters.png','sporting-goods-stores.png','sporting-goods-shutters.png','video-game-stores.png','video-game-shutters.png','electronics-stores.png','electronics-shutters.png','convenience-stores.png','convenience-shutters.png','sprite-tower.png','standard-offices.png','broadcast-offices.png',
     'office-variants.png','office-interiors.png','hotel-gallery.png','hotel-night.png','cinema.png','subway-tokyo.png','subway-gallery.png','decor-small-gallery.png','cinema-closed.png','cinema-construction.png','cinema-films.png')
 foreach ($name in $guides) {
     Copy-Item -LiteralPath (Join-Path $root ('docs/' + $name)) -Destination $guide

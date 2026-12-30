@@ -6,11 +6,57 @@ namespace VerticalDistrict.Game;
 
 public partial class Main
 {
+    private static readonly (string Type, string CaptureName, int Bays, int OldBays, int Places, int StartMinute)[] StoreScenarios =
+    [
+        ("shop", "convenience", 8, 4, 18, 12 * 60),
+        ("electronics", "electronics", 12, 8, 30, 9 * 60 + 9),
+        ("video-games", "games", 8, 6, 20, 17 * 60 + 9),
+        ("sporting-goods", "sports", 10, 8, 25, 17 * 60 + 9),
+        ("computer-store", "computers", 10, 8, 25, 18 * 60 - 1),
+        ("clothing-store", "clothing", 10, 6, 25, 18 * 60 - 1),
+        ("shoe-store", "shoes", 10, 6, 25, 18 * 60 - 1),
+        ("childrens-clothing", "kids", 8, 6, 20, 9 * 60 + 9),
+        ("bags-luggage", "bags", 8, 6, 20, 9 * 60 + 9)
+    ];
+    private const int ShopLiftSize = 6;
+
+    private long SetupShopArrivals(string type, int start)
+    {
+        static void Check(bool success, string message)
+        {
+            if (!success) throw new InvalidOperationException(message);
+        }
+        Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
+        Session.Advance(start * 60 - Session.ClockOriginSeconds);
+        Check(Session.BuildLobby(0, 0, 8, 1).Success, "Transit lobby.");
+        for (int level = -1; level >= -3; level--)
+            Check(Session.BuildFloorSpan(level, 0, 32).Success, "Station floor.");
+        // A small lift delivers the train in groups, leaving time to inspect
+        // a lightly occupied store before the final passengers arrive.
+        Check(Session.Transport.InstallBank(new BankDefinition(1, 2, -3, 0, [-3, -2, -1, 0], ShopLiftSize),
+            _rules.ElevatorCostMinor).Success, "Station lift.");
+        Check(Session.BuildRoom("subway", 6, -3).Success && Session.BuildRoom(type, 8, 0).Success, "Transit store.");
+        return RoomAt(8, 0)!.Id;
+    }
+
     private async Task VerifyShops()
     {
         static void Check(bool success, string message)
         {
             if (!success) throw new InvalidOperationException("Shops: " + message);
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--management-captures"))
+            GetChildren().OfType<DistrictHints>().FirstOrDefault()?.Hide();
+        static UInt128 LogoMask(Image image, int center, int top, int scale)
+        {
+            // Sample the 13 x 9 emblem once per source pixel. Compare silhouettes
+            // so changing a background or accent color cannot disguise a duplicate.
+            UInt128 mask = 0;
+            for (int y = 0; y < 9; y++)
+                for (int x = 0; x < 13; x++)
+                    if (image.GetPixel(center + (x - 6) * scale, top + y * scale + scale / 2).ToRgba32() == 0xfffef4ff)
+                        mask |= (UInt128)1 << (y * 13 + x);
+            return mask;
         }
         static void CheckShutters(string type, int width, bool compact)
         {
@@ -25,6 +71,7 @@ public partial class Main
             int side = type == "electronics" ? pitch * (compact ? 2 : 3) : 20;
             using var bank = roller.GetRegion(new Rect2I(0, 0, side, 44));
             using var rail = roller.GetRegion(new Rect2I(0, 38, width, 6));
+            bool checkoutLogo = type is "computer-store" or "clothing-store" or "shoe-store" or "childrens-clothing" or "bags-luggage";
             var logos = new HashSet<UInt128>();
             for (int i = 0; i < 20; i++)
             {
@@ -34,18 +81,15 @@ public partial class Main
                 using var floor = closed.GetRegion(new Rect2I(0, 50, width, 6));
                 Check(left.GetData().SequenceEqual(bank.GetData()) && floor.GetData().SequenceEqual(rail.GetData()),
                     $"{type} {key} has a gap over the door or floor.");
-                if (type == "video-games")
+                if (checkoutLogo || type is "video-games" or "sporting-goods")
                 {
-                    // Sample the 13 x 9 emblem at the center of each 3 x 3 block.
-                    // Comparing silhouettes catches duplicate logos even in different palettes.
-                    UInt128 mask = 0;
-                    for (int y = 0; y < 9; y++)
-                        for (int x = 0; x < 13; x++)
-                        {
-                            var pixel = closed.GetPixel(width / 2 - 18 + x * 3, 15 + y * 3);
-                            if (pixel.ToRgba32() == 0xfffef4ff) mask |= (UInt128)1 << (y * 13 + x);
-                        }
-                    Check(mask != 0 && logos.Add(mask), $"Missing or duplicated Video Game Store logo on {key}.");
+                    var mask = LogoMask(closed, width / 2, 14, 3);
+                    Check(mask != 0 && logos.Add(mask), $"Missing or duplicated {type} logo on {key}.");
+                    if (checkoutLogo)
+                    {
+                        using var open = RoomSprites.GetImage(type, compact ? $"compact-{i}" : $"day-{i}");
+                        Check(LogoMask(open, width - 23, 15, 1) == mask, $"{type} checkout logo differs from {key}.");
+                    }
                 }
                 if (type != "electronics") continue;
                 using var right = closed.GetRegion(new Rect2I(width - side, 12, side, 44));
@@ -212,11 +256,13 @@ public partial class Main
 
         var storeView = Session.PresentationFor(shop.Id);
         Check(storeView.Capacity == 18, "Incorrect customer capacity.");
-        foreach (var (type, bays, places, oldBays) in new[]
-                 { ("shop", 8, 18, 4), ("electronics", 12, 30, 8), ("video-games", 8, 20, 6) })
+        foreach (var (type, _, bays, oldBays, places, _) in StoreScenarios)
         {
             var design = Catalog.Get(type);
             Check(design.Width == bays && design.Height == 1 && design.Operations.Capacity == places, type + " dimensions");
+            if (type == "computer-store")
+                Check(design.Operations.StaffRequired == 2 && _rules.For(type) is { Staff: 2, PriceMinor: 10900 },
+                    "Computer Store needs two staff and a $109 default price.");
             foreach (int width in new[] { oldBays * 27 - 3, bays * 27 - 3 })
             {
                 CheckShutters(type, width, width == oldBays * 27 - 3);
@@ -232,15 +278,20 @@ public partial class Main
                 Check(looks.Add(art) && art.GetSize() == new Vector2(bays * 27 - 3, 56) &&
                     art == Canvas.RoomArtwork(storeView with { Room = placed }) &&
                     art == RoomSprites.Get(type, $"day-{i}") &&
+                    RoomSprites.Get(type, $"foreground-{i}").GetSize() == art.GetSize() &&
                     RoomSprites.Get(type, $"closed-{i}").GetSize() == art.GetSize(), type + " storefront " + i);
                 var legacy = placed with
                 {
                     LegacyShop = type == "shop", LegacyElectronics = type == "electronics",
-                    LegacyVideoGames = type == "video-games"
+                    LegacyVideoGames = type == "video-games", LegacySportingGoods = type == "sporting-goods",
+                    LegacyComputerStore = type == "computer-store", LegacyClothingStore = type == "clothing-store",
+                    LegacyShoeStore = type == "shoe-store", LegacyChildrensClothing = type == "childrens-clothing",
+                    LegacyBagsLuggage = type == "bags-luggage"
                 };
                 var compact = Canvas.RoomArtwork(storeView with { Room = legacy });
                 Check(compact.GetSize() == new Vector2(oldBays * 27 - 3, 56) &&
                     compact == RoomSprites.Get(type, $"compact-{i}") &&
+                    RoomSprites.Get(type, $"compact-foreground-{i}").GetSize() == compact.GetSize() &&
                     RoomSprites.Get(type, $"compact-closed-{i}").GetSize() == compact.GetSize(), "Compact " + type + i);
                 if (type == "electronics")
                     for (int phase = 1; phase <= 3; phase++)
@@ -317,63 +368,74 @@ public partial class Main
         Check(!PreviewAt(12, 0).Success && before == Session.Serialize(), "Unaffordable shop was built.");
         if (OS.GetCmdlineUserArgs().Contains("--shops-smoke"))
         {
-            // Use real trains to exercise the instant queue and both browsing floors.
-            foreach (var (type, name, start, places) in new[]
-                     { ("shop", "convenience", 12 * 60, 18), ("electronics", "electronics", 9 * 60 + 9, 30),
-                       ("video-games", "games", 17 * 60 + 9, 20) })
+            // Use real trains to exercise the instant queue and browsing floors.
+            foreach (var (type, name, bays, _, places, start) in StoreScenarios)
             {
                 bool browsing = type != "shop";
-                if (!browsing && !OS.GetCmdlineUserArgs().Contains("--management-captures")) continue;
-                Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
-                Session.Advance(start * 60 - Session.ClockOriginSeconds);
-                Check(Session.BuildLobby(0, 0, 8, 1).Success, "Transit lobby.");
-                for (int level = -1; level >= -3; level--)
-                    Check(Session.BuildFloorSpan(level, 0, 32).Success &&
-                        Session.Transport.BuildStair(level, 2, _rules.StairCostMinor).Success, "Station access.");
-                Check(Session.BuildRoom("subway", 6, -3).Success && Session.BuildRoom(type, 8, 0).Success, "Transit store.");
-                var transitStore = RoomAt(8, 0)!;
+                long transitStoreId = SetupShopArrivals(type, start);
+                int staff = Catalog.Get(type).Operations.StaffRequired;
+                int Clerks() => TowerCanvas.OpenRegisters(Session.PresentationFor(transitStoreId));
+                Check(Clerks() == staff && Session.Occupancy(transitStoreId) == 0, "Opening shift in " + type);
+                Check(Session.SetStaff(transitStoreId, 0).Success && Clerks() == 0, "Unstaffed register in " + type);
+                Check(Session.SetStaff(transitStoreId, staff).Success && Clerks() == staff, "Restaffing " + type);
+                Check(Session.SetOpen(transitStoreId, false).Success && Clerks() == 0, "Closed shift in " + type);
+                Check(Session.SetOpen(transitStoreId, true).Success && Clerks() == staff, "Reopening " + type);
                 ResetSessionView();
-                SelectedId = transitStore.Id;
+                SelectedId = transitStoreId;
                 Refresh();
                 Canvas.ChangeZoom(2.4f / Canvas.Zoom);
-                int center = transitStore.X + Catalog.Get(type).Width / 2;
+                int center = 8 + bays / 2;
                 Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(center, 0));
                 // Keep the pointer over the empty sky so a subway hint cannot obscure the shop.
                 if (OS.GetCmdlineUserArgs().Contains("--management-captures")) await PointerMove(center, 1);
                 if (type == "electronics") await Capture(name);
                 Session.Advance(60);
-                for (int i = 0; i < 500 && Session.Occupancy(transitStore.Id) < places; i++) Session.Step();
-                Check(Session.Occupancy(transitStore.Id) == places, "Transit shoppers did not fill " + type);
+                for (int i = 0; i < 500 && Session.Occupancy(transitStoreId) < ShopLiftSize; i++) Session.Step();
+                Check(Session.Occupancy(transitStoreId) >= ShopLiftSize && Session.Occupancy(transitStoreId) < places,
+                    "Missing first group of shoppers for " + type);
+                Refresh();
+                Canvas.VerifyShoppingMotion(Session.PresentationFor(transitStoreId));
+                await Capture(name + "-light");
+                for (int i = 0; i < 500 && Session.Occupancy(transitStoreId) < places; i++) Session.Step();
+                Check(Session.Occupancy(transitStoreId) == places, "Transit shoppers did not fill " + type);
                 Refresh();
                 Canvas.VerifyOccupantAnchors();
+                var showroom = Session.PresentationFor(transitStoreId);
                 if (browsing)
-                {
-                    var showroom = Session.PresentationFor(transitStore.Id);
                     Check(showroom.VisitorsInside == places && showroom.Workload == 0, "Full browsing floor for " + type);
-                    Canvas.VerifyShowroomPositions(showroom);
-                }
+                else
+                    Check(showroom.Workload == 1 && showroom.OutsideQueue > 0, "Convenience Store checkout and queue.");
+                Canvas.VerifyShoppingMotion(showroom);
                 await Capture(name + "-rush");
                 Check(_propertyMetrics[0].Value.Text == $"{places} / {places}", "Full store capacity display.");
                 if (browsing)
                 {
-                    int tills = type == "electronics" ? 2 : 1;
-                    var line = Session.PresentationFor(transitStore.Id);
-                    for (int i = 0; i < 300 && (line.Workload < tills || line.OutsideQueue == 0); i++)
+                    var line = Session.PresentationFor(transitStoreId);
+                    for (int i = 0; i < 300 && (line.Workload < staff || line.OutsideQueue == 0); i++)
                     {
                         Session.Step();
-                        line = Session.PresentationFor(transitStore.Id);
+                        line = Session.PresentationFor(transitStoreId);
                     }
                     Refresh();
-                    Check(line.Workload == tills && line.OutsideQueue > 0, type + " checkout and queue.");
+                    Check(line.Workload == staff && Clerks() == staff && line.OutsideQueue > 0, type + " checkout and queue.");
                     Canvas.VerifyOccupantAnchors();
-                    Canvas.VerifyShowroomPositions(line);
+                    Canvas.VerifyShoppingMotion(line);
                     await Capture(name + "-checkout");
-                    GD.Print(type == "electronics"
-                        ? "ELECTRONICS_STORE_PASS: 12 x 1, 30 shoppers, two tills, 20 designs, 4 screen frames and both widths."
-                        : "VIDEO_GAME_STORE_PASS: 8 x 1, 20 shoppers, checkout, 20 distinct logos at both widths.");
+                    GD.Print(type switch
+                    {
+                        "electronics" => "ELECTRONICS_STORE_PASS: 12 x 1, 30 shoppers, two tills, 20 designs, 4 screen frames and both widths.",
+                        "video-games" => "VIDEO_GAME_STORE_PASS: 8 x 1, 20 shoppers, checkout, 20 distinct logos at both widths.",
+                        "sporting-goods" => "SPORTING_GOODS_STORE_PASS: 10 x 1, 25 shoppers, checkout, 20 distinct logos at both widths.",
+                        "computer-store" => "COMPUTER_STORE_PASS: 10 x 1, 25 shoppers, two tills, 20 matching logos at both widths.",
+                        "clothing-store" => "CLOTHING_STORE_PASS: 10 x 1, 25 shoppers, shirt browsing, 20 matching logos at both widths.",
+                        "shoe-store" => "SHOE_STORE_PASS: 10 x 1, 25 shoppers, shoe comparisons, 20 matching logos at both widths.",
+                        "childrens-clothing" => "CHILDRENS_CLOTHING_PASS: 8 x 1, 20 shoppers, outfit browsing, 20 matching logos at both widths.",
+                        "bags-luggage" => "BAGS_LUGGAGE_PASS: 8 x 1, 20 shoppers, suitcase browsing, 20 matching logos at both widths.",
+                        _ => throw new InvalidOperationException("Unexpected browsing store " + type)
+                    });
                 }
             }
-            foreach (var (type, name) in new[] { ("electronics", "electronics"), ("shop", "convenience"), ("video-games", "games") })
+            foreach (var (type, name, bays, _, _, _) in StoreScenarios)
             {
                 if (!OS.GetCmdlineUserArgs().Contains("--management-captures")) break;
                 Session = new GameSession(Catalog, _rules, _locations, "tokyo", "transit", sandbox: true);
@@ -385,10 +447,10 @@ public partial class Main
                 Refresh();
                 Check(Session.PresentationFor(store.Id).SpriteState != RoomVisualState.Closed, name + " must start open.");
                 Canvas.ChangeZoom(2.4f / Canvas.Zoom);
-                int center = store.X + Catalog.Get(type).Width / 2;
+                int center = store.X + bays / 2;
                 Canvas.Pan(new Vector2(Canvas.Size.X * .44f, Canvas.Size.Y * .40f) - Canvas.CellCenter(center, 0));
                 await Layout();
-                if (type == "video-games") await Capture(name);
+                if (type is not ("electronics" or "shop")) await Capture(name);
                 _runner.SetSpeed(1);
                 Check(Session.SetOpen(store.Id, false).Success, "Close " + name);
                 Refresh();
@@ -447,11 +509,11 @@ public partial class Main
 
             // A live sales floor for seeing the selected card beside its
             // completed room and checking an actual extended shift.
-            for (int level = 1; level <= 3; level++) Check(Session.BuildFloorSpan(level,8,37).Success, "Shop floor.");
+            for (int level = 1; level <= 3; level++) Check(Session.BuildFloorSpan(level, level == 1 ? 4 : 8, 37).Success, "Shop floor.");
             foreach (var (level, x, type) in new (int, int, string)[]
             {
                 (0,6,"supermarket"), (0,20,"stationery"), (0,24,"bookshop"), (0,30,"bakery-shop"), (0,34,"service-room"),
-                (1,8,"clothing-store"), (1,14,"cosmetics"), (1,20,"toy-shop"), (1,26,"mobile-accessories"),
+                (1,4,"clothing-store"), (1,14,"cosmetics"), (1,20,"toy-shop"), (1,26,"mobile-accessories"),
                 (1,30,"florist"), (1,34,"security-room"),
                 (2,8,"office"), (2,13,"office"), (2,20,"office"), (2,25,"office"), (2,30,"cafe"), (2,34,"public-restroom"),
                 (3,8,"utility-room"), (3,12,"studio"), (3,20,"studio"), (3,24,"hotel-room"), (3,27,"hotel-room"),

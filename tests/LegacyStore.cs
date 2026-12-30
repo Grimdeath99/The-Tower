@@ -5,8 +5,59 @@ namespace VerticalDistrict;
 // Keep synthetic historical catalogues independent of the runtime fingerprint projection.
 internal static class LegacyStore
 {
+    private static readonly (string Id, int Capacity)[] OriginalFashionStores =
+        [("clothing-store", 8), ("shoe-store", 7), ("childrens-clothing", 8), ("bags-luggage", 6)];
+
+    internal static void BeforeFashionStores(JsonObject catalog)
+    {
+        foreach (var (id, capacity) in OriginalFashionStores)
+        {
+            var store = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == id)!;
+            store["width"] = 6;
+            store["operations"]!["capacity"] = capacity;
+            store["provenance"]!["visualStatus"] = "Original modular pixel art.";
+        }
+    }
+
+    internal static void BeforeFashionStoresRule(JsonObject rules)
+    {
+        foreach (var (id, capacity) in OriginalFashionStores)
+            rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == id)!["capacity"] = capacity;
+    }
+
+    internal static void BeforeComputerStore(JsonObject catalog)
+    {
+        BeforeFashionStores(catalog);
+        var computer = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "computer-store")!;
+        computer["width"] = 8;
+        computer["operations"]!["capacity"] = 8;
+        computer["provenance"]!["visualStatus"] = "Original modular pixel art.";
+    }
+
+    internal static void BeforeComputerStoreRule(JsonObject rules)
+    {
+        BeforeFashionStoresRule(rules);
+        rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "computer-store")!["capacity"] = 8;
+    }
+
+    internal static void BeforeSportingGoods(JsonObject catalog)
+    {
+        BeforeComputerStore(catalog);
+        var gear = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "sporting-goods")!;
+        gear["width"] = 8;
+        gear["operations"]!["capacity"] = 9;
+        gear["provenance"]!["visualStatus"] = "Original modular pixel art.";
+    }
+
+    internal static void BeforeSportingGoodsRule(JsonObject rules)
+    {
+        BeforeComputerStoreRule(rules);
+        rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "sporting-goods")!["capacity"] = 9;
+    }
+
     internal static void BeforeVideoGames(JsonObject catalog)
     {
+        BeforeSportingGoods(catalog);
         var games = catalog["facilities"]!.AsArray().Single(r => (string?)r!["id"] == "video-games")!;
         games["width"] = 6;
         games["operations"]!["capacity"] = 8;
@@ -15,6 +66,7 @@ internal static class LegacyStore
 
     internal static void BeforeVideoGamesRule(JsonObject rules)
     {
+        BeforeSportingGoodsRule(rules);
         rules["businesses"]!.AsArray().Single(r => (string?)r!["id"] == "video-games")!["capacity"] = 8;
     }
 

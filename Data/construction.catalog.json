@@ -800,7 +800,7 @@
                            "id": "clothing-store",
                            "name": "Clothing Store",
                            "category": "Shopping",
-                           "width": 6,
+                           "width": 10,
                            "height": 1,
                            "costMinor": 2700000,
                            "minimumRank": 2,
@@ -822,7 +822,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 2500,
-                               "capacity": 8,
+                               "capacity": 25,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "10:00-21:00",
@@ -833,14 +833,14 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original clothing storefronts with individual logos and shutters."
                            }
                        },
                        {
                            "id": "shoe-store",
                            "name": "Shoe Store",
                            "category": "Shopping",
-                           "width": 6,
+                           "width": 10,
                            "height": 1,
                            "costMinor": 3100000,
                            "minimumRank": 3,
@@ -862,7 +862,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 2800,
-                               "capacity": 7,
+                               "capacity": 25,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "10:00-21:00",
@@ -873,14 +873,14 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original shoe storefronts with individual logos and shutters."
                            }
                        },
                        {
                            "id": "childrens-clothing",
                            "name": "Children's Clothing Store",
                            "category": "Shopping",
-                           "width": 6,
+                           "width": 8,
                            "height": 1,
                            "costMinor": 2950000,
                            "minimumRank": 3,
@@ -902,7 +902,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 2400,
-                               "capacity": 8,
+                               "capacity": 20,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "9:00-20:00",
@@ -913,14 +913,14 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original children's clothing storefronts with individual logos and shutters."
                            }
                        },
                        {
                            "id": "bags-luggage",
                            "name": "Bags & Luggage Shop",
                            "category": "Shopping",
-                           "width": 6,
+                           "width": 8,
                            "height": 1,
                            "costMinor": 3900000,
                            "minimumRank": 3,
@@ -942,7 +942,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 3100,
-                               "capacity": 6,
+                               "capacity": 20,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "8:00-22:00",
@@ -953,7 +953,7 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original luggage storefronts with individual logos and shutters."
                            }
                        },
                        {
@@ -1480,7 +1480,7 @@
                            "id": "sporting-goods",
                            "name": "Sporting Goods Store",
                            "category": "Shopping",
-                           "width": 8,
+                           "width": 10,
                            "height": 1,
                            "costMinor": 3800000,
                            "minimumRank": 3,
@@ -1502,7 +1502,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 3500,
-                               "capacity": 9,
+                               "capacity": 25,
                                "staffRequired": 1,
                                "utilities": ["Power", "Water"],
                                "openingHours": "9:00-21:00",
@@ -1513,14 +1513,14 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original sporting goods storefronts with individual logos and shutters."
                            }
                        },
                        {
                            "id": "computer-store",
                            "name": "Computer Store",
                            "category": "Shopping",
-                           "width": 8,
+                           "width": 10,
                            "height": 1,
                            "costMinor": 6100000,
                            "minimumRank": 4,
@@ -1542,7 +1542,7 @@
                                "model": "Shop",
                                "status": "Prototype",
                                "dailyUpkeepMinor": 4800,
-                               "capacity": 8,
+                               "capacity": 25,
                                "staffRequired": 2,
                                "utilities": ["Power", "Water"],
                                "openingHours": "10:00-21:00",
@@ -1553,7 +1553,7 @@
                            "provenance": {
                                "source": "Vertical District Shops Expansion",
                                "tuningStatus": "Provisional retail balance, 2026-12-14.",
-                               "visualStatus": "Original modular pixel art."
+                               "visualStatus": "Original computer storefronts with individual logos and shutters."
                            }
                        },
                        {

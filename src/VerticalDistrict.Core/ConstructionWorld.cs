@@ -38,6 +38,24 @@ public sealed record RoomInstance(
     // Existing Video Game Stores keep their six paid bays and the larger capacity.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyVideoGames { get; init; }
+
+    // Existing Sporting Goods Stores retain their original eight bays.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacySportingGoods { get; init; }
+
+    // Existing Computer Stores retain their original eight bays.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyComputerStore { get; init; }
+
+    // Existing fashion stores retain their original six bays.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyClothingStore { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyShoeStore { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyChildrensClothing { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LegacyBagsLuggage { get; init; }
 }
 
 /// <summary>
@@ -88,6 +106,13 @@ public sealed record LedgerEntry(
     public bool ExpandedElectronics { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ExpandedVideoGames { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedSportingGoods { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ExpandedComputerStore { get; init; }
+    // The four fashion shops share a migration, but their new widths and prices differ.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExpandedFashionStore { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SkyChange? Sky { get; init; }
 }
@@ -108,6 +133,11 @@ public sealed partial class ConstructionWorld
     internal const int LegacyShopWidth = 4;
     internal const int LegacyElectronicsWidth = 8;
     internal const int LegacyVideoGamesWidth = 6;
+    internal const int LegacySportingGoodsWidth = 8;
+    internal const int LegacyComputerStoreWidth = 8;
+    internal const int LegacyFashionStoreWidth = 6;
+    internal static bool IsExpandedFashionStore(string id) =>
+        id is "clothing-store" or "shoe-store" or "childrens-clothing" or "bags-luggage";
     public const int LegacyWidth = 32; // Historical slab price unit and original unmasked purchases.
     public const int MaximumSiteWidth = 4096; // Bound custom content and untrusted mask allocation.
     public int SiteWidth { get; }
@@ -272,6 +302,12 @@ public sealed partial class ConstructionWorld
             transaction = transaction with { ExpandedElectronics = true };
         if (definitionId == "video-games" && Catalog.Get(definitionId).Width > LegacyVideoGamesWidth)
             transaction = transaction with { ExpandedVideoGames = true };
+        if (definitionId == "sporting-goods" && Catalog.Get(definitionId).Width > LegacySportingGoodsWidth)
+            transaction = transaction with { ExpandedSportingGoods = true };
+        if (definitionId == "computer-store" && Catalog.Get(definitionId).Width > LegacyComputerStoreWidth)
+            transaction = transaction with { ExpandedComputerStore = true };
+        if (IsExpandedFashionStore(definitionId) && Catalog.Get(definitionId).Width > LegacyFashionStoreWidth)
+            transaction = transaction with { ExpandedFashionStore = definitionId };
         _rooms.Add(room);
         _nextRoomId = nextRoomId;
         Commit(transaction);

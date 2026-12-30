@@ -32,13 +32,19 @@ public partial class TowerCanvas
         }
     }
 
-    private void DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
+    private int DrawRoomDetails(CanvasItem surface, int x, int y, int w, int h, RoomPresentation view)
     {
         var room = view.Room;
         var state = view.SpriteState;
         // A dispatcher, plant or garage can be working without anyone
         // standing inside. Show equipment activity without adding actors.
         if (state == RoomVisualState.Active && view.Workload > 0) state = RoomVisualState.SomePeople;
+        // Count the shoppers waiting in the foreground aisle too.
+        if (HasStoreVariants(room.DefinitionId) && state is RoomVisualState.Active or RoomVisualState.SomePeople or RoomVisualState.Busy)
+        {
+            int customers = view.VisitorsInside + view.OutsideQueue;
+            if (customers > 0) state = customers * 4 >= view.Capacity * 3 ? RoomVisualState.Busy : RoomVisualState.SomePeople;
+        }
         bool clear = view.Inside + view.OutsideQueue == 0;
         bool fitting = clear && _roomSession == OwnerGame.Session.RuntimeIdentity && _fitting.ContainsKey(room.Id)
             && OwnerGame.Session.OperationFor(room.Id) is not { Open: false };
@@ -51,12 +57,14 @@ public partial class TowerCanvas
         if (state is RoomVisualState.Busy or RoomVisualState.SomePeople or RoomVisualState.Construction ||
             state == RoomVisualState.Vacant && view.Profile.Vacancy != RoomVacancyPolicy.None)
             RoomSprites.DrawMotion(surface, target, room.DefinitionId, state, phase);
-        if (state == RoomVisualState.Construction) return;
+        if (state == RoomVisualState.Construction) return 0;
+        int shoppers = HasStoreVariants(room.DefinitionId) ? DrawShoppingFloor(surface, x, y, w, view) : 0;
         DrawRoomFixtures(surface, x, y, w, h, view, out var padlock);
         if (state == RoomVisualState.Closed && clear &&
             (!HasStoreVariants(room.DefinitionId) || !StoreShutterMoving(room.Id)) &&
             (room.DefinitionId != "daycare" || OwnerGame.Session.DaycareSlots(room.Id).Length == 0))
             RoomSprites.DrawMotion(surface, target, room.DefinitionId, state, phase);
         if (padlock is { } position) surface.DrawTexture(RoomPlaque("lock"), position);
+        return shoppers;
     }
 }

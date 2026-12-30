@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Simulation;
+using VerticalDistrict.Core.Transport;
 
 public static partial class Program
 {
@@ -13,6 +14,18 @@ public static partial class Program
             () => StoreCapacity("electronics", 30, 9 * 60 + 9));
         test("Video Game Store: train arrivals fill all 20 places and shoppers check out",
             () => StoreCapacity("video-games", 20, 17 * 60 + 9));
+        test("Sporting Goods Store: train arrivals fill all 25 places and shoppers check out",
+            () => StoreCapacity("sporting-goods", 25, 17 * 60 + 9));
+        test("Computer Store: train arrivals fill all 25 places and shoppers check out",
+            () => StoreCapacity("computer-store", 25, 18 * 60 - 1));
+        test("Clothing Store: train arrivals fill all 25 places and shoppers check out",
+            () => StoreCapacity("clothing-store", 25, 18 * 60 - 1));
+        test("Shoe Store: train arrivals fill all 25 places and shoppers check out",
+            () => StoreCapacity("shoe-store", 25, 18 * 60 - 1));
+        test("Children's Clothing Store: train arrivals fill all 20 places and shoppers check out",
+            () => StoreCapacity("childrens-clothing", 20, 9 * 60 + 9));
+        test("Bags & Luggage Shop: train arrivals fill all 20 places and shoppers check out",
+            () => StoreCapacity("bags-luggage", 20, 9 * 60 + 9));
         test("Shops expansion: browsing, queue, frozen terms, overtime and cancellation", ShopStages);
         test("Shops expansion: shared household allowance and rebuild cooldown", ShopHouseholds);
         test("Shops expansion: location gates, upstairs access and real late shift", ShopAccess);
@@ -32,21 +45,26 @@ public static partial class Program
         var g = new GameSession(Catalog, Rules, Locations, "tokyo", "transit", sandbox: true);
         g.Advance(startMinute * 60 - g.ClockOriginSeconds);
         Succeed(g.BuildLobby(0, 0, 8, 1));
+        bool byLift = type is "clothing-store" or "shoe-store" or "childrens-clothing" or "bags-luggage";
         for (int floor = -1; floor >= -3; floor--)
         {
             Succeed(g.BuildFloorSpan(floor, 0, 32));
-            Succeed(g.Transport.BuildStair(floor, 2, Rules.StairCostMinor));
+            if (!byLift) Succeed(g.Transport.BuildStair(floor, 2, Rules.StairCostMinor));
         }
+        if (byLift)
+            Succeed(g.Transport.InstallBank(new BankDefinition(1, 2, -3, 0, [-3, -2, -1, 0], 6), Rules.ElevatorCostMinor));
         Build(g, "subway", 6, -3);
         var store = Build(g, type, 8, 0);
         g.Advance(60);
         Check(g.PresentationFor(store).Capacity == places && g.ReservedCapacity(store) == places && g.RetailOrders.Count == places,
-            $"The train did not reserve exactly {places} places in {type}.");
+            $"The train reserved {g.ReservedCapacity(store)} of {places} expected places in {type}.");
         int peak = 0;
-        for (int tick = 0; tick < 500; tick++)
+        for (int tick = 0; tick < 600; tick++)
         {
             g.Step();
-            int present = type is "electronics" or "video-games" ? g.PresentationFor(store).VisitorsInside : g.Occupancy(store);
+            int present = type == "shop" ? g.Occupancy(store) : g.PresentationFor(store).VisitorsInside;
+            if (byLift && present == places && peak < places)
+                Check(g.PresentationFor(store).Workload == 0, type + " should fill before the first checkout.");
             peak = Math.Max(peak, present);
         }
         Check(peak == places && g.RetailPerformanceFor(store)!.Completed > 0,
@@ -65,6 +83,16 @@ public static partial class Program
             && Rules.For("electronics")!.Capacity == 30, "Electronics Store catalogue and live capacity must agree.");
         Check(Catalog.Get("video-games") is { Name: "Video Game Store", Width: 8, Height: 1, Operations.Capacity: 20 }
             && Rules.For("video-games")!.Capacity == 20, "Video Game Store catalogue and live capacity must agree.");
+        Check(Catalog.Get("sporting-goods") is { Name: "Sporting Goods Store", Width: 10, Height: 1, Operations.Capacity: 25 }
+            && Rules.For("sporting-goods")!.Capacity == 25, "Sporting Goods Store catalogue and live capacity must agree.");
+        Check(Catalog.Get("computer-store") is { Name: "Computer Store", Width: 10, Height: 1, Operations.Capacity: 25 }
+            && Rules.For("computer-store")!.Capacity == 25, "Computer Store catalogue and live capacity must agree.");
+        foreach (string type in new[] { "clothing-store", "shoe-store" })
+            Check(Catalog.Get(type) is { Width: 10, Height: 1, Operations.Capacity: 25 }
+                && Rules.For(type)!.Capacity == 25, type + " catalogue and live capacity must agree.");
+        foreach (string type in new[] { "childrens-clothing", "bags-luggage" })
+            Check(Catalog.Get(type) is { Width: 8, Height: 1, Operations.Capacity: 20 }
+                && Rules.For(type)!.Capacity == 20, type + " catalogue and live capacity must agree.");
         int checkedOut = 0;
         foreach (var d in retail.OrderBy(d => d.Shop!.BrowseSeconds))
         {
@@ -157,7 +185,7 @@ public static partial class Program
         g.Advance(18 * 3600 + 3300 - g.ClockOriginSeconds);
         var members = g.TenantFor(home)!.MemberIds;
         var a = Build(g, "clothing-store", 18, 0);
-        var b = Build(g, "clothing-store", 26, 0);
+        var b = Build(g, "clothing-store", 28, 0);
         Succeed(g.SetPrice(b, 5200));
         Check(g.OperationFor(a)!.PriceMinor == 4900, "Room prices leaked across instances.");
         g.Advance(4200);

@@ -16,7 +16,10 @@ public sealed partial class ConstructionWorld
 {
     public int RoomWidth(RoomInstance room) => room.LegacySubway ? LegacySubwayWidth : room.LegacyCinema ? LegacyCinemaWidth
         : room.LegacyShop ? LegacyShopWidth : room.LegacyElectronics ? LegacyElectronicsWidth
-        : room.LegacyVideoGames ? LegacyVideoGamesWidth : room.LobbyWidth ?? Catalog.Get(room.DefinitionId).Width;
+        : room.LegacyVideoGames ? LegacyVideoGamesWidth : room.LegacySportingGoods ? LegacySportingGoodsWidth
+        : room.LegacyComputerStore ? LegacyComputerStoreWidth
+        : room.LegacyClothingStore || room.LegacyShoeStore || room.LegacyChildrensClothing || room.LegacyBagsLuggage ? LegacyFashionStoreWidth
+        : room.LobbyWidth ?? Catalog.Get(room.DefinitionId).Width;
     public int RoomHeight(RoomInstance room) => room.LegacySubway ? 1 : room.LegacyCinema ? LegacyCinemaHeight
         : room.LobbyHeight ?? Catalog.Get(room.DefinitionId).Height;
     private BigInteger RoomMask(RoomInstance room) => SpanMask(room.X, room.X + RoomWidth(room));

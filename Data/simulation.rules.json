@@ -1561,7 +1561,7 @@
     {
       "id": "clothing-store",
       "model": "Shop",
-      "capacity": 8,
+      "capacity": 25,
       "priceMinor": 4900,
       "upkeepMinor": 2500,
       "staffSalaryMinor": 5200,
@@ -1576,7 +1576,7 @@
     {
       "id": "shoe-store",
       "model": "Shop",
-      "capacity": 7,
+      "capacity": 25,
       "priceMinor": 6400,
       "upkeepMinor": 2800,
       "staffSalaryMinor": 5800,
@@ -1591,7 +1591,7 @@
     {
       "id": "childrens-clothing",
       "model": "Shop",
-      "capacity": 8,
+      "capacity": 20,
       "priceMinor": 4100,
       "upkeepMinor": 2400,
       "staffSalaryMinor": 5200,
@@ -1606,7 +1606,7 @@
     {
       "id": "bags-luggage",
       "model": "Shop",
-      "capacity": 6,
+      "capacity": 20,
       "priceMinor": 9900,
       "upkeepMinor": 3100,
       "staffSalaryMinor": 5800,
@@ -1816,7 +1816,7 @@
     {
       "id": "sporting-goods",
       "model": "Shop",
-      "capacity": 9,
+      "capacity": 25,
       "priceMinor": 6200,
       "upkeepMinor": 3500,
       "staffSalaryMinor": 5400,
@@ -1831,7 +1831,7 @@
     {
       "id": "computer-store",
       "model": "Shop",
-      "capacity": 8,
+      "capacity": 25,
       "priceMinor": 10900,
       "upkeepMinor": 4800,
       "staffSalaryMinor": 6800,

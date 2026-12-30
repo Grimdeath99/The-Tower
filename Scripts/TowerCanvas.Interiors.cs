@@ -12,25 +12,33 @@ public partial class TowerCanvas
 
     // These stores share the aisle, checkout, and full-width roller layout.
     internal const int StoreVariantCount = 20;
-    internal static bool HasStoreVariants(string id) => id is "shop" or "electronics" or "video-games";
+    internal static bool HasStoreVariants(string id) =>
+        id is "shop" or "video-games" or "sporting-goods" or "clothing-store" or "shoe-store"
+            or "childrens-clothing" or "bags-luggage" || HasTwinRegisters(id);
 
     private static bool CompactStore(RoomInstance room) =>
-        room.LegacyShop || room.LegacyElectronics || room.LegacyVideoGames;
+        room.LegacyShop || room.LegacyElectronics || room.LegacyVideoGames || room.LegacySportingGoods ||
+        room.LegacyComputerStore || room.LegacyClothingStore || room.LegacyShoeStore ||
+        room.LegacyChildrensClothing || room.LegacyBagsLuggage;
 
-    private static int StoreStyle(string id, int x, int floor) =>
-        Mathf.PosMod(x / (id == "electronics" ? 12 : 8) + floor * 7, StoreVariantCount);
+    private static int StoreStyle(int width, int x, int floor) =>
+        Mathf.PosMod(x / width + floor * 7, StoreVariantCount);
 
-    private static Texture2D StoreArt(RoomInstance room, bool closed)
+    // Compact stores keep the same design sequence as their full-size counterparts.
+    private int StoreStyle(RoomInstance room) =>
+        StoreStyle(OwnerGame.Catalog.Get(room.DefinitionId).Width, room.X, room.Floor);
+
+    private Texture2D StoreArt(RoomInstance room, bool closed)
     {
         bool compact = CompactStore(room);
         string prefix = compact ? (closed ? "compact-closed-" : "compact-") : (closed ? "closed-" : "day-");
-        return RoomSprites.Get(room.DefinitionId, prefix + StoreStyle(room.DefinitionId, room.X, room.Floor));
+        return RoomSprites.Get(room.DefinitionId, prefix + StoreStyle(room));
     }
 
     public Texture2D RoomPreview(FacilityDefinition definition, int x = 0, int floor = 0) =>
         Interior(definition, false, definition.Office is { } office ? OfficeArt.Style(office, x, floor)
             : definition.Id == "office" ? StandardOfficeStyle(x, floor)
-            : HasStoreVariants(definition.Id) ? StoreStyle(definition.Id, x, floor) : 0);
+            : HasStoreVariants(definition.Id) ? StoreStyle(definition.Width, x, floor) : 0);
 
     internal Texture2D RoomArtwork(RoomPresentation view)
     {

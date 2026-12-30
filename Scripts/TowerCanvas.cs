@@ -553,7 +553,7 @@ public partial class TowerCanvas : Control
         // The corridor runs in front of the room. Keep queue markers and the
         // selected person readable even when the counter or the aisles are full.
         foreach (var visual in people)
-            if (visual.Pose != PersonPose.Wait && OwnerGame.SelectedPersonId != visual.Person.Id) DrawResident(this, visual);
+            if (visual.Pose != PersonPose.Wait && !BehindDisplay(visual.Pose) && OwnerGame.SelectedPersonId != visual.Person.Id) DrawResident(this, visual);
         foreach (var visual in people)
             if (visual.Pose == PersonPose.Wait && OwnerGame.SelectedPersonId != visual.Person.Id) DrawResident(this, visual);
         foreach (var visual in people)
@@ -562,7 +562,7 @@ public partial class TowerCanvas : Control
             var x = visual.Position.X; var y = visual.Position.Y;
             if (OwnerGame.SelectedPersonId == person.Id)
             {
-                DrawResident(this, visual);
+                if (!BehindDisplay(visual.Pose)) DrawResident(this, visual);
                 DrawRect(visual.Pose == PersonPose.Spectator ? new Rect2(x - 5, y - 13, 11, 14) :
                     new Rect2(x - 7, y - 30, 14, 32), C("b1f0cc"), false, 1.5f);
                 string wait = journey.State == JourneyState.Waiting && Zoom >= 1.4f &&

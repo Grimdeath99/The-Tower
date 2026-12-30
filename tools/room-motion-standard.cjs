@@ -270,6 +270,51 @@ module.exports = function drawStandard(g, r, state, t) {
       }
       return;
     }
+    if(['clothing-store','shoe-store','childrens-clothing','bags-luggage'].includes(id)){
+      const center=w>>1,span=w===267?61:47;
+      // Reflections stop at the edge of the display. Keep the header and
+      // the countertop clear for the shop sign and real checkout animation.
+      sheen(center-(span>>1),14,span,25,a,id==='shoe-store'?ice:cream);
+      box(w-36,30,3+phase(1),1,mint);
+      if(busy){
+        sheen(3,18,12,23,a,ice);
+        sparkle(center+16,20,white,a);
+        box(w-11,32,4,1,tint(mint,75+85*wave(1)));
+      }
+      return;
+    }
+    if(id==='computer-store'){
+      // A soft pass of light across the demo row and blinking register LEDs.
+      const center=w>>1;
+      sheen(center-26,17,53,15,2,ice);
+      for(const edge of [w-42,w-22]){
+        box(edge+2,30,3+phase(edge)%5,1,ice);
+        box(edge+2,32,2+phase(edge+2)%5,1,mint);
+      }
+      if(busy){
+        sheen(3,18,12,23,1,ice);
+        box(center-10+3*t,37,2,1,white);
+        box(center+11,37,3,1,tint(blue,80+70*wave(1)));
+      }
+      return;
+    }
+    if(id==='sporting-goods'){
+      // The glass display and the two lights in its plinth share the same
+      // center in every layout. Stay clear of the jersey and equipment racks.
+      const center=w>>1;
+      sheen(center-30,14,61,26,2,ice);
+      for(const s of [-1,1]){
+        const x=center+s*21;
+        box(x-3,45,6,1,tint(white,60+80*wave(s+1)));
+        box(x-3+phase(1),45,1,1,white);
+      }
+      if(busy){
+        sheen(3,18,12,23,1,ice);
+        box(w-30,30,3+t,1,ice);box(w-30,32,8-t,1,mint);
+        box(w-12,32,5,2,tint(mint,60+80*wave(1)));
+      }
+      return;
+    }
     const till=w-26;
     box(till,28,10,5,'1c344b');
     for(let i=0;i<3;i++)box(till+1,29+i,2+phase(i+a),1,i===2?mint:ice);
@@ -279,11 +324,6 @@ module.exports = function drawStandard(g, r, state, t) {
       box(till+1,37,8,1,tint(mint,120+wave()*54));
     }
     switch(id){
-      case 'computer-store':
-        for(let j=0;j<(busy?5:2);j++){
-          const x=[25,79,106,160,52][j];meter(x,31,17,8,j,j%2?purple:blue);
-        }
-        break;
       case 'toy-shop':
         for(let j=0;j<b;j++){
           const x=35+j*54;
@@ -303,11 +343,6 @@ module.exports = function drawStandard(g, r, state, t) {
           if(id==='music-records')note(x+7,27,i,pink);else sparkle(x+4,21,cream,i);
         }
         break;
-      case 'sporting-goods':
-        for(let i=0;i<b;i++){
-          const x=35+i*54; rotor(x,21,6,i,cream,2); sparkle(x+22,27,mint,i+2);
-        }
-        break;
       case 'bakery-shop':
         steam(35,24,a); sheen(51,16,21,27,2);
         if(busy)steam(65,36,3);
@@ -324,7 +359,7 @@ module.exports = function drawStandard(g, r, state, t) {
         for(let j=0;j<(busy?5:2);j++)sheen(50+j*50,15,21,23,j,ice);
         if(busy)meter(w-55,33,10,4,1,mint);
         break;
-      case 'cosmetics':case 'designer-fashion':case 'clothing-store':case 'childrens-clothing':
+      case 'cosmetics':case 'designer-fashion':
         sheen(id==='cosmetics'?25:id==='designer-fashion'?53:106,15,15,20,a,white);
         if(busy)sparkle(36,21,pink,2);
         break;

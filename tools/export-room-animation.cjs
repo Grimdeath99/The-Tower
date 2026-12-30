@@ -1,10 +1,11 @@
 'use strict';
 // Run Godot with -- --construction-smoke --room-motion-capture first.
-// Then run node tools/export-room-animation.cjs [input directory] [output.gif]
+// Then run node tools/export-room-animation.cjs [input directory] [output.gif] [frame count]
 const fs=require('node:fs'), path=require('node:path');
 const {readFrame}=require('./room-motion-raster.cjs');
 const input=process.argv[2]||'.build/motion-proof',out=process.argv[3]||'artifacts/Room-Animations.gif';
-const N=36,FPS=12;
+const N=Number(process.argv[4] ?? 36),FPS=12;
+if(!Number.isSafeInteger(N)||N<2)throw Error('Provide a frame count of at least two.');
 let w,h;
 const freq=new Map(),frames=[];
 // Flatten any transparent edge against the presentation's deep navy background.

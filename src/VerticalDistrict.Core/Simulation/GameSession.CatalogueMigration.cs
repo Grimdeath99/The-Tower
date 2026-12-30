@@ -25,6 +25,16 @@ public sealed partial class GameSession
             foreach (var business in prior["businesses"]!.AsArray())
                 if (LocalRoomCatalog.Find(business!["id"]!.GetValue<string>()) is { } design)
                     business["upkeepMinor"] = design.CostMinor / 200;
+        if (revision <= CatalogueRevision.BeforeFashionStores)
+            foreach (var business in prior["businesses"]!.AsArray())
+                if (ContentFingerprint.PreviousFashionCapacity(business!["id"]!.GetValue<string>()) is int capacity)
+                    business["capacity"] = capacity;
+        if (revision <= CatalogueRevision.BeforeComputerStore && prior["businesses"]!.AsArray()
+            .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "computer-store") is { } computer)
+            computer["capacity"] = ContentFingerprint.PreviousComputerStoreCapacity;
+        if (revision <= CatalogueRevision.BeforeSportingGoods && prior["businesses"]!.AsArray()
+            .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "sporting-goods") is { } sportingGoods)
+            sportingGoods["capacity"] = ContentFingerprint.PreviousSportingGoodsCapacity;
         if (revision <= CatalogueRevision.BeforeVideoGameStore && prior["businesses"]!.AsArray()
             .FirstOrDefault(b => b!["id"]!.GetValue<string>() == "video-games") is { } games)
             games["capacity"] = ContentFingerprint.PreviousVideoGamesCapacity;

@@ -6,13 +6,60 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    internal void VerifyShowroomPositions(RoomPresentation view)
+    internal void VerifyShoppingMotion(RoomPresentation view)
     {
-        var ids = view.Occupants.Concat(view.WaitingOutside).Select(p => p.Id).ToHashSet();
-        var positions = PersonVisuals().Where(v => ids.Contains(v.Person.Id)).Select(v => v.Position).ToArray();
-        if (positions.Distinct().Count() != ids.Count ||
-            positions.Any(p => p.X - 8 < view.Room.X * Bay + 2 + Bay))
-            throw new InvalidOperationException("Missing, overlapping or doorway-blocking electronics shoppers.");
+        var session = OwnerGame.Session;
+        var before = session.Serialize();
+        var room = view.Room;
+        var people = view.Occupants.Concat(view.WaitingOutside).ToDictionary(p => p.Id);
+        var aisle = new Rect2(room.X * Bay + 2 + Bay, -(room.Floor + 1) * Story,
+            (session.World.RoomWidth(room) - 1) * Bay - 3, Story);
+        var first = new Dictionary<long, (Vector2, PersonPose, int)>();
+        var animated = new HashSet<long>();
+        PersonPose? browsingPose = room.DefinitionId switch
+        {
+            "computer-store" => PersonPose.ShopLaptop,
+            "clothing-store" => PersonPose.ShopShirt,
+            "shoe-store" => PersonPose.ShopCompareShoes,
+            "childrens-clothing" => PersonPose.ShopKidsOutfit,
+            "bags-luggage" => PersonPose.ShopSuitcase,
+            _ => null
+        };
+        double saved = _decorSeconds;
+        try
+        {
+            // Advance just the drawing clock. Every sample must still represent
+            // the same real shoppers, even when waiting and browsing overlap.
+            foreach (double offset in new[] { 0, .23, .53, .91, 1.47 })
+            {
+                SampleRoomClock(saved + offset);
+                var shoppers = PersonVisuals().Where(v => people.ContainsKey(v.Person.Id)).ToDictionary(v => v.Person.Id);
+                if (shoppers.Count != people.Count || shoppers.Values.Select(v => v.Position).Distinct().Count() != people.Count)
+                    throw new InvalidOperationException($"Missing or overlapping shoppers in {room.DefinitionId}.");
+                foreach (var (id, visual) in shoppers)
+                {
+                    if (!aisle.HasPoint(visual.Position - new Vector2(8, 29)) ||
+                        !aisle.HasPoint(visual.Position + new Vector2(7, 0)))
+                        throw new InvalidOperationException($"Shopper {id} left the aisle or blocked the door in {room.DefinitionId}.");
+                    if (visual.Person.Activity == PersonActivity.WaitingForService && visual.Pose != PersonPose.Wait)
+                        throw new InvalidOperationException($"Shopper {id} lost their waiting pose.");
+                    var (pose, frame) = ResidentAnimation(visual);
+                    if (pose != PersonPose.Walk && pose is not (>= PersonPose.ShopPhone and <= PersonPose.ShopPay))
+                        throw new InvalidOperationException($"Missing shopping pose for {id} in {room.DefinitionId}.");
+                    if (browsingPose.HasValue && visual.Person.Activity == PersonActivity.Visiting &&
+                        pose != PersonPose.Walk && pose != browsingPose)
+                        throw new InvalidOperationException($"Expected {browsingPose} for {room.DefinitionId} visitor {id}.");
+                    if (visual.Person.Activity == PersonActivity.BeingServed && pose != PersonPose.ShopPay)
+                        throw new InvalidOperationException($"Missing checkout animation for {id}.");
+                    if (frame is < 0 or > 3) throw new InvalidOperationException("Invalid shop gesture frame.");
+                    var sample = (visual.Position, pose, frame);
+                    if (!first.TryAdd(id, sample) && first[id] != sample) animated.Add(id);
+                }
+            }
+        }
+        finally { SampleRoomClock(saved); }
+        if (people.Count == 0 || animated.Count != people.Count || before != session.Serialize())
+            throw new InvalidOperationException($"Missing shopper gestures or simulation changed in {room.DefinitionId}.");
     }
 
     // Exercise the same projection used for both drawing and hit testing.

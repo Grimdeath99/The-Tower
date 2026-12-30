@@ -63,17 +63,14 @@ public partial class TowerCanvas
         Rect(surface, x + 1, y + 4, 3 + RoomPhase(visual.Person.Id, 11, 5), 1, "e0f6da");
     }
 
-    private void DrawResident(CanvasItem surface, PersonVisual visual)
+    private (PersonPose Pose, int Frame) ResidentAnimation(PersonVisual visual)
     {
-        // Seated ticket holders have already been drawn in depth order with their room.
-        if (visual.Pose == PersonPose.Spectator) return;
-        var (person, _, feet, pose, left) = visual;
-        int variant = (int)(person.Id % Wardrobe.Length);
-        if (pose is PersonPose.DecorSeat or PersonPose.DecorView)
-        {
-            DrawSmallDecorVisitor(surface, visual, variant);
-            return;
-        }
+        var person = visual.Person;
+        var pose = visual.Pose;
+        if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService &&
+            OwnerGame.Session.RoomForPerson(person.Id) is { } store && HasStoreVariants(store.Room.DefinitionId))
+            pose = ShoppingItem(store.Room.DefinitionId, person.Id, true);
+
         int ticksPerFrame = pose switch
         {
             PersonPose.Walk => 4,
@@ -82,12 +79,33 @@ public partial class TowerCanvas
             PersonPose.Read or PersonPose.Wait or PersonPose.Watch => 50,
             _ => 26
         };
-        int frame = pose is PersonPose.Stand or PersonPose.Sleep or PersonPose.EscalatorUp or PersonPose.EscalatorDown ? 0 : RoomPhase(person.Id, ticksPerFrame, 4);
+        int frame = pose switch
+        {
+            PersonPose.Stand or PersonPose.Sleep or PersonPose.EscalatorUp or PersonPose.EscalatorDown => 0,
+            PersonPose.ShopWalk => (int)((long)(_decorSeconds * 7) + person.Id % 4) % 4,
+            >= PersonPose.ShopPhone and <= PersonPose.ShopPay => ShoppingFrame(person.Id),
+            _ => RoomPhase(person.Id, ticksPerFrame, 4)
+        };
+        return (pose == PersonPose.ShopWalk ? PersonPose.Walk : pose, frame);
+    }
+
+    private void DrawResident(CanvasItem surface, PersonVisual visual)
+    {
+        // Seated ticket holders have already been drawn in depth order with their room.
+        if (visual.Pose == PersonPose.Spectator) return;
+        var (person, _, feet, _, left) = visual;
+        int variant = (int)(person.Id % Wardrobe.Length);
+        if (visual.Pose is PersonPose.DecorSeat or PersonPose.DecorView)
+        {
+            DrawSmallDecorVisitor(surface, visual, variant);
+            return;
+        }
+        var (pose, frame) = ResidentAnimation(visual);
         bool queued = visual.Journey.State == JourneyState.Waiting && _queueFigures.ContainsKey(person.Id);
         var key = new PersonFrame(variant, person.Role == "Staff", pose, frame) { ElevatorQueue = queued };
         var at = (feet - new Vector2(8, 29)).Round();
         if (pose != PersonPose.Sleep) Rect(surface, at.X + 2, at.Y + 27, 12, 2, "10151e9b");
-        if (pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
+        if (visual.Pose == PersonPose.Wait && person.Activity == PersonActivity.WaitingForService)
             Rect(surface, at.X + 4, at.Y + 29, 8, 1, "edbc75");
         if (pose == PersonPose.Walk)
         {
@@ -207,6 +225,16 @@ public partial class TowerCanvas
             p.R(3, 5, 2, 6, look.Hair); p.R(11, 5, 2, 6, look.Hair);
             if (!front) p.R(4, 6, 8, 5, look.Hair);
         }
+    }
+
+    private static void PaintSneaker(PixelArt p, int x, int y, int toe, bool alternate = false)
+    {
+        p.R(x, y, 6, 6, PersonInk); p.R(x + 4, y + 2 + toe, 4, 4, PersonInk);
+        p.R(x + 6, y + 3 + toe, 3, 3, PersonInk);
+        p.R(x + 1, y + 1, 2, 3, alternate ? "fcca47" : "f84e59");
+        p.R(x + 3, y + 2, 3, 2, alternate ? "b33e95" : "1782c3");
+        p.R(x + 4, y + 1, 1, 2, "c1ffff"); p.R(x + 5, y + 3 + toe, 3, 1, alternate ? "ff779b" : "41dff2");
+        p.R(x + 1, y + 4, 4, 1, "fff3cf"); p.R(x + 5, y + 4 + toe, 3, 1, "fff3cf");
     }
 
     private static void PaintResident(PixelArt p, PersonFrame key)
@@ -399,6 +427,188 @@ public partial class TowerCanvas
                 else p.R(11, packageY+1, 2, 3, pose == PersonPose.Recycle ? "d7ffb7" : "ffe5ac");
                 Reach(10, packageY + 5);
                 break;
+            // Shopping props use the resident's shoulder height. The whole
+            // gesture stays within the 16-pixel cell when the actor turns.
+            case PersonPose.ShopPhone:
+            {
+                // Raise the handset and swipe through the display.
+                int y = shoulder + (frame switch { 0 => 2, 1 => 0, 2 => -1, _ => 1 });
+                p.R(11, y, 5, 8, PersonInk);
+                p.R(12, y + 1, 3, 5, "347ae4"); p.R(12, y + 1, 3, 2, "78f6fe");
+                p.R(12, y + 4 - frame, 2, 1, "fcffff"); p.R(13, y + 6, 1, 1, "91c2f7");
+                Reach(10, y + 5);
+                p.R(12, y + (frame is 1 or 2 ? 3 : 5), 1, 2, skin);
+                break;
+            }
+            case PersonPose.ShopLaptop:
+            {
+                // A slim silver notebook. Tap across the keys while a small
+                // cursor moves over two windows on the raised display.
+                int y = shoulder - (frame == 3 ? 1 : 0);
+                p.Line(8, shoulder + 3, 11, y + 8, shade);
+                p.R(9, y, 7, 7, PersonInk);
+                p.R(10, y + 1, 5, 4, "5052a8"); p.R(10, y + 1, 5, 1, "9de9ff");
+                p.R(10, y + 2, 2, 2, "3597ee"); p.R(13, y + 3, 2, 2, "23ddce");
+                p.R(10 + frame, y + (frame < 2 ? 3 : 2), 1, 1, "ffffff");
+                p.R(7, y + 6, 9, 2, PersonInk); p.R(7, y + 6, 8, 1, "d8edf8");
+                p.R(12, y + 6, 2, 1, "7991b4"); p.R(14, y + 6, 1, 1, "59fff9");
+                p.R(11, y + 8, 3, 1, skin);
+                Reach(8 + frame % 3, y + 4 + frame % 2);
+                break;
+            }
+            case PersonPose.ShopController:
+            {
+                // Thumb presses on opposite grips alternate with the tilt.
+                int y = shoulder + 1 + swing;
+                p.R(8, y, 7, 5, PersonInk);
+                for (int side = 7; side <= 13; side += 6)
+                {
+                    p.R(side, y + 1, 3, 5, PersonInk);
+                    p.R(side + 1, y + 2, 1, 3, "859bca");
+                }
+                p.R(8, y + 1, 7, 3, "f3f5ff");
+                p.R(9, y + 1, 1, 3, PersonInk); p.R(8, y + 2, 3, 1, PersonInk);
+                p.R(11, y + 3, 1, 1, "05afe8");
+                p.R(13, y + 2, 1, 1, "eb2373"); p.R(14, y + 1, 1, 1, "1758c5");
+                p.R(14, y + (frame == 2 ? 2 : 4), 2, 2, skin);
+                Reach(7, y + (frame == 0 ? 2 : 4));
+                break;
+            }
+            case PersonPose.ShopBall:
+            {
+                // Turn a basketball in hand. The seam crosses the highlight.
+                int y = shoulder + 1 + swing;
+                int seam = 9 + frame;
+                p.R(10, y, 4, 8, PersonInk); p.R(9, y + 1, 6, 6, PersonInk);
+                p.R(8, y + 2, 8, 4, PersonInk); p.R(10, y + 1, 4, 6, "dc5626");
+                p.R(9, y + 2, 6, 4, "ff962d"); p.R(10, y + 1, 3, 2, "ffc75e");
+                p.R(10, y + 2, 2, 1, "fff4ae");
+                p.R(9, y + 4, 6, 1, "643446"); p.R(seam, y + 2, 1, 4, "643446");
+                int edge = Math.Min(13, seam + 1);
+                p.R(edge, y + 1, 1, 1, "643446"); p.R(edge, y + 6, 1, 1, "643446");
+                Reach(9, y + 6); p.R(11, y + 7, 2, 1, skin);
+                break;
+            }
+            case PersonPose.ShopShoe:
+            {
+                // Lift the toe to check the sole and lacing.
+                int y = shoulder + 2 + swing;
+                int toe = frame is 1 or 2 ? -1 : 0;
+                PaintSneaker(p, 7, y, toe);
+                Reach(8, y + 5); p.R(10, y + 5, 2, 1, skin);
+                break;
+            }
+            case PersonPose.ShopCompareShoes:
+            {
+                // Raise the two colourways in turn and tip both toes up together.
+                int near = shoulder + 2 + swing * 2, far = shoulder + 2 - swing * 2;
+                p.Line(9, shoulder + 3, 12, far + 6, shade);
+                PaintSneaker(p, 7, far, frame is 1 or 2 ? -1 : 0);
+                p.R(10, far + 5, 3, 1, skin);
+                PaintSneaker(p, 0, near, frame is 2 or 3 ? -1 : 0, alternate: true);
+                Reach(2, near + 5); p.R(4, near + 5, 2, 1, skin);
+                break;
+            }
+            case PersonPose.ShopShirt:
+            {
+                // Hold a shirt up against the chest, then lower it to inspect the hem.
+                int x = frame switch { 0 => 5, 2 => 2, _ => 4 };
+                int y = shoulder + (frame switch { 0 => 2, 1 => 0, 2 => -1, _ => 1 });
+                var (fabric, fold) = (variant % 4) switch
+                {
+                    0 => ("36e3ce", "138394"), 1 => ("ff727e", "b33361"),
+                    2 => ("ffcb48", "cf6b3f"), _ => ("b299ff", "7347a6")
+                };
+                p.Line(9, shoulder + 3, x + 9, y + 2, shade);
+                p.R(x + 2, y, 7, 10, PersonInk); p.R(x, y + 1, 11, 4, PersonInk);
+                p.R(x + 1, y + 2, 9, 2, fabric); p.R(x + 2, y + 1, 7, 2, fabric);
+                p.R(x + 3, y + 3, 5, 6, fabric); p.R(x + 7, y + 4, 1, 5, fold);
+                p.R(x + 4, y + 1, 3, 1, PersonInk); p.R(x + 5, y + 2, 1, 1, "fff6da");
+                p.R(x + 3, y + 5, 5, 1, "fff6da"); p.R(x + 3, y + 8, 4, 1, fold);
+                p.R(x + 9, y + 1, 2, 2, skin); Reach(x, y + 1);
+                break;
+            }
+            case PersonPose.ShopKidsOutfit:
+            {
+                // Raise a small hanger to inspect a tee and bib overalls.
+                int x = 7 + swing, y = shoulder - (frame is 1 or 2 ? 2 : frame == 0 ? 1 : 0);
+                string denim = variant % 2 == 0 ? "4f83e0" : "159593";
+                p.R(x + 3, y, 3, 2, PersonInk); p.R(x + 4, y, 1, 3, "dcecff");
+                p.Line(x + 4, y + 1, x + 1, y + 3, "effaff");
+                p.Line(x + 4, y + 1, x + 6, y + 3, "effaff");
+                p.R(x, y + 3, 8, 4, PersonInk); p.R(x + 1, y + 4, 6, 8, PersonInk);
+                p.R(x + 1, y + 4, 6, 2, "ffca48"); p.R(x + 3, y + 4, 2, 1, "fff6da");
+                p.R(x + 2, y + 6, 4, 3, denim); p.R(x + 3, y + 7, 2, 1, "a9faff");
+                for (int dx = 2; dx <= 5; dx += 3)
+                {
+                    p.R(x + dx, y + 4, 1, 2, denim); p.R(x + dx, y + 6, 1, 1, "ffe9ad");
+                    p.R(x + dx, y + 9, 1, 2, denim); p.R(x + dx, y + 10, 1, 1, "a9faff");
+                }
+                Reach(x + 1, y + 1);
+                break;
+            }
+            case PersonPose.ShopSuitcase:
+            {
+                // Test a telescoping grip on a ribbed carry-on with a luggage tag.
+                int x = 7 + swing, y = shoulder + 4 + swing;
+                int handle = y - (frame switch { 0 => 2, 1 => 3, 2 => 5, _ => 4 });
+                string shell = variant % 2 == 0 ? "ed6954" : "1fc8ba";
+                p.R(x + 2, handle, 4, 2, PersonInk);
+                for (int dx = 2; dx <= 5; dx += 3)
+                {
+                    p.R(x + dx, handle + 1, 1, y - handle, "d3e6fb");
+                    p.R(x + dx - 1, y + 9, 2, 2, PersonInk);
+                }
+                p.R(x, y + 1, 8, 8, PersonInk); p.R(x + 1, y, 6, 10, PersonInk);
+                p.R(x + 1, y + 1, 6, 8, shell); p.R(x + 1, y + 1, 5, 1, "fff0cf");
+                p.R(x + 2, y + 3, 1, 5, "573c64"); p.R(x + 4, y + 3, 1, 5, "573c64");
+                p.R(x + 5, y + 1, 2, 3, "ffe990"); p.R(x + 5, y + 2, 1, 1, PersonInk);
+                Reach(x + 3, handle);
+                break;
+            }
+            case PersonPose.ShopBasket:
+            {
+                // The basket hangs from the far arm as the near hand checks a carton.
+                int y = 18 + swing;
+                p.Line(4, shoulder, 3, y - 3, shade); p.R(3, y - 4, 2, 2, skin);
+                p.R(1, y - 3, 2, 4, "f6c350"); p.R(5, y - 2, 2, 3, "7dfec7");
+                p.Line(0, y, 3, y - 3, PersonInk); p.Line(4, y - 3, 7, y, PersonInk);
+                p.R(0, y, 8, 2, PersonInk); p.R(1, y + 1, 6, 5, PersonInk);
+                p.R(1, y + 1, 6, 1, "ff9862"); p.R(2, y + 2, 4, 3, "ee3845");
+                p.R(2, y + 2, 1, 2, "8c2f55"); p.R(4, y + 2, 1, 2, "8c2f55");
+                int boxX = frame == 0 ? 12 : frame == 2 ? 9 : 11;
+                int boxY = shoulder + (frame == 1 ? -1 : frame == 3 ? 3 : 1);
+                p.R(boxX, boxY, 4, 6, PersonInk); p.R(boxX + 1, boxY + 1, 2, 4, "51e994");
+                p.R(boxX + 1, boxY + 2, 2, 1, "fff6c1");
+                Reach(boxX - 1, boxY + 4);
+                break;
+            }
+            case PersonPose.ShopBox:
+            {
+                // Rotate the retail box to read the spine and the label.
+                int y = shoulder + swing;
+                int side = frame switch { 1 => 2, 2 => 4, _ => 1 };
+                p.R(8, y, 8, 8, PersonInk); p.R(9, y + 1, 6, 6, "6541ae");
+                p.R(9 + side, y + 1, 6 - side, 6, "ae89ff");
+                p.R(9, y + 1, 6, 1, "dce6ff"); p.R(9 + side, y + 3, 6 - side, 2, "2c396f");
+                p.R(9 + side, y + 3, 1, 2, "8dfaf6"); p.R(13, y + 6, 2, 1, "fbfcff");
+                Reach(8, y + 5); p.R(10, y + 6, 1, 1, skin);
+                break;
+            }
+            case PersonPose.ShopPay:
+            {
+                // Present a chipped card, tap, then draw it back.
+                int x = frame switch { 0 => 8, 2 => 11, _ => 10 };
+                int y = shoulder + 3 - swing;
+                p.R(x - 1, y - 1, 6, 5, PersonInk); p.R(x, y, 4, 3, "1bbbc0");
+                p.R(x, y, 4, 1, "94fff5"); p.R(x + 2, y + 1, 1, 1, "ffea66");
+                if (frame == 2)
+                {
+                    p.R(13, y - 3, 1, 1, "a9ffda"); p.R(15, y - 2, 1, 1, "65ff99");
+                }
+                Reach(x - 1, y + 2);
+                break;
+            }
             case PersonPose.Consult:
                 p.R(10, 12, 6, 6, "3b4763"); p.R(11, 12, 5, 5, "efdeb6");
                 p.R(12, 13, 3, 1, "7a6172"); Reach(10 + frame % 2, 14 + swing);

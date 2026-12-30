@@ -16,7 +16,13 @@ internal static partial class Program
         ("Utilities retain six starter systems and register 24 single-storey upgrades once", UtilityRegistry),
         ("Convenience Stores require eight supported bays on a single level", ConvenienceStore),
         ("Electronics Stores require twelve supported bays on a single level", ElectronicsStore),
-        ("Video Game Stores require eight supported bays on a single level", VideoGameStore),
+        ("Video Game Stores require eight supported bays on a single level", () => SpecialistStore("video-games", 8)),
+        ("Sporting Goods Stores require ten supported bays on a single level", () => SpecialistStore("sporting-goods", 10)),
+        ("Computer Stores require ten supported bays on a single level", () => SpecialistStore("computer-store", 10)),
+        ("Clothing Stores require ten supported bays on a single level", () => SpecialistStore("clothing-store", 10)),
+        ("Shoe Stores require ten supported bays on a single level", () => SpecialistStore("shoe-store", 10)),
+        ("Children's Clothing Stores require eight supported bays on a single level", () => SpecialistStore("childrens-clothing", 8)),
+        ("Bags & Luggage Shops require eight supported bays on a single level", () => SpecialistStore("bags-luggage", 8)),
         ("Constructor rejects invalid cash and ranks", ConstructorLimits),
         ("Ground and inclusive -10/249 floor boundaries", FloorBoundaries),
         ("All seven ranks enforce their data-driven floor caps", RankCaps),
@@ -189,17 +195,17 @@ internal static partial class Program
         Succeeds(world.BuildRoom("electronics", 0, 2));
     }
 
-    private static void VideoGameStore()
+    private static void SpecialistStore(string type, int width)
     {
-        var world = World(rank: 3);
-        Succeeds(world.BuildFloorSpan(1, 0, 7));
-        RejectedUnchanged(world, () => world.BuildRoom("video-games", 0, 1), "Partial store support");
-        Succeeds(world.BuildFloorSpan(1, 7, 16));
-        Succeeds(world.BuildRoom("video-games", 0, 1));
-        RejectedUnchanged(world, () => world.BuildRoom("video-games", 7, 1), "Overlap on last bay");
-        Succeeds(world.BuildRoom("video-games", 8, 1));
-        Succeeds(world.BuildFloorSpan(2, 0, 8));
-        Succeeds(world.BuildRoom("video-games", 0, 2));
+        var world = World(rank: _catalog.Get(type).MinimumRank);
+        Succeeds(world.BuildFloorSpan(1, 0, width - 1));
+        RejectedUnchanged(world, () => world.BuildRoom(type, 0, 1), "Partial store support");
+        Succeeds(world.BuildFloorSpan(1, width - 1, 2 * width));
+        Succeeds(world.BuildRoom(type, 0, 1));
+        RejectedUnchanged(world, () => world.BuildRoom(type, width - 1, 1), "Overlap on last bay");
+        Succeeds(world.BuildRoom(type, width, 1));
+        Succeeds(world.BuildFloorSpan(2, 0, width));
+        Succeeds(world.BuildRoom(type, 0, 2));
     }
 
     private static void ConstructorLimits()

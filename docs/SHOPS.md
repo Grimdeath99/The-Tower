@@ -4,6 +4,45 @@ Open **Build → Shops**. Search by name or merchandise, pick a group, or use **
 
 ![A shopper browsing the Bookshop, with the construction group and inspector visible](shops-books.png)
 
+## Fashion and accessories
+
+Open **Build → Shops → Fashion & Accessories**. Each of these four shops has 20 designs. Shift the placement preview by one store width on the same floor to see the next design. Every logo appears above the entrance area, behind the cashier and on the illuminated shutters.
+
+| Store | Rank | Build cost | Bays | Shoppers | Hours | Galleries |
+|---|---:|---:|---|---:|---|---|
+| Clothing Store | 2 | $27,000 | 10 × 1 | 25 | 10:00–21:00 | [Interiors](clothing-stores.png) · [Signs](clothing-shutters.png) |
+| Shoe Store | 3 | $31,000 | 10 × 1 | 25 | 10:00–21:00 | [Interiors](shoes-stores.png) · [Signs](shoes-shutters.png) |
+| Children's Clothing Store | 3 | $29,500 | 8 × 1 | 20 | 09:00–20:00 | [Interiors](kids-stores.png) · [Signs](kids-shutters.png) |
+| Bags & Luggage Shop | 3 | $39,000 | 8 × 1 | 20 | 08:00–22:00 | [Interiors](bags-stores.png) · [Signs](bags-shutters.png) |
+
+[Watch the four stores fill up and serve customers](fashion-shoppers.gif). Each needs one cashier. The staff member works behind the counter and does not take a shopper's place. The Clothing Store has hanging rails and dress forms. Look for fitting benches and featured shoes in the Shoe Store, knit caps and toy bears in Children's Clothing, and travel prints behind the suitcases in Bags & Luggage.
+
+Stores built in older saves keep their six bays and get the new customer limits. Their compact layouts use the same brands, shopping gestures and full-width shutters.
+
+## Computer Store
+
+At rank 4, choose **Build → Shops → Technology & Specialist → Computer Store**. A new store costs **$61,000**, occupies **10 × 1 bays** and holds **25 shoppers**. It opens from 10:00 to 21:00 and needs two staff members.
+
+![A Computer Store with a demo PC, laptop benches and two staffed tills](shops-computers.png)
+
+Move the placement preview ten bays along a floor to see the next of [20 designs](computer-stores.png). Each has a unique logo on the overhead sign, at checkout and on the [illuminated shutters](computer-shutters.png). Look for single and dual monitors, custom towers, speakers and different desktop wallpapers.
+
+[Watch customers try laptops and pay](computer-shoppers.gif). Up to [25 shoppers can browse](shops-computers-rush.png) for 265 game seconds before joining the [two staffed checkouts](shops-computers-checkout.png). The cashiers stand behind the desk and do not count toward the 25 places.
+
+Computer Stores in older saves keep their eight bays and use compact versions of all 20 designs. They gain the same 25 places without moving neighboring rooms.
+
+## Sporting Goods Store
+
+Choose **Build → Shops → Technology & Specialist → Sporting Goods Store** at rank 3. A new store costs **$38,000**, occupies **10 × 1 bays** and holds **25 shoppers**. It needs one staff member and opens from 09:00 to 21:00.
+
+![A Ridgeline Sports store with a mountain bike, jerseys, shoes and a checkout](shops-sports.png)
+
+Move the placement preview ten bays along a floor to cycle through [all 20 designs](sporting-goods-stores.png). Look for a bike, basketball hoop, football pitch, running shoe, rackets, surfboards or snowboards in the center display. Each store has a logo on the overhead sign and checkout wall. When the last customer leaves, the shutters cover the door and floor and [the logo lights up](sporting-goods-shutters.png).
+
+The store can have [25 people browsing at once](shops-sports-rush.png). After 185 game seconds, shoppers join the [checkout line](shops-sports-checkout.png). The inspector lists customers browsing, waiting and paying. The designs share the same prices and staffing.
+
+Stores in older saves keep their eight bays and use compact versions of the same 20 designs. They also hold 25 shoppers.
+
 ## Video Game Store
 
 At rank 3, open **Build → Shops → Technology & Specialist → Video Game Store**. Allow **8 × 1 bays** and **$35,000**. One staff member runs the checkout from 10:00 to 23:00. The store holds **20 shoppers**.
@@ -58,6 +97,28 @@ Move the placement preview eight bays horizontally or one floor vertically to ch
 
 ![Bookshop revenue, supplies and current contribution](shops-finances.png)
 
+## Shopper animations
+
+[Watch all nine stores fill up](shops-motion.gif). The tower and the room inspector use the same customers. The preview shows the first group of shoppers in each store, then jumps ahead to full capacity and checkout.
+
+| Store | Capacity | What to look for |
+|---|---:|---|
+| Clothing | 25 | Shoppers hold shirts up to check the fit. |
+| Shoes | 25 | Shoppers compare two colors of trainers. |
+| Children's Clothing | 20 | Shoppers lift small outfits on hangers. |
+| Bags & Luggage | 20 | Shoppers test the handles on wheeled cases. |
+| Computer | 25 | Shoppers try laptops and type on their keyboards. |
+| Sporting Goods | 25 | Shoppers turn basketballs and examine shoes. |
+| Electronics | 30 | Customers lift phones and swipe the screens. |
+| Video Game | 20 | Customers try the controllers and press the buttons. |
+| Convenience | 18 | Shoppers carry baskets or boxes straight to the checkout line. |
+
+People browsing stand behind display islands. Customers waiting or paying stand in front of the counter. Cashiers in teal uniforms scan items and hand over bags. Computer and Electronics Stores each have two tills. The other seven stores have one each. Closing the store or removing its staff clears the registers. Cashiers represent paid staffing slots and do not take a shopper’s place.
+
+Shoppers walk between displays while there’s space. As the aisles fill up, they take shorter walks and eventually browse in place. The line tightens as it grows. At the till, customers tap a card to pay. These gestures follow the existing shopping and payment schedule.
+
+Pause freezes the animation. **Reduced Motion** keeps shoppers still, and zooming far out simplifies the crowd. The inspector still reports everyone at the store.
+
 ## How shopping works
 
 **Demand and travel.** One shared street opportunity occurs every 15 game minutes while retail exists. It can expire without a visit. More shops split that opportunity. Terminals bring bounded groups under their existing access rules. Office workers have a 16:00 shopping window after lunch. Residents, owners and guests may shop in the 19:00 window. Parked drivers can take an outing while keeping their departure fee reserved. These are opportunities, subject to time, preferences, funds and real routes. Maintenance workers stay on their service assignments.
@@ -80,7 +141,7 @@ The Convenience Store retains the original `shop` identifier and supports both e
 
 **Visual variants.** Souvenir Shop changes its postcards and signage with the location. The same definition covers all locations. These are cosmetic variations with no additional arrivals or earnings. All 32 shops have original modular pixel interiors and icons. At night a closed shop uses its shutter and sign. An open, unoccupied shop is quiet. Real browsers, service activity and queues drive occupancy and busy states.
 
-**Limits and dependencies.** Construction completes in one transaction. Preview and blueprint show the fit-out before purchase. There is no timed construction job to animate or save. Shops have no vacancy state because they have no lease. Counter staffing uses paid capacity slots. Staff are not independently routed clerks, so the renderer does not invent clerks, restocking trips or wrapping jobs. No missing shop artwork, external art packs or new runtime dependencies are required. The English catalogue carries stable localization keys. Additional translations and bespoke shop sounds are outside this release.
+**Limits and dependencies.** Construction completes in one transaction. Preview and blueprint show the fit-out before purchase. There is no timed construction job to animate or save. Shops have no vacancy state because they have no lease. Counter staffing uses paid capacity slots. Cashiers in the nine stores above represent the assigned shift. They do not travel through the tower or appear as separate people in the directory. No missing shop artwork, external art packs or new runtime dependencies are required. The English catalogue carries stable localization keys. Additional translations and bespoke shop sounds are outside this release.
 
 ## Catalogue and provisional prices
 
@@ -100,10 +161,10 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 
 | Shop and stable ID | Rank | Bays | Build | Staff / places | Hours | Basket | Goods | Browse / serve | Need and cooldown | Daily |
 |---|---:|---:|---:|---:|---|---|---:|---:|---|---:|
-| Clothing Store `clothing-store` | 2 | 6 | $27,000 | 1 / 8 | 10–21 | Standard $49 | 39% | 130 / 105 | apparel 36h | $77 |
-| Shoe Store `shoe-store` | 3 | 6 | $31,000 | 1 / 7 | 10–21 | Standard $64 | 43% | 200 / 165 | apparel 48h | $86 |
-| Children's Clothing Store `childrens-clothing` | 3 | 6 | $29,500 | 1 / 8 | 9–20 | Standard $41 | 38% | 115 / 112 | apparel 42h | $76 |
-| Bags & Luggage Shop `bags-luggage` | 3 | 6 | $39,000 | 1 / 6 | 8–22 | Premium $99 | 47% | 175 / 145 | travel 96h | $89 |
+| Clothing Store `clothing-store` | 2 | 10 | $27,000 | 1 / 25 | 10–21 | Standard $49 | 39% | 130 / 105 | apparel 36h | $77 |
+| Shoe Store `shoe-store` | 3 | 10 | $31,000 | 1 / 25 | 10–21 | Standard $64 | 43% | 200 / 165 | apparel 48h | $86 |
+| Children's Clothing Store `childrens-clothing` | 3 | 8 | $29,500 | 1 / 20 | 9–20 | Standard $41 | 38% | 115 / 112 | apparel 42h | $76 |
+| Bags & Luggage Shop `bags-luggage` | 3 | 8 | $39,000 | 1 / 20 | 8–22 | Premium $99 | 47% | 175 / 145 | travel 96h | $89 |
 
 ### Personal Care & Home
 
@@ -132,8 +193,8 @@ Each row is a single-floor shop. The columns give rank, width in bays, construct
 | Electronics Store `electronics` | 4 | 12 | $56,000 | 2 / 30 | 9–22 | Premium $94 | 56% | 195 / 170 | technology 60h | $170 |
 | Mobile Accessories Shop `mobile-accessories` | 2 | 4 | $20,000 | 1 / 6 | 8–22 | Value $22 | 39% | 40 / 63 | technology 20h | $67 |
 | Video Game Store `video-games` | 3 | 8 | $35,000 | 1 / 20 | 10–23 | Standard $52 | 49% | 165 / 125 | recreation 42h | $87 |
-| Sporting Goods Store `sporting-goods` | 3 | 8 | $38,000 | 1 / 9 | 9–21 | Standard $62 | 47% | 185 / 143 | recreation 54h | $89 |
-| Computer Store `computer-store` | 4 | 8 | $61,000 | 2 / 8 | 10–21 | Premium $109 | 55% | 265 / 215 | technology 96h | $184 |
+| Sporting Goods Store `sporting-goods` | 3 | 10 | $38,000 | 1 / 25 | 9–21 | Standard $62 | 47% | 185 / 143 | recreation 54h | $89 |
+| Computer Store `computer-store` | 4 | 10 | $61,000 | 2 / 25 | 10–21 | Premium $109 | 55% | 265 / 215 | technology 96h | $184 |
 
 ### Gifts & Lifestyle
 

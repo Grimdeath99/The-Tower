@@ -657,6 +657,12 @@ public partial class Main : Control
                 await UtilitySmoke();
                 GetTree().Quit(); return;
             }
+            if (OS.GetCmdlineUserArgs().Contains("--shop-motion-capture"))
+            {
+                if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("Shop capture requires a graphics renderer.");
+                await CaptureShoppingPreview();
+                GetTree().Quit(); return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--room-motion-capture") && DisplayServer.GetName() != "headless")
             {
                 await CaptureRoomMotion();

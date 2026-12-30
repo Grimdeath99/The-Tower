@@ -26,6 +26,9 @@ internal static class Program
         _locations = LocationCatalog.Load(File.ReadAllText(Path.Combine(dataDirectory, "locations.json")));
         (string Name, Action Test)[] cases =
         [
+            ("Fashion shops keep six-bay purchases beside new eight- and ten-bay rooms", () => FashionStoreMigration(rulesJson)),
+            ("Computer Stores retain eight bays on old lots and require ten on new lots", () => ComputerStoreMigration(rulesJson)),
+            ("Eight-bay Sporting Goods Stores retain their neighbours and new stores use ten bays", () => SportingGoodsMigration(rulesJson)),
             ("Six-bay Video Game Stores retain their neighbours alongside new eight-bay stores", () => VideoGameStoreMigration(rulesJson)),
             ("Unpaid country invoices survive migration at their previous rates", CountryInvoice),
             ("Country rooms migrate in place and unlock eligible foreign designs", WorldwideMigration),
@@ -104,6 +107,128 @@ internal static class Program
         if (beforeLocalRooms) Require(old.Remove("includeLocalRooms"));
         var prior = ContentCatalog.Load(old.ToJsonString());
         return (prior, SimulationRules.Load(balances.ToJsonString(), prior));
+    }
+
+    private static void FashionStoreMigration(string rulesJson)
+    {
+        var catalogJson = JsonNode.Parse(_catalogJson)!.AsObject();
+        var balances = JsonNode.Parse(rulesJson)!.AsObject();
+        LegacyStore.BeforeFashionStores(catalogJson);
+        LegacyStore.BeforeFashionStoresRule(balances);
+        var prior = ContentCatalog.Load(catalogJson.ToJsonString());
+        var rules = SimulationRules.Load(balances.ToJsonString(), prior);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeFashionStores: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeFashionStores: true));
+        Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeFashionStores: true));
+
+        var source = new GameSession(prior, rules, _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 8, 1));
+        string[] types = ["clothing-store", "shoe-store", "childrens-clothing", "bags-luggage"];
+        for (int i = 0; i < types.Length; i++)
+            Success(source.BuildRoom(types[i], 8 + i * 6, 0));
+        Success(source.BuildRoom("computer-store", 32, 0));
+        Success(source.BuildRoom("bags-luggage", 250, 0));
+        var game = ReadSession(source.Serialize());
+        Require(source.World.Ledger.SequenceEqual(game.World.Ledger));
+        Require(game.World.Rooms.Single(r => r.X == 32) is { LegacyComputerStore: false, DefinitionId: "computer-store" });
+        var existing = game.World.Rooms.Where(r => types.Contains(r.DefinitionId)).ToArray();
+        Require(existing.Length == 5 && existing.All(r => game.World.RoomWidth(r) == 6
+            && game.PresentationFor(r.Id).Capacity == (r.LegacyChildrensClothing || r.LegacyBagsLuggage ? 20 : 25)));
+        Require(existing.Single(r => r.X == 8).LegacyClothingStore && existing.Single(r => r.X == 14).LegacyShoeStore
+            && existing.Single(r => r.X == 20).LegacyChildrensClothing && existing.Single(r => r.X == 26).LegacyBagsLuggage);
+
+        int next = 250;
+        foreach (var type in types)
+        {
+            next -= type is "clothing-store" or "shoe-store" ? 10 : 8;
+            Require(!game.ValidateRoom(type, next + 1, 0).Success);
+            Success(game.BuildRoom(type, next, 0));
+            Equal(type, game.World.Ledger[^1].ExpandedFashionStore!);
+        }
+        var mixed = game.Serialize();
+        Equal(mixed, ReadSession(mixed).Serialize());
+        var invalid = JsonNode.Parse(mixed)!;
+        invalid["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedFashionStore");
+        Throws<SaveValidationException>(() => ReadSession(invalid.ToJsonString()));
+        Success(game.DemolishRoom(existing.Single(r => r.X == 250).Id));
+        Require(!game.ValidateRoom("bags-luggage", 250, 0).Success);
+        Success(game.DemolishRoom(game.World.Rooms.Single(r => r.X == next).Id));
+        Equal(game.Serialize(), ReadSession(game.Serialize()).Serialize());
+    }
+
+    private static void ComputerStoreMigration(string rulesJson)
+    {
+        var catalogJson = JsonNode.Parse(_catalogJson)!.AsObject();
+        var balances = JsonNode.Parse(rulesJson)!.AsObject();
+        LegacyStore.BeforeComputerStore(catalogJson);
+        LegacyStore.BeforeComputerStoreRule(balances);
+        var prior = ContentCatalog.Load(catalogJson.ToJsonString());
+        var rules = SimulationRules.Load(balances.ToJsonString(), prior);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeComputerStore: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeComputerStore: true));
+        Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeComputerStore: true));
+
+        var source = new GameSession(prior, rules, _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 8, 1));
+        Success(source.BuildRoom("sporting-goods", 8, 0));
+        Success(source.BuildRoom("computer-store", 18, 0));
+        Success(source.BuildRoom("video-games", 26, 0));
+        Success(source.BuildRoom("computer-store", 248, 0));
+        var game = ReadSession(source.Serialize());
+        Require(source.World.Ledger.SequenceEqual(game.World.Ledger));
+        var existing = game.World.Rooms.Where(r => r.DefinitionId == "computer-store").ToArray();
+        Require(existing.Length == 2 && existing.All(r => r.LegacyComputerStore && game.World.RoomWidth(r) == 8
+            && game.PresentationFor(r.Id).Capacity == 25));
+        Require(game.World.Rooms.Single(r => r.DefinitionId == "sporting-goods") is { LegacySportingGoods: false, X: 8 });
+        Require(game.World.Rooms.Single(r => r.DefinitionId == "video-games") is { LegacyVideoGames: false, X: 26 });
+
+        Require(!game.ValidateRoom("computer-store", 239, 0).Success);
+        Success(game.BuildRoom("computer-store", 238, 0));
+        Require(game.World.Ledger[^1].ExpandedComputerStore);
+        var mixed = game.Serialize();
+        Equal(mixed, ReadSession(mixed).Serialize());
+        var invalid = JsonNode.Parse(mixed)!;
+        invalid["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedComputerStore");
+        Throws<SaveValidationException>(() => ReadSession(invalid.ToJsonString()));
+        Success(game.DemolishRoom(existing.Single(r => r.X == 248).Id));
+        Require(!game.ValidateRoom("computer-store", 248, 0).Success);
+        Equal(game.Serialize(), ReadSession(game.Serialize()).Serialize());
+    }
+
+    private static void SportingGoodsMigration(string rulesJson)
+    {
+        var catalogJson = JsonNode.Parse(_catalogJson)!.AsObject();
+        var balances = JsonNode.Parse(rulesJson)!.AsObject();
+        LegacyStore.BeforeSportingGoods(catalogJson);
+        LegacyStore.BeforeSportingGoodsRule(balances);
+        var prior = ContentCatalog.Load(catalogJson.ToJsonString());
+        var rules = SimulationRules.Load(balances.ToJsonString(), prior);
+        Equal(ContentFingerprint.ForCatalog(prior), ContentFingerprint.ForCatalog(_catalog, beforeSportingGoods: true));
+        Equal(ContentFingerprint.ForLobbyCatalog(prior), ContentFingerprint.ForLobbyCatalog(_catalog, beforeSportingGoods: true));
+        Equal(ContentFingerprint.ForSkyCatalog(prior), ContentFingerprint.ForSkyCatalog(_catalog, beforeSportingGoods: true));
+        var source = new GameSession(prior, rules, _locations, sandbox: true);
+        Success(source.BuildLobby(0, 0, 8, 1));
+        Success(source.BuildRoom("sporting-goods", 8, 0));
+        Success(source.BuildRoom("video-games", 16, 0));
+        Success(source.BuildRoom("sporting-goods", 248, 0));
+        var game = ReadSession(source.Serialize());
+        Require(source.World.Ledger.SequenceEqual(game.World.Ledger));
+        var existing = game.World.Rooms.Where(r => r.DefinitionId == "sporting-goods").ToArray();
+        Require(existing.Length == 2 && existing.All(r => r.LegacySportingGoods && game.World.RoomWidth(r) == 8
+            && game.PresentationFor(r.Id).Capacity == 25));
+        var neighbour = game.World.Rooms.Single(r => r.DefinitionId == "video-games");
+        Require(!neighbour.LegacyVideoGames && game.World.RoomWidth(neighbour) == 8 && neighbour.X == 16);
+        Require(!game.ValidateRoom("sporting-goods", 239, 0).Success);
+        Success(game.BuildRoom("sporting-goods", 238, 0));
+        Require(game.World.Ledger[^1].ExpandedSportingGoods);
+        var mixed = game.Serialize();
+        Equal(mixed, ReadSession(mixed).Serialize());
+        var invalid = JsonNode.Parse(mixed)!;
+        invalid["world"]!["ledger"]!.AsArray().Last()!.AsObject().Remove("expandedSportingGoods");
+        Throws<SaveValidationException>(() => ReadSession(invalid.ToJsonString()));
+        Success(game.DemolishRoom(existing.Single(r => r.X == 248).Id));
+        Require(!game.ValidateRoom("sporting-goods", 248, 0).Success);
+        Equal(game.Serialize(), ReadSession(game.Serialize()).Serialize());
     }
 
     private static void VideoGameStoreMigration(string rulesJson)

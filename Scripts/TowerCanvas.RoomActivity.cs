@@ -18,13 +18,8 @@ public partial class TowerCanvas
         long id = view.Room.Id;
         bool busy = view.SpriteState == RoomVisualState.Busy;
         int pulse = RoomPhase(id, 12, 4);
-        // The small television sits in the same position in both showroom sizes.
-        // Frame zero is part of the room itself, including on reduced motion.
-        if (view.Room.DefinitionId == "electronics" && pulse != 0)
-        {
-            int style = StoreStyle("electronics", view.Room.X, view.Room.Floor);
-            surface.DrawTexture(RoomSprites.Get("electronics", $"screen-{style}-{pulse}"), new(x + 25, b - 36));
-        }
+        // These cashiers handle the item and bag it behind the actual counter.
+        if (HasStoreVariants(view.Room.DefinitionId)) return;
         switch (view.Room.DefinitionId)
         {
             // The seated worker bindings light their own office monitors.

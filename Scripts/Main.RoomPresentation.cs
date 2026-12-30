@@ -34,10 +34,10 @@ public partial class Main
             if (view.Capacity > 0) details.Add($"{who} {view.VisitorsInside} / {view.Capacity}");
             else if (view.VisitorsInside > 0) details.Add($"{who} {view.VisitorsInside}");
         }
-        if (view.Room.DefinitionId is "electronics" or "video-games")
-            details.Add($"{view.VisitorsInside - view.Workload} browsing · {view.Workload} at checkout · {view.OutsideQueue} in line");
-        else if (view.Room.DefinitionId == "shop")
+        if (view.Room.DefinitionId == "shop")
             details.Add($"{view.VisitorsInside} at checkout · {view.OutsideQueue} waiting outside");
+        else if (TowerCanvas.HasStoreVariants(view.Room.DefinitionId))
+            details.Add($"{view.VisitorsInside - view.Workload} browsing · {view.Workload} at checkout · {view.OutsideQueue} in line");
         else if (view.OutsideQueue > 0 || view.Profile.Activity == RoomActivityPolicy.Counter)
             details.Add($"{view.OutsideQueue} waiting outside");
         if (view.Room.DefinitionId == "utility-room" && view.WorkCapacity > 0)

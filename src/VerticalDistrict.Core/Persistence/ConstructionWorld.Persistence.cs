@@ -53,12 +53,24 @@ public sealed partial class ConstructionWorld
                 if (rooms[i] is { DefinitionId: "multiplex-cinema" } cinema)
                     rooms[i] = cinema with { LegacyCinema = true };
         }
-        if (revision <= CatalogueRevision.BeforeVideoGameStore)
+        if (revision <= CatalogueRevision.BeforeFashionStores)
         {
             // Existing shops can share a wall with a neighbour or end at the parcel edge.
             for (int i = 0; i < rooms.Length; i++)
             {
-                if (rooms[i] is { DefinitionId: "video-games" } games)
+                if (rooms[i] is { DefinitionId: "clothing-store" } clothing)
+                    rooms[i] = clothing with { LegacyClothingStore = true };
+                else if (rooms[i] is { DefinitionId: "shoe-store" } shoes)
+                    rooms[i] = shoes with { LegacyShoeStore = true };
+                else if (rooms[i] is { DefinitionId: "childrens-clothing" } kids)
+                    rooms[i] = kids with { LegacyChildrensClothing = true };
+                else if (rooms[i] is { DefinitionId: "bags-luggage" } bags)
+                    rooms[i] = bags with { LegacyBagsLuggage = true };
+                else if (revision <= CatalogueRevision.BeforeComputerStore && rooms[i] is { DefinitionId: "computer-store" } computer)
+                    rooms[i] = computer with { LegacyComputerStore = true };
+                else if (revision <= CatalogueRevision.BeforeSportingGoods && rooms[i] is { DefinitionId: "sporting-goods" } sportingGoods)
+                    rooms[i] = sportingGoods with { LegacySportingGoods = true };
+                else if (revision <= CatalogueRevision.BeforeVideoGameStore && rooms[i] is { DefinitionId: "video-games" } games)
                     rooms[i] = games with { LegacyVideoGames = true };
                 else if (revision <= CatalogueRevision.BeforeElectronicsStore && rooms[i] is { DefinitionId: "electronics" } electronics)
                     rooms[i] = electronics with { LegacyElectronics = true };
@@ -108,6 +120,12 @@ public sealed partial class ConstructionWorld
             RequireSave(!room.LegacyShop || room.DefinitionId == "shop", "Only a Convenience Store can keep a compact shop footprint.");
             RequireSave(!room.LegacyElectronics || room.DefinitionId == "electronics", "Only an Electronics Store can keep a compact showroom.");
             RequireSave(!room.LegacyVideoGames || room.DefinitionId == "video-games", "Only a Video Game Store can keep a compact games shop.");
+            RequireSave(!room.LegacySportingGoods || room.DefinitionId == "sporting-goods", "Only a Sporting Goods Store can use a compact sports shop.");
+            RequireSave(!room.LegacyComputerStore || room.DefinitionId == "computer-store", "Only a Computer Store can use the compact computer showroom.");
+            RequireSave(!room.LegacyClothingStore || room.DefinitionId == "clothing-store", "Invalid compact Clothing Store.");
+            RequireSave(!room.LegacyShoeStore || room.DefinitionId == "shoe-store", "Invalid compact Shoe Store.");
+            RequireSave(!room.LegacyChildrensClothing || room.DefinitionId == "childrens-clothing", "Invalid compact Children's Clothing Store.");
+            RequireSave(!room.LegacyBagsLuggage || room.DefinitionId == "bags-luggage", "Invalid compact Bags & Luggage Shop.");
             RequireSave(definition.MinimumRank <= snapshot.Rank, "Save contains a rank-locked room.");
             // Legacy lobbies really were fixed catalogue rooms, including upper transfer rooms.
             // Only a new purchase or an explicit extension introduces variable dimensions on G.
@@ -182,6 +200,22 @@ public sealed partial class ConstructionWorld
                 && !entry.ExpandedSubway && !entry.ExpandedCinema && !entry.ExpandedShop && !entry.ExpandedElectronics
                 && entry.Category == "Construction.Room" && catalog.TryGet("video-games", out var games)
                 && games!.Width > LegacyVideoGamesWidth && entry.AmountMinor == -games.CostMinor, "Invalid Video Game Store purchase marker.");
+            RequireSave(!entry.ExpandedSportingGoods || revision > CatalogueRevision.BeforeSportingGoods
+                && !entry.ExpandedSubway && !entry.ExpandedCinema && !entry.ExpandedShop && !entry.ExpandedElectronics && !entry.ExpandedVideoGames
+                && entry.Category == "Construction.Room" && catalog.TryGet("sporting-goods", out var sportingGoods)
+                && sportingGoods!.Width > LegacySportingGoodsWidth && entry.AmountMinor == -sportingGoods.CostMinor, "Invalid Sporting Goods Store purchase marker.");
+            RequireSave(!entry.ExpandedComputerStore || revision > CatalogueRevision.BeforeComputerStore
+                && !entry.ExpandedSubway && !entry.ExpandedCinema && !entry.ExpandedShop && !entry.ExpandedElectronics
+                && !entry.ExpandedVideoGames && !entry.ExpandedSportingGoods && entry.Category == "Construction.Room"
+                && catalog.TryGet("computer-store", out var computer) && computer!.Width > LegacyComputerStoreWidth
+                && entry.AmountMinor == -computer.CostMinor, "Invalid Computer Store purchase marker.");
+            if (entry.ExpandedFashionStore is { } fashionId)
+                RequireSave(revision > CatalogueRevision.BeforeFashionStores && IsExpandedFashionStore(fashionId)
+                    && !entry.ExpandedSubway && !entry.ExpandedCinema && !entry.ExpandedShop && !entry.ExpandedElectronics
+                    && !entry.ExpandedVideoGames && !entry.ExpandedSportingGoods && !entry.ExpandedComputerStore
+                    && entry.Category == "Construction.Room" && catalog.TryGet(fashionId, out var fashion)
+                    && fashion!.Width > LegacyFashionStoreWidth && entry.AmountMinor == -fashion.CostMinor,
+                    "Invalid fashion store purchase marker.");
             RequireSave(entry.AddedFloorMask == null || entry.Category == "Construction.Floor"
                 && entry.AddedFloorMask > 0 && entry.AddedFloorMask <= SiteMask && entry.AddedFloorMask != LegacySlab,
                 "Only partial floor purchases carry a nonempty mask of added bays.");
@@ -279,6 +313,13 @@ public sealed partial class ConstructionWorld
                             && definition.Width > LegacyElectronicsWidth), "Electronics Store footprint differs from its purchase.");
                         RequireSave(entry.ExpandedVideoGames == (savedRoom.DefinitionId == "video-games" && !savedRoom.LegacyVideoGames
                             && definition.Width > LegacyVideoGamesWidth), "Video Game Store footprint differs from its purchase.");
+                        RequireSave(entry.ExpandedSportingGoods == (savedRoom.DefinitionId == "sporting-goods" && !savedRoom.LegacySportingGoods
+                            && definition.Width > LegacySportingGoodsWidth), "Sporting Goods Store footprint differs from its purchase.");
+                        RequireSave(entry.ExpandedComputerStore == (savedRoom.DefinitionId == "computer-store" && !savedRoom.LegacyComputerStore
+                            && definition.Width > LegacyComputerStoreWidth), "Computer Store footprint differs from its purchase.");
+                        bool expandedFashion = IsExpandedFashionStore(savedRoom.DefinitionId) && RoomWidth(savedRoom) > LegacyFashionStoreWidth;
+                        RequireSave(entry.ExpandedFashionStore == (expandedFashion ? savedRoom.DefinitionId : null),
+                            "Fashion store footprint differs from its purchase.");
                         height = RoomHeight(savedRoom);
                         var footprint = definition with { Width = RoomWidth(savedRoom), Height = height };
                         var placement = ValidateRoom(footprint, savedRoom.X, floor);
@@ -296,13 +337,20 @@ public sealed partial class ConstructionWorld
                             && (!entry.ExpandedCinema || d.Id == "multiplex-cinema")
                             && (!entry.ExpandedShop || d.Id == "shop")
                             && (!entry.ExpandedElectronics || d.Id == "electronics")
-                            && (!entry.ExpandedVideoGames || d.Id == "video-games"))
+                            && (!entry.ExpandedVideoGames || d.Id == "video-games")
+                            && (!entry.ExpandedSportingGoods || d.Id == "sporting-goods")
+                            && (!entry.ExpandedComputerStore || d.Id == "computer-store")
+                            && (entry.ExpandedFashionStore == null || d.Id == entry.ExpandedFashionStore))
                             .Select(d => d.Id == "subway" && !entry.ExpandedSubway ? d with { Width = LegacySubwayWidth, Height = 1 } : d)
                             .Select(d => d.Id == "multiplex-cinema" && !entry.ExpandedCinema
                                 ? d with { Width = LegacyCinemaWidth, Height = LegacyCinemaHeight } : d)
                             .Select(d => d.Id == "shop" && !entry.ExpandedShop ? d with { Width = LegacyShopWidth } : d)
                             .Select(d => d.Id == "electronics" && !entry.ExpandedElectronics ? d with { Width = LegacyElectronicsWidth } : d)
                             .Select(d => d.Id == "video-games" && !entry.ExpandedVideoGames ? d with { Width = LegacyVideoGamesWidth } : d)
+                            .Select(d => d.Id == "sporting-goods" && !entry.ExpandedSportingGoods ? d with { Width = LegacySportingGoodsWidth } : d)
+                            .Select(d => d.Id == "computer-store" && !entry.ExpandedComputerStore ? d with { Width = LegacyComputerStoreWidth } : d)
+                            .Select(d => IsExpandedFashionStore(d.Id) && entry.ExpandedFashionStore == null
+                                ? d with { Width = LegacyFashionStoreWidth } : d)
                             .Where(d => (d.Id != "subway" || floor + d.Height <= 0) && RoomCouldFit(coverage, d, floor))
                             .Select(d => d.Height).DefaultIfEmpty().Min();
                         RequireSave(height > 0, "Save historical room purchase lacks space for any room of the recorded price.");

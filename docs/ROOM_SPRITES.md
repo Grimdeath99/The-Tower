@@ -28,6 +28,43 @@ Keep the height at 56 pixels. Multiply the width in bays by 27 and subtract 3 fo
 
 To rebuild every themed PNG, its frame index and the Windows export list from the palette and scene definitions, run `node tools/draw-local-rooms.cjs --gallery` with Node.js 24 from the project root. This overwrites manual edits to local PNGs. The optional gallery flag writes labeled preview sheets to **artifacts**, with up to 18 interiors per page. For example, **local-tokyo.png** shows the earlier Tokyo collection and **local-tokyo-2.png** starts the new designs. Reimport the sprites in Godot after editing.
 
+## Shopper animation
+
+The nine stores with placement variants share the same shopper animation in the tower and room inspector. Keep people out of the store sheets. `TowerCanvas.Shopping.cs` uses each visitor’s activity, the space left in the aisle and the room clock to choose a position and pose. `TowerCanvas.People.cs` caches four gesture frames per outfit, including the items and payment card. The walking frames come from the resident walk sheet.
+
+The back wall and television draw first. Shoppers and cashiers stand behind the transparent foreground sheet, followed by customers at the till and in line. Run `node tools/draw-shop-foregrounds.cjs` after changing any store sheet. It extracts the front edges of the fixtures for every design in both widths. The two mask files in `tools` specify the rectangles to update if a counter or table moves. Cashiers use assigned staffing and register activity. Their idle, scanner and bag gestures live in `TowerCanvas.ShopClerks.cs`.
+
+Run Godot with `-- --construction-smoke --shops-smoke` to check customer placement and gestures. With a graphics renderer, `-- --construction-smoke --shop-motion-capture` records 120 frames per store at 12 fps in `.build/sports-art/preview`. It checks the number drawn on every frame against the simulation. The first 48 frames show the first arrivals. The next 36 show the store at capacity and the last 36 show busy cashiers.
+
+Run `node tools/export-shopping.cjs` after capturing all nine stores with the Godot log at `.build/sports-art/preview/test.log`. It builds the shopper previews from the captured room portraits and observed customer counts.
+
+## Fashion and accessories
+
+Each row links to 20 day designs and their corresponding after-hours signs.
+
+| Store | Day | Night | Native frame | Compact frame |
+|---|---|---|---|---|
+| Clothing | [Interiors](clothing-stores.png) | [Shutters](clothing-shutters.png) | 267 × 56 | 159 × 56 |
+| Shoes | [Interiors](shoes-stores.png) | [Shutters](shoes-shutters.png) | 267 × 56 | 159 × 56 |
+| Children's Clothing | [Interiors](kids-stores.png) | [Shutters](kids-shutters.png) | 213 × 56 | 159 × 56 |
+| Bags & Luggage | [Interiors](bags-stores.png) | [Shutters](bags-shutters.png) | 213 × 56 | 159 × 56 |
+
+Run `node tools/draw-fashion.cjs` from the project root to rebuild all four store sheets, their foregrounds and the galleries. Edit the 13 × 9 emblems in `tools/fashion-brands.cjs`. The placement of tables, benches, plinths and registers is shared with the foreground masks in `tools/fashion-layout.cjs`. Keep the logo centered 23 pixels from the right edge at y = 15 in both widths.
+
+## Computer Store
+
+[Browse the 20 interiors](computer-stores.png) and [compare the illuminated logos](computer-shutters.png). The 13 × 9 mark on the fascia repeats above the two registers and appears at triple size on the shutters. The monitor arrangements include dual displays, speakers and illuminated tower cases.
+
+Run `node tools/draw-computer-store.cjs` to rebuild the day and night artwork, foreground masks and galleries. `Assets/Rooms/Shops/computer-store.png` contains 267 × 56 frames for ten bays and 213 × 56 frames for older eight-bay stores. The foreground sheet restores the demo desk, laptop benches and the checkout counter in front of the shoppers and cashiers. Screen reflections and register lights use `tools/room-motion-standard.cjs`.
+
+## Sporting Goods Store
+
+[Browse the 20 interiors](sporting-goods-stores.png) and [compare the illuminated logos](sporting-goods-shutters.png). **Assets/Rooms/Shops/sporting-goods.png** holds four groups of five rows, each with four designs per row. The first two groups show open and closed stores at 267 × 56 pixels. The next two show compact stores at 213 × 56. Compact cells leave 54 transparent pixels on the right.
+
+The 13 × 9 brand mark on the sign also appears at checkout. Keep the 39 × 27 version centered at y = 14 on the closed panel. A full-size store has three 32-pixel shutters on each side. Compact stores have two 35-pixel shutters per side. Both roller sprites start at y = 1120 on the sheet.
+
+Run `node tools/draw-sporting-goods.cjs` to rebuild the store sheet and galleries. `tools/shop-sprites.cjs` supplies the common door, logo stamping, shutter panels and sheet layout. The display reflections and checkout effects use `tools/room-motion-standard.cjs`.
+
 ## Video Game Store
 
 [Browse the 20 interiors](video-game-stores.png) and [compare the closed signs](video-game-shutters.png). The full-size store is 213 × 56 pixels. Older six-bay stores use 159 × 56 frames. **Assets/Rooms/Shops/video-games.png** has four columns and four groups of five rows. Read each group from left to right, starting at design 0. The groups are open, closed, compact open and compact closed. Keep unused pixels to the right of each compact frame transparent.
@@ -50,7 +87,7 @@ The first bay includes the angled glass entrance and mat. Display islands and sh
 
 New stores measure 213 × 56 pixels. Compact stores in older saves use their own 105 × 56 artwork. Keep the empty space to the right of each compact frame transparent. The first 27 pixels contain the recessed side entrance and mat. Keep this space clear of display islands. Shoppers and animated receipts appear during play.
 
-For all three stores, the top 12 pixels hold the fascia. The shutter spans the entire width from (0, 12) to the last row at y = 55. Keep the shutter opaque across the left doorway, mat and floor. Match the edges and bottom rail in the moving and closed frames so the signs can light up without a jump.
+For all four stores, the top 12 pixels hold the fascia. The shutter spans the entire width from (0, 12) to the last row at y = 55. Keep the shutter opaque across the left doorway, mat and floor. Match the edges and bottom rail in the moving and closed frames so the signs can light up without a jump.
 
 ## Change a room in the Windows game
 
