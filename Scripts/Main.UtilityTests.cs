@@ -22,6 +22,14 @@ public partial class Main
         {
             for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
+        async Task ClickHud(Button button)
+        {
+            Check(button.IsVisibleInTree() && !button.Disabled, "Hidden or disabled " + button.Name);
+            var point = button.GetGlobalRect().GetCenter();
+            foreach (bool down in new[] { true, false })
+                GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = point }, true);
+            await Layout();
+        }
         async Task Photo(string name, bool hover = false)
         {
             if (!capture) return;
@@ -84,6 +92,68 @@ public partial class Main
         Canvas.ChangeZoom(1.22f / Canvas.Zoom);
         FramePlacement(12, 22);
         await Layout();
+        var beforeView = Session.Serialize();
+        var camera = Canvas.CellCenter(12, 22);
+        await PointerClick(5, 23);
+        long inspected = SelectedId ?? throw new InvalidOperationException("No selected shop");
+        await ClickHud(_views["Utilities"]);
+        Check(UtilityViewBar.Visible && _utilityViewTabs.Keys.SequenceEqual(UtilitySystems) &&
+            _utilityViewTabs["All"].ButtonPressed, "Direct Utilities view");
+        foreach (var group in UtilityCatalog.Groups)
+        {
+            await ClickHud(_utilityViewTabs[group]);
+            var meter = Session.UtilityInfo(inspected, group)!;
+            Check(UtilityOverlay == group && _utilityViewTabs[group].ButtonPressed && _utilityViewTabs.Values.Count(b => b.ButtonPressed) == 1
+                && _utilityWarning.Visible && _utilityWarning.Text.Contains(meter.Flow) && _utilityWarning.Text.Contains(group)
+                && RoomHint(Canvas.CellCenter(5, 23)).Contains(meter.Flow)
+                && UtilityMap[inspected].State == meter.State, "Map, hover and inspector for " + group);
+            foreach (var (state, button) in _utilityCounts)
+            {
+                int count = UtilityMap.Values.Count(value => value.State == state);
+                Check(button.Text == $"{state}  {count}" && button.Disabled == (count == 0), group + " count for " + state);
+            }
+            if (group == "Water") await Photo("view");
+        }
+        Check(UtilityViewBar.GetCombinedMinimumSize().X <= UiSize.X && Canvas.CellCenter(12, 22) == camera &&
+            SelectedId == inspected && !AnalyticsOpen, "View overflow or camera change");
+        PreviewSizing(new(250, 150));
+        await Layout();
+        Check(_utilityViewPicker.IsVisibleInTree() && !_utilitySystemsRow.Visible &&
+            UtilityViewBar.GetCombinedMinimumSize().X <= UiSize.X && _bottomBar.GetGlobalRect().End.Y <= GetViewportRect().End.Y + 1,
+            $"Compact map {UtilityViewBar.GetCombinedMinimumSize()} in {UiSize}");
+        _utilityViewPicker.EmitSignal(OptionButton.SignalName.ItemSelected, Array.IndexOf(UtilitySystems, "Water"));
+        await Layout();
+        Check(UtilityOverlay == "Water" && _utilityViewTabs["Water"].ButtonPressed, "Compact utility picker");
+        await Photo("view-compact");
+        foreach (var state in UtilityStates) _utilityTotals[state] = 12345;
+        FitUtilityView();
+        Check(UtilityViewBar.GetCombinedMinimumSize().X <= UiSize.X, "Large counts overflow the compact map");
+        _hudViewPicker.EmitSignal(OptionButton.SignalName.ItemSelected, Array.IndexOf(_views.Keys.ToArray(), "None"));
+        Check(!UtilityViewBar.Visible, "Leaving Utilities in compact mode");
+        _hudViewPicker.EmitSignal(OptionButton.SignalName.ItemSelected, Array.IndexOf(_views.Keys.ToArray(), "Utilities"));
+        Check(_utilityViewPicker.IsVisibleInTree() && _utilityViewPicker.Selected == Array.IndexOf(UtilitySystems, "Water"),
+            "Reopening Utilities in compact mode");
+        PreviewSizing(InterfaceChoice.Default);
+        await Layout();
+        await ClickHud(_utilityCounts["Constrained"]);
+        long first = SelectedId!.Value;
+        await ClickHud(_utilityCounts["Constrained"]);
+        Check(SelectedId != first && UtilityMap[first].State == "Constrained" && UtilityMap[SelectedId!.Value].State == "Constrained",
+            "Cycle through water shortages");
+        await ClickHud(_utilityReport);
+        Check(AnalyticsOpen && _analyticsTab == "Utilities" &&
+            ((OptionButton)_analyticsControls["utility-system"]).Selected == Array.IndexOf(UtilitySystems, "Water"), "Map → report");
+        await ClickHud(_utilityViewTabs["Climate"]);
+        Check(((OptionButton)_analyticsControls["utility-system"]).Selected == Array.IndexOf(UtilitySystems, "Climate"), "Report synchronization");
+        await ClickHud(_utilityBuild);
+        Check(!AnalyticsOpen && _utilityFilter == "climate" && _preferredUtilityFilter == "all", "Map → Build");
+        await ClickHud(_views["None"]);
+        Check(!UtilityViewBar.Visible && Session.Serialize() == beforeView, "Closing map changed the tower");
+        ClearEntitySelection();
+        ShowSidebarHome(false);
+        FramePlacement(12, 22);
+        Refresh();
+        await Layout();
         await ClickPlacementControl(_sidebarChoices["Utilities"].Row);
         await Layout();
         Check(_utilityTabBar.IsVisibleInTree() && _utilityTabs.Count == 8, "Missing Utilities filters");
@@ -135,12 +205,13 @@ public partial class Main
         Check(SelectedId == hotel && _utilityWarning.Visible && _utilityWarning.Text.Contains("Pressure"),
             "Hotel diagnosis · " + _utilityWarning.Text);
         await ClickPlacementControl(_utilityWarning);
-        Check(AnalyticsOpen && _analyticsTab == "Utilities" && Overlay == "Utilities", "Warning → Utilities");
+        Check(AnalyticsOpen && _analyticsTab == "Utilities" && Overlay == "Utilities" &&
+            _utilityViewTabs["Water"].ButtonPressed && _preferredUtilityOverlay == "Climate", "Warning → Utilities");
         foreach (var group in new[] { "Power", "Water" })
         {
             var picker = (OptionButton)_analyticsControls["utility-system"];
             picker.EmitSignal(OptionButton.SignalName.ItemSelected, Array.IndexOf(UtilitySystems, group));
-            Check(UtilityOverlay == group, group + " overlay");
+            Check(UtilityOverlay == group && _utilityViewTabs[group].ButtonPressed, group + " overlay");
         }
         Check(_analyticsControls.ContainsKey("suggestion-" + hotel), "Missing pressure remedy");
         await Photo("analytics");
@@ -165,7 +236,7 @@ public partial class Main
         SetTool("select");
         Session.Advance(60);
         Refresh();
-        Check(Session.HasUtilities(hotel), "Commissioned booster did not supply the hotel");
+        Check(Session.HasUtilities(hotel) && UtilityMap[hotel].State == "Served", "Commissioned booster did not supply the hotel");
         Canvas.ChangeZoom(1.45f / Canvas.Zoom);
         OpenSelectedFacility();
         await Layout();
@@ -176,9 +247,11 @@ public partial class Main
         Check(Session.UtilityInfo(pump)?.Priority == 2, "Priority");
         await Photo("management");
         Press(_manageControls["utility-switch"]);
-        Check(!Session.HasUtilities(hotel), "Shutdown");
+        Check(!Session.HasUtilities(hotel) && UtilityMap[hotel].State == "Constrained" && UtilityMap[pump].State == "Offline"
+            && !_utilityCounts["Offline"].Disabled, "Shutdown on the paused service map");
         Press(_manageControls["utility-switch"]);
-        Check(Session.HasUtilities(hotel), "Reopen");
+        Check(Session.HasUtilities(hotel) && UtilityMap[hotel].State == "Served" && UtilityMap[pump].State == "Served",
+            "Reopen on the paused service map");
         Press(_manageControls["utility-report"]);
         Press(_analyticsControls["supply-Grid"]);
         Check(!Session.GridOnline, "Isolate grid");
@@ -200,6 +273,6 @@ public partial class Main
         LoadUtilityFilters();
         Check(_preferredUtilityFilter == "telecom" && _preferredUtilityOverlay == "Water",
             "A shortcut or reload lost the selected filters");
-        GD.Print("UTILITY_SMOKE_PASS: catalogue, saved filters, placement, undo, pressure forecast, links, overlays, shutdown, priority, outage and move.");
+        GD.Print("UTILITY_SMOKE_PASS: six tower views, compact picker, live counts, inspector, catalogue, saved filters, placement, undo, pressure forecast, shutdown, priority, outage and move.");
     }
 }

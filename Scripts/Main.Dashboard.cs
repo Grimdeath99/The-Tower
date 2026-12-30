@@ -254,6 +254,7 @@ public partial class Main
         {
             var button = Button(label, () => SelectView(mode));
             button.ToggleMode = true;
+            button.FocusMode = FocusModeEnum.All;
             button.Icon = HudIcon(icon,21);
             button.AddThemeConstantOverride("h_separation",6);
             button.AddThemeFontSizeOverride("font_size",14);
@@ -324,6 +325,7 @@ public partial class Main
         Overlay = view;
         foreach (var (mode, b) in _views) b.SetPressedNoSignal(mode == view);
         _hudViewPicker.Select(Array.IndexOf(_views.Keys.ToArray(), view));
+        if (UtilityViewBar.Visible || view == "Utilities") SyncUtilityView();
         Canvas.QueueRedraw();
     }
 

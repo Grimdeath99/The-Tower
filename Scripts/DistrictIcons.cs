@@ -7,14 +7,33 @@ namespace VerticalDistrict.Game;
 internal static class DistrictIcons
 {
     private static readonly Dictionary<string, Texture2D> Cache = new();
+    private static readonly Dictionary<(string Group, int Size), Texture2D> UtilityIcons = new();
     private const string Ice = "b3dcf9", Mint = "87e0cb", Gold = "ffca78", Cream = "fff0ce",
         Coral = "ff8870", Leaf = "95db83", Ink = "19334e", Cocoa = "9a6048", Rose = "ff9ab9";
 
     public static Texture2D For(string id)
     {
         if (Cache.TryGetValue(id, out var cached)) return cached;
+        if (UtilityCatalog.Find(id) is { } unit) return Utility(unit.Group, 32);
         var body = FacilityMark(id) ?? DiningMark(id);
         return Cache[id] = body != null ? Main.MenuTexture(body, 32, 32) : SharedMark(id);
+    }
+
+    internal static Texture2D Utility(string group, int size)
+    {
+        if (UtilityIcons.TryGetValue((group, size), out var cached)) return cached;
+        return UtilityIcons[(group, size)] = group switch
+        {
+            "Power" => Main.HudIcon("bolt", size, Gold),
+            "Water" => Main.MenuTexture(Fill(Ice, "M16 2 C13 7 5 15 5 19 A11 11 0 0 0 27 19 C27 15 19 7 16 2Z") +
+                Line(Ink, "M10 20Q11 24 15 25"), size, 32),
+            "Climate" => Main.MenuTexture(Line(Ice, "M4 10H16 A4 4 0 1 0 12 6 M3 16H25 A4 4 0 1 0 21 12 M6 22H19 A4 4 0 1 1 15 26", 3), size, 32),
+            "Telecom" => Main.MenuTexture(Line(Mint, "M3 12 Q16 0 29 12 M7 17 Q16 8 25 17 M11 22 Q16 17 21 22", 3) +
+                Dot(Mint, 16, 26, 2), size, 32),
+            "Waste" => Main.HudIcon("trash", size, Mint),
+            "Maintenance" => Main.HudIcon("wrench", size, Ice),
+            _ => Main.HudIcon("layers", size)
+        };
     }
 
     private static Texture2D SharedMark(string id)
@@ -34,13 +53,7 @@ internal static class DistrictIcons
             "hotel-room" => ("bed", Ice),
             _ when HotelCatalog.Find(id) is { } hotel => ("bed", hotel.IsSuite ? Gold : Ice),
             _ when DecorCatalog.IsRoom(id) => ("plant", Mint),
-            _ => UtilityCatalog.Find(id)?.Group switch
-            {
-                "Power" => ("bolt", Gold),
-                "Maintenance" => ("wrench", Ice),
-                "Waste" => ("trash", Mint),
-                _ => ("cube", Ice)
-            }
+            _ => ("cube", Ice)
         };
         return Main.HudIcon(symbol, 32, tint);
     }
@@ -70,14 +83,7 @@ internal static class DistrictIcons
         "public-restroom" => Dot(Mint, 9, 7, 3) + Dot(Ice, 23, 7, 3) +
             Line(Mint, "M9 13V27 M5 20V15Q5 13 9 13T13 15V20", 3) +
             Fill(Ice, "M21 12H25L29 23H17Z") + Line(Ice, "M23 22V27", 3),
-        _ => UtilityCatalog.Find(id)?.Group switch
-        {
-            "Water" => Fill(Ice, "M16 2 C13 7 5 15 5 19 A11 11 0 0 0 27 19 C27 15 19 7 16 2Z") +
-                Line(Ink, "M10 20Q11 24 15 25"),
-            "Climate" => Line(Ice, "M4 10H16 A4 4 0 1 0 12 6 M3 16H25 A4 4 0 1 0 21 12 M6 22H19 A4 4 0 1 1 15 26", 3),
-            "Telecom" => Line(Mint, "M3 12 Q16 0 29 12 M7 17 Q16 8 25 17 M11 22 Q16 17 21 22", 3) + Dot(Mint, 16, 26, 2),
-            _ => null
-        }
+        _ => null
     };
 
     private static string Bowl(string color) => Fill(color, "M3 15H29 Q28 26 16 26 Q4 26 3 15Z") +

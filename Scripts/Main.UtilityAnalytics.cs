@@ -18,7 +18,7 @@ public partial class Main
         _transactionPage = _roomPage = 0;
         _utilityReportRoom = target;
         UtilityOverlay = UtilitySystems.Contains(group) ? group : "All";
-        if (target.HasValue) SelectView("Utilities");
+        if (target.HasValue || Overlay == "Utilities") SelectView("Utilities");
         OpenAnalytics();
     }
 
@@ -61,19 +61,9 @@ public partial class Main
     {
         var controls = Row(7);
         controls.AddChild(Heading("Service map", 23));
-        controls.AddChild(AnalyticsPicker("utility-system", UtilitySystems, Array.IndexOf(UtilitySystems, UtilityOverlay), i =>
-        {
-            _preferredUtilityOverlay = UtilityOverlay = UtilitySystems[i];
-            SaveUtilityFilters();
-            _roomPage = 0;
-            SelectView("Utilities");
-            RenderAnalytics();
-        }, "Choose a system to show in the tower and report."));
-        controls.AddChild(AnalyticsAction("utility-build", "Build", () =>
-        {
-            CloseAnalytics();
-            ShowBuildCategory("Utilities", UtilityOverlay.ToLowerInvariant());
-        }));
+        controls.AddChild(AnalyticsPicker("utility-system", UtilitySystems, Array.IndexOf(UtilitySystems, UtilityOverlay),
+            i => ChooseUtilitySystem(UtilitySystems[i]), "Choose a system to show in the tower and report."));
+        controls.AddChild(AnalyticsAction("utility-build", "Build", BuildMappedUtility));
         _analyticsBody.AddChild(controls);
         var entries = _report.Conditions.Rooms.Select(r => (Room: r, Info: Session.UtilityInfo(r.RoomId, UtilityOverlay)))
             .Where(entry => UtilityOverlay == "All" || entry.Info?.Group == UtilityOverlay)
@@ -85,7 +75,7 @@ public partial class Main
             }).ThenByDescending(entry => entry.Room.Task != null)
             .ThenByDescending(entry => entry.Room.Noise).ThenBy(entry => entry.Room.RoomId).ToArray();
         var legend = Row(8);
-        foreach (var state in new[] { "Served", "Constrained", "Disconnected", "Offline" })
+        foreach (var state in UtilityStates)
         {
             int count = entries.Count(entry => (entry.Info?.State ?? (entry.Room.Supplied ? "Served" : "Constrained")) == state);
             var cell = Wrap($"{state}  {count}", 14, new Color(UtilityColor(state)));

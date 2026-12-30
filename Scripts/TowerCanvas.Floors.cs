@@ -59,7 +59,7 @@ public partial class TowerCanvas
         var global = GetGlobalTransformWithCanvas() * local;
         bool Blocks(Control? panel) => panel != null && panel.IsVisibleInTree()
             && new Rect2(Vector2.Zero, panel.Size).HasPoint(panel.GetGlobalTransformWithCanvas().AffineInverse() * global);
-        return !Blocks(_buildSidebar) && !Blocks(_propertySidebar) && !Blocks(OwnerGame.FinderPanel)
+        return !Blocks(_buildSidebar) && !Blocks(_propertySidebar) && !Blocks(OwnerGame.FinderPanel) && !Blocks(OwnerGame.UtilityViewBar)
             && (_floatingStatus == null || !_floatingStatus.GetChildren().OfType<Control>()
                 .Any(panel => panel.MouseFilter != MouseFilterEnum.Ignore && Blocks(panel)));
     }

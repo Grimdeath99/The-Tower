@@ -29,6 +29,8 @@ public partial class Main
         if (Session.UtilityInfo(room.Id, group) is not { } meter ||
             meter.State == "Served" && Overlay != "Utilities") return;
         _utilityWarning.Text = UtilityTrace(meter);
+        if (Overlay == "Utilities") _utilityWarning.Text += "\n" + meter.Flow;
+        _utilityWarning.Icon = DistrictIcons.Utility(meter.Group, 20);
         if (_propertySignals.Visible && _propertySignals.Text.Contains(meter.Status))
         {
             _propertySignals.Text = string.Join("\n", _propertySignals.Text.Split('\n').Where(line => line != meter.Status));

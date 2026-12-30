@@ -1,5 +1,15 @@
 # Utilities
 
+## Read the service map
+
+Choose **View → Utilities** on the bottom bar. Start with **All systems** or select **Power**, **Water**, **Climate**, **Telecom**, **Waste** or **Maintenance**. On narrow screens the system names appear in a menu.
+
+The map counts rooms across the tower. Click a status count to locate a room, then click again to cycle through the others. **Served (OK)** means demand is met. **Constrained (LOW)** means limited supply or pending upkeep. **Disconnected (CUT)** indicates a missing connection. **Offline (OFF)** marks unavailable equipment.
+
+Hover over a room for its reading or select it to highlight its zone. Open **Build** for matching equipment or **Report** for the same system in Analytics. The service map remembers your choice separately from the Build filters. Close the map with **×** or choose another tower view.
+
+![Water service above and below the pressure limit on floor 24](utility-view.png)
+
 ## Restore water to a hotel on 36F
 
 1. Select the hotel during the morning rush. Click its utility warning to open **Analytics → Utilities**. Choose **Water** on the service map. **Trace** takes you back to the affected room.

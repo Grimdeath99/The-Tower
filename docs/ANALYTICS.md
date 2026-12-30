@@ -12,7 +12,7 @@ Open the chart icon beside the room finder or choose **Manage → Analytics**. T
 
 1. Choose **Alerts** on the top bar to see all active tower issues. In the dock, severity and topic filters narrow the list and its own count. The top bar always counts the entire tower.
 2. Select **Investigate**. The detail tab opens on the affected floor and facility category. **Overview** restores the previous filters. A bank alert uses all facility types.
-3. Choose **Show on tower** in Traffic, Satisfaction or Utilities to change the bottom toolbar and cutaway together. Overlays show the whole live tower. Traffic shows waiting passengers by floor, Satisfaction shows room scores and Utilities marks each room ON or OFF. **Clear view** restores All.
+3. Choose **Show on tower** in Traffic, Satisfaction or Utilities to change the bottom toolbar and cutaway together. Overlays show the whole live tower. Traffic shows waiting passengers by floor, Satisfaction shows room scores and [Utilities](UTILITIES.md#read-the-service-map) shows each room's service status for the selected system. **Clear view** restores All.
 4. Use **Inspect** to open the existing room or elevator controls. **Locate** also moves the camera. Nothing in the dashboard purchases, demolishes, changes prices or operates a bank.
 
 ![An elevator bank outage and the matching alert count](analytics-alerts.png)
@@ -92,7 +92,7 @@ Traffic belongs to the boarding floor for a wait or ride and the current floor f
 ## Satisfaction and utilities
 
 - **Satisfaction** averages the saved room scores in scope, one vote per commissioned room. It uses a 0–100 scale. The simulation adjusts scores hourly using asking price, cleanliness, condition, access, service, travel, activity outcomes, security and neighborhood effects. Active complaints explain current causes and can precede a change in score.
-- **Utility demand** counts one slot per commissioned room. The municipal connection supplies 16 slots. Accessible, open, staffed utility rooms add their configured capacity. The earliest room IDs receive slots first. A filter shows how many selected rooms actually receive service under that tower-wide allocation. A shortage is the number of unserved rooms. The game has no separate power or water flow measurements.
+- **Utility demand** starts with 16 municipal slots. Accessible, open, staffed utility plants add capacity. The earliest room IDs receive slots first. Once metering starts, room supply depends on power and water delivery. Use the service map to check each system separately. The report counts rooms in the current filter and the tower view counts the whole building.
 - **Utility coverage** divides served rooms by rooms observed. An hour with no rooms has no coverage ratio. Daily coverage and satisfaction pool the room observations at each hour, so a busy floor with more rooms contributes proportionally.
 - **Service backlog** counts unfinished cleaning and maintenance jobs, including work underway. Blocked jobs are a subset with a recorded reason.
 - **Noise index** averages the strongest local disturbance at each home, condo or hotel room. The neighborhood model uses a 0–24 gameplay scale with distance attenuation and insulation. An eligible quiet room contributes zero. Without eligible rooms there is no measurement. The game does not model decibels.

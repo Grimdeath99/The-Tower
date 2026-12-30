@@ -40,6 +40,7 @@ public partial class Main
         _hudViewPicker.Visible = shortBar;
         _hudViewPicker.CustomMinimumSize = new(width < 980 ? 142 : 188, 46);
         _hudViews.Visible = !shortBar;
+        FitUtilityView();
         if (_hudFullscreen != null) _hudFullscreen.Visible = width >= 980;
         _roomFinder.CustomMinimumSize = new(shortBar ? 132 : 242, 48);
         _roomFinder.PlaceholderText = shortBar ? "Find…" : "Search rooms, tenants…";

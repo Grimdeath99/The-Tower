@@ -349,6 +349,8 @@ public partial class TowerCanvas : Control
         float left = _buildSidebar is { Visible: true } ? _buildSidebar.GetGlobalRect().End.X + 12 : 12;
         float right = _propertySidebar is { Visible: true } ? _propertySidebar.GetGlobalRect().Position.X - 12 : Size.X - 12;
         float bottom = Size.Y - 12;
+        if (OwnerGame.UtilityViewBar.Visible)
+            bottom = Math.Min(bottom, OwnerGame.UtilityViewBar.GetGlobalRect().Position.Y - GlobalPosition.Y - 8);
         if (_floatingStatus is { Visible: true } && _floatingStatus.GetChildren().OfType<Control>().Any(c => c.Visible))
             bottom = Math.Min(bottom, _floatingStatus.GetGlobalRect().Position.Y - GlobalPosition.Y - 8);
         return new Rect2(left, Math.Max(2, bottom - height), Math.Max(40, right - left), height);
@@ -437,20 +439,17 @@ public partial class TowerCanvas : Control
     private void DrawOverlay(RoomInstance room, FacilityDefinition definition)
     {
         if (OwnerGame.Overlay is "None" or "Traffic") return;
+        if (OwnerGame.Overlay == "Utilities") { DrawServiceMap(room, definition); return; }
         var session = OwnerGame.Session; var op = session.OperationFor(room.Id);
         ulong interval = Time.GetTicksMsec() / 300;
         if (_overlaySession != session.RuntimeIdentity || _cachedOverlay != OwnerGame.Overlay || _overlayInterval != interval
-            || _meterGroup != OwnerGame.UtilityOverlay
             || _overlayStructure != session.World.TopologyVersion || _overlayTransport != session.Transport.TopologyVersion)
         {
             _overlaySession = session.RuntimeIdentity; _cachedOverlay = OwnerGame.Overlay; _overlayInterval = interval;
             _overlayStructure = session.World.TopologyVersion;
             _overlayTransport = session.Transport.TopologyVersion;
             _overlayValues.Clear();
-            _utilityReadings.Clear();
-            _meterGroup = OwnerGame.UtilityOverlay;
         }
-        if (OwnerGame.Overlay == "Utilities") { DrawServiceMap(room, definition); return; }
         if (!_overlayValues.TryGetValue(room.Id, out int value))
         {
             value = OwnerGame.Overlay switch

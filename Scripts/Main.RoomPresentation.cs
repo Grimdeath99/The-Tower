@@ -83,6 +83,9 @@ public partial class Main
         var (x, floor) = Canvas.Cell(canvasPoint);
         if (RoomAt(x, floor) is not { } room) return "";
         string name = room.LobbyHeight is int height ? Catalog.GetLobby(height).Name : Catalog.Get(room.DefinitionId).Name;
+        if (Overlay == "Utilities" && UtilityMap.ContainsKey(room.Id) && Session.UtilityInfo(room.Id, UtilityOverlay) is { } meter)
+            return $"{name} #{room.Id}  ·  Floor {FloorName(room.Floor)}\n{UtilityTrace(meter)}\n{meter.Flow}" +
+                (meter.Reserve.Length == 0 ? "" : "\n" + meter.Reserve);
         string origin = Catalog.Get(room.DefinitionId).Local is { } local ? $"From {local.Origin}  ·  {Session.TradingHours(room.Id)}\n" : "";
         return $"{name} #{room.Id}  ·  Floor {FloorName(room.Floor)}\n" + origin + RoomNow(Session.PresentationFor(room.Id));
     }

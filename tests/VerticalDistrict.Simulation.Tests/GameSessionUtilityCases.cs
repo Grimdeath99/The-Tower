@@ -1,3 +1,4 @@
+using System.Text.Json;
 using VerticalDistrict.Core;
 using VerticalDistrict.Core.Geography;
 using VerticalDistrict.Core.Transport;
@@ -9,6 +10,7 @@ internal static class GameSessionUtilityCases
         SimulationRules rules, LocationCatalog locations)
     {
         cases.Add(("Utilities live: two-bay placement and rejected purchase preserve balances", Purchase));
+        cases.Add(("Utilities map: six systems match room readings before and after metering", ServiceMap));
         cases.Add(("Utilities live: forecast pressure and dry inlet at a 36F hotel", Hotel));
         cases.Add(("Utilities live: reserve, priority, closure, relocation and outage continue on load", Battery));
         cases.Add(("Drive power: battery exhaustion during a saved commute and safe unloading", DriveOutage));
@@ -69,6 +71,50 @@ internal static class GameSessionUtilityCases
             Must(game.DemolishRoom(cabinet));
             Check(game.World.CashMinor == cash + refund && game.UtilityInfo(cabinet) == null, "Incorrect salvage or stale meter");
             Reload(game);
+        }
+
+        void ServiceMap()
+        {
+            var game = Tower(4);
+            for (int i = 0; i < 16; i++) Build(game, "studio", i % 4 * 4, 1 + i / 4);
+            long first = game.World.Rooms[1].Id, last = game.World.Rooms[^1].Id;
+            var snapshot = game.CaptureSnapshot();
+            int index = Array.FindIndex(snapshot.Operations, op => op.RoomId == first);
+            snapshot.Operations[index] = snapshot.Operations[index] with { Condition = 50 };
+            game = GameSession.Deserialize(catalog, rules, locations, JsonSerializer.Serialize(snapshot, SimulationRules.JsonOptions));
+            Check(!game.RepairRoom(first).Success && game.RoomCareFor(first) != null, "Expected a queued repair without a crew");
+            Check(game.UtilityInfo(first, "Maintenance") is { State: "Constrained", Flow: "Condition 50%" } &&
+                  game.UtilityInfo(last, "Maintenance") is { State: "Served", Status: "Serviceable" } &&
+                  game.UtilityInfo(last, "Power") is { State: "Constrained", Status: "Utility capacity exceeded" },
+                  "Municipal slots must not determine room maintenance");
+            Compare();
+
+            long battery = Build(game, "battery-bank", 16, 1);
+            Build(game, "floor-network-cabinet", 20, 1);
+            game.Advance(60);
+            Must(game.SetOpen(battery, false));
+            Must(game.SetUtilitySupply("Grid", false));
+            var power = game.ReadUtilityMap("Power");
+            Check(power[battery].State == "Offline" && power[first].State == "Constrained", "Missing shutdown or grid outage");
+            Compare();
+
+            void Compare()
+            {
+                string saved = game.Serialize();
+                foreach (string group in UtilityCatalog.Groups.Prepend("All"))
+                {
+                    var map = game.ReadUtilityMap(group);
+                    foreach (var room in game.World.Rooms)
+                    {
+                        var meter = game.UtilityInfo(room.Id, group)!;
+                        if (group == "All" || meter.Group == group)
+                            Check(map.Remove(room.Id, out var reading) && reading == new UtilityMapReading(meter.Zone, meter.State),
+                                $"{group} map differs from room #{room.Id}");
+                    }
+                    Check(map.Count == 0, $"{group} map includes unrelated equipment");
+                }
+                Check(saved == game.Serialize(), "Reading the service map changed the tower");
+            }
         }
 
         void Hotel()

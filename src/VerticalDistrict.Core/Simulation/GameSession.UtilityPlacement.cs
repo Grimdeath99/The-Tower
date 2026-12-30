@@ -2,6 +2,8 @@ using VerticalDistrict.Core.Transport;
 
 namespace VerticalDistrict.Core.Simulation;
 
+public readonly record struct UtilityMapReading(int Zone, string State);
+
 public sealed partial class GameSession
 {
     private bool CoveredPlant(int x,int floor,int width)
@@ -87,12 +89,72 @@ public sealed partial class GameSession
         return check with { EntityId=next };
     }
 
-    private static UtilityFlow[] Flows(UtilitySupply c,string group) => group.ToLowerInvariant() switch
+    // The first shortfall determines the room's warning. Reuse the same channels
+    // for the map, the inspector and forecasts without allocating per-room arrays.
+    private static readonly Dictionary<string, Func<UtilitySupply, UtilityFlow>[]> UtilityFlows = new(StringComparer.OrdinalIgnoreCase)
     {
-        "power"=>[c.Power],"water"=>[c.Water],"climate"=>[c.Air,c.Heating,c.Cooling],
-        "telecom"=>[c.Data,c.Apps],"waste"=>[c.Waste], "maintenance"=>[],
-        _=>[c.Power,c.Water,c.Air,c.Heating,c.Cooling,c.Data,c.Apps,c.Waste]
+        ["Power"] = [c => c.Power],
+        ["Water"] = [c => c.Water],
+        ["Climate"] = [c => c.Air, c => c.Heating, c => c.Cooling],
+        ["Telecom"] = [c => c.Data, c => c.Apps],
+        ["Waste"] = [c => c.Waste],
+        ["Maintenance"] = [],
+        ["All"] = [c => c.Power, c => c.Water, c => c.Air, c => c.Heating, c => c.Cooling, c => c.Data, c => c.Apps, c => c.Waste]
     };
+
+    private static UtilityFlow? PrimaryFlow(UtilitySupply consumer, Func<UtilitySupply, UtilityFlow>[] flows)
+    {
+        UtilityFlow? first = null;
+        foreach (var read in flows)
+        {
+            var flow = read(consumer);
+            if (!flow.Served) return flow;
+            if (flow.Demand > 0) first ??= flow;
+        }
+        return first;
+    }
+
+    private static string ConsumerState(UtilityFlow? flow, bool needsCare) =>
+        flow is not { Served: false } ? needsCare ? "Constrained" : "Served"
+        : flow.Reason.Contains("Disconnected") ? "Disconnected" : "Constrained";
+
+    private string DeviceState(RoomOperation op, UtilityDefinition d, string status) =>
+        status.Contains("disconnect",StringComparison.OrdinalIgnoreCase) || status is "Dry inlet" or "No collection room below" ? "Disconnected"
+        : !op.Open || op.Condition<30 || FittingUtility(op.RoomId) || status is "Unstaffed" or "Under repair"
+          || status.StartsWith("Blocked") ? "Offline"
+        : status is "Fuel exhausted" or "No power" or "Power constrained" or "Fibre offline" or "Grid offline" or "Cooling required" || op.Staff<d.Staff ? "Constrained" : "Served";
+
+    // A tower-wide pass needs neither formatted inspector text nor booster trials.
+    public Dictionary<long, UtilityMapReading> ReadUtilityMap(string group)
+    {
+        var readings = new Dictionary<long, UtilityMapReading>(_operations.Count);
+        var grid = ReadGrid();
+        bool maintenance = group.Equals("Maintenance", StringComparison.OrdinalIgnoreCase);
+        var care = maintenance ? _serviceTasks.Values.Where(t => IsUpkeep(t.Kind) && !ServiceTaskIsTerminal(t))
+            .Select(t => t.RoomId).ToHashSet() : null;
+        bool municipal = !maintenance && !Metered;
+        // The operation keys are sorted by room ID, matching the municipal slot order.
+        int slots = municipal ? UtilityCapacity : 0;
+        long lastServed = municipal && slots < _operations.Count ? _operations.Keys.ElementAt(slots - 1) : long.MaxValue;
+        var flows = UtilityFlows.GetValueOrDefault(group, UtilityFlows["All"]);
+        foreach (var (zone, result) in grid.Output)
+        {
+            foreach (var (id, consumer) in result.Consumers)
+            {
+                string state = municipal ? id <= lastServed ? "Served" : "Constrained"
+                    : ConsumerState(PrimaryFlow(consumer, flows), care?.Contains(id) == true);
+                readings.Add(id, new(zone, state));
+            }
+            foreach (var unit in grid.Inputs[zone].Devices)
+            {
+                var d = UtilityCatalog.Find(unit.Kind)!;
+                if (!group.Equals("All", StringComparison.OrdinalIgnoreCase) &&
+                    !group.Equals(d.Group, StringComparison.OrdinalIgnoreCase)) continue;
+                readings.Add(unit.Id, new(zone, DeviceState(_operations[unit.Id], d, result.Devices[unit.Id].Status)));
+            }
+        }
+        return readings;
+    }
 
     private bool SuppliedByGrid(long id)
     {
@@ -121,10 +183,7 @@ public sealed partial class GameSession
         {
             var d=UtilityCatalog.Find(r.DefinitionId)!;
             var status=device.Status;
-            string state=status.Contains("disconnect",StringComparison.OrdinalIgnoreCase) || status is "Dry inlet" or "No collection room below" ? "Disconnected"
-                : !op.Open || op.Condition<30 || FittingUtility(r.Id) || status is "Unstaffed" or "Under repair"
-                  || status.StartsWith("Blocked") ? "Offline"
-                : status is "Fuel exhausted" or "No power" or "Power constrained" or "Fibre offline" or "Grid offline" or "Cooling required" || op.Staff<d.Staff ? "Constrained" : "Served";
+            string state=DeviceState(op,d,status);
             if (FittingUtility(r.Id)) status=$"Construction · {a.Ready-Tick}s";
             double cap=FullStore(d.Id);
             if (cap>0)
@@ -139,19 +198,20 @@ public sealed partial class GameSession
                 reserve,detail,a.Priority,device.Utilization,d.UpkeepMinor+op.Staff*Rules.For(d.Id)!.StaffSalaryMinor,null);
         }
         if (!result.Consumers.TryGetValue(roomId,out var consumer)) return null;
-        if (!Metered)
+        bool maintenance=group.Equals("Maintenance",StringComparison.OrdinalIgnoreCase);
+        if (!maintenance && !Metered)
         {
             bool online=HasUtilities(roomId);
             return new(roomId,zone,group,online?"Served":"Constrained",online?"Municipal service":"Utility capacity exceeded",
                 $"{World.Rooms.Count} rooms · {UtilityCapacity} municipal and plant slots","","Build a utility room to activate metered service.",0,0,0,null);
         }
-        var flows=Flows(consumer,group);
-        var issue=flows.FirstOrDefault(f=>!f.Served);
+        var shown=PrimaryFlow(consumer,UtilityFlows.GetValueOrDefault(group,UtilityFlows["All"]));
+        var issue=shown is { Served:false } ? shown : null;
         if (group.Equals("All",StringComparison.OrdinalIgnoreCase) && issue!=null)
             group=issue==consumer.Power?"Power":issue==consumer.Water?"Water":issue==consumer.Data||issue==consumer.Apps?
                 "Telecom":issue==consumer.Waste?"Waste":"Climate";
-        string reason=issue?.Reason ?? "Served";
-        string condition=issue==null ? "Served" : reason.Contains("Disconnected") ? "Disconnected" : "Constrained";
+        string reason=maintenance ? work?.Status.ToString() ?? "Serviceable" : issue?.Reason ?? "Served";
+        string condition=ConsumerState(shown,maintenance && work!=null);
         string? suggestion=null;
         if (consumer.Detected && consumer.Leak>0) detail+=$" · Leak {consumer.Leak:0.###} m³/h";
         if (group.Equals("Water",StringComparison.OrdinalIgnoreCase) || issue==consumer.Water)
@@ -168,15 +228,16 @@ public sealed partial class GameSession
                     suggestion="pressure-booster";
             }
         }
-        if (group.Equals("Maintenance",StringComparison.OrdinalIgnoreCase))
+        string flow = group.ToLowerInvariant() switch
         {
-            reason=work?.Status.ToString() ?? "Serviceable";
-            condition=work!=null?"Constrained":"Served";
-        }
-        var shown=issue ?? flows.FirstOrDefault(f=>f.Demand>0);
-        string flow=group.Equals("Climate",StringComparison.OrdinalIgnoreCase) ?
-            $"Air {PrintFlow(consumer.Air)} · Heat {PrintFlow(consumer.Heating)} · Cool {PrintFlow(consumer.Cooling)}" :
-            shown==null ? $"Condition {op.Condition}%" : PrintFlow(shown);
+            "climate" => $"Air {PrintFlow(consumer.Air)} · Heat {PrintFlow(consumer.Heating)} · Cool {PrintFlow(consumer.Cooling)}",
+            "telecom" => $"Data {PrintFlow(consumer.Data)} · Apps {PrintFlow(consumer.Apps)}",
+            "maintenance" => $"Condition {op.Condition}%",
+            "power" => PrintFlow(consumer.Power),
+            "water" => PrintFlow(consumer.Water),
+            "waste" => PrintFlow(consumer.Waste),
+            _ => shown == null ? "No demand" : PrintFlow(shown)
+        };
         return new(roomId,zone,group,condition,reason,flow,reserve,detail,0,
             shown is {Demand:>0}?shown.Delivered/shown.Demand:0,0,suggestion);
     }
@@ -219,7 +280,7 @@ public sealed partial class GameSession
         if (before!=null)
             foreach (var (client,service) in after.Consumers)
                 if (before.Consumers.TryGetValue(client,out var current) &&
-                    Flows(service,d.Group).Zip(Flows(current,d.Group)).Any(f=>f.First.Delivered>f.Second.Delivered+1e-8))
+                    UtilityFlows[d.Group].Any(read=>read(service).Delivered>read(current).Delivered+1e-8))
                     gain.Add(client);
         var levels=World.Rooms.Where(r=>gain.Contains(r.Id)).Select(r=>r.Floor).Distinct().Order().ToArray();
         string note=unit.Status;

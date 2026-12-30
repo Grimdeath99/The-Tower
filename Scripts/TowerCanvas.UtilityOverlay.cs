@@ -6,46 +6,40 @@ namespace VerticalDistrict.Game;
 
 public partial class TowerCanvas
 {
-    private readonly Dictionary<long, UtilityInfo?> _utilityReadings = [];
-    private string _meterGroup = "";
     private (object Session, int Structure, int Transport, long Minute, int X, int Floor, string Id) _forecastKey;
     private UtilityForecast? _forecast;
     private ulong _forecastTime;
 
-    private UtilityInfo? ReadUtility(long id)
-    {
-        if (!_utilityReadings.TryGetValue(id, out var reading))
-            _utilityReadings[id] = reading = OwnerGame.Session.UtilityInfo(id, OwnerGame.UtilityOverlay);
-        return reading;
-    }
-
     private void DrawServiceMap(RoomInstance room, FacilityDefinition definition)
     {
-        var group = OwnerGame.UtilityOverlay;
-        if (definition.Utility is { } machine && group != "All" && machine.Group != group) return;
-        var info = ReadUtility(room.Id);
-        string state = info?.State ?? (OwnerGame.Session.HasUtilities(room.Id) ? "Served" : "Constrained");
+        var readings = OwnerGame.UtilityMap;
+        if (!readings.TryGetValue(room.Id, out var info)) return;
+        string state = info.State;
         var color = C(Main.UtilityColor(state));
         int height = OwnerGame.World.RoomHeight(room) * Story;
         var area = new Rect2(room.X * Bay + 2, -room.Floor * Story - height + 4,
             OwnerGame.World.RoomWidth(room) * Bay - 4, height - 10);
         bool targeted = OwnerGame.SelectedId == room.Id;
-        var focus = OwnerGame.SelectedId is long selected ? ReadUtility(selected) : null;
-        bool same = focus == null || info?.Zone == focus.Zone;
+        bool same = OwnerGame.SelectedId is not long selected || !readings.TryGetValue(selected, out var focus) ||
+            info.Zone == focus.Zone;
         DrawRect(area, new Color(color, same ? .31f : .07f));
-        if (targeted || same && focus != null && definition.Utility != null)
+        if (targeted || same && definition.Utility != null)
             DrawRect(area, targeted ? C("fff1a0") : color, false, 2 / Zoom);
         var band = RoomSignBand(room);
         if (band.Width < 30 || Zoom < .42f) return;
-        string label = band.Width >= 118 ? state : state switch
-        {
-            "Served" => "OK", "Constrained" => "LOW", "Disconnected" => "CUT", _ => "OFF"
-        };
+        string label = band.Width >= 118 ? state : Main.ShortUtilityState(state);
         var textWidth = OwnerGame.Theme.DefaultFont.GetStringSize(label, fontSize: 12).X;
-        float width = Math.Min(textWidth + 10, band.Width - 4);
+        bool mark = definition.Utility != null && band.Width >= textWidth + 31;
+        float width = Math.Min(textWidth + (mark ? 27 : 10), band.Width - 4);
         // Keep company signs and the selected-room title at the top visible.
         var xy = new Vector2(band.X + band.Width - width - 3, area.Position.Y + Story - 31);
         DrawRect(new Rect2(xy, new Vector2(width, 18)), C("0c1b2f"));
+        if (mark)
+        {
+            DrawTexture(DistrictIcons.Utility(definition.Utility!.Group, 16), xy + new Vector2(3, 1));
+            xy.X += 17;
+            width -= 17;
+        }
         Caption(xy + new Vector2(4, 13), label, 12, color, width - 6);
     }
 

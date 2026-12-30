@@ -229,6 +229,7 @@ public partial class Main : Control
         Canvas.SetHudBounds(sidebar, property, floating);
         BuildAnalytics(stage, sidebar, property, floating);
         BuildManageDock(stage);
+        page.AddChild(BuildUtilityView());
         page.AddChild(BuildOperationsBar(floating));
         stage.AddChild(_finderPanel);
         _finderPanel.SetAnchorsPreset(LayoutPreset.BottomRight);
@@ -516,6 +517,7 @@ public partial class Main : Control
         RefreshCivicGuide();
         _funds.Text = ExactMoney(World.CashMinor);
         RefreshOperationsHud();
+        RefreshUtilityMap();
         var room = World.Rooms.FirstOrDefault(r => r.Id == SelectedId);
         _demolishSelection.Text = SelectedBankId.HasValue ? "Remove bank" : "Demolish room";
         _demolishSelection.Disabled = room == null && !SelectedBankId.HasValue;
